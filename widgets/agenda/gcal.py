@@ -67,10 +67,12 @@ def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
         # V2-769 — a SERIES goes up as ONE recurring event (RRULE), and stays OUR row: Google hands back its
         # instances one by one (`singleEvents`), and the sync drops the ones whose master is `googleSeriesId` here —
         # otherwise his Tuesdays would come back as forty loose rows.
-        from . import recur
-        res = s.create_event({**m, "rrule": recur.to_rrule(m["repeat"])}, cal)
+        from .mirror import series_event
+        res = s.create_event(series_event(m), cal)
         if not res.get("ok"):
             return None, reason_of(res)
+        m.pop("mirrorPending", None)
+        settle(m)
         m["googleSeriesId"] = res["meeting"].get("googleId") or ""
         m["googleCalendarId"] = res["meeting"].get("googleCalendarId") or cal
         m["googleReminders"] = res["meeting"].get("googleReminders") or ""
@@ -83,7 +85,7 @@ def _push(s, m: dict, cal: str) -> tuple[dict | None, str]:
     # V2-722 — `created` TRAVELS WITH THE ROW, like the reminder does: it is the only thing that tells a row this
     # engine just wrote from one that has been in his calendar for weeks, and Google's answer does not carry it.
     # Measured 2026-09-18: 0 of his 71 meetings had one, so `errands/verify.meeting_exists` could only answer False.
-    for k in ("reminder_id", "remindAt", "remindAsked", "created"):
+    for k in ("reminder_id", "remindAt", "remindAsked", "created", "meetingId", "fromSeries", "fromSeriesId"):
         if k in m:
             enriched[k] = m[k]
     from .mirror import _our_popup
@@ -361,7 +363,7 @@ def _migrate_on_connect(s, ag, store) -> None:
     default_cal = (db.get("google") or {}).get("defaultCalendarId") or ""
     kept: list[dict] = []
     for m in db.get("meetings", []):
-        if m.get("source") == "google" or str(m.get("date") or "") < today:
+        if m.get("source") == "google" or m.get("googleSeriesId") or str(m.get("date") or "") < today:
             kept.append(m)
             continue
         dup = any(m.get("date") == g.get("date") and ag._titles_overlap(m.get("title"), g.get("title"))
@@ -369,15 +371,9 @@ def _migrate_on_connect(s, ag, store) -> None:
         if dup:
             kept.append(m)
             continue
-        res2 = s.create_event(m, default_cal)
-        if res2.get("ok"):
-            enriched = res2["meeting"]
-            for k in ("reminder_id", "remindAt", "meetingId"):   # its own id too: the same appointment
-                if k in m:
-                    enriched[k] = m[k]
-            kept.append(enriched)
-        else:
-            kept.append(m)   # a failed migration keeps the meeting LOCAL rather than losing it
+        # First connection and later writes need the same parent IDs, recurrence rule and local reminder.
+        pushed, _ = _push(s, m, default_cal)
+        kept.append(pushed or m)
     db["meetings"] = kept
     db["currentPlan"] = ag.compute_plan(db)
     store.save(ag.WIDGET_ID, db)

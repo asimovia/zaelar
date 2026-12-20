@@ -69,3 +69,84 @@ def test_another_appointment_with_a_different_title_is_never_a_day_of_the_series
     agenda.apply_action("add_meeting", {"title": "Dentist", "date": TUE.isoformat(), "startTime": "10:00"})
     said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
     assert [m["title"] for m in agenda.load_db()["meetings"]] == ["Dentist"]
+
+
+def _two_series():
+    from widgets.agenda import edit
+    first = {"meetingId": "one", "date": TUE.isoformat(), "title": "Choir", "startTime": "10:00",
+             "repeat": {"freq": "weekly"}}
+    other = {**first, "meetingId": "two", "title": "Reading", "startTime": "12:00", "repeat": {"freq": "weekly"}}
+    db = {"meetings": [first, other]}
+    for parent in (first, other):
+        moved = edit.detach(db, parent, TUE.isoformat())
+        moved.update(meetingId="day-" + parent["meetingId"], date=(TUE + dt.timedelta(days=2)).isoformat())
+        db["meetings"].append(moved)
+    return db
+
+
+def test_a_whole_series_does_not_take_another_series_moved_day():
+    from widgets.agenda import sweep
+    db = _two_series()
+    result, _ = sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert result["ok"] and not result.get("left")
+    assert [m["meetingId"] for m in db["meetings"]] == ["two", "day-two"]
+
+
+def test_a_cut_does_not_take_a_day_of_another_series_with_the_same_start():
+    from widgets.agenda import sweep
+    db = _two_series()
+    sweep.cancel_meeting(db, {"meetingId": "one", "from": (TUE + dt.timedelta(days=1)).isoformat()})
+    assert [m["meetingId"] for m in db["meetings"]] == ["one", "two", "day-two"]
+
+
+def test_a_series_can_move_and_change_names_without_changing_its_days():
+    from widgets.agenda import sweep
+    db = _two_series()
+    db["meetings"][0].update(title="Reading", date=(TUE + dt.timedelta(days=1)).isoformat())
+    result, _ = sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert not result.get("left")
+    assert [m["meetingId"] for m in db["meetings"]] == ["two", "day-two"]
+
+
+def test_a_legacy_day_of_unknown_parent_never_authorizes_deletion():
+    from widgets.agenda import sweep
+    db = _two_series()
+    db["meetings"][2].pop("fromSeriesId", None)
+    db["meetings"][1]["title"] = "Choir"
+    result, _ = sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert result["ok"] is False
+    assert len(db["meetings"]) == 4
+
+
+def test_coincident_days_of_different_series_are_not_duplicate_rows():
+    from widgets.agenda import sweep
+    db = _two_series()
+    a, b = db["meetings"][2:]
+    b.update(title=a["title"], startTime=a["startTime"])
+    assert sweep.with_copies(db, [a]) == [a]
+
+
+def test_coincident_series_do_not_share_children():
+    from widgets.agenda import sweep
+    db = _two_series()
+    db["meetings"][1].update(title="Choir", startTime="10:00", repeat={"freq": "monthly"})
+    sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert [m["meetingId"] for m in db["meetings"]] == ["two", "day-two"]
+
+
+def test_a_moved_day_that_became_its_own_series_is_independent():
+    from widgets.agenda import sweep
+    db = _two_series()
+    db["meetings"][2]["repeat"] = {"freq": "daily"}
+    result, _ = sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert not result.get("left")
+    assert [m["meetingId"] for m in db["meetings"]] == ["two", "day-one", "day-two"]
+
+
+def test_a_legacy_day_can_have_a_new_title():
+    from widgets.agenda import sweep
+    db = _two_series()
+    db["meetings"][2].pop("fromSeriesId", None)
+    db["meetings"][2]["title"] = "Practice"
+    result, _ = sweep.cancel_meeting(db, {"meetingId": "one", "whole": True})
+    assert not result["ok"] and len(db["meetings"]) == 4

@@ -258,3 +258,50 @@ def test_on_calendar_connected_never_migrates_a_past_meeting(agenda, monkeypatch
     agenda.on_calendar_connected()
     m = agenda.load_db()["meetings"][0]
     assert "source" not in m and not any(c[0] == "create" for c in svc.calls)
+
+
+def test_a_moved_day_keeps_its_local_identity_on_google_refresh():
+    from connectors.calendar import service
+    local = {"meetingId": "child", "fromSeries": "2027-01-04", "fromSeriesId": "parent"}
+    db = {"meetings": [{**local, "source": "google", "googleId": "event", "googleCalendarId": "cal"}]}
+    event = {"id": "event", "summary": "Moved", "start": {"date": "2027-01-13"}, "end": {"date": "2027-01-14"}}
+    service.merge(db, {"pulled": [("cal", {"events": [event]})]})
+    assert db["meetings"][0]["date"] == "2027-01-13"
+    assert local.items() <= db["meetings"][0].items()
+
+
+def test_a_calendar_echo_does_not_drop_the_series_link(agenda, monkeypatch):
+    from widgets import store
+    svc = _use_svc(agenda, monkeypatch, _FakeSvc())
+    local = {"meetingId": "child", "fromSeries": "2099-01-01", "fromSeriesId": "parent"}
+    row = {"date": "2099-01-02", "title": "Choir", "startTime": "10:00"}
+    monkeypatch.setattr(svc, "create_event", lambda *a: {"ok": True, "meeting": {**row, "googleId": "event"}})
+    db = agenda.load_db()
+    db["meetings"] = [{**row, **local}]
+    store.save(agenda.WIDGET_ID, db)
+    agenda.on_calendar_connected()
+    assert local.items() <= agenda.load_db()["meetings"][0].items()
+    pushed, _ = ag_gcal._push(svc, {**row, **local}, "cal")
+    assert local.items() <= pushed.items()
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_connecting_a_calendar_keeps_the_parent_series(agenda, monkeypatch, pending):
+    from widgets import store
+    svc = _use_svc(agenda, monkeypatch, _FakeSvc())
+    db = agenda.load_db()
+    db["meetings"] = [{"meetingId": "parent", "title": "Choir", "date": "2099-01-01",
+                       "startTime": "10:00", "repeat": {"freq": "weekly", "skip": ["2099-01-08"]}}]
+    if pending:
+        db["meetings"][0].update(mirrorPending=True, retryAt=1, retryGap=2)
+    store.save(agenda.WIDGET_ID, db)
+    agenda.on_calendar_connected()
+    parent = agenda.load_db()["meetings"][0]
+    assert parent["meetingId"] == "parent" and parent.get("googleSeriesId") == "g-Choir"
+    if pending:
+        assert not ag_gcal.repush(svc, agenda.load_db())
+        assert not {"mirrorPending", "retryAt", "retryGap"}.intersection(parent)
+    created = next(c[1] for c in svc.calls if c[0] == "create")
+    assert created["rrule"] and created.get("exdates") == ["2099-01-08"]
+    agenda.on_calendar_connected()
+    assert len([c for c in svc.calls if c[0] == "create"]) == 1
