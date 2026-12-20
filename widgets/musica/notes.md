@@ -129,6 +129,9 @@ A seek asked by VOICE travels the other way: `seek {to|by}` leaves a numbered co
 - ⚠️ **`_bump(yt, "load")` drops a pending seek** — a new video is loaded IN PLACE in the same block, so an
   unapplied command would cross over and move the NEXT song by the seconds meant for the last one (the local
   block is rebuilt from scratch on every play and needs no equivalent);
+- Device buttons own local volume. The desktop and phone switches send `mute_local`, which never
+  redirects to a streaming account. The same receipt applies to `set_volume {mute}` for a file.
+  A matching player report and the original playback sequence confirm mute independently of level or pause.
 - With a local file selected, pause, stop and resume change only its paused flag under the music lock.
   A play without a new selection resumes the file. An explicit provider keeps its own device checks.
   The runtime can suspend a local file before the first player report. Saving the order does not prove sound.

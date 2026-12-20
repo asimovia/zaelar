@@ -126,6 +126,11 @@ function phoneExtras(el, data, ctx){
   row.appendChild(h("span", "hb-mus2-nowsrc", sourceLabel(data)));
   const vol = data.volume || {};
   const muted = !!vol.muted;
+  if(data.local?.src){
+    row.appendChild(iconBtn(muted ? ICON_VOL_OFF : ICON_VOL_UP, muted ? tt("unmute", null, "Quitar silencio") : tt("mute", null, "Silenciar"),
+                            () => fire(ctx, "mute_local", {mute: !muted, seq: data.local.seq}), "big"));
+    return row;
+  }
   const vb = iconBtn(muted ? ICON_VOL_OFF : ICON_VOL_UP, tt("volume", null, "Volumen"), () => {
     el._hbVolOpen = !el._hbVolOpen; pop.hidden = !el._hbVolOpen;
   }, "big");
@@ -138,10 +143,7 @@ function phoneExtras(el, data, ctx){
   sl.type = "range"; sl.min = "0"; sl.max = "100";
   sl.value = String(muted ? 0 : (vol.level != null ? vol.level : 70));
   sl.setAttribute("aria-label", tt("volume", null, "Volumen"));
-  sl.onchange = () => {
-    fire(ctx, "set_volume", {level: Number(sl.value)});
-    if(el._hbAudio){ try{ el._hbAudio.volume = Number(sl.value) / 100; }catch(_){} }
-  };
+  sl.onchange = () => fire(ctx, "set_volume", {level: Number(sl.value)});
   pop.appendChild(sl);
   const wrap = h("div", "hb-mus2-nowxw");
   wrap.append(row, pop);

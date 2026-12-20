@@ -307,11 +307,7 @@ export function miniBar(el, data, ctx){
   return bar;
 }
 
-// THE PROGRESS ROW (V2-795): elapsed · a rail you click or drag · total, then the volume as a bar you can see.
-// Same rules as the big scrubber: the rail and the times appear only once the player says where the song is,
-// the shared tick paints them, a drag owns the paint and asks for ONE seek on release — so a voice `seek`, which
-// moves the player, shows up here on the next tick. The volume slider is the provider's own level (`data.volume`,
-// the same number voice volume_up/down/set_volume move), so a re-render after any of them puts it where it is.
+// A file has a mute switch. Only the provider transport owns a level slider.
 export function progressRow(el, data, ctx, mk){
   const row = h("div", "hb-mus2-barprog");
   const cur = h("div", "hb-mus2-bartime", ""), tot = h("div", "hb-mus2-bartime r", "");
@@ -346,19 +342,17 @@ export function progressRow(el, data, ctx, mk){
 
   const vol = data.volume || {};
   const muted = !!vol.muted;
-  row.appendChild(mk(muted ? ICON_VOL_OFF : ICON_VOL_UP, "set_volume", "", {mute: !muted},
+  const toggle = data.local?.src ? {mute: !muted, seq: data.local.seq} : {mute: !muted};
+  row.appendChild(mk(muted ? ICON_VOL_OFF : ICON_VOL_UP, data.local?.src ? "mute_local" : "set_volume", "", toggle,
                      muted ? tt("unmute", null, "Quitar silencio") : tt("mute", null, "Silenciar")));
-  const localLevel = el._hbAudio ? Math.round((el._hbAudio.volume || 0) * 100) : null;
-  const level = vol.level != null ? vol.level : localLevel;
+  if(data.local?.src) return row;
+  const level = vol.level;
   const sl = h("input", "hb-mus2-vol"); sl.type = "range"; sl.min = "0"; sl.max = "100";
   sl.value = String(muted ? 0 : (level != null ? level : 70));
   sl.title = tt("volume", null, "Volumen") + " · " + sl.value + "%";
   sl.setAttribute("aria-label", tt("volume", null, "Volumen"));
   sl.oninput = () => { sl.title = tt("volume", null, "Volumen") + " · " + sl.value + "%"; };
-  sl.onchange = () => {
-    fire(ctx, "set_volume", {level: Number(sl.value)});
-    if(el._hbAudio){ try{ el._hbAudio.volume = Number(sl.value) / 100; }catch(_){} }
-  };
+  sl.onchange = () => fire(ctx, "set_volume", {level: Number(sl.value)});
   row.appendChild(sl);
   return row;
 }

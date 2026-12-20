@@ -52,8 +52,8 @@ def recorded() -> dict:
         return {}
 
 
-def pause_local(paused: bool) -> bool:
-    """A pause changes the order alone. Sequence and seek still belong to this playback."""
+def control_local(*, paused=None, muted=None) -> bool:
+    """Only pause and mute belong to the file. Numeric volume belongs to the device."""
     from widgets import store
     with store.mutating(_WID):
         # A failed read returns the default. Only a genuinely absent store permits fallback.
@@ -66,8 +66,9 @@ def pause_local(paused: bool) -> bool:
         local = db.get("local") or {}
         if not local.get("src"):
             return False
-        if bool(local.get("paused")) != paused:
-            local["paused"] = paused
+        key, value = ("paused", paused) if paused is not None else ("muted", muted)
+        if value is not None and bool(local.get(key)) != value:
+            local[key] = value
             store.save(_WID, db)
         return True
 

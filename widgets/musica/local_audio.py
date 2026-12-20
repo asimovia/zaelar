@@ -1,9 +1,4 @@
-"""Playing a track that is a FILE in the agent's own library (V2-638).
-
-A library track uses the same uri field as streamed tracks, with the local:<rel> scheme.
-The page mounts one audio element per play. Its sequence survives a stop so delayed events
-cannot close a replay of the same file.
-"""
+"""A local:<rel> track owns a playback sequence that survives stop and isolates delayed events."""
 from __future__ import annotations
 
 import os
@@ -57,7 +52,7 @@ def play(db: dict, track: dict) -> dict:
         "title": track.get("title") or rec["name"],
         "artist": track.get("artist") or "",
         "art": track.get("art") or "",
-        "paused": False,
+        "paused": False, "muted": bool((db.get("local") or {}).get("muted")),
         "seq": db["local_seq"],
     }
     # The bar shows ONE thing. Leaving the YouTube block behind would have the card claiming two songs at once.
@@ -74,6 +69,7 @@ def display(db: dict) -> dict:
            "art": loc.get("art", ""), "paused": bool(loc.get("paused")), "seq": int(loc.get("seq") or 0)}
     # V2-717 — a pending seek travels with the block it belongs to. It is NOT folded into `seq`: `seq` means
     # «start this file again», and a seek that bumped it would restart the song it was asked to move inside.
+    out["muted"] = bool(loc.get("muted"))
     if loc.get("seek"):
         out["seek"] = dict(loc["seek"])
     return out

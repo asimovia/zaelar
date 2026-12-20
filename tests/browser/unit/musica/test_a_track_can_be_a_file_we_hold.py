@@ -249,3 +249,78 @@ def test_an_unreadable_source_cannot_route_elsewhere_or_rewrite_the_store(lib, m
     result = data.apply_action("pause", {})
     assert not result["ok"] and not routed
     assert path.read_text(encoding="utf-8") == "{" if kind == "invalid" else path.is_symlink()
+
+
+def test_a_local_file_never_adjusts_a_streaming_device(lib, monkeypatch):
+    from connectors import music
+    from widgets import store
+    from widgets.musica import data
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 7}})
+    routed = []
+    monkeypatch.setattr(music, "_for_control", lambda prefer: routed.append(prefer))
+    for action in ("volume_up", "volume_down", "set_volume"):
+        assert not data.apply_action(action, {"level": 45})["ok"]
+    assert not routed
+    for mute in (True, False):
+        assert data.apply_action("set_volume", {"mute": mute})["ok"]
+        view = data.view_data()
+        assert view["volume"]["muted"] is mute and view["local"]["seq"] == 7
+        assert view["volume"]["level"] is None
+        assert not routed
+
+
+def test_local_mute_needs_a_player_receipt(lib, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from tests.browser.unit.musica.page_player import page_player
+    from widgets import store
+    from widgets.musica import data
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 7}})
+    says = page_player(monkeypatch)
+    for mute in (True, False):
+        goal = spec.render("musica", "set_volume", {"mute": mute})
+        assert goal
+        assert data.apply_action("set_volume", {"mute": mute})["ok"]
+        says(muted=not mute, volume=100)
+        assert verify.check(goal) is False
+        says(muted=mute, volume=100)
+        assert verify.check(goal) is True
+
+
+def test_local_mute_survives_replay_but_a_late_tap_never_changes_a_provider(lib, monkeypatch):
+    from connectors import music
+    from widgets.musica import data
+    (lib.dir_for("audio") / "a.mp3").write_bytes(b"x")
+    routed = []
+    monkeypatch.setattr(music, "_for_control", lambda prefer: routed.append(prefer))
+    data.apply_action("play_local", {"path": "audio/a.mp3"})
+    assert data.apply_action("mute_local", {"mute": True, "seq": 1})["ok"]
+    data.apply_action("play_local", {"path": "audio/a.mp3"})
+    assert data.view_data()["volume"]["muted"]
+    data.apply_action("next", {})
+    assert not data.apply_action("mute_local", {"mute": False, "seq": 2})["ok"]
+    assert not routed
+
+
+def test_replacement_does_not_confirm_or_receive_an_old_mute(lib, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from tests.browser.unit.musica.page_player import page_player
+    from widgets import store
+    from widgets.musica import data
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 7}})
+    says = page_player(monkeypatch)
+    goal = spec.render("musica", "set_volume", {"mute": True})
+    assert goal
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 8}})
+    says(muted=True, volume=100)
+    assert verify.check(goal) is not True
+    assert not data.apply_action("mute_local", {"mute": True, "seq": 7})["ok"]
+    assert not data.view_data()["volume"]["muted"]
+
+
+def test_a_file_at_full_volume_does_not_confirm_a_numeric_request(lib, monkeypatch):
+    from nucleo.circuit import spec
+    from tests.browser.unit.musica.page_player import page_player
+    from widgets import store
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "seq": 7}})
+    page_player(monkeypatch)(muted=False, volume=100)
+    assert spec.render("musica", "set_volume", {"level": 100}) is None

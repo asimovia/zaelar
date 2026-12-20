@@ -1,12 +1,5 @@
-"""Play modes, the queue and the volume — the transport half a real player has and the card lacked (V2-795).
-
-All of it goes through the music facade (`connectors.music`), which hands it to whichever provider is playing:
-Spotify does shuffle/repeat/its queue over its own API; the free YouTube audio keeps them in the store and applies
-them when a song ends. The card never moves a playhead or a queue itself.
-
-What the card SHOWS is composed here too (`modes`, `queue_view`, `volume`): read from what the connector already
-wrote — never a network call on the render path. Spotify's queue is the one thing that lives elsewhere, so it is
-read when the queue face is opened (`refresh_spotify_queue`) and painted from that snapshot.
+"""Transport and queue. Read the stored snapshot on render, refresh the remote queue on opening it.
+Only a provider owns a numeric slider. Local playback accepts explicit mute independently of device volume.
 """
 from __future__ import annotations
 
@@ -65,6 +58,8 @@ def modes(live: dict) -> dict:
 
 # ── volume ───────────────────────────────────────────────────────────────────────────────────────────────
 def volume(live: dict, db: dict) -> dict:
+    if live.get("mode") == "local":
+        return {"level": None, "muted": bool(live["local"].get("muted"))}
     np = live.get("now_playing") or {}
     yt = live.get("yt") or {}
     level = np.get("volume") if live.get("mode") == "spotify" else yt.get("volume")
@@ -73,22 +68,23 @@ def volume(live: dict, db: dict) -> dict:
             "restore": int(db.get("mute_restore") or 0)}
 
 
-def mute(p: dict) -> "dict | None":
-    """`set_volume {mute}`: silence remembering the level, or give the remembered level back. None = not a mute
-    call (an ordinary `set_volume {level}`)."""
+def mute(p: dict, *, local=False) -> "dict | None":
     if "mute" not in p:
-        return None
+        return {"ok": False, "reason": "missing_mute"} if local else None
     from connectors import music
     db = _d._load_db()
+    if local and (type(p.get("seq")) is not int or p["seq"] != (db.get("local") or {}).get("seq")):
+        return {"ok": False, "reason": "replaced"}
+    muted = _flag(p["mute"])
+    if local or (db.get("local") or {}).get("src"):
+        return _result(music.control("set_volume", muted=muted))
     vol = volume(_d._live_fields(db), db)
-    if _flag(p.get("mute")):
-        if vol["level"]:
-            db["mute_restore"] = vol["level"]
-            _d._persist(db)
-        r = music.control("set_volume", percent=0)
-    else:
-        r = music.control("set_volume", percent=int(db.get("mute_restore") or 0) or 60)
-    _d._save_view()
+    if muted and vol["level"]:
+        db["mute_restore"] = vol["level"]
+        _d._persist(db)
+    r = music.control("set_volume", percent=0 if muted else int(db.get("mute_restore") or 60))
+    if r.provider != "local":
+        _d._save_view()
     return _result(r)
 
 

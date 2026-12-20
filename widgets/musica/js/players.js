@@ -107,6 +107,7 @@ export function halted(ctx){ return !!(ctx && ctx.running === false); }
 export function syncLocalPlayer(el, data, ctx){
   const loc = data.local || {}, host = el._ytHost, old = el._hbAudio;
   if(old && loc.src && el._hbLocal === loc.src && el._hbLocSeq === loc.seq){
+    if(old.muted !== !!data.volume?.muted) old.muted = !!data.volume?.muted;
     old._hbOrder(!!loc.paused || halted(ctx));
     applyPendingSeek(el, loc, () => old.currentTime, (secs) => { try{ old.currentTime = secs; }catch(_){} });
     return true;
@@ -127,7 +128,7 @@ export function syncLocalPlayer(el, data, ctx){
   if(String(loc.src).startsWith("/api/library/")) a.src = loc.src;
   _frameNow = null; _replaced(ctx);
   el._hbAudio = a; el._hbLocal = loc.src; el._hbLocSeq = loc.seq;
-  if(old){ a.volume = old.volume; a.muted = old.muted; }
+  a.muted = !!data.volume?.muted;
   const current = () => el === _el && el._hbAudio === a && a.isConnected;
   const on = (name, fn) => a.addEventListener(name, () => { if(current()) fn(); });
   let attempt = 0, paused;
