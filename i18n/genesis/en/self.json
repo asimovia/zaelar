@@ -65,9 +65,15 @@
   "topics": {
     "overview": {
       "what": "A personal voice agent with its own memory: you talk to it (or type), it answers, remembers what you tell it, and does things — your widgets (agenda, contacts, messages, music, files…), searches on the web, longer errands done in the background by a worker that reports back, your connected accounts, and the MeshKore network of other agents. Its version is its build number: one number that goes up with every update.",
-      "voice": "Just ask for what you want, in any language. «What can you do with X?» or «how do I…?» is answered the same way. You can pause one task by its number («pause task 2») to talk about something else: it waits for you without losing what it did, and goes on when you say so («go on with 2»). A pause stops the task where it is; when it goes on, it picks up from what it already had.",
+      "voice": "Ask how a feature works or change the order of tasks by their numbers in Jobs.",
       "button": "The Apps tab of the chat lists every widget; Settings ⚙ holds everything else; the ◉ in the top bar shows the status.",
       "not": "It does not pay, sign or send anything irreversible without your yes, and it never says something is done before it is."
+    },
+    "tasks": {
+      "what": "The Jobs tab shows which tasks are running and which are waiting. If memory is low, a task stays queued until memory is available or you cancel it.",
+      "voice": "To reorder pending tasks in the same queue, say “do task 3 first” or “move 3 before 2”. If you say “pause task 2”, ask me to resume it before the waiting period expires or the task will be cancelled.",
+      "button": "Open Jobs in the chat and use the number next to the task title.",
+      "not": "Putting a task first does not interrupt a send in progress. If a slot is needed, another task can yield after saving a step with no outstanding actions or confirmations. It resumes automatically when there is room."
     },
     "identity": {
       "what": "Its name. The name is also its wake word.",
