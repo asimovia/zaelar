@@ -40,14 +40,7 @@ def _pill(wid: str, event: str, *fields: str) -> str:
 
 
 def _mem_write(text: str, importance: float, wid: str = "") -> None:
-    """Write a lifecycle event to central memory. `memory.write` enqueues loop-agnostically
-    (call_soon_threadsafe), so it is safe from the voice job-thread or the server loop.
-
-    V2-577: when `wid` is given, the new pill supersedes the widget's PRIOR `[widget:<wid>]` pills (the
-    V2-565 plumbing, targets from the deterministic `widget_trace_ids` door). Measured 2026-09-04: the
-    tombstone landed NEXT TO a still-valid birth announcement, recall served both, and the fix worker
-    spent its opening move on a deleted widget. Only the newest chapter of a widget's story stays valid;
-    the superseded chain keeps the history — nothing is ever deleted."""
+    """Enqueue from either thread. Only the newest event stays current, with prior versions kept as history."""
     try:
         from memory import api as memory
         supersedes = memory.widget_trace_ids(wid) if wid else None
@@ -69,43 +62,41 @@ def record_created(widget_id: str, spec: str = "") -> None:
 
 
 async def delete_widget(widget_id: str, src: str = "system") -> dict:
-    """Delete a widget forever: remove its folder (`widgets/<id>/`) and private store (`_data/<id>/`), invalidate
-    the catalog, close its card on the canvas, and write the tombstone to memory with history preserved.
-    Deterministic, no headless agent. Runs disk I/O in a thread. Never raises.
-    V2-039: `src` = who ordered deletion for canvas audit."""
+    """Remove owned files and hide any shipped version before announcing deletion."""
     wid = (widget_id or "").strip().lower()
-    if not wid:
-        return {"ok": False, "error": "id vacío"}
-    meta = runtime.get(wid) or {}
-    folder = paths.dir_for(wid) or os.path.join(paths.generated_root(), wid)
-    if not meta and not os.path.isdir(folder):
+    folder = paths.dir_for(wid) if wid and store._safe_id(wid) == wid else None
+    if not folder:
         return {"ok": False, "error": "widget no encontrado"}
+    meta = runtime.get(wid) or {}
     title = meta.get("title") or wid
     what = (meta.get("whenToUse") or "").strip()
 
-    def _rm() -> None:
-        # V2-515: ENGINE SOURCE is never removed from disk (measured 2026-08-30: a lab's delete took
-        # `widgets/clock` and `widgets/musica` out of the tree). A deletable folder — a generated widget,
-        # a fork — is removed as before; a shipped one survives on disk and gets HIDDEN below instead.
-        if os.path.isdir(folder) and not paths.is_repo_source(folder):
-            try:
-                shutil.rmtree(folder)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"widget lifecycle: rmtree {folder} failed: {e}")
-        # Whatever still resolves for this id after the rmtree is repo source (the shipped widget itself,
-        # or the shipped counterpart a deleted fork was shadowing) → hide it. "Delete" must mean GONE from
-        # the catalog, never "back to stock" — coming back is `restore_widget`'s job, on explicit request.
-        left = paths.dir_for(wid)
-        if left and paths.is_repo_source(left):
+    def _rm() -> bool:
+        # Keep the target available for retry on a data failure. Never sweep an unidentified folder.
+        fork = os.path.join(paths.generated_root(), wid)
+        if folder != fork and not store.absent(fork):
+            return False
+        if not store.delete(wid, verify=True):
+            return False
+        if not paths.is_repo_source(folder):
+            shutil.rmtree(folder)
+        if not store.absent(fork):
+            return False
+        if paths.dir_for(wid):
             hidden.hide(wid)
-        try:
-            store.delete(wid)          # its private store dies with it (state.json + media)
-        except Exception:
-            pass
+            if wid not in hidden.ids():
+                return False
+        return store.cleared(wid)
 
-    await asyncio.to_thread(_rm)
+    try:
+        removed = await asyncio.to_thread(_rm)
+    except OSError as exc:
+        logger.warning(f"widget removal failed: {type(exc).__name__}")
+        removed = False
     paths.forget_modules(wid)          # a live process must not keep answering from the deleted code
     runtime.invalidate()               # catalog/identify stop knowing it immediately; the brain will not show it
+    if not removed or runtime.get(wid):
+        return {"ok": False, "id": wid, "error": "widget removal not verified"}
     _emit_widget("delete", wid, src)   # close the open card on the canvas, with provenance
 
     # Memory tombstone: do NOT delete history. A recallable event: this widget was deleted on his order, that day.

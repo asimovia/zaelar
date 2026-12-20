@@ -28,7 +28,7 @@ def lab(tmp_path, monkeypatch):
     monkeypatch.setenv("ZAELAR_WORKSPACE", str(tmp_path))
     monkeypatch.setattr(lifecycle, "_mem_write", lambda text, importance, wid="": None)
     monkeypatch.setattr(lifecycle, "_emit_widget", lambda action, w, src="system": None)
-    monkeypatch.setattr(lifecycle.store, "delete", lambda wid: None)
+    monkeypatch.setattr(lifecycle.store, "DATA_DIR", str(tmp_path / "private"))
     runtime.invalidate()
     yield tmp_path
     hidden.unhide("clock")
@@ -89,3 +89,106 @@ def test_on_self_host_the_user_yard_never_counts_as_source(monkeypatch):
     monkeypatch.delenv("ZAELAR_WORKSPACE", raising=False)
     assert not paths.is_repo_source(os.path.join(paths.BUILTIN_ROOT, "_user", "clock"))
     assert paths.is_repo_source(os.path.join(paths.BUILTIN_ROOT, "clock"))
+
+
+@pytest.mark.parametrize("stage", ["code", "private", "legacy", "visible", "complete"])
+def test_removal_is_acknowledged_only_after_the_files_and_catalog_agree(lab, monkeypatch, stage):
+    effects = []
+    monkeypatch.setattr(lifecycle, "_mem_write", lambda *a, **k: effects.append("memory"))
+    monkeypatch.setattr(lifecycle, "_emit_widget", lambda action, *a: effects.append(action))
+    code = _fork(lab, "clock")
+    private = lab / "private" / "clock"
+    private.mkdir(parents=True)
+    (private / "state.json").write_text("{}")
+    legacy = private.with_suffix(".json")
+    legacy.write_text("{}")
+    runtime.invalidate()
+    if stage == "visible":
+        monkeypatch.setattr(hidden, "hide", lambda wid: None)
+    if stage == "legacy":
+        monkeypatch.setattr(lifecycle.store.os, "remove", lambda path: None)
+    if stage in ("private", "code"):
+        remove = lifecycle.shutil.rmtree
+        held = str(private) if stage == "private" else code
+
+        def partial(path):
+            assert os.path.commonpath([str(lab), path]) == str(lab)
+            if path != held:
+                remove(path)
+
+        monkeypatch.setattr(lifecycle.shutil, "rmtree", partial)
+    result = asyncio.run(lifecycle.delete_widget("clock"))
+    if stage == "complete":
+        assert result["ok"] and effects == ["delete", "memory"]
+        assert not private.exists() and not legacy.exists() and not os.path.exists(code)
+        assert runtime.get("clock") is None
+    else:
+        assert result["ok"] is False and result["error"]
+        assert not effects
+    assert os.path.isfile(os.path.join(paths.BUILTIN_ROOT, "clock", "manifest.json"))
+
+
+def test_private_removal_distinguishes_empty_from_a_failed_write(lab, monkeypatch):
+    store = lifecycle.store
+    assert not store.delete("sample")
+    assert store.delete("sample", verify=True)
+    folder = lab / "private" / "sample"
+    folder.mkdir(parents=True)
+    (folder / "state.json").write_text("{}")
+    with monkeypatch.context() as broken:
+        def denied(path):
+            raise PermissionError("test")
+
+        broken.setattr(store.shutil, "rmtree", denied)
+        assert not store.delete("sample")
+        with pytest.raises(PermissionError):
+            store.delete("sample", verify=True)
+    assert store.delete("sample")
+    assert not folder.exists()
+
+
+@pytest.mark.parametrize("wid", ["clock", "localwidget"])
+def test_failed_private_cleanup_keeps_the_target_for_a_retry(lab, monkeypatch, wid):
+    code = _fork(lab, wid)
+    data = lab / "private" / wid
+    data.mkdir(parents=True)
+    with monkeypatch.context() as broken:
+        remove = lifecycle.shutil.rmtree
+        broken.setattr(lifecycle.shutil, "rmtree", lambda path: None if path == str(data) else remove(path))
+        assert not asyncio.run(lifecycle.delete_widget(wid))["ok"]
+    assert paths.dir_for(wid) == code and runtime.get(wid)
+    assert asyncio.run(lifecycle.delete_widget(wid))["ok"]
+    assert not data.exists() and not os.path.exists(code)
+
+
+def test_a_partial_fork_cannot_hide_behind_the_builtin_on_retry(lab, monkeypatch):
+    folder = _fork(lab, "clock")
+
+    def partial(path):
+        assert path == folder
+        os.remove(os.path.join(folder, "manifest.json"))
+        raise PermissionError("remaining file")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(lifecycle.shutil, "rmtree", partial)
+        assert not asyncio.run(lifecycle.delete_widget("clock"))["ok"]
+    assert paths.is_repo_source(paths.dir_for("clock"))
+    # A folder without a manifest is not evidence that we own its contents.
+    assert not asyncio.run(lifecycle.delete_widget("clock"))["ok"]
+    assert os.path.isfile(os.path.join(folder, "widget.js"))
+
+
+def test_a_late_write_is_not_a_completed_removal_and_siblings_are_untouched(lab, monkeypatch):
+    folder = lab / "private" / "clock"
+    sibling = lab / "private" / "clock--other"
+    sibling.mkdir(parents=True)
+    hide = hidden.hide
+
+    def late_write(wid):
+        hide(wid)
+        folder.mkdir()
+        (folder / "state.json").write_text("{}")
+
+    monkeypatch.setattr(hidden, "hide", late_write)
+    assert not asyncio.run(lifecycle.delete_widget("clock"))["ok"]
+    assert sibling.is_dir()
