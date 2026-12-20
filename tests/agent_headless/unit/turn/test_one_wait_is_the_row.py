@@ -148,3 +148,37 @@ def test_a_no_through_the_task_gate_ends_the_row_it_waited_on(clean):
     assert _answer(False, "k9")["ok"] is False
     assert not any(a["ask_id"] == ask_id for a in worker_api.open_asks()), "the row still waits on a «no»"
     assert not clean
+
+
+@pytest.mark.parametrize("answer_first", [False, True])
+def test_one_firing_owns_one_question_even_if_the_notice_write_is_retried(clean, quiet_notice, monkeypatch, answer_first):
+    from unittest.mock import Mock
+    question = "Are you ready?"
+    async def fire():
+        return await quiet_notice.notify("Wake", question, key="job:wake:123", require_receipt=True)
+    with monkeypatch.context() as fault:
+        fault.setattr(quiet_notice, "_claim", Mock(side_effect=OSError("busy")))
+        assert not asyncio.run(fire())["state"]
+    first, = [a for a in worker_api.open_asks() if a["question"] == question]
+    if answer_first:
+        assert asyncio.run(worker_api.answer(first["ask_id"], "yes"))
+    result = asyncio.run(fire())
+    row = quiet_notice.get(result["id"])
+    assert row["detail"]["ask_id"] == first["ask_id"]
+    assert sum(a["question"] == question for a in worker_api.open_asks()) == int(not answer_first)
+    if answer_first:
+        assert row["state"] == "answered"
+
+
+def test_a_stored_firing_waits_for_a_writable_question_and_distinguishes_the_next_firing(clean, quiet_notice, monkeypatch):
+    from nucleo.circuit import asker
+    async def fire(key):
+        return await quiet_notice.notify("Wake", "Ready?", key=key, require_receipt=True)
+    with monkeypatch.context() as fault:
+        fault.setattr(asker, "open_row", lambda *a, **kw: "")
+        with pytest.raises(RuntimeError, match="Scheduled question unavailable"):
+            asyncio.run(fire("job:wake:1"))
+        assert not quiet_notice.by_key("job:wake:1")
+    for key in ("job:wake:1", "job:wake:2"):
+        asyncio.run(fire(key))
+    assert len({a["ask_id"] for a in worker_api.open_asks() if a["question"] == "Ready?"}) == 2

@@ -21,15 +21,20 @@ def asks(text: str, kind: str) -> bool:
     return False
 
 
-def open_question(title: str, text: str, detail: dict | None) -> str:
+def open_question(title: str, text: str, detail: dict | None, identity: str = "") -> str:
     """Keep a scheduled question on its own row. An empty id still permits the notice."""
     try:
         from nucleo.circuit import asker
         from nucleo.runtime_ids import next_seq
-        uid = asker.open_row(text, kind="notice", origin=str((detail or {}).get("origin") or "cron"), visible=False)
+        uid = asker.open_row(text, kind="notice", origin=str((detail or {}).get("origin") or "cron"), visible=False, identity=identity)
         if not uid:
             return ""
-        ask_id = f"{uid}-n{next_seq('notice.ask')}"
+        ask_id = f"{uid}-n1" if identity else f"{uid}-n{next_seq('notice.ask')}"
+        if identity:
+            from nucleo.circuit import ledger
+            row = ledger.store().task_get(uid, strict=True)
+            if row and row.get("state") != "running":
+                return ask_id
         return asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "inline": True,
                                "question": text[:600], "title": title[:80], "answer": "", "result": None,
                                "said": True,     # the notice itself says it: the pulse never relays it again
@@ -70,9 +75,14 @@ def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "", by: str = 
         logger.debug(f"notice_ask: the look-now question did not close ({e!r})")
 
 
-def opened(title: str, text: str, kind: str, detail: dict | None, asks_: bool | None) -> str:
+def opened(title: str, text: str, kind: str, detail: dict | None, asks_: bool | None, identity: str = "") -> str:
     """The `ask_id` of the notice's question when it asks (`asks_`, or by default `asks`), else ""."""
-    return open_question(title, text, detail) if (asks(text, kind) if asks_ is None else asks_) else ""
+    if not (asks(text, kind) if asks_ is None else asks_):
+        return ""
+    question = open_question(title, text, detail, identity)
+    if identity and not question:
+        raise RuntimeError("Scheduled question unavailable; retry the firing before delivery")
+    return question
 
 
 def answered(uid: str, entry: dict, text: str, choice: int | None = None, *, by: str = "") -> dict:

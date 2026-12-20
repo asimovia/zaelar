@@ -179,18 +179,15 @@ def _subscribe() -> None:
         _note(e)
 
 
-def open_row(goal: str, *, kind: str, surface: str = "", origin: str = "voz", visible: bool = True) -> str:
-    """A row for a question that belongs to no request of this turn — asked from a card's endpoint, a gate with no turn
-    in scope, or a scheduled notice (V2-878 §4). Without it the question lived only in this process's memory and a
-    restart, or a suspension's wall clock, ended it. Returns the row id, "" when the store cannot write."""
+def open_row(goal: str, *, kind: str, surface: str = "", origin: str = "voz", visible: bool = True, identity: str = "") -> str:
+    """Open a standalone question. A retried source occurrence must never reset an existing row."""
     try:
-        from nucleo.runtime_ids import boot_id, next_seq
-        uid = f"{boot_id()}-a{next_seq('asker.row')}"
+        uid = identity or f"{runtime_ids.boot_id()}-a{runtime_ids.next_seq('asker.row')}"
         now = int(time.time())
         text = " ".join(str(goal or "").split())
         ledger.store().task_put({"id": uid, "title": text[:80], "goal": text, "kind": kind, "mode": "now",
                                  "state": "running", "visible": visible, "origin": origin, "surface": surface,
-                                 "created_at": now, "started_at": now})
+                                 "created_at": now, "started_at": now}, if_absent=True)
         return uid
     except Exception as e:  # noqa: BLE001
         _note(e)
