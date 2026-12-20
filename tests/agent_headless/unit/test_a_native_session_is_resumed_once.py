@@ -17,8 +17,27 @@ from nucleo import dispatch
 PETICION = "busca un fontanero que pueda venir hoy a arreglar una fuga en Madrid"
 
 
-@pytest.mark.parametrize("dispatch_id", [0, 7])
-def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch, dispatch_id):
+@pytest.fixture
+def failed_web(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from memory import db
+    from nucleo import circuit, queue
+
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "test.db"))
+    db.reset_db()
+    monkeypatch.setattr(queue, "_remember", Mock())
+    monkeypatch.setattr(queue, "_next", Mock())
+    try:
+        uid = queue.add("worker", PETICION, session_id="c5ad1d9e-ad0")
+        assert queue.signal(uid, "start", by="owner")
+        circuit.settle(row=uid, state="failed")
+        yield uid
+    finally:
+        db.reset_db()
+
+
+@pytest.mark.parametrize("dispatch_id, sid", [(0, "c5ad1d9e-ad0"), (7, "c5ad1d9e-ad0"), (7, "")])
+def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch, dispatch_id, sid, failed_web):
     """The auto-resume is a relaunch of the SAME row, with the session and the tab that session left."""
     from nucleo.acts import errand
     from nucleo.dispatch import control
@@ -31,8 +50,8 @@ def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch, dispatch_
     async def _now(_s):
         return None
     monkeypatch.setattr(control.asyncio, "sleep", _now)
-    rec = SessionRecord(task_id="4", goal=PETICION, kind="web", uid="ab12cd-4", sheet="s4", status="error", ok=False)
-    rec.native_sid = "c5ad1d9e-ad0"
+    rec = SessionRecord(task_id="4", goal=PETICION, kind="web", uid=failed_web, sheet="s4", status="error", ok=False)
+    rec.native_sid = sid
     entry = dispatch._resume_entry(rec, nav_tid="t9", resume={}, req=PETICION, key="4", brief=False, prev_count=0)
 
     async def _run():
@@ -43,8 +62,8 @@ def test_an_unfinished_web_session_goes_on_on_its_own_row(monkeypatch, dispatch_
     assert events.count("resume") == int(bool(dispatch_id))
     (req, ctx), = sent
     assert req == PETICION and ctx["src"] == "web_resume"
-    assert ctx["task_uid"] == "ab12cd-4" and ctx["sheet"] == "s4", "the resume opened another row"
-    assert ctx["resume"] == {"nav_task": "t9", "native_sid": "c5ad1d9e-ad0", "count": 1, "brief_task": ""}
+    assert ctx["task_uid"] == failed_web and ctx["sheet"] == "s4", "the resume opened another row"
+    assert ctx["resume"] == {"nav_task": "t9", "native_sid": sid, "count": 1, "brief_task": ""}
 
 
 def test_no_request_takes_a_session_by_its_words():
@@ -159,3 +178,47 @@ def test_el_criterio_ACORDADO_viaja_igual():
     ent2 = dispatch._resume_entry(rec, nav_tid="t9", resume={}, req=PETICION, key="k9",
                                   brief=True, prev_count=0)
     assert ent2["brief_task"] == "b00t01-9", "V2-868: the brief travels under its errand's ROW, never the task id"
+
+@pytest.mark.parametrize("change", ["cancelled", "done", "failed", "resumed", "receipt", "replaced", "limit", "foreign", "missing"])
+def test_a_web_delay_cannot_reclaim_a_task(monkeypatch, failed_web, change):
+    from threading import Event
+    from unittest.mock import Mock
+    from nucleo import circuit, queue
+    from nucleo.circuit import ledger
+    from nucleo.dispatch import control
+    from nucleo.request import send_receipt
+    from nucleo.workers import relay
+
+    uid = failed_web
+    rec = dispatch.SessionRecord(task_id="4", goal=PETICION, kind="web", uid=uid, status="error", ok=False)
+    rec.native_sid = "other" if change == "foreign" else "c5ad1d9e-ad0"
+    publish = Mock(return_value=7)
+    monkeypatch.setattr(relay, "relaunch", publish)
+    token = Event()
+    tick = asyncio.sleep
+
+    async def probe():
+        control._schedule_auto_resume(rec, PETICION, {"native_sid": rec.native_sid})
+        if change in ("cancelled", "done", "failed", "resumed"):
+            assert queue.signal(uid, "reopen", by="owner")
+            assert queue.signal(uid, "start", by="owner")
+            if change != "resumed":
+                circuit.settle(row=uid, state=change)
+        elif change == "receipt":
+            monkeypatch.setattr(send_receipt, "owns_the_verdict", lambda key: key == uid)
+        elif change == "replaced":
+            queue.deferred[uid] = token
+        elif change == "limit":
+            monkeypatch.setattr(circuit, "retries", lambda: 0)
+        elif change == "missing":
+            monkeypatch.setattr(ledger, "get", lambda key: None)
+        before = ledger.get(uid)
+        await tick(0)
+        await tick(0)
+        assert ledger.get(uid) == before
+
+    monkeypatch.setattr(control.asyncio, "sleep", lambda delay: tick(0))
+    asyncio.run(probe())
+    publish.assert_not_called()
+    if change == "replaced":
+        assert queue.deferred[uid] is token

@@ -885,7 +885,7 @@ def test_dispatch_distinguishes_publication_receipt_and_adoption(fresh_db, monke
         errand.reset()
 
 
-@pytest.mark.parametrize("change", ["none", "write_error", "web", "partial", "paused", "resumed", "cancelled", "done", "other_worker", "receipt"])
+@pytest.mark.parametrize("change", ["none", "write_error", "web", "partial", "unwritten", "paused", "resumed", "cancelled", "done", "other_worker", "receipt"])
 @pytest.mark.parametrize("halted", [False, True])
 def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch, change, halted):
     from unittest.mock import AsyncMock, Mock
@@ -916,13 +916,19 @@ def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch
     assert queue.signal(uid, "start", by="owner")
     rec = dispatch.SessionRecord(task_id="old", goal="review a checklist", uid=uid)
 
-    if change in ("web", "partial"):
+    if change in ("web", "partial", "unwritten"):
         circuit.settle(row=uid, state="failed")
-    if change == "partial":
-        def partial_open(*a, **k):
-            assert queue.signal(uid, "reopen", by="owner")
-            raise RuntimeError("progress unavailable")
-        monkeypatch.setattr(ledger, "opened", partial_open)
+    if change in ("partial", "unwritten"):
+        store = ledger.store()
+        patch = store.queue_patch
+
+        def partial_open(key, **fields):
+            if key == uid and fields.get("state") == queue.PENDING:
+                if change == "partial":
+                    patch(key, **fields)
+                raise RuntimeError("reopen unavailable")
+            return patch(key, **fields)
+        monkeypatch.setattr(store, "queue_patch", partial_open)
     if change == "write_error":
         monkeypatch.setattr(ledger, "opened", Mock(side_effect=RuntimeError("storage unavailable")))
 
@@ -930,7 +936,7 @@ def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch
         task = asyncio.create_task(listener.run_listener())
         await asyncio.wait_for(listener.subscribed().wait(), 1)
         try:
-            tid = relay.relaunch(rec, "web_resume" if change in ("web", "partial") else "provider_failover", counts=False)
+            tid = relay.relaunch(rec, "web_resume" if change in ("web", "partial", "unwritten") else "provider_failover", counts=False)
             if change in ("paused", "resumed"):
                 assert queue.signal(uid, "wait", by="owner", waiting_for="user")
                 if change == "resumed":
@@ -952,7 +958,7 @@ def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch
 
     try:
         before, tid = asyncio.run(probe())
-        eligible = change in ("none", "write_error", "web", "partial")
+        eligible = change in ("none", "write_error", "web", "partial") or (halted and change == "unwritten")
         assert launch.await_count == int(eligible and not halted)
         assert wall.call_count == int(eligible and halted)
         if not eligible:
@@ -960,12 +966,14 @@ def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch
             assert any(e.get("dispatch_stage") == "deferred" for e in events)
         elif halted:
             assert ledger.get(uid)["state"] == "failed"
-            if change in ("web", "partial"):
+            if change in ("web", "partial", "unwritten"):
                 assert ledger.get(uid) == before  # already archived before the timer fired
             else:
                 assert circuit.ending_of(uid)["why"] == "retry_refused"
         else:
             assert dispatch._SESSIONS[str(tid)].uid == uid
+            if change in ("web", "partial", "unwritten"):
+                assert ledger.get(uid)["attempts"] == 1
             if change in ("write_error", "partial"):
                 assert any(e.get("kind_diag") == "row_not_written" for e in events)
     finally:

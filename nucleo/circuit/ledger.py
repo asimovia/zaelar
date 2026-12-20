@@ -186,12 +186,7 @@ def first_rung_delivered(uid: str, n: int = 0) -> None:
 
 
 def opened(rec, ctx: dict | None = None) -> str:
-    """Record a commission as it is dispatched. Returns the durable id (also stamped onto `rec.uid`).
-
-    A RELAY does not open a second task. It arrives carrying the `task_uid` of the commission it continues
-    (the same way it already carries the sheet, `nucleo/workers/relay.py`), and this updates that row instead
-    — otherwise one errand that changed provider twice reads as three separate things the operator asked for.
-    """
+    """A relay inherits its original task id and updates that same row across providers."""
     ctx = dict(ctx or {})
     inherited = str(ctx.get("task_uid") or "").strip()
     uid = inherited or task_uid(getattr(rec, "task_id", ""))
@@ -207,9 +202,13 @@ def opened(rec, ctx: dict | None = None) -> str:
         _tr = _trace_of(rec, ctx, before := _ts.task_get(inherited))
         _kind = str(getattr(rec, "kind", "") or "generic")
         _sh, _tr = _sh or str(before.get("sheet") or ""), _tr or str(before.get("trace_id") or "")
-        if before.get("owner"):          # a task of the queue: its state is its lane's — one archived is reopened
+        # Archived rows reject progress. Reopen and spend the retry in one write so
+        # a failure between writes cannot leave a live task with an unbounded budget.
+        change = {}
+        if before.get("state") == "failed" and ctx.get("src") == "web_resume":
+            change["attempts"] = int(before.get("attempts") or 0) + 1
+        if before.get("owner"):
             if before.get("state") in _queue().ARCHIVED:
-                change = {}
                 if ctx.get("renewed_at"):
                     from nucleo.circuit import asker, declined
                     progress = before.get("progress") or {}
@@ -222,7 +221,7 @@ def opened(rec, ctx: dict | None = None) -> str:
             _queue().wrote(inherited, "progress", sheet=_sh)
         else:
             _ts.task_patch(inherited, state="running", kind=_kind, sheet=_sh, trace_id=_tr, finished_at=None,
-                           outcome="")
+                           outcome="", **change)
         _born(rec, ctx)                  # V2-835 T4 — a relaunch takes the commission's end state from this row
         card_written(inherited, **card_of(ctx, verb="correct" if ctx.get("replaces") else "continue", now=now))
         _progress.changed(inherited, "opened", before, snapshot=True, harness=True)
