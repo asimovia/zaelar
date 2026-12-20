@@ -1,4 +1,4 @@
-"""4.735 — pytest face of the .mjs next to it: services/media-hold.js, the held state and the one guard in start()."""
+"""4.735 — pytest face of the .mjs next to it: the mic alone chooses the audio route."""
 
 import shutil
 import subprocess
@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).with_name("test_music_on_bluetooth_closes_the_voice.mjs"
 ROOT = Path(__file__).resolve().parents[4]
 
 
-def test_music_on_bluetooth_closes_the_voice_and_the_orb_brings_it_back() -> None:
+def test_only_the_mic_switch_changes_the_route() -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is required")
@@ -18,11 +18,14 @@ def test_music_on_bluetooth_closes_the_voice_and_the_orb_brings_it_back() -> Non
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_the_live_engine_refuses_to_start_while_held() -> None:
-    # The browser is served session-lk.js at session.js's URL: the guard must be in both.
-    src = (ROOT / "frontend/app/services/session-lk.js").read_text()
-    head = src[src.index("export async function start()"):][:600]
-    assert "store.mediaHeld()" in head
+def test_media_cannot_take_the_switch_and_foreground_cannot_force_recording():
+    for path in ("mobile/app/main.js", "app/services/session-lk.js", "app/services/session.js", "app/components/Dock.js"):
+        src = (ROOT / "frontend" / path).read_text()
+        assert "mediaHold" not in src and "mediaHeld" not in src
+    ios = ROOT / "mobile-app/ios/App/App"
+    assert "setCategory" not in (ios / "AppDelegate.swift").read_text()
+    plugin = (ios / "AudioPlugin.swift").read_text()
+    assert ".playback" in plugin and ".playAndRecord" in plugin
 
 
 def test_no_volume_of_ours_reaches_a_player_or_the_phone() -> None:

@@ -32,6 +32,15 @@ export const [bootPhase, setBootPhase] = createSignal("encendiendo");
 
 export const [theme, setTheme]         = createSignal(localStorage.getItem("hb_theme") || (globalThis.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"));  // V2-959: unset → the device's own setting
 
+// iOS WebKit KEEPS the value written to an element's `volume` and reads it back, yet plays at full (measured on an
+// iPhone, iOS 18.7, in the app's WKWebView, 2026-11-17): a read-back probe cannot see it, so iOS is told by its
+// platform (every browser there is WebKit; an iPad asks for the desktop site as a touch «MacIntel»).
+export const iosWebKit = () => {
+  try { const n = navigator; return /iPad|iPhone|iPod/.test(n.userAgent || "") || (n.platform === "MacIntel" && n.maxTouchPoints > 1); }
+  catch (_) { return false; }
+};
+// On iOS even a receive-only WebRTC room or the face camera can keep the system in call mode.
+export const playbackOnly = () => micMuted() && iosWebKit();
 export const [micMuted, setMicMuted]   = createSignal(localStorage.getItem("hb_mic_muted") === "1");
 // What the mic's WIRE is doing (2026-11-18): true = a published capture is sending, false = nothing leaves the page,
 // null = no session transport to ask. Written ONLY by `services/mic.js` from the session's own probe; the 🎤 draws this.
@@ -88,7 +97,6 @@ export const [micBlocked, setMicBlocked]   = createSignal({ show: false, msg: ""
 // Another tab or a remote driver holds the single voice session (V2-776, 2026-09-27): this tab is not broken,
 // it is being CONTROLLED FROM ELSEWHERE, and the ⏻ says so in blue instead of the amber of a fault.
 export const [remoteHeld, setRemoteHeld] = createSignal(false);  // 🚫 ring over the orb
-export const [mediaHeld, setMediaHeld] = createSignal(false);   // screen «held»: voice closed for music on Bluetooth (services/media-hold.js); a tap talks
 // The engine went to sleep (`engine.sleep`, services/presence.js): `face` "sleep" darkens the whole screen
 // (components/Veil.js) and `waking` says a gesture asked it back and the stream has not answered yet.
 export const [dormant, setDormant] = createSignal({ face: "", waking: false });
@@ -113,20 +121,8 @@ export function pulseAttentionHit(windowS) {
 export function clearAttentionHit() { clearTimeout(_attnHitT); setAttentionHit(false); }
 
 // ── IS THE AGENT ALIVE? ONE single derived answer — not another signal to maintain ────────────────────────
-// It arose from a real and costly failure (operator session, 2026-08-10). Each orb icon decided its appearance from
-// a DIFFERENT signal, and none meant «the agent is running»:
-//   · `powerOff` is the operator's persisted INTENTION, not reality;
-//   · `started` is reality, but nobody checked it for rendering.
-// With `powerOff=false` and the session DOWN (microphone denied, room lost, a startup failure), the mic,
-// speaker, and ⏻ were still rendered blue. The operator spent quite a while talking to a dead agent: «because
-// I saw the microphone on, the speaker on, and the transcription on, so I thought you were
-// I saw the microphone on, the speaker on, and the transcription on, I thought you were operational». It was not
-// an audio failure: it was an invisible state.
-//
-// Five states — the fifth (V2-092 addenda, 2026-08-15) is ANOTHER transition, not a made-up state: a stop
-// requested with a turn in flight that the server defers until it ends on its own (see `pausing` above). It goes
-// BEFORE `off` on purpose: underneath, the agent keeps genuinely running while it lasts, so painting it already
-// off would be the same visual lie that `stalled` exists to correct.
+// A stopped voice is expected during playback-only operation. It must not look like a connection failure.
+// A pending stop takes precedence over off until the current turn ends.
 //   pausing  → stop requested, waiting for the in-flight turn to end (or for the operator to cancel it).
 //   off      → the operator stopped it (⏻). Everything must look and be FROZEN.
 //   starting → coming up (connecting room/mic). Neither alive nor stopped: in transit.
@@ -137,9 +133,10 @@ export function clearAttentionHit() { clearTimeout(_attnHitT); setAttentionHit(f
 export const agentState = () => {
   if (pausing()) return "pausing";
   if (powerOff()) return "off";
-  if (started()) return "live";
+  if (started() && !playbackOnly()) return "live";
   if (noCredit(energy())) return "free";
-  if (remoteHeld()) return "remote"; if (mediaHeld()) return "held";
+  if (remoteHeld()) return "remote";
+  if (playbackOnly()) return "muted";
   // `!bootReady()` covers the STARTUP gap: between the page loading and `session.start()` setting
   // `starting`, nothing has been set yet — without this, every load would open in «stalled» (everything in alarm)
   // for a few moments. `bootReady` is false only on the first startup, so a session that goes down AFTERWARD does

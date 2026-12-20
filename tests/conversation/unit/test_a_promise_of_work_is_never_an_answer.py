@@ -3,20 +3,17 @@
 The INIT order of a fresh sandbox (contacts, agenda, memory) came back as ONE reply — the presentation and «now I'll put
 the calendar events in» — with no act and no `start_task`; the request closed `answered` and nothing was ever done (R1,
 Z1 after it). Work is started only by its call (C16). The model reads its own text in the reply's `later` field (the
-same kind of field as `complete`): `later: true` is refused once with the reason, and a second one ends the run as a
-failure — the request is never `answered` by a promise.
+same kind of field as `complete`): `later: true` is refused once with the reason. If repeated without any receipt,
+the request ends as a failure.
 
 Disarm: drop the `cmd.later` branch in `conversation/manager/order._command` → red.
 
-A promise of a task this answer DID start is no promise (RJJ 2026-11-23, «se me ha ido» after `start_task` landed): an act
-that landed (`ok`) and says it `started` work is the proof; refused, or claimed with no receipt, it still blocks.
-Disarm: drop the `started` test from that branch → the first case below goes red.
-
-Nor is a promise the act of this answer already keeps (sandbox bench 2026-12-01, INI-042 H6): «tonight at eight I'll
-tell you» said with `later: true` AFTER the reminder landed `done: met` ended the run as lost, the reminder set.
-Disarm: read only `started` as the verdict → `test_an_act_that_landed_met_keeps_the_promise` goes red.
+A start or a completed reminder still stands. On a repeated promise the host words the receipts alone,
+so a successful call cannot authorize an unrelated promise and a missing action has one chance to start.
 """
 from __future__ import annotations
+
+import pytest
 
 from conversation.ports import Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
@@ -24,6 +21,9 @@ from tests.conversation.unit.convkit import Harness
 
 
 class _Words:
+    def acted(self, acts, near, rest):
+        return " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
+
     def line(self, key, near=""):
         return "w_lost" if key == "mute_lines" else ""
 
@@ -59,20 +59,20 @@ def test_a_reply_that_promises_nothing_is_answered_as_ever(store):
     assert [o.text for o in h.mouth.orders] == ["w9"]
 
 
-def _after_a_start(store, result):
+def _after_a_start(store, result, words=None, request="w1"):
     h = Harness(store, grace=False)
-    h.conv.words = _Words()
+    h.conv.words = words or _Words()
     h.tools.answers["task.start"] = result
     rounds = [[ToolCall("t1", "task.start", {"request": "w"})], [reply("w8 on it", later=True), Done()]]
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
-    h.typed("w1", 10)
+    h.typed(request, 10)
     h.settle(2000)
     return [o.text for o in h.mouth.orders]
 
 
 def test_a_task_this_answer_started_is_no_unstarted_promise(store):
     said = _after_a_start(store, ToolResult("ok", data={"task": 1, "started": "w"}, receipt={"delivered": True}))
-    assert "w8 on it" in said and "w_lost" not in said
+    assert said == ["task.start:started"]
 
 
 def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
@@ -80,17 +80,236 @@ def test_an_act_whose_receipt_says_started_is_no_unstarted_promise(store):
     task reopened): the reply «it is on its way, I will tell you» is no unstarted promise. A receipt whose verdict is
     anything else still blocks. Disarm: read only the `started` field → red."""
     said = _after_a_start(store, ToolResult("ok", data={"task": "#3", "resumed": True, "done": "started"}))
-    assert "w8 on it" in said and "w_lost" not in said
-    assert "w8 on it" not in _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"}))
+    assert said == ["task.start:started"]
+
+
+def test_an_unverified_act_is_said_as_such(store):
+    assert _after_a_start(store, ToolResult("ok", data={"task": "#3", "done": "unverifiable"})) == ["task.start:unverifiable"]
 
 
 def test_an_act_that_landed_met_keeps_the_promise(store):
     """A notice set in this answer (`done: met`) is what «I'll tell you at eight» promises: nothing is left unstarted."""
     said = _after_a_start(store, ToolResult("ok", data={"widget": "w", "done": "met"}))
-    assert "w8 on it" in said and "w_lost" not in said
+    assert said == ["task.start:met"]
 
 
-def test_a_start_that_did_not_land_still_blocks_the_promise(store):
-    for res in (ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"})):
-        said = _after_a_start(store, res)
-        assert "w8 on it" not in said
+@pytest.mark.parametrize("res", [ToolResult("refused", data={"reason": "w"}), ToolResult("unknown", data={"state": "claimed"}),
+                                  ToolResult("unknown", data={"done": "met", "started": "w"})])
+def test_a_start_that_did_not_land_still_blocks_the_promise(store, res):
+    said = _after_a_start(store, res)
+    assert said == ["task.start:unverifiable"]
+
+
+def test_another_receipt_cannot_pay_for_a_missing_start(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    h.tools.answers["task.start"] = ToolResult("ok", data={"done": "started", "task": 7})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("unbacked", later=True), Done()],
+              [ToolCall("b", "task.start", {"request": "w2"})], [reply("backed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [name for name, _, _ in h.tools.calls] == ["agenda_add", "task.start"]
+    # Both receipts are available, but no link proves they cover every outstanding request.
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met task.start:started"]
+
+
+def test_a_handoff_does_not_close_the_turn_over_another_order(store):
+    from conversation.ports import COVER
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["task.start"] = ToolResult("ok", data={"started": "w1", "task": 7, "says": COVER})
+    rounds = [[ToolCall("a", "task.start", {"request": "w1"})], [reply("pending", later=True), Done()],
+              [ToolCall("b", "task.start", {"request": "w2"})], [reply("started"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [args["request"] for _, args, _ in h.tools.calls] == ["w1", "w2"]
+
+
+@pytest.mark.parametrize("status,expected", [("ok", "met"), ("unknown", "unverifiable")])
+def test_a_repeated_promise_only_says_its_receipts_without_repeating_the_act(store, status, expected):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult(status, data={"done": "met"})
+    calls = [ToolCall(k, "agenda_add", {"what": "w1"}) for k in ("a", "b")]
+    rounds = [[calls[0]], [reply("pending", later=True), Done()], [calls[1]], [reply("pending", later=True), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [name for name, _, _ in h.tools.calls] == ["agenda_add"]
+    assert len(h.model.calls) == 4
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:" + expected]
+
+
+@pytest.mark.parametrize("status,expected", [("ok", "acted_already"), ("unknown", "acted_unconfirmed")])
+def test_only_a_verified_receipt_can_say_already(store, monkeypatch, status, expected):
+    from conversation.manager.failed import landed
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    monkeypatch.setattr(PackWords, "line", lambda self, key, near="": key)
+    result = ToolResult(status, data={"outcome": "already", "done": "met"})
+    h = Harness(store, grace=False)
+    facts = landed(h.conv, [(ToolCall("a", "task.start", {}), result)])
+    assert PackWords().acted(facts, rest="") == expected
+
+
+def test_a_single_unnamed_receipt_cannot_confirm_the_entire_request(store, monkeypatch):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    words = PackWords()
+    request = "Pon un aviso y busca un vuelo"
+    result = ToolResult("ok", data={"done": "met", "undo": True})
+    expected = words.line("acted_unconfirmed", request).replace("{card}", words.line("acted_what", request))
+    assert _after_a_start(store, result, words, request) == [expected]
+
+
+@pytest.mark.parametrize("voice", [False, True])
+def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store, voice):
+    from conversation.config import Config
+
+    h = Harness(store, grace=False, config=Config(verdicts=("met", "unverifiable")))
+    h.conv.words = _Words()
+    h.tools.answers["task.start"] = ToolResult("unknown", data={"done": "met"})
+
+    def model(ids):
+        if len(h.model.calls) == 1:
+            return [ToolCall("a", "task.start", {"request": "w1"})]
+        if len(h.model.calls) == 2:
+            return [reply("pending", later=True), Done()]
+        raise RuntimeError("repair unavailable")
+
+    h.model.default = model
+    if voice:
+        h.utter([(["w1", "w2"], 0)])
+    else:
+        h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.model.calls) >= 3
+    if voice:
+        assert any("task.start:unverifiable rest:partial" in row["text"] for row in h.owed.rows.values())
+    else:
+        assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]
+
+
+@pytest.mark.parametrize("rephrased", [False, True, "extra"])
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store, monkeypatch, moved, rephrased):
+    from conversation.ports import COVER
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    from widgets import names
+
+    monkeypatch.setattr(wording, "word", lambda *args, **kwargs: kwargs["fallback"])
+    h = Harness(store)
+    words = h.conv.words = PackWords()
+    request = "Pon un aviso para hoy y otro para mañana y otro para el jueves"
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met", "undo": True})
+    rounds = [[ToolCall(k, "agenda_add", {"widget": "agenda", "action": "add", "payload": {"what": k}})]
+              for k in ("a", "b")[:2 if moved else 1]]
+    count = len(rounds)
+    extra = rounds.pop() if rephrased == "extra" else None
+    rounds.append([reply("pending", later=True), Done()])
+    if extra:
+        rounds.append(extra)
+    if rephrased:
+        rounds.append([reply("all done"), Done()])
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    end = h.utter([(request.split(), 0)])
+    h.at(end + 20).pump()
+    assert len(h.tools.calls) == count and not [o for o in h.mouth.orders if o.origin != COVER]
+    from conversation.manager import run
+    if not rephrased:
+        with monkeypatch.context() as parked:
+            from conversation.testing.fakes import FakeOwed
+            parked.setattr(h.conv, "owed", FakeOwed())
+            parked.setattr(h.conv, "waiting", h.conv.waiting or h.conv.current)
+            req = h.conv.waiting.requests[0]
+            run._owe_stalled(h.conv, {"id": req})
+            assert "rest:partial" in h.conv.owed.rows[f"conv:failed:{req}"]["text"]
+    if moved:
+        h.tools.now[h.tools.calls[-1][2]] = "unmet"
+    h.settle()
+    expected = words.line("acted_unconfirmed", request).replace("{card}", names.card_name("agenda"))
+    assert [o.text for o in h.mouth.orders if o.origin != COVER] == [expected]
+    if moved:
+        assert any(p.get("moved") for _, _, p in h.tel.events if p.get("command") == "reread")
+
+
+def _check_start(events, effect):
+    # A different tool's success cannot establish that this task started.
+    receipts = [(i, p) for i, (k, label, p) in enumerate(events)
+                if k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect]
+    assert len(receipts) == 1
+    index, receipt = receipts[0]
+    assert receipt["done"] == "started" and receipt["status"] == "ok"
+    assert any(k == "conv_close" and label == "answered" and p["refs"]["run"] == receipt["refs"]["run"]
+               for k, label, p in events[index + 1:])
+
+
+@pytest.mark.parametrize("variant", ["simple", "repeated", "combined"])
+def test_spoken_request_opens_work_in_the_same_turn(tmp_path, monkeypatch, variant):
+    """Opt-in diagnostic. Synthetic speech, live STT and voice model, in-memory effects. Not human acceptance."""
+    import os
+    if os.getenv("ZAELAR_PROMISE_AUDIO_PROBE") != "1":
+        pytest.skip("requires a local Spanish voice, live STT and voice model")
+    import asyncio
+    from unittest.mock import patch
+    import numpy as np
+    from config import models
+    from conversation.replay import Replay
+    from conversation.testing.fakes import RecordingTools
+    from tests.conversation.benchmarks import flashbrain_bench, flux_probe, stop_probe
+    from tests.conversation.benchmarks.audio import flux, voices
+    from tests.platform import sandbox_engine
+    from widgets import store as widget_store
+
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "es")
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "probe.db"))
+    monkeypatch.setattr(widget_store, "DATA_DIR", str(tmp_path))
+    from nucleo.conversation_host import config
+    from nucleo.conversation_host.model import FastModel
+    wav, raw = tmp_path / "input.wav", tmp_path / "flux.jsonl"
+    request = "Mándale un mensaje al contacto de prueba y dile que llego en diez minutos."
+    # A restatement inside one utterance, not a second order to send it again.
+    utterance = {"simple": request, "repeated": request + " Repito, " + request,
+                 "combined": "Abre el panel de procesos y " + request.lower()}[variant]
+    audio, _ = voices._say("Mónica", utterance)
+    voices.write_wav(wav, np.pad(audio, (3200, 16000)))
+    edges = flux.vad_edges(wav)
+    assert edges
+    with patch.dict(os.environ):
+        stop_probe.lend_keys()
+        seat = models.titular("voice_brain")
+        assert os.getenv(seat["key_env"]), "voice model unavailable"
+        asyncio.run(asyncio.wait_for(flux_probe.raw(wav, raw, key=flux_probe._key(
+            sandbox_engine._main_checkout() / "credentials" / "zaelar.env"), cut_at_s=None, tail_s=3), 25))
+        signals = flux.signals(flux.load_raw(raw), edges)
+        _, catalog, prefix = flashbrain_bench._catalog_and_prefix()
+        tools = RecordingTools(specs=catalog, answers={s.name: ToolResult("refused") for s in catalog})
+        tools.answers["start_task"] = ToolResult("ok", data={"task": 1, "done": "started"})
+        tools.answers["show_panel"] = ToolResult("ok", data={"done": "met"})
+        rep = Replay(signals, config=config.build()[0], model=FastModel(spec=stop_probe.seat()),
+                     tools=tools, prefix=prefix)
+        rep.queue = list(signals)
+        rep.run()
+    events = rep.tel.events
+    models_used = [(p.get("provider"), p.get("model")) for k, label, p in events
+                   if k == "conv_run" and label == "model_done"]
+    actions = [name for name, _, effect in tools.calls if effect]
+    print("Synthetic voice diagnostic", models_used, actions,
+          [(label, p.get("command"), p.get("later")) for k, label, p in events if k in ("conv_close", "conv_effect")
+           or k == "conv_run" and label == "command"])
+    assert set(models_used) == {(seat["provider"], seat["model"])}
+    assert sorted(actions) == (["show_panel", "start_task"] if variant == "combined" else ["start_task"])
+    effect = next(e for n, _, e in tools.calls if n == "start_task")
+    _check_start(events, effect)
+    # Disarm just the matching receipt, keeping the other action intact.
+    with pytest.raises(AssertionError):
+        _check_start([(k, label, p) for k, label, p in events
+                      if not (k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect)], effect)

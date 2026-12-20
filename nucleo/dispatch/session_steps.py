@@ -70,6 +70,9 @@ async def build_what_it_runs_with(*, ctx, key, kind, rec, req, task, trusted) ->
     backend = _ds._d.get_backend(spec)
     session = _ds._d.WorkerSession(backend, spec, rec)
     rec.session = session
+    if point := resume.get("checkpoint"):
+        rec.checkpoint_at = point["at"]
+        rec.plan, rec.done, rec.note = point["plan"], point["done"], point["note"]
     # PRE-VUELO: ¿esto es a research/seleccion? Entonces is dirige with a brief (amplitud + baremo +
     # form of the entregable) in vez of leave that the worker is autoimponga the criterion minimo. Un dev-worker of
     # code no pasa by here: su address es the repo, no a espacio of candidatos.
@@ -224,7 +227,10 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         _ds._d.sync_state()
         # V2-049 AUTO-RESUME: incomplete web op, NO pending question, under the cap → it CONTINUES on its own. With
         # a pending question it waits for the answer; `_waiting_user` was read BEFORE the purge above.
-        if _will_resume:
+        if getattr(rec, "yielding", False):
+            from nucleo.queue import handoff
+            handoff.released(rec)
+        elif _will_resume:
             _ds._d._schedule_auto_resume(rec, req, _ds._d._resume_entry(
                 rec, nav_tid=nav_tid, resume=resume, req=req, key=key, brief=bool((brief or {}).get("goal")),
                 prev_count=_prev_count))

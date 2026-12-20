@@ -100,7 +100,7 @@ export function moveWakes(on) {
 }
 
 export function Veil() {
-  createEffect(() => { sleepEar(store.dormant().face === "sleep" && store.agentState() !== "off"); });
+  createEffect(() => { sleepEar(store.dormant().face === "sleep" && store.agentState() !== "off" && !store.micMuted()); });
   const [dismissed, setDismissed] = createSignal(false);
   createEffect(() => { if (!store.remoteHeld()) setDismissed(false); });   // the next change of hands shows it again
   const face = () => veilFace(store.agentState(), store.dormant(), store.remoteHeld(), store.bootReady(), dismissed());

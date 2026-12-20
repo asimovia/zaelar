@@ -153,3 +153,64 @@ def test_disarmed_a_second_writer_is_named(form):
         assert "widgets/_v907_disarm_writer.py" in _writers()
     finally:
         tmp.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("layout,wid", [("deck", "map"), ("windows", "agenda")])
+@pytest.mark.parametrize("where,done", [("behind", "unmet"), ("front", "met"), ("panel", "unmet"),
+                                       ("lost", "started"), ("veto", "rejected")])
+def test_worker_show_needs_this_orders_screen_in_front(door, monkeypatch, layout, wid, where, done):
+    from types import SimpleNamespace
+    from nucleo.acts import canvas
+    from nucleo.cli import worker_api
+    from server import canvas_api
+    from voice import observer, screens
+    from widgets import state_render
+
+    post, _, sd, so = door
+    dev = "phone:p" if layout == "deck" else DESK
+    other = DESK if dev != DESK else "phone:p"
+    monkeypatch.setattr(screens, "is_open", lambda d: d in (dev, other))
+    monkeypatch.setattr(screens, "task_origin", lambda task: dev)
+    monkeypatch.setattr(screens, "current", lambda: other)
+    monkeypatch.setattr(state_render, "PENDING_S", 0.1)
+    if where == "veto":
+        monkeypatch.setattr(canvas, "apply_seq", lambda *a, **k: None)
+    sent = []
+    replies = []
+
+    async def report(seq):
+        body = {"mount": "m", "dev": dev, "n": 2, "doc": dict(_doc((wid, "front")), layout=layout),
+                "acks": [{"seq": seq, "why": "done"}]}
+        assert (await canvas_api.screen_report(dict(body, n=1))).status_code == 409
+        assert (await canvas_api.screen_report(dict(body, dev=other))).status_code == 200
+        assert so.outcome(seq) == "pending"
+        if where == "lost":
+            return
+        if where == "behind":
+            body["doc"] = dict(_doc(("timer", "front"), (wid, "behind")), layout=layout)
+        if where == "panel":
+            body["doc"]["panel"] = "config"
+        assert (await canvas_api.screen_report(body)).status_code == 200
+
+    def emit(kind, label, **kw):
+        if (kind, label) == ("widget", "show"):
+            sent.append(kw["extra"]["seq"])
+            replies.append(asyncio.create_task(report(sent[-1])))
+
+    async def go():
+        rec = SimpleNamespace(task_id="31", trace_id="", started=0)
+        result = await worker_api._exec_allow("show_widget", {"id": wid}, rec)
+        await asyncio.gather(*replies)
+        return result
+
+    post({"dev": dev, "mount": "m", "n": 1, "doc": dict(_doc(("timer", "front")), layout=layout)})
+    monkeypatch.setattr(observer, "emit", emit)
+    result = asyncio.run(go())
+    if where == "veto":
+        assert not result["ok"] and not sent
+        return
+    assert result["ok"] and result["result"]["done"] == done
+    if where == "front":
+        post({"dev": dev, "mount": "m", "n": 3, "doc": dict(_doc(("timer", "front")), layout=layout), "by": "user"})
+        assert sd.front(dev) == "timer" and so.outcome(sent[0]) == "confirmed"
+    assert len(sent) == 1

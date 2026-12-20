@@ -40,8 +40,7 @@ from loguru import logger
 from nucleo.circuit import baseline as _baseline
 from nucleo.circuit import reported as _reported
 
-#: Operators a clause may use. Anything else is a condition this engine cannot check, and a condition it
-#: cannot check must READ as unverifiable (None), never as failure.
+#: Unknown operators are unverifiable (None), never failures.
 EXPECTS = {"rows": ("present", "absent", "added"), "scalar": ("present", "absent", "changed")}   # by clause kind
 
 
@@ -52,24 +51,18 @@ def _clauses(done_when) -> tuple[str, list]:
             got = done_when.get(mode)
             if isinstance(got, list):
                 return mode, [c for c in got if isinstance(c, dict)]
-        if done_when.get("widget") or done_when.get("desktop") or done_when.get("canvas"):
-            return "all", [done_when]
-        return "", []
-    if isinstance(done_when, list):
-        return "all", [c for c in done_when if isinstance(c, dict)]
-    return "", []
+        return ("all", [done_when]) if kind_of(done_when) else ("", [])
+    return ("all", [c for c in done_when if isinstance(c, dict)]) if isinstance(done_when, list) else ("", [])
 
 
-def _count_ok(n: int, want) -> bool:
-    if isinstance(want, dict):
-        lo, hi = want.get("min"), want.get("max")
-        if lo is not None and n < int(lo):
-            return False
-        return not (hi is not None and n > int(hi))
+def _count_ok(n: int, want) -> bool | None:
     try:
-        return n == int(want)
-    except Exception:  # noqa: BLE001
-        return False
+        if not isinstance(want, dict):
+            return n == int(want)
+        lo, hi = want.get("min"), want.get("max")
+        return (lo is None or n >= int(lo)) and (hi is None or n <= int(hi))
+    except (TypeError, ValueError, OverflowError):
+        return None if isinstance(want, dict) else False
 
 
 def kind_of(clause: dict) -> str:
@@ -80,11 +73,13 @@ def kind_of(clause: dict) -> str:
         return "canvas"
     if clause.get("desktop"):
         return "desktop"
-    if clause.get("widget") and clause.get("field"):
-        return "field"
     if clause.get("widget"):
-        return "rows"
+        return "field" if clause.get("field") else "rows"
     return ""
+
+
+def expectation(clause: dict) -> str:
+    return str(clause.get("expect") or ("visible" if kind_of(clause) == "canvas" else "present")).strip().lower()
 
 
 def current_value(clause: dict):
@@ -119,7 +114,7 @@ def _scalar(clause: dict) -> bool | None:
     if "has" in clause:
         want = _truth.fold(clause["has"])
         return bool(want) and want in _truth.fold(_truth.scalar_text(cur))
-    expect = str(clause.get("expect") or "present").strip().lower()
+    expect = expectation(clause)
     if expect == "changed":
         if "baseline" not in clause:
             return None                       # a `changed` with nothing to compare against is unreadable
@@ -153,7 +148,7 @@ def card_on_screen(wid: str) -> bool | None:
 def _canvas(clause: dict) -> bool | None:
     from nucleo import truth as _truth
     state = _truth.canvas_state(str(clause.get("canvas") or ""))
-    want = str(clause.get("expect") or "visible").strip().lower()
+    want = expectation(clause)
     if state is None or want not in _truth.CANVAS_STATES:
         return None
     return state in ("visible", "maximized") if want == "visible" else state == want
@@ -175,15 +170,14 @@ def check_clause(clause: dict, now: float | None = None) -> bool | None:
         if not coll:
             declared = rows.declared(wid)
             if len(declared) != 1:
-                # Two collections and no name is ambiguous, and guessing which one he meant is exactly the
-                # class of error this file exists to stop.
+                # Never guess between collections.
                 return None
             coll = next(iter(declared))
         if coll not in rows.declared(wid):
             return None
         if (found := _baseline.hits(clause, wid, coll)) is None or "count" in clause:      # None: `acted` unread
             return None if found is None else _count_ok(len(found), clause["count"])
-        expect = str(clause.get("expect") or "present").strip().lower()
+        expect = expectation(clause)
         if expect not in EXPECTS["rows"]:
             return None
         if expect == "added":
@@ -281,12 +275,12 @@ def describe(done_when) -> str:
             elif "has" in c:
                 bits.append(f"{_name(c)} ∋ {c['has']}")
             else:
-                bits.append(f"{_name(c)} {str(c.get('expect') or ('visible' if k == 'canvas' else 'present')).upper()}")
+                bits.append(f"{_name(c)} {expectation(c).upper()}")
             continue
         where = c.get("where") if isinstance(c.get("where"), dict) else {}
         said = ", ".join(f"{k2}={v}" for k2, v in {**where, **(c.get("with") or {})}.items())
         bits.append(f"{c.get('widget', '?')}.{c.get('collection', '')}"
-                    f"[{said}]{'' if (x := str(c.get('expect', 'present')).lower()) == 'present' else ' NEW' if x == 'added' else ' ABSENT'}")
+                    f"[{said}]{'' if (x := expectation(c)) == 'present' else ' NEW' if x == 'added' else ' ABSENT'}")
     return " AND ".join(bits) if mode == "all" else " OR ".join(bits)
 
 

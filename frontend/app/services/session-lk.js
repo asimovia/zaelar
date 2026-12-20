@@ -58,17 +58,7 @@ let started = false, starting = false;
 // torn down by `_down()`, which keeps it, so the reconnection policy brings the room back.
 let _want = false;
 
-// SESSION GENERATION. Bumped by every `stop()`, invalidating any `start()` still in flight.
-//
-// Born from a real failure (operator, 2026-08-14): `start()` has SIX `await`s between asking for the mic and using
-// it (permission, device enumeration, camera, token, connect), and during that stretch the session can be torn
-// down from outside — ⏻ in another tab, the SSE `run` event, the server reconciliation, the energy fuse. `stop()`
-// sets `stream = null`, so the `start()` still running reached `audio.initMic(stream)` holding `null` and blew up
-// with "parameter 1 is not of type 'MediaStream'": an error naming neither the stop nor ⏻, and which on top of
-// that left the JUST-OPENED mic running (`stop()` had already gone by, with `stream` still empty).
-//
-// The counter is the cheap way for a `start()` to know it is no longer the current one. `started/starting` cannot
-// do it: `stop()` sets them false, which is indistinguishable from "I have not finished coming up yet".
+// Invalidated before teardown: late permission, token and room results belong to the old start only.
 let _gen = 0;
 let micDeviceId = localStorage.getItem("zaelar_mic") || null;
 const audit = { silent: false };
@@ -287,13 +277,19 @@ export async function claimVoice(reason = "hand") {
   if (_blockedRetry) { clearTimeout(_blockedRetry); _blockedRetry = null; }
   store.setMicBlocked({ show: false, msg: "" }); store.setRemoteHeld(false);
   api.uiEvent("voice:claim", { reason });
-  if (!starting) start();
+  if (!starting && !store.playbackOnly()) start();
   return true;
 }
 /** The mic, opened by hand: the voice comes here first, then the mic opens. */
 export async function openMicHere(reason = "orb") {
-  await claimVoice(reason);
+  if (_closingVoice) await _closingVoice;
+  if (store.powerOff()) return;
+  if (document.visibilityState === "hidden" || store.powerOff()) return;
+  if (store.playbackOnly() && (started || starting)) { _closingVoice = stop().finally(() => { _closingVoice = null; }); await _closingVoice; }
+  if (document.visibilityState === "hidden" || !await claimVoice(reason)) return;
+  if (document.visibilityState === "hidden" || store.powerOff()) return;
   mic.setMuted(false, reason);
+  if (!started && !starting) return start();
 }
 /** The speaker, opened by hand: same rule as the mic. */
 export async function openSpeakerHere(reason = "orb") {
@@ -462,11 +458,12 @@ const [_parkedSig, _setParkedSig] = createSignal(false);
 // 2026-11-11 — his CLOSED mic releases the device (the red dot goes out); opening it reacquires it (`mic-device.js`).
 const _micDevice = createMicDevice({
   acquire: () => navigator.mediaDevices.getUserMedia({ audio: streamKey ? JSON.parse(streamKey) : true }),
-  adopt: async (fresh) => {
+  adopt: async (fresh, stale) => {
     const tr = fresh.getAudioTracks()[0];
     if (tr) tr.enabled = !_micHeld();
     const pub = room && room.localParticipant ? [...room.localParticipant.audioTrackPublications.values()][0] : null;
     if (pub && pub.track && tr) await pub.track.replaceTrack(tr, true);
+    if (stale()) return;
     stream = fresh;
     audio.rebindMic(fresh);
     health.watchMicTrack(tr);
@@ -541,9 +538,13 @@ export const recoverMic = createMicRecover({
 function _applyMicTransport(want) {
   const off = want || _micHeld();
   if (want) _micDevice.release(stream);
-  else if (_micDevice.released() && (started || starting)) { const g = _gen; _micDevice.reacquire(() => g !== _gen || mic.muted()); }
+  else if ((started || starting) && _micDevice.released() && room?.localParticipant?.audioTrackPublications?.size) {
+    const g = _gen;
+    _micDevice.reacquire(() => g !== _gen || mic.muted()).then(ok => { if (ok && g === _gen) _applyMicTransport(mic.muted()); });
+    return;
+  }
   if (stream) stream.getAudioTracks().forEach(t => t.enabled = !off);
-  if (room && room.localParticipant && (started || starting)) {   // no session: LiveKit would open a capture of its own
+  if (room?.localParticipant?.audioTrackPublications?.size && (started || starting)) {   // no session: LiveKit would open a capture of its own
     try { Promise.resolve(room.localParticipant.setMicrophoneEnabled(!off)).catch(() => {}).then(() => mic.readWire()); } catch (_) {}
   }
 }
@@ -593,14 +594,7 @@ export function toggleBotMute() {
 }
 export async function toggleCam() {
   const next = !store.camOff(); store.setCamOff(next); localStorage.setItem("hb_cam_off", next ? "1" : "0");
-  // CAMERA CAPTURE DISABLED (operator, 2026-08-28) — see the note in start(). The toggle still records the
-  // preference (so a future re-enable honors it) but never opens the device.
-  // if (!next && stream && stream.getVideoTracks().length === 0) {
-  //   try {
-  //     const vs = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
-  //     vs.getVideoTracks().forEach(t => stream.addTrack(t)); if (videoEl) videoEl.srcObject = stream;
-  //   } catch (e) { console.warn("camera unavailable:", e); }
-  // }
+  // The voice is audio-only. Camera capture belongs to the face.
   applyCam();
 }
 
@@ -651,14 +645,8 @@ function populateMicModePicker() {
 // `stop(); setTimeout(start, 350)` pattern of a mic swap or a reconnect — whose flags we would trample. Fixing one
 // race cannot consist of opening the next.
 // ── THE WARM MICROPHONE (2026-10-26) ────────────────────────────────────────────────────────────────────────
-// Every `start()` used to call getUserMedia and every `stop()` killed the track — and `room.disconnect()` killed it
-// too (LiveKit stops local tracks by default). A phone runs that pair all the time: the automatic reconnect after the
-// screen locks (`stop(); setTimeout(start, 500)`), the voice taken back from another screen, ⏻ off and on. On an iPhone
-// home-screen app each fresh getUserMedia may show the permission sheet again — the operator: «cada vez que entro en el
-// agente me pide el permiso del micrófono… se lo quisiera dar una vez y ya».
-// So a stopped session PARKS its stream for `_WARM_MS` instead of closing it, and the next start() with the same
-// constraints takes it back: same device, no new request, no sheet. Nothing reuses it after that window: the browser's
-// recording indicator never outlives a stopped agent by more than a few seconds, and leaving the page releases it now.
+// Keep capture only across an internal reconnect with unchanged constraints. Power-off revokes
+// the intention immediately, even if a disconnect is waiting for the network.
 const _WARM_MS = 4000;
 let _warm = null, _warmKey = "", _warmT = null, streamKey = "";
 function _releaseWarm() {
@@ -703,9 +691,28 @@ function _abortedStartup(gen, captured) {
   try { api.clientLog("⏹️ startup aborted", { text: `the session was stopped while coming up (gen ${gen}≠${_gen})`, state: "aborted" }); } catch (_) {}
 }
 
+// WebKit retains call audio until the room itself closes. Only the voice is stopped: the widget and SSE live on.
+let _closingVoice = null;
+// A remote power-off can land between rooms, when neither started nor starting is true.
+createEffect(() => { if (store.powerOff() && _want && !started && !starting) stop(); });
+createEffect(() => {
+  if (!mic.muted()) return;
+  _micDevice.release(stream);
+  _releaseWarm();
+  if (!store.playbackOnly() || _closingVoice || !(started || starting)) return;
+  _closingVoice = stop().finally(() => { _closingVoice = null; });
+});
+
 export async function start() {
+  if (_closingVoice) await _closingVoice;
+  if (store.powerOff()) return;
+  // A typed line may need its own room. No published or subscribed media in that room.
+  const textOnly = store.playbackOnly();
+  if (textOnly && (!_outbox.size() || document.visibilityState === "hidden")) {
+    if (!_everBooted) _unblockBoot(false);
+    return;
+  }
   if (started || starting) return;
-  if (store.mediaHeld()) return;   // held by media: EVERY road that restarts the voice comes here; only its tap lifts it
   // INI-089 — out of credit there is no voice to open (the engine answers `no_credit`); every road comes here, so the
   // boot veil lifts and nothing is asked of the microphone. The effect below brings the voice back with the credit.
   if (noCredit(store.energy())) { if (!_everBooted) _unblockBoot(false); return; }
@@ -721,34 +728,12 @@ export async function start() {
   starting = true; store.setStarting(true); store.setConnState(t("voice.conn_requesting"));
   audit.silent = false; store.setMicBlocked({ show: false, msg: "" });
 
-  // ⏻ GATE against the SERVER'S TRUTH (V2-092 gap, 2026-08-15). `store.powerOff()` is a LOCAL mirror
-  // (localStorage) that starts at `false` on any tab/profile that never clicked ⏻ ITSELF — a fresh window
-  // reaches here just the same while the engine is stopped elsewhere. Without this gate, the mic is already
-  // requested and `api.obsSessionStart()` (below) already opens a real observability session BEFORE main.js's
-  // async reconciliation (which runs in parallel, not before) finds out the server is stopped and tears it
-  // down — that's the ghost session the flow viewer used to show. Asking the server's truth HERE, before touching
-  // anything, makes "stopped" mean nothing happens, not "something happens and gets undone afterwards".
+  // Check server power before capture. A command in flight or newer than the snapshot wins.
   try {
-    // Stamp BEFORE asking, and drop the reply if the operator commanded ⏻ meanwhile — the same rule main.js's
-    // seeding has followed since 2026-08-14, never applied here (2026-08-31). This reply is a snapshot of the
-    // moment it was REQUESTED: a ⏻ ON that reaches the server while this request is in flight makes it history,
-    // and obeying history here tears down the startup the operator just asked for and leaves ⏻ stuck amber. The
-    // ordering in Orb.js now makes that race rare; this makes it harmless — the command can also arrive from
-    // ANOTHER tab, which no ordering here can prevent.
-    // V2-627 adds the OTHER half of the same rule: a snapshot is also history when the operator's ⏻ ON is
-    // still IN FLIGHT. `powerCmdAt` only catches a command that arrives after we asked; the press that starts
-    // the agent stamps itself BEFORE, so this reply — taken while `POST /api/run/start` was still travelling —
-    // would report the state the operator is in the middle of changing, and tearing the startup down here is
-    // what made him press ⏻ twice. main.js keeps other roads out of this window; this keeps the window honest
-    // even for a start that got in.
     const askedAt = Date.now();
     const rs = await api.runState();
     if (store.powerCmdAt() > askedAt || store.powerOnPending()) { /* the operator's command wins: this is history */ }
     else if (rs && rs.running === false) {
-      // The abort used to be SILENT — the operator saw the ⏻ shade and go dark with nothing anywhere to say
-      // why, and it took reading his observability log to find it. It is a legitimate outcome (a fresh tab
-      // over a stopped agent), so it is not an error; but it is a DECISION, and a decision nobody can see is
-      // the one that costs a session to diagnose.
       console.warn("[zaelar] voice startup refused: the server says the agent is STOPPED (⏻ off)");
       api.uiEvent("voice:refused", { reason: "server_stopped", src: "frontend" });
       store.setPowerOff(true); mic.setMuted(true, "server-stopped"); store.setBotMuted(true);   // V2-654: the door
@@ -761,9 +746,11 @@ export async function start() {
 
   // SINGLE-SESSION GATE: before touching the mic, request to be the only live session. If another tab/browser has it,
   // tiene, NO abrimos el micro (evita dos micros); avisamos y reintentamos solos hasta que la otra se cierre.
+  if (gen !== _gen) return;
   const claim = _claimNext; _claimNext = false;
   // The lock carries this screen's mic switch (2026-11-18): the engine keeps the STT closed until the holder declares it.
   const acq = claim ? await api.sessionSteal(SID, mic.muted(), micAec()) : await api.sessionAcquire(SID, mic.muted(), micAec());
+  if (gen !== _gen) return;
   if (acq && acq.ok === false) {
     starting = false; store.setStarting(false); started = false; store.setStarted(false); store.setConnState("—");
     store.setMicBlocked({ show: true, msg: t("voice.session_open_other_tab") });
@@ -791,9 +778,11 @@ export async function start() {
     const ad = { ...captureConstraints(mode, navigator), channelCount: 1 };
     if (micDeviceId) ad.deviceId = { ideal: micDeviceId };
     const key = JSON.stringify(ad);
+    if (gen !== _gen) return;
+    if (mic.muted()) _releaseWarm();
     const warm = _takeWarm(key);
-    if (!warm) _logMicPermission();
-    let captured = warm;
+    if (!warm && !mic.muted()) _logMicPermission();
+    let captured = textOnly ? Object.assign(new MediaStream(), { __silent: true }) : mic.muted() ? micDenial.placeholder() : warm;
     if (!captured) {
       try { captured = await navigator.mediaDevices.getUserMedia({ audio: ad }); }
       catch (err) {
@@ -813,6 +802,10 @@ export async function start() {
     // it has to be closed here and now. `stop()` already went by — when it ran, `stream` was still null — and
     // nobody else will do it: the operator would be left with the browser's red dot lit over a stopped agent.
     if (gen !== _gen) return _abortedStartup(gen, captured);
+    if (mic.muted() && !captured.__silent) {
+      captured.getTracks().forEach(tr => tr.stop());
+      captured = micDenial.placeholder();
+    }
     stream = captured; streamKey = key; _micDevice.reset();
     if (mic.muted()) captured.getAudioTracks().forEach((tr) => { tr.enabled = false; });   // closed from the first frame
     if (!captured.__silent) health.micCaptureResult(null);
@@ -820,26 +813,19 @@ export async function start() {
     _bootPhase("voz");   // mic granted — the voice link is coming up (frontend-known milestone)
     await populateMicPicker();
     populateMicModePicker();
-    // CAMERA CAPTURE DISABLED (operator, 2026-08-28): the session is mic-only for now. The CameraUnit surface
-    // was already hidden (2026-08-09), yet this best-effort acquisition still ran on every start() and made the
-    // browser ask for camera permission on each boot — most jarring on the phone shell. Kept commented, NOT
-    // deleted: re-enabling is uncommenting this block and the matching one in toggleCam().
-    // if (!store.camOff()) {
-    //   try { const vs = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } }); vs.getVideoTracks().forEach(t => stream.addTrack(t)); }
-    //   catch (e) { console.warn("camera unavailable (audio continues):", e); }
-    // }
-    // After enumerating devices and (maybe) asking for the camera, two more `await`s have gone by. Here `stop()`
-    // would have closed the mic and set `stream = null`, so carrying on means `initMic(null)` — the original error.
     if (gen !== _gen) return _abortedStartup(gen, null);
     if (videoEl) videoEl.srcObject = stream;
     started = true; store.setStarted(true); store.setRemoteHeld(false);
     api.obsSessionStart("voice");   // opens (or reattaches) the work session grouping events — see api.js
-    audio.initMic(stream);   // AudioContext + mic analyser → orb visualiser + mic-level meter keep working
-    _startSpeakerShadow();   // V2-651 F0: fingerprint each speech segment in the browser, log-only (shadow)
-    health.watchAudioContext(audio.context());   // V2-788: suspended/interrupted → the speaker's health
+    if (!textOnly) {
+      audio.initMic(stream);
+      _startSpeakerShadow();
+      health.watchAudioContext(audio.context());
+    }
 
     // --- LiveKit room ---
     const tk = await api.lkToken();
+    if (gen !== _gen) return;
     const { token, url, ok } = tk;
     if (arrival.tokenVerdict(tk) === "starting") {
       // V2-873 — the engine's worker is still registering: a room now would never get its agent. Release what this
@@ -874,10 +860,7 @@ export async function start() {
     room = new Room({ adaptiveStream: false, dynacast: false });
     const _r = room;
     room.on(RoomEvent.TrackSubscribed, (track) => {
-      // INSTRUMENTATION (2026-07-23, "nothing plays" with no apparent server-side cause): the server confirms TTS
-      // (TTSMetrics with audio>0) but the operator hears nothing — we need to see EXACTLY where it breaks in the
-      // navegador, en el mismo stream de observabilidad (kind="client", /debug + timeline). No condiciona nada,
-      // it only reports — best-effort, and can never break real playback.
+      if (room !== _r) return;
       try {
         api.clientLog("🔈 TrackSubscribed", {
           text: `kind=${track.kind} hasEl=${!!botAudioEl}`,
@@ -898,6 +881,7 @@ export async function start() {
         });
       } catch (_) {}
       if (botAudioEl.play) botAudioEl.play().then(() => {
+        if (room !== _r) return;
         store.hideAlert();
         try {
           api.clientLog("🔈 play() OK", {
@@ -905,21 +889,16 @@ export async function start() {
           });
         } catch (_) {}
       }).catch((e) => {
-        // THIS is where a browser autoplay policy (Chrome requires a user gesture) silently blocks sound
-        // for the operator — WITHOUT this there was no way to see it from the server.
+        if (room !== _r) return;
         try { api.clientLog("⚠️ play() RECHAZADO (posible bloqueo de autoplay)", { text: String((e && e.name) || e) + ": " + String((e && e.message) || "") }); } catch (_) {}
-        // V2-573: the banner is no longer the ONLY way out. The signal makes the block visible on the orb, and the
-        // banner's action now goes through the full unlock (`room.startAudio()` first) rather than a bare
-        // `play()` that a suspended LiveKit audio context rejects again.
         store.setAudioBlocked(true);
         store.showAlert(t("voice.alert_tap_audio"), () => { unlockAudio(); });
       });
       try { audio.attachBot(new MediaStream([track.mediaStreamTrack]), vol.routesOut()); } catch (_) {}   // iOS: out by the gain
     });
-    // V2-573 — THE SDK'S OWN VERDICT ON WHETHER SOUND CAN COME OUT. `play()` rejecting is one symptom; this is
-    // the state, and it also fires when playback is RESTORED, which is what lets the orb stop shouting on its
-    // own. Without this listener the shell could only learn about a block from a track that happened to arrive.
+    // A disconnected room must not paint an error over the current session.
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+      if (room !== _r) return;
       const blocked = room.canPlaybackAudio === false;
       store.setAudioBlocked(blocked);
       try { api.clientLog(blocked ? "🔇 audio BLOQUEADO por el navegador" : "🔈 audio desbloqueado",
@@ -928,6 +907,7 @@ export async function start() {
       else store.hideAlert();
     });
     room.on(RoomEvent.ConnectionStateChanged, (st) => {
+      if (room !== _r) return;
       if (st === ConnectionState.Connected) {
         store.setConnState(t("voice.conn_connected"), true); store.hideAlert();
         _rec.connected();                                // the link is back: the backoff starts again from its first step
@@ -952,7 +932,7 @@ export async function start() {
     });
     room.on(RoomEvent.Disconnected, () => { if (room === _r && started) autoReconnect("disconnected"); });
     room.on(RoomEvent.ParticipantConnected, (p) => {
-      if (!arrival.agentPresent(room)) return;
+      if (room !== _r || !arrival.agentPresent(room)) return;
       if (_agentWatch) { _agentWatch(); _agentWatch = null; }
       _agentRetry.reset();
       health.setCondition("mic", "no_agent", false, "agent joined");
@@ -966,7 +946,7 @@ export async function start() {
     // agent reports ordered milestones — {type:"boot", phase:"memoria"|"reflejo"} as each subsystem comes online —
     // and finally {type:"ready"} = init done (voice live + memory composed + warm), emitted BEFORE zaelar greets.
     room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-      if (topic !== "vl2") return;
+      if (room !== _r || topic !== "vl2") return;
       try {
         const m = JSON.parse(new TextDecoder().decode(payload));
         if (m.type === "ready") {
@@ -980,6 +960,7 @@ export async function start() {
     // (TextSynchronizer). Each segment carries a cumulative `text` + `final`. We feed the AGENT's (remote) segments
     // to the live caption overlay — the operator's own STT (local participant) is handled via SSE, not here.
     room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+      if (room !== _r) return;
       if (participant && participant.isLocal) return;
       // V2-752 — SAY ONCE, TO THE ENGINE, THAT THIS CHANNEL IS ALIVE. Auditing session fce3eff3 the chat wall
       // behaved exactly as it would with the crawl disabled, and there was no way to tell «no captions arrived»
@@ -991,17 +972,22 @@ export async function start() {
 
     store.setConnState(t("voice.conn_connecting"));
     _holdMicUntilReady();   // published closed below; only `ready` opens it
-    await room.connect(url, token);
+    await room.connect(url, token, { autoSubscribe: !textOnly });
     // Connecting to the room is the longest `await` of all. If we were invalidated during it, `stream` is null and
     // this very line would blow up just like the `initMic` one — and we would leave a connected room behind as well.
-    if (gen !== _gen) { try { await room.disconnect(); } catch (_) {} return _abortedStartup(gen, null); }
+    if (gen !== _gen) { try { await _r.disconnect(); } catch (_) {} return _abortedStartup(gen, null); }
     // Publish the mic track we already captured (so the analyser and the published audio are the SAME track).
     // FAIL CLOSED (2026-11-18, session af04be1f): the track is published ALREADY in the switch's state — disabled and
     // muted before `publishTrack`, never «published open, then muted by the transport below». That order left a
     // window on every reconnect, engine restart and device switch in which a closed mic sent audio.
+    if ((mic.muted() || _micDevice.released()) && !stream.__silent) {
+      _micDevice.release(stream);
+      stream = micDenial.placeholder();
+    }
     const micTrack = stream.getAudioTracks()[0];
-    await publishMic({ track: micTrack, closed: mic.muted() || _micHeld(),
+    if (!textOnly) await publishMic({ track: micTrack, closed: mic.muted() || _micHeld(),
                        wrap: (tr) => new LocalAudioTrack(tr), publish: (lt) => room.localParticipant.publishTrack(lt) });
+    if (gen !== _gen) return;
     _publish("zaelar-ready", {});   // the agent may already be ready: ask, never wait for a push that went out before we joined
     _declareInput();   // R11.1: which mic, at what rate, through which route
     // V2-654: registering APPLIES — a track that was just published must be born in the state the icon already
@@ -1022,6 +1008,7 @@ export async function start() {
       _down().then(() => _noAgent(_agentRetry));
     });
   } catch (err) {
+    if (gen !== _gen) return;
     starting = false; store.setStarting(false); started = false; store.setStarted(false); store.setConnState("error"); console.error(err);
     const n = err && err.name;
     micDenial.noteCaptureError(err);
@@ -1165,31 +1152,29 @@ export async function stop() {
 // The session's teardown. A room that fell, an empty room, a mic swap: the intention stays (see `_want`).
 async function _down() {
   _gen++;   // invalidates any `start()` in flight — see the SESSION GENERATION note above
-  // V2-749 — a stopped session never leaves the tap parked. A park that outlives its session is an agent
-  // that comes back deaf, and from the outside that looks like a broken microphone, not like a bug.
+  // Reset the wake tap locally. A transport callback could reopen the microphone
+  // while the old room is closing.
+  mic.useTransport(null);
+  _tapParked = false; _setParkedSig(false);
   wake.stop();
-  _tapParked = false; _setParkedSig(false);   // not through the transport: a reacquire mid-teardown leaked a capture (measured)
   _waitReady = false; _notReadyShown = false; _setNotReady(false, "stop"); _setConnectingSig(false); clearTimeout(_readyTimer); _readyTimer = null;   // the next start holds the mic again
   const a = botAudioEl;
   try { if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   _stopHeartbeat();   // stop renewing the lock; the server TTL releases it, or `pagehide` does when the tab closes
   _stopSpeakerShadow();   // V2-651 F0: the analyser is about to be closed below — drop the fingerprint loop first
   started = false; starting = false; store.setStarted(false); store.setStarting(false);
-  // `false`: do NOT let LiveKit stop the local tracks — the mic is parked warm below, not killed (see _WARM_MS).
-  try { if (room) await room.disconnect(false); } catch (_) {} room = null;
-// NOTE: the /events stream is NOT closed here. Since 2026-08-09 `main.js` opens it at startup and its lifetime is the
-// APPLICATION's, not the voice session's: widget events arrive through it (a worker pushing
-// results one by one), and must keep rendering with voice stopped. Closing it here left the screen
-  // congelada en dos casos reales y silenciosos — el operador que para la voz, y el navegador que DENIEGA el
-// mic (start() fails → passes through here → goodbye to the stream that main.js had just opened).
-  if (stream) { _parkMic(stream, streamKey); stream = null; }
-  // SOLTAR EL AUDIO DE VERDAD (2026-08-10): antes solo se dejaba caer el analizador del BOT (`dropBot`) y el del
-// MIC survived `stop()` with its AudioContext open — hence the visualizer had to be gated by
-// `agentLive()` to avoid continuing to publish the level of a stopped mic. Now the entire graph is closed, so
-// «stopped» means stopped in reality, not just in the icon; observability also records proof of it.
+  const leaving = room; room = null;
+  if (_want && stream) _parkMic(stream, streamKey);
+  if (!_want) {
+    _releaseWarm();
+    try { stream?.getTracks().forEach(tr => tr.stop()); } catch (_) {}
+  }
+  stream = null;
   store.setBotSpeaking(false); audio.reset("session_stop");
   health.clearSession();   // V2-788: a stopped session is not a broken device
   store.setConnState("—"); store.setLatency("— ms");
+  // No shared state writes after the await: another session may already own the devices.
+  try { if (leaving) await leaving.disconnect(false); } catch (_) {}
 }
 
 export async function reset() { await stop(); try { await api.reset(); } catch (_) {} }

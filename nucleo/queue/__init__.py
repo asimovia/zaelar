@@ -1,20 +1,6 @@
-"""nucleo/queue — the orchestrator: his real tasks are ONE queue in the task table, and this is its ONE writer (INI-078).
-
-A row of the queue is a row of `tasks` with an `owner` (`worker` · `send` · `processor` · `errand` · `manager`): only
-work of several steps one of them runs — or an ORDER of the conversation that outlived its run (`manager`: an act of it
-was held by his voice; its carrier is the conversation's inbox, which holds it while he speaks — that lane has no gate
-of its own). An order that ends in its run is never a row; a row without an owner is not in the queue (a cron's
-mirror, an event flow, an inline row). A task of the queue is `pending`, `running` or `waiting`: when it ends it is
-ARCHIVED — its row stays, in the state it ended in (`done` · `failed` · `cancelled`) with its outcome, out of the
-queue's view and readable by its id, and his memory keeps one short pill of it; the REM prunes both later. How long
-an open task lives is its own field, `lives_until` (from his order, or set by its owner): past it, the pulse archives
-it and says so once (`sweep.expired`); a row no live session carries is an orphan
-(`sweep.orphans`).
-
-Every change is a SIGNAL (`signal(task_id, what, by=…)`) from the pulse, its owner or him. Each one is applied whole
-under one lock, in the order they take it, so when two touch the same field the last one wins; a jump `JUMPS` does not
-list is refused (`queue/refused`), and so is any signal for a task that already left. Every applied signal is said
-once, `queue/<what>`, in the task's own flow. Everyone else READS the row by id."""
+"""One writer for the task queue. Every allowed jump, position and event is serialized by signal.
+Archived rows keep their outcomes. Only explicit operator reordering may displace a live worker.
+"""
 from __future__ import annotations
 
 import threading
@@ -61,6 +47,7 @@ BIRTH = FIELDS["progress"] + ("surface", "visible", "parent_id", "started_at")
 
 #: reentrant: a listener of a `queue/*` event that sends a signal of its own queues behind, never deadlocks
 _lock = threading.RLock()
+_first = ""  # One live handoff request. Persistent order alone never interrupts another task.
 
 
 def _store():
@@ -91,15 +78,13 @@ URGENT = 1
 
 
 def _head(owner: str, but: str) -> tuple[int, float]:
-    """Priority and position that put a task FIRST in its lane — the one rule an urgent task, a raised one and one
-    his answer brings back all follow: `URGENT`, and a position under every pending one, so the last put first is."""
+    """Urgency, reordering and resumed work share one priority and position rule."""
     rows = _pending(owner, but)
     return URGENT, (min(float(r.get("position") or 0) for r in rows) - 1.0) if rows else float(time.time())
 
 
 def _moved(row: dict, before: str) -> tuple[int, float] | None:
-    """Priority and position that put `row` before the task `before` (`first`, `last` or an id of its lane); None when
-    `before` is not a pending task of its lane. It takes its new neighbour's priority, so it lands where he said."""
+    """Insert before a pending neighbour, matching its priority."""
     rows = _pending(str(row["owner"]), str(row["id"]))
     ids = [str(r["id"]) for r in rows]
     if before == "first":
@@ -161,6 +146,7 @@ def signal(task_id: str, what: str, *, by: str, **fields) -> bool:
 
 def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | None]:
     """One signal, applied under the lock; returns (applied, what a task that ended leaves in memory)."""
+    global _first
     row = _store().task_get(tid) if tid else None
     if not row or not row.get("owner"):
         _say("refused", {"id": tid}, by, signal=what, why="not in the queue")
@@ -170,6 +156,8 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         _say("refused", row, by, signal=what, why=f"no jump «{what}» from «{row.get('state')}» by «{by}»")
         return False, None
     if to == ARCHIVE:
+        if _first == tid:
+            _first = ""
         # archived in the state it ended in, with its outcome: once — an archived task takes no more signals
         _store().queue_archive(tid, what, str(fields.get("outcome") or what))
         _say(what, row, by, outcome=str(fields.get("outcome") or "")[:400])
@@ -185,7 +173,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         put["started_at"] = now
     elif what == "wait":
         put["waiting_since"] = now
-    elif what in ("back", "reopen"):
+    elif what == "reopen" or (what == "back" and "_behind" not in fields):
         put.update(waiting_for="", waiting_since=None, deadline=None, ask="", ask_id="")
         put["priority"], put["position"] = _head(str(row["owner"]), tid)
         if what == "reopen":
@@ -193,8 +181,8 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
     elif what == "priority":
         put["priority"], put["position"] = (_head(str(row["owner"]), tid) if fields.get("urgent")
                                             else (0, float(row.get("position") or 0)))
-    elif what == "move":
-        got = _moved(row, str(fields.get("before") or ""))
+    elif what in ("move", "back"):
+        got = _moved(row, str(fields.get("_behind" if what == "back" else "before") or ""))
         if got is None:
             _say("refused", row, by, signal=what, why=f"«{fields.get('before')}» is not a pending task of its lane")
             return False, None
@@ -202,6 +190,11 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
     guard = fields.get("_receipt") if what in ("back", "follow", "wait") else None
     if not _store().queue_patch(tid, state=to, **put, **({"_receipt": guard} if guard else {})) and guard:
         return False, None
+    if row["owner"] == "worker" and by == "him" and (
+            (what == "priority" and fields.get("urgent") is True) or (what == "move" and fields.get("before") == "first")):
+        _first = tid
+    elif _first == tid and what != "progress":
+        _first = ""
     _say(what, row, by, state=to,          # inside the lock: the events come out in the order signals applied
          changed={k: str(v)[:160] for k, v in put.items() if k != "progress"})
     if to == WAITING and what == "wait":
@@ -210,8 +203,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
 
 
 def wrote(task_id: str, what: str, **fields) -> bool:
-    """The door the old writers of a task row take: when the row is a task of the queue, the change goes to it as a
-    signal from its owner and True is returned (the caller writes nothing); False for a row that is not one."""
+    """Route legacy task updates through their queue owner."""
     row = _store().task_get(str(task_id or "")) if task_id else None
     if not row or not row.get("owner"):
         return False
@@ -255,8 +247,7 @@ def recent_window_s(now: float | None = None) -> float:
 
 
 def recent(now: float | None = None, *, since: float | None = None) -> list[dict]:
-    """The tasks archived in the recent window (or since `since`, s), newest first: OPEN's, and TIMELINE's today. An
-    ending that declares a longer window (`workers.ended.REOPEN_GRACE_S`: an unfinished task) stays for its own."""
+    """Newest archived tasks still eligible for explicit recall."""
     from nucleo.workers import ended
     from nucleo.circuit import ending
     now = now or time.time()
@@ -280,14 +271,12 @@ def _next() -> None:
 
 
 def ordered() -> list[dict]:
-    """The queue in the one order both views read: lane by lane, the task that runs, those waiting for him, then the
-    pending ones in their order."""
+    """Flatten the lane view in display order."""
     return [r for lane in view().values() for st in (RUNNING, WAITING, PENDING) for r in lane[st]]
 
 
 def view() -> dict:
-    """The queue as both views read it: per lane, the task that runs, then the pending ones in order, and the ones
-    waiting for him apart."""
+    """Running, pending and waiting rows per lane in persistent order."""
     out = {o: {RUNNING: [], PENDING: [], WAITING: []} for o in OWNERS}
     for r in _store().queue_rows():
         lane = out.get(str(r.get("owner") or ""))

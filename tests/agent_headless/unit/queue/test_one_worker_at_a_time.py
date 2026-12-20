@@ -305,3 +305,234 @@ def test_disarmed_the_browser_width_lets_two_on_a_site(monkeypatch):
             queue.signal(t, "done", by="owner")
         await asyncio.gather(*waits)
     asyncio.run(go())
+
+
+@pytest.mark.parametrize("signal,fields", [("move", {"before": "first"}), ("priority", {"urgent": True})])
+def test_an_explicit_first_request_yields_once_at_the_owners_safe_point(signal, fields):
+    async def go():
+        a, b, c = [queue.add("worker", title) for title in ("busy", "other", "first")]
+        lanes.gate("worker", lambda: "")
+        await lanes.my_turn(a)
+        assert queue.signal(c, signal, by="owner", **fields)
+        other = asyncio.create_task(lanes.my_turn(b))
+        await asyncio.sleep(0)
+        assert not lanes.wants_turn(a)
+        assert queue.signal(c, signal, by="him", **fields)
+        assert not lanes.yield_to_first(a)  # its owner has not reached admission yet
+        target = asyncio.create_task(lanes.my_turn(c))
+        await asyncio.sleep(0)
+        lanes.gate("worker", lambda: "waiting_voice")
+        assert not lanes.wants_turn(a) and not lanes.yield_to_first(a)
+        lanes.gate("worker", lambda: "waiting_room")
+        assert lanes.wants_turn(a) and lanes.yield_to_first(a)
+        assert not lanes.tick() and not queue.view()["worker"]["running"]
+        assert [r["id"] for r in queue.view()["worker"]["pending"]] == [c, a, b]
+        lanes.gate("worker", lambda: "")
+        assert lanes.tick() == [c]
+        await asyncio.wait_for(target, 1)
+        assert [r["id"] for r in queue.view()["worker"]["pending"]] == [a, b]
+        resume = asyncio.create_task(lanes.my_turn(a))
+        await asyncio.sleep(0)
+        assert not lanes.yield_to_first(c)
+        assert queue.signal(c, "done", by="owner")
+        await asyncio.wait_for(resume, 1)
+        assert not other.done()
+        assert queue.signal(a, "done", by="owner")
+        await asyncio.wait_for(other, 1)
+
+    asyncio.run(go())
+
+
+def test_only_the_worker_holding_the_needed_browser_yields(monkeypatch):
+    monkeypatch.setattr(lanes, "width", lambda _: 3)
+    monkeypatch.setattr(lanes, "_browser_width", lambda: 1)
+
+    async def go():
+        a, b = queue.add("worker", "local"), queue.add("worker", "site", kind="web")
+        lanes.gate("worker", lambda: "")
+        await lanes.my_turn(a)
+        await lanes.my_turn(b)
+        c = queue.add("worker", "new site", kind="web")
+        target = asyncio.create_task(lanes.my_turn(c))
+        await asyncio.sleep(0)
+        queue.signal(c, "move", by="him", before="first")
+        assert not lanes.yield_to_first(a) and lanes.wants_turn(b)
+        assert lanes.yield_to_first(b)
+        await asyncio.wait_for(target, 1)
+        assert not lanes.wants_turn(a)
+
+    asyncio.run(go())
+
+
+def test_a_manual_pause_or_withdrawal_during_checkpoint_invalidates_the_handoff():
+    async def go():
+        a, b = queue.add("worker", "current"), queue.add("worker", "next")
+        lanes.gate("worker", lambda: "")
+        await lanes.my_turn(a)
+        target = asyncio.create_task(lanes.my_turn(b))
+        await asyncio.sleep(0)
+        queue.signal(b, "priority", by="him", urgent=True)
+        assert lanes.wants_turn(a)
+        queue.signal(b, "priority", by="him", urgent=False)
+        assert not lanes.yield_to_first(a)
+        assert ts.task_get(a)["state"] == "running"
+        queue.signal(b, "move", by="him", before="first")
+        assert lanes.wants_turn(a)
+        queue.signal(a, "wait", by="him", waiting_for="manual")
+        assert not lanes.yield_to_first(a)
+        assert ts.task_get(a)["waiting_for"] == "manual"
+        await asyncio.wait_for(target, 1)
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("case", ["ready", "missing_file", "started", "manual_pause", "write_error",
+                                  "inbox", "line_on_row", "active_call", "simultaneous"])
+def test_priority_checkpoint_requires_durable_work_before_stopping(case, monkeypatch, tmp_path):
+    from nucleo.circuit import spec, waits
+    from nucleo.cli import worker_api_resume
+    from nucleo.queue import handoff
+    from nucleo.workers import exit_claim, task_record
+
+    async def go():
+        uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
+        first = queue.add("worker", "priority")
+        lanes.gate("worker", lambda: "")
+        await lanes.my_turn(uid)
+        if case == "simultaneous":
+            monkeypatch.setattr(lanes, "width", lambda _: 2)
+            peer = queue.add("worker", "peer", playbook="research", session_id="native", cwd=str(tmp_path))
+            await lanes.my_turn(peer)
+            ts.artifact_put(peer, spec.ARTIFACT_SLOT, {"done_when": {"widget": "results", "expect": "present"}})
+            ts.artifact_put(peer, "file:a", {"name": "a", "text": "other result"})
+        waiter = asyncio.create_task(lanes.my_turn(first))
+        await asyncio.sleep(0)
+        assert queue.signal(first, "priority", by="him", urgent=True)
+        assert lanes.wants_turn(uid)
+        ts.artifact_put(uid, spec.ARTIFACT_SLOT, {"done_when": {"widget": "results", "expect": "present"}})
+        if case != "missing_file":
+            ts.artifact_put(uid, "file:a", {"name": "a", "text": "partial result"})
+        if case == "line_on_row":
+            ts.artifact_put(uid, task_record.SAID_SLOT, [{"id": "line", "at": 1.0, "source": "operator"}])
+        if case == "started":
+            ts.artifact_put(uid, exit_claim.SLOT, {"effect": {"state": "started"}})
+        if case == "manual_pause":
+            queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER)
+        if case == "write_error":
+            edit = ts.artifact_edit
+
+            def fail_write(key, *slots):
+                if handoff.SLOT in slots:
+                    raise OSError("checkpoint unavailable")
+                return edit(key, *slots)
+            monkeypatch.setattr(ts, "artifact_edit", fail_write)
+
+        stops, resumed = [], []
+        stopping, proceed = asyncio.Event(), asyncio.Event()
+        backend = types.SimpleNamespace(alive=True)
+
+        async def stop(*, reason):
+            stops.append((reason, ts.artifact_read(uid, handoff.SLOT)))
+            if case == "simultaneous" and len(stops) == 1:
+                stopping.set()
+                await asyncio.wait_for(proceed.wait(), 2)
+            assert ts.task_get(first)["state"] == "pending"
+
+        def resume(key, entry, src, mandate):
+            resumed.append((key, entry, src, mandate))
+            return 1
+
+        monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+        rec = types.SimpleNamespace(uid=uid, task_id="owner", status="running", done=1, plan=["a", "b"],
+                                    session=types.SimpleNamespace(_b=backend, stop=stop), native_sid="native",
+                                    transcript=[], injects=[], parked=False, waiting_on="", mandate={})
+        if case == "inbox":
+            rec.injects.append(types.SimpleNamespace(state="pending", source="operator"))
+        if case == "active_call":
+            assert handoff.enter(rec)
+        point = dict(done=1, note="summary", next_step="next", refs=["a"])
+        try:
+            if case == "simultaneous":
+                other = types.SimpleNamespace(**{**vars(rec), "uid": peer, "task_id": "peer"})
+                offer = asyncio.create_task(handoff.offer(rec, **point))
+                await asyncio.wait_for(stopping.wait(), 1)
+                try:
+                    assert lanes.wants_turn(peer)
+                    assert not await handoff.offer(other, **point)
+                    assert not other.parked and not ts.artifact_read(peer, handoff.SLOT)
+                finally:
+                    proceed.set()
+                offered = await offer
+            else:
+                offered = await handoff.offer(rec, **point)
+            if case not in ("ready", "simultaneous"):
+                assert not offered and not stops and not resumed
+                assert ts.task_get(uid)["state"] == ("waiting" if case == "manual_pause" else "running")
+                return
+            assert offered and rec.parked and len(stops) == 1
+            assert stops[0][1] and "summary" in str(stops[0][1]) and "next" in str(stops[0][1])
+            assert not resumed and ts.task_get(first)["state"] == "pending"
+            assert not handoff.enter(rec)
+            handoff.released(rec)
+            assert not resumed and ts.task_get(first)["state"] == "pending"
+            backend.alive = False
+            handoff.released(rec)
+            handoff.released(rec)
+            await asyncio.wait_for(waiter, 1)
+            assert ts.task_get(uid)["state"] == "pending"
+            assert resumed == [(uid, {}, "priority", rec.mandate)]
+        finally:
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+
+    asyncio.run(go())
+
+
+def test_a_lost_priority_resume_is_retried_but_never_opens_twice_or_after_cancel(monkeypatch, tmp_path):
+    import time
+    from nucleo import dispatch
+    from nucleo.acts import errand
+    from nucleo.queue import handoff, sweep
+
+    uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
+    ts.artifact_put(uid, handoff.SLOT, dict(at=42, plan=["a", "b"], done=1, note="done", next_step="b", refs=[],
+                                           playbook="research", session="native", cwd=str(tmp_path)))
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append(context) or 42)
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    now = time.time() + 1000
+    assert sweep.bring_back(ts.task_get(uid), set(), now, 10)
+    assert len(sent) == 1
+    assert sweep.bring_back(ts.task_get(uid), set(), now + 1, 10)  # protected from orphan expiry
+    assert len(sent) == 1
+    assert sweep.bring_back(ts.task_get(uid), set(), now + 11, 10)
+    rec = dispatch.SessionRecord(task_id="priority-test", goal="research", kind="research", uid=uid)
+    assert handoff.accept(rec, sent[0])
+    assert not handoff.accept(rec, sent[1])
+    dispatch._SESSIONS.clear()
+    assert queue.signal(uid, "cancelled", by="him")
+    assert not handoff.accept(rec, sent[0])
+    assert ts.task_get(uid)["state"] == "cancelled"
+
+
+def test_an_unreadable_gate_never_grants_a_slot():
+    def unavailable():
+        raise OSError("no sample")
+
+    async def go():
+        uid = queue.add("worker", "resume")
+        held = []
+        lanes.gate("worker", unavailable)
+        waiter = asyncio.create_task(lanes.my_turn(uid, held=held.append))
+        try:
+            await asyncio.sleep(0)
+            assert ts.task_get(uid)["state"] == "pending" and held == ["waiting_host"]
+            lanes.gate("worker", lambda: "")
+            lanes.tick()
+            await asyncio.wait_for(waiter, 1)
+            assert ts.task_get(uid)["state"] == "running"
+        finally:
+            lanes.gate("worker", lambda: "")
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+
+    asyncio.run(go())

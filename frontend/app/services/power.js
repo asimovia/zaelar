@@ -12,7 +12,6 @@ import * as store from "../core/store.js?v=2";
 import * as api from "./api.js?v=2";
 import * as mic from "./mic.js?v=1";
 import * as session from "./session.js?v=3";
-import * as mediaHold from "./media-hold.js?v=1";
 
 /** Switch the agent off (`off` true) or on. `where` names the control, for the audit. Returns a promise that settles
  *  once the server has answered (and, switching on, the voice session was asked for) — the veil chains on it (V2-881). */
@@ -48,7 +47,7 @@ export function setPower(off, where = "orb") {
     });
   }
   // The phone's first touch is also the gesture a mobile browser needs to play audio (V2-573).
-  try { session.unlockAudio && session.unlockAudio(); } catch (_) {}
+  try { if (!off) session.unlockAudio?.(); } catch (_) {}
   api.uiEvent(where === "dock" ? "mobile:power" : "orb:power", { state: off ? "off" : "on" });
   return landed;
 }
@@ -65,9 +64,8 @@ export function centreTap(where = "bar") {
     return Promise.resolve(session.openMicHere && session.openMicHere(where))
       .then(() => { if (store.botMuted()) session.toggleBotMute(); });
   }
-  if (s === "held") return mediaHold.talk(where);   // the voice closed for the music: a tap talks
   if (s === "stalled") { try { session.start(); } catch (_) {} return; }
   if (s === "free") return setPower(true, where);   // INI-089: out of credit the centre is the plain ⏻, one tap
-  if (s === "holder" || s === "speaking") return setPower(true, where);
+  if (s === "holder" || s === "speaking" || s === "muted") return setPower(true, where);
   // starting / pausing: in transit — a tap must not fire a second command into it
 }

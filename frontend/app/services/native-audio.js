@@ -9,14 +9,10 @@
 // that window); the page reads them once when it is shown again (`trail`), each with the time it happened.
 import * as audio from "./audio.js?v=2";
 import * as store from "../core/store.js?v=2";
-import { createEffect, createSignal } from "../core/reactive.js?v=2";
+import { createEffect } from "../core/reactive.js?v=2";
 import { trace, onShown, installLifecycle } from "./audio-trace.js?v=1";
 
-// The phone's sound leaves through a Bluetooth device or a car (the app's own word for the route's output).
-export const [externalOut, setExternalOut] = createSignal(false);
-const _follow = (r) => { if (r && r.output) setExternalOut(r.output === "bluetooth" || r.output === "car"); };
-
-const MIC_SETTLE_MS = 800;   // WebKit reconfigures the session after the capture starts or stops
+const MIC_SETTLE_MS = 1500;   // WebKit reconfigures the session after the capture starts or stops
 
 // The app's rows by their own sequence: one already seen (live, then again in the trail) is never sent twice.
 let _nseq = 0;
@@ -27,7 +23,7 @@ const _at = (e) => (e && Number(e.at)) || Date.now();
 const _live = (reason) => !!store.started() || reason === "mic_open" || reason === "mic_closed";
 function logRoute(r, reason) {
   if (!r || !_live(reason)) return;
-  trace("route", { reason, out: r.out || r.output, in: r.in || r.input, prev_out: r.prev_out, rate: r.sampleRate,
+  trace("route", { reason, out: r.out || r.output, in: r.in || r.input, prev_out: r.prev_out, rate: r.sampleRate, channels: r.outputChannels,
                    state: r.speakerForced ? "speaker_forced" : undefined, applied: r.applied, by: r.by, nseq: r.nseq, src: "app" }, _at(r));
   if (reason === "device_added" || reason === "device_removed") trace("free", { by: "route" }, _at(r));
 }
@@ -37,7 +33,6 @@ function onCut(e) {
   if (e.phase === "ended" || e.phase === "reset") { if (_live()) trace("free", { by: "cut_" + e.phase }, _at(e)); audio.revive("interruption_" + e.phase); }
 }
 function onRoute(r) {
-  _follow(r);
   logRoute(r, r.reason);
   audio.revive("route:" + (r.reason || r.output || ""));   // 2026-11-24: nobody resumed after a route change (V2)
 }
@@ -52,8 +47,30 @@ export const osInterrupted = () => _began;
 /** Start listening once, if this page runs inside the app. Returns whether it did. */
 export function watch() {
   const bridge = typeof window !== "undefined" && window.ZaelarNative && window.ZaelarNative.audio;
-  if (!bridge || _watching) return false;
+  if (_watching) return false;
   _watching = true;
+  let micOpen = null, timer;
+  createEffect(() => {
+    const open = !!(store.started() || store.starting()) && !store.micMuted();
+    if (open === micOpen) return;
+    micOpen = open;
+    clearTimeout(timer);
+    // WebKit can manage a separate session from its native host. Neither receives writes from route callbacks.
+    const session = globalThis.navigator?.audioSession;
+    if (session) {
+      try { session.type = open ? "play-and-record" : "playback"; }
+      catch { trace("route", { reason: "unsupported", src: "page" }); }
+    }
+    const reason = open ? "mic_open" : "mic_closed";
+    if (!bridge?.route) { if (!bridge) trace("route", { reason, src: "page" }); return; }
+    const request = bridge.setCapture?.(open);
+    timer = setTimeout(async () => {
+      const result = await request;
+      const r = await bridge.route();
+      if (r && open === micOpen) logRoute({ ...r, applied: result?.applied }, reason);
+    }, MIC_SETTLE_MS);
+  });
+  if (!bridge) return false;
   // Inside the app the agent's voice always leaves through the element, never our gain: no level of ours, the phone's
   // buttons are the only volume, and nothing of ours can make it rise or fall (operator 2026-11-28).
   audio.bypassGain(true);
@@ -65,14 +82,5 @@ export function watch() {
   if (typeof bridge.trail === "function") onShown(() => Promise.resolve(bridge.trail(_nseq)).then((t) => {
     for (const e of (t && t.events) || []) if (_ON[e.step] && _fresh(e)) _ON[e.step](e);
   }, () => {}));
-  if (typeof bridge.route !== "function") return true;
-  Promise.resolve(bridge.route()).then(_follow, () => {});
-  let micOpen = null;   // a closed mic releases the device (mic-device.js): open = a live session with the mic on
-  createEffect(() => {
-    const open = !!store.started() && !store.micMuted();
-    if (open === micOpen) return;
-    micOpen = open;
-    setTimeout(() => { Promise.resolve(bridge.route()).then((r) => { _follow(r); logRoute(r, open ? "mic_open" : "mic_closed"); }, () => {}); }, MIC_SETTLE_MS);
-  });
   return true;
 }

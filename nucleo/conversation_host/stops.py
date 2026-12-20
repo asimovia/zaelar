@@ -8,7 +8,7 @@ The package has already cut our voice (`voice`, `run`, `all`) when it hands the 
   · `all`                 — his errands in course are cancelled through the screen's own door (`control.cancel_row`),
                             each row ending `cancelled` with the reason. Nothing is deleted.
 Local and immediate: the card and errand doors run on the engine's own loop. It answers HOW MANY things it ended: none
-is the manager's `nothing_to_stop` — the model is told and acts, never a «Stopped.» over something still running.
+lets the manager request clarification unless voice alone was requested and is already quiet.
 """
 from __future__ import annotations
 

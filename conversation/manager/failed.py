@@ -49,6 +49,8 @@ def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice
     «I lost that». `voice` False: a batch that cut our voice — its line never goes back to the voice."""
     if conv.owed is not None:
         more = {"acts": tuple(acts), "what": say._his_text(r)} if acts else {}
+        if acts and r.promise_pending:
+            more["rest"] = "partial"
         reqs = list(r.requests if requests is None else requests)
         for req in reqs[:1] if acts else reqs:      # what landed is ONE line for the end, keyed by its first request
             conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=voice, **more)
@@ -69,7 +71,8 @@ def in_book(conv: "Conversation", ctx) -> list[dict]:
 
 
 def by_key(conv: "Conversation", trigger: str | None) -> list[dict]:
-    return [{"act": e["tool"], "args": dict(e["args"] or {}), "data": {k: e[k] for k in ("done", "why") if k in e}}
+    return [{"act": e["tool"], "args": dict(e["args"] or {}),
+             "data": _receipt({k: e[k] for k in ("done", "why") if k in e}, unknown=e["state"] == "submission_unknown")}
             for e in conv.gw.done_for(trigger) if e["state"] in WENT and e.get("done") != "unmet"]
 
 
@@ -92,7 +95,7 @@ def let_go(conv: "Conversation", r: "Running | None", key: str = "", *, requests
     if not acts and not key or not reqs:
         return False
     conv.owed.owe(conv.account, f"conv:stopped:{reqs[0]}", "stopped", voice=False, what=words, acts=tuple(acts),
-                  rest="let_go")
+                  rest="partial" if r and r.promise_pending else "let_go")
     return True
 
 
@@ -152,11 +155,22 @@ def went(res) -> bool:
     return res.status in ("ok", "unknown") and data.get("done") != "unmet" and not data.get("repeat")
 
 
+def _receipt(raw, *, unknown: bool) -> dict:
+    """Submission certainty bounds the verdict both live and when recovering from the book."""
+    data = dict(raw) if isinstance(raw, dict) else {}
+    if unknown:
+        data["done"] = "unverifiable"
+    elif data.get("started"):
+        data.setdefault("done", "started")
+    return data
+
+
 def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> list[dict]:
     """The acts of the run that went out — not a read, not refused, not read back `unmet`, not the gateway's answer to
     a repeat of one (`repeat`) — each as its call and what came back (`act`, `args`, `data`): what the host words.
     Given the run's reservations (`effects`), each also carries its own (`effect`): what the publish door re-reads."""
-    return [{"act": c.name, "args": dict(c.args or {}), "data": dict(res.data) if isinstance(res.data, dict) else {},
+    return [{"act": c.name, "args": dict(c.args or {}),
+             "data": _receipt(res.data, unknown=res.status == "unknown"),
              **({"effect": effects[c.call_id]} if effects and c.call_id in effects else {})}
             for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]
 

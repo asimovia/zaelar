@@ -10,7 +10,7 @@
 // ============================================================================
 import * as store from "../core/store.js?v=2";
 import * as micDenial from "./mic-denial.js?v=1";
-import { inputRoute } from "./mic-device.js?v=1";
+import { createMicDevice, inputRoute } from "./mic-device.js?v=1";
 import * as audio from "./audio.js?v=2";
 import * as api from "./api.js?v=2";
 import * as vol from "./volume.js?v=1";
@@ -86,8 +86,34 @@ function spkOwner(d) {
 // ---- mic / camera toggles. State persists across refreshes; here we only apply to the live stream. ----
 // V2-654 — TRANSPORT half only (mirror of session-lk.js): the state, the icon, the storage and the engine
 // belong to `services/mic.js`, the single door. This is what that door installs via `mic.useTransport()`.
+let generation = 0, constraints, sender, sttLanguage, recognizing = false;
+function syncRecognition() {
+  const listen = started && !!sttLanguage && !mic.muted();
+  if (listen === recognizing) return;
+  recognizing = listen;
+  if (listen) startBrowserSTT(sttLanguage, { getDc, isActive });
+  else stopBrowserSTT();
+}
+const device = createMicDevice({
+  current: () => stream,
+  acquire: () => navigator.mediaDevices.getUserMedia({ audio: constraints }),
+  adopt: async (fresh, stale) => {
+    await sender.replaceTrack(fresh.getAudioTracks()[0]);
+    if (stale()) return;
+    stream = fresh;
+    audio.rebindMic(stream);
+  },
+  log: state => api.clientLog("mic capture", { state }),
+});
 function _applyMicTransport(want) {
-  if (stream) stream.getAudioTracks().forEach(t => t.enabled = !want);   // muted → track sends silence
+  syncRecognition();
+  if (want) device.release(stream);
+  else if (sender && device.released()) {
+    const target = sender;
+    device.reacquire(() => sender !== target || mic.muted());
+  }
+  if (stream) stream.getAudioTracks().forEach(t => t.enabled = !want);
+  if (started && store.playbackOnly()) stop();
 }
 export function applyMic() { mic.applyNow("session"); }
 export function applyCam() {
@@ -173,10 +199,15 @@ function iceDone(pc) {
   });
 }
 
+export function openMicHere(reason) {
+  mic.setMuted(false, reason);
+  return start();
+}
 export async function start() {
+  if (store.playbackOnly()) { store.setBootReady(true); return; }
   if (started || starting) return;
-  if (store.mediaHeld()) return;   // held by media (services/media-hold.js): only its tap lifts it — as in session-lk.js
   if (micDenial.waitingForGesture()) return;   // a refused mic waits for the person (mic-denial.js), never a loop
+  const gen = ++generation;
   starting = true; store.setStarting(true); store.setConnState(t("voice.conn_requesting"));
   audit.silent = false; store.setMicBlocked({ show: false, msg: "" });   // clear any prior mic-blocked state
   try {
@@ -190,29 +221,31 @@ export async function start() {
              :                     { echoCancellation: true, noiseSuppression: true, autoGainControl: true, advanced: [{ voiceIsolation: true }] };
     const ad = { ...ap, channelCount: 1 };
     if (micDeviceId) ad.deviceId = { ideal: micDeviceId };   // ideal, NOT exact → a silent/missing pinned device falls back
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: ad }); }   // audio-only → system-default mic
+    constraints = ad;
+    let captured;
+    try { captured = mic.muted() ? micDenial.placeholder() : await navigator.mediaDevices.getUserMedia({ audio: ad }); }   // audio-only → system-default mic
     catch (err) {
       // As in session-lk.js: a refused mic brings the session up CHAT-ONLY on a silent stream, so typed lines still
       // reach the engine; with no audio context the refusal stands and the catch below gates it.
       if (!micDenial.isRefusal(err)) throw err;
-      try { stream = micDenial.silentStream(); } catch (_) { throw err; }
+      if (gen !== generation) return;
+      try { captured = micDenial.silentStream(); } catch (_) { throw err; }
       store.setMicBlocked({ show: true, msg: err.name === "NotAllowedError" ? t("voice.mic_denied") : t("voice.mic_in_use_superwhisper") });
       try { api.clientLog("🎙️ chat-only session", { text: `mic refused (${err.name}): session without a mic`, state: "chat_only" }); } catch (_) {}
     }
+    if (gen !== generation) { captured.getTracks().forEach(t => t.stop()); return; }
+    stream = captured;
+    if (store.playbackOnly()) return stop();
+    device.reset();
+    if (mic.muted()) device.release(stream);
     diagMic("after getUserMedia(audio)");
     await populateMicPicker();
-    // video is best-effort and MUST NOT block/break audio. Skip it if the camera is toggled OFF.
-    // CAMERA CAPTURE DISABLED (operator, 2026-08-28): the session is mic-only for now. The CameraUnit surface
-    // was already hidden (2026-08-09), yet this best-effort acquisition still ran on every start() and made the
-    // browser ask for camera permission on each boot — most jarring on the phone shell. Kept commented, NOT
-    // deleted: re-enabling is uncommenting this block and the matching one in toggleCam().
-    // if (!store.camOff()) {
-    //   try { const vs = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } }); vs.getVideoTracks().forEach(t => stream.addTrack(t)); }
-    //   catch (e) { console.warn("camera unavailable (audio continues):", e); }
-    // }
+    if (gen !== generation) return;
+    if (store.playbackOnly()) return stop();
     if (videoEl) videoEl.srcObject = stream; started = true; store.setStarted(true);
     mic.useTransport(_applyMicTransport); applyCam();   // registering APPLIES — see the note in session-lk.js
     let iceServers = await api.iceServers();
+    if (gen !== generation) return;
     pc = new RTCPeerConnection({ iceServers });
     dc = pc.createDataChannel("vala-turn");
     dc.onopen = flushPendingText;   // drain any chat/paste text queued before the channel was ready
@@ -220,32 +253,44 @@ export async function start() {
     dc.onclose = () => { if (started) api.clientLog("⚠️ data channel CLOSED mid-session", { text: "vala-turn dc closed — turn signals lost" }); };
     dc.onerror = e => api.clientLog("⚠️ data channel ERROR", { text: String((e && e.error) || e) });
     pc.ontrack = e => {
+      if (gen !== generation) return;
       const a = botAudioEl; if (!a) return; a.srcObject = e.streams[0]; a.muted = store.botMuted();   // honor persisted bot-mute
       if (a.play) a.play().then(store.hideAlert).catch(() => store.showAlert(t("voice.alert_tap_audio"), () => a.play().catch(() => {})));
       audio.attachBot(e.streams[0], vol.routesOut());
     };
     pc.onconnectionstatechange = () => {
-      if (!pc) return; const c = pc.connectionState; store.setConnState(c, c === "connected");
+      if (gen !== generation || !pc) return; const c = pc.connectionState; store.setConnState(c, c === "connected");
       if (c === "connected") { _wasConnected = true; _recTries = 0; store.hideAlert(); return; }
       if (!started || starting) return;
       // Only recover a link that WAS established and THEN failed — never thrash during initial setup.
       if (c === "failed" && _wasConnected) autoReconnect();
     };
-    stream.getAudioTracks().forEach(t => pc.addTrack(t, stream));
+    sender = pc.addTrack(stream.getAudioTracks()[0], stream);
+    mic.applyNow("sender");
     audio.initMic(stream);   // AudioContext + mic analyser (fftSize 2048 for pitch)
     // Speaker-gate is OFF by default: only create it when opted-in via window.zaelar.gate(true) then reconnect.
     if (store.gateOn()) { gate = new SpeakerGate(audio.micAnalyser(), audio.context().sampleRate, { enabled: true, onState: spkState }); gate.reset(); spkState({ enrolled: false, enrollCount: 0, need: 5 }); }
     else { gate = null; store.setSpk({ show: false, other: false, html: "" }); }
     startMicVAD({ getStream, getDc, getGate, onOwner: spkOwner }); openSSE(window.__zaelarDesktop); if (!stream.__silent) auditMicCapture();
     // free browser STT if the server is configured for it (STT_PROVIDER=browser)
-    api.sttMode().then(m => { if (m && m.mode === "browser") startBrowserSTT(m.lang, { getDc, isActive }); }).catch(() => {});
-    const offer = await pc.createOffer({ offerToReceiveAudio: true }); await pc.setLocalDescription(offer);
-    await iceDone(pc); store.setConnState(t("voice.conn_connecting"));
+    api.sttMode().then(m => { if (gen === generation && started && m?.mode === "browser") { sttLanguage = m.lang || store.lang(); syncRecognition(); } }).catch(() => {});
+    const offer = await pc.createOffer({ offerToReceiveAudio: true });
+    if (gen !== generation) return;
+    await pc.setLocalDescription(offer);
+    if (gen !== generation) return;
+    await iceDone(pc);
+    if (gen !== generation) return;
+    store.setConnState(t("voice.conn_connecting"));
     const r = await api.sendOffer(pc.localDescription);
+    if (gen !== generation) return;
     if (!r.ok) { store.setConnState(t("voice.conn_error_status", { status: r.status })); starting = false; store.setStarting(false); stop(); return; }
-    await pc.setRemoteDescription(await r.json());
+    const answer = await r.json();
+    if (gen !== generation) return;
+    await pc.setRemoteDescription(answer);
+    if (gen !== generation) return;
     starting = false; store.setStarting(false);
   } catch (err) {
+    if (gen !== generation) return;
     starting = false; store.setStarting(false); started = false; store.setStarted(false); store.setConnState(t("voice.conn_error")); console.error(err);
     // Mic taken by another app (NotReadableError) or denied → show the 🚫 ring on the orb, NOT a top error banner.
     const n = err && err.name;
@@ -266,11 +311,13 @@ function autoReconnect() {
 }
 
 export function stop() {
+  generation++;
   // KILL the bot's audio FIRST and hard (the Stop button must silence it instantly).
   const a = botAudioEl;
   try { if (a && a.srcObject) { a.srcObject.getTracks().forEach(t => { try { t.stop(); } catch (_) {} }); } if (a) { a.pause(); a.srcObject = null; a.removeAttribute("src"); a.load(); } } catch (_) {}
   api.hangup();   // tell the SERVER to force-stop the agent NOW (keepalive)
   started = false; starting = false; store.setStarted(false); store.setStarting(false);
+  sttLanguage = null; recognizing = false;
   try { stopBrowserSTT(); } catch (_) {}
   try { stopMicVAD(); } catch (_) {}
   // NOTE: do NOT close the /events stream here. Since 2026-08-09 `main.js` opens it at startup and its lifetime is the
@@ -278,7 +325,7 @@ export function stop() {
   // results one by one), and must keep rendering with voice stopped. Closing it here froze the screen
   // in two real, silent cases — the operator stopping voice, and the browser DENYING the
   // microphone (start() fails → passes through here → goodbye to the stream main.js had just opened).
-  try { if (pc) pc.close(); } catch (_) {} pc = null; dc = null;
+  try { if (pc) pc.close(); } catch (_) {} pc = null; dc = null; sender = null;
   if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} stream = null; }
   // Same contract as the LiveKit engine (`session-lk.js`): stopping releases the COMPLETE audio graph, not just
   // the bot analyser. `gate` is nulled immediately below, so nobody keeps reading a dead analyser.

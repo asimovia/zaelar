@@ -1,7 +1,7 @@
-"""How a worker session ENDS: relay, restart, the harness verdict, the delivery through voice and UI (ONE
-notice per close: a failure with nothing to say is the death's question, `task_record.owes_death_notice`). Part of nucleo.workers.session (names through _s)."""
+"""Worker endings, delivery and settlement. One notice per close (task_record.owes_death_notice)."""
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -14,14 +14,12 @@ from nucleo.circuit import breadth as _breadth   # module level: imported lazily
 
 
 def parked(rec) -> bool:
-    """Did this session end because it ASKED (V2-851 §3)? Its task waits on its row for his answer and resumes this
-    session by id — so nothing of an ending runs: no relay, no harness verdict, no delivery."""
+    """Parked sessions resume by id without relay, verdict or delivery."""
     return bool(getattr(rec, "parked", False)) and getattr(rec, "status", "") != "cancelled"
 
 
 def died(rec) -> bool:
-    """Did the process end WITHOUT finishing — no result, nothing of ours stopped it (cancel, stall, spin, relay, the
-    permission gate) — while it had a resumable session (V2-851 §3)? Then it is resumed, not failed."""
+    """Only an unexpected exit with a resumable session can be retried."""
     return (not getattr(rec, "result_seen", False) and getattr(rec, "status", "") == "running"
             and bool(getattr(rec, "native_sid", "")) and not getattr(rec, "error_class", "")
             and not getattr(rec, "provider_down", None) and not getattr(rec, "context_full", None)
@@ -29,8 +27,7 @@ def died(rec) -> bool:
 
 
 def _left_its_place(rec) -> bool:
-    """A died worker's row waits for the pulse to resume it by id, its phase and what it produced kept. False when
-    it already died once (`attempts`): the ending fails it, saying why."""
+    """Keep the partial result for one retry by id. A second death ends the task."""
     from nucleo.circuit import ledger
     try:
         if ledger.worker_died(rec):
@@ -53,12 +50,8 @@ def interrupted(rec) -> bool:
 
 
 def _kept_for_restart(rec) -> bool:
-    """A worker the host stopped mid-task: its row WAITS on the worker with a deadline, its phase and what it produced
-    kept — the state a died worker leaves (`ledger.worker_died`), so the pulse resumes it BY ID when the engine is
-    back. Not a death: no `attempts` is spent and no session id is required (a build resumes from its row's goal).
-    False when the row cannot wait (gone, or already ended): the ending then runs as before. HIS pause (`ended.PAUSED`,
-    V2-941 Q5) leaves it the same way, but waiting for HIM — the wait for his answer, with no question: its period,
-    its closing line and its sweep; his «go on» resumes it by id, as an answer does."""
+    """Keep the task and outputs without spending a crash retry. A host stop waits for a worker.
+    An explicit pause waits for the operator and only their resume can release it."""
     import time
     from nucleo.circuit import ledger
     from nucleo.workers import ended
@@ -86,7 +79,10 @@ def _kept_for_restart(rec) -> bool:
 
 async def _finish(self) -> None:
     rec = self._rec
-    if parked(rec):
+    if parked(rec) and getattr(rec, "yielding", False):
+        rec.status = "running"  # the queue owns the move back after cleanup, even on provider EOF
+        self._bus("worker.yielding", {"id": rec.task_id, "uid": rec.uid})
+    elif parked(rec):
         rec.phase = "waiting"
         self._bus("worker.parked", {"id": rec.task_id, "ask_id": str(getattr(rec, "ask_corr", "") or "")})
     elif interrupted(rec) and _kept_for_restart(rec):
@@ -134,36 +130,44 @@ async def _ending(self, rec) -> None:
 
 
 async def _closing(self, rec) -> None:
+    from nucleo.workers.task_files import finish_local
+    # Cancellation must not discard a charge queued behind other work in the executor.
+    _, cancelled = await finish_local(_settle(self, rec))
+    if cancelled:
+        raise cancelled
+
+
+async def _settle(self, rec) -> None:
+    try:
+        await _account(self, rec)
+    finally:
+        if not self._stopped:
+            try:
+                await self._b.stop()
+            except Exception:
+                pass
+
+
+async def _account(self, rec) -> None:
     from nucleo.workers import missing_datum, task_record   # its transcript on the row; a hold ends with its session
     task_record.flush(rec)
     missing_datum.clear(rec)
-    # TOKENS ARE ALWAYS CHARGED, even when CANCELLED (2026-08-13): inside the UI-only `cancelled` `if`, a worker
-    # killed by budget was metered at ZERO (704 s, 256 steps, ~$0.20 → 0 Energy). Two concerns, separated.
+    # Charge even cancelled workers. Cached input is separate. Prefer the actual model over the alias.
     u = self._usage or self._usage_partial or {}
-    pt, ct = u.get("input_tokens"), u.get("output_tokens")
-    # CACHED input is a SEPARATE billable line, not `input_tokens`. Measured against Grok's CLI cost, ignoring it
-    # left 29% of the bill out (211k cached vs 74k input). The meter prices it at its own rate.
-    cached = u.get("cache_read_input_tokens")
+    pt, ct, cached = u.get("input_tokens"), u.get("output_tokens"), u.get("cache_read_input_tokens")
     if pt or ct or cached:
         from nucleo.energy import meter as _energy
-        # THE MODEL THAT ACTUALLY RAN (incident 2026-08-18): `claude-opus-4-8[1m]` was `glm-4.7`, billed at Opus
-        # prices since tariffs look up BY NAME. The alias prices only when the provider never said.
-        _energy.report_worker_usage(
-            base_url=self._base_url, model=(rec.real_model or self._model),
-            prompt_tokens=pt, completion_tokens=ct, cached_tokens=cached,
-        )
-    # a CANCELLED session has already emitted its end chip (ok=False) from dispatch.cancel_session — re-emitting
-    # here produced TWO contradictory ends (ok=False and ok=True one second later, seen in the 2026-07-14 demo).
-    if rec.status != "cancelled":
-        # V2-048: the final row carries TOKENS (size chip) + COST + the model — what the task cost.
-        extra = {}
-        if pt is not None:
-            extra["prompt_tokens"] = pt
-        if ct is not None:
-            extra["completion_tokens"] = ct
+        usage = dict(base_url=self._base_url, model=rec.real_model or self._model,
+                     prompt_tokens=pt, completion_tokens=ct, cached_tokens=cached)
+        # Without the server bridge, the usage POST and renewal need this loop.
+        if _energy._loop is not None and _energy._loop.is_running():
+            await asyncio.to_thread(_energy.report_worker_usage, **usage)
+        else:
+            _energy.report_worker_usage(**usage)
+    if rec.status != "cancelled":  # dispatch already emitted a cancelled session's end chip
+        extra = {k: v for k, v in (("prompt_tokens", pt), ("completion_tokens", ct)) if v is not None}
         if self._model or rec.real_model:
-            # The panel showed the alias, so it LIED about which model ran. The real one wins; the alias is
-            # kept beside it, because "what we asked for" is what a routing/config bug is diagnosed from.
+            # Keep the requested alias alongside the actual model for routing diagnostics.
             extra["model"] = rec.real_model or self._model
             if rec.real_model and self._model and rec.real_model != self._model:
                 extra["model_requested"] = self._model
@@ -177,29 +181,21 @@ async def _closing(self, rec) -> None:
                 lbl = f"${float(self._cost):.4f}"
         except (TypeError, ValueError):
             pass
-        # AN ENDING SAYS WHY (V2-237, 2026-08-21): a DEAD worker left `text:""` (harness, `best-plumber-same-day`:
-        # the four dead workers said nothing). The RAW text is intentional: this row is the record; what is read
-        # aloud goes through `operator_safe_summary`.
+        # Keep the raw failure here. Only speech uses operator_safe_summary.
         extra["status"] = "waiting" if parked(rec) else str(rec.status or "")
-        if parked(rec):
+        if parked(rec) and getattr(rec, "yielding", False):
+            extra["status"] = "yielding"
+        elif parked(rec):
             lbl = f"{lbl} · " + ("died, resumed by id" if rec.waiting_on == "worker" else "waiting for his answer")
             lbl = lbl.strip(" ·")
         elif rec.handoff:
-            # V2-238 — a PASSED BATON says so by name; otherwise a handoff's (deliberately empty) ending reads
-            # like a dead worker's.
+            # A relay deliberately leaves the summary empty.
             extra["handoff"] = rec.handoff
             lbl = f"{lbl} · relevada: {rec.handoff}".strip(" ·")
         elif not rec.ok:
             why = " ".join(str(rec.result_summary or "").split())[:200]
             lbl = f"{lbl} · {why}".strip(" ·") if why else (lbl or str(rec.status or "sin completar"))
         self._emit_chip("end", label=lbl, ok=rec.ok or parked(rec), extra=extra)
-    # LEAK FIX (marathon 2026-07-22/23): `run()` exits on the first `result`, but `claude --print` stays alive and
-    # `_SESSIONS.pop(key)` dropped the only reference (14 zombies after ~2 h). Not closed by `stop()` → close here.
-    if not self._stopped:
-        try:
-            await self._b.stop()
-        except Exception:
-            pass
 
 
 async def _deliver(rec: "SessionRecord") -> None:

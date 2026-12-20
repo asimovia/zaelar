@@ -1417,6 +1417,8 @@ DOMAINS: list[dict] = [
         # `"brain_slow"` → `"say_again"` / no `_pace()` / `RETRIED = ("session",)` / `ahead = []` in the turn / `_pace()` after the pop / no `handle_batch` in `turn_lines` (3.203), no `give_way(i)` in a merge
         # loop (3.204), no `_twin` lookup / no `_shared` check (3.205) → red each. E3: the ladder reading the last 60 s /
         # `who` always `host` (3.201), the whole deadline restarted per stall / the 60 s guard back in `note_stall` (3.202).
+        {"id": "3.267", "title": "Concurrent energy and worker writes preserve both records without stalling the voice loop under contention.",
+            "ch": UNIT, "paths": ["tests/memory/unit/test_loop_write_contention.py"]},
         {"id": "3.201", "title": "The body measures its own event loop (E0): a probe on the server loop reads every late wake; over `loop_lag_s` (declared beside the envelope) it is a STALL — recorded with its end (`stalled_since`), one `health` event with the seconds, a quiet shed through the lag reader's BODY source (never a spoken line), WHOSE it was measured from the LOOP THREAD's CPU across the probe and the major page faults (E3 + audit: `engine` when our own work held the loop, `host` only when the process paged, else `unknown` — never named the host's); a stall counts only its overlap with a window; recovery needs a beat with no stall; caching the envelope's parse is declared debt (it re-reads both files on every probe), and pressure for the shed ladder only when the loop stalled in two beats running, each stall counted in one beat (E3: a lone 1 s hiccup used to descend the ladder for a minute) — `cause=engine` when the stalls were ours; `GET /api/debug/loop` answers from the process, the boot starts the probe; heavy work in a thread gives way every N rows and paces itself while the loop stalls",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_the_body_measures_its_own_loop.py"]},
         {"id": "3.202", "title": "A body loop the host stopped is not a provider that stalled (E0): the turn's silence deadline that fires while the body's loop was stopped keeps waiting for exactly the stopped seconds — never a fresh window, so a loop stalling every few hundred ms over a dead provider still cuts the turn (E3 P2) — and says «loop stopped N s» instead of blaming the model; a stall that reaches the provider circuit is therefore the provider's and counts (the 60 s host guard that switched the relay off is gone); the perf verdict names the HOST first (`host_stall_s` from the close, the host's seconds only; our own as `own_stall`) — a cause that breaks the slow streak; without host time every verdict reads as before",
@@ -5816,17 +5818,9 @@ DOMAINS: list[dict] = [
                                  "(ZaelarNative.audio); elsewhere the element's own volume stays the way "
                                  "out. Disarms: the platform test off, the element left unmuted while routed",
             "ch": UNIT, "paths": ["tests/browser/unit/voice/test_the_voice_level_holds_where_the_element_ignores_it.py"]},
-        {"id": "4.735", "title": "Music on a Bluetooth output closes the phone app's voice (measured 2026-11-28: a live "
-                                 "voice makes the headset a mono call for every sound): held while a card plays and the "
-                                 "conversation is over, no road restarts it (start() refuses while held), a tap on the orb "
-                                 "pauses through the card's door, brings the voice back and opens the ring; when it is over "
-                                 "what the tap paused resumes, never what his turn changed; the speaker keeps the voice. The phone's "
-                                 "own ear stays off while media plays (it broke the stereo when measured with real media). "
-                                 "What sounds is ONE notion, the engine's (`state_render.sounding`): a declared stop field at its `when` on an "
-                                 "app that takes the audio output — a running countdown never holds. "
-                                 "Both readers (engine and phone) are pinned by one fixture, `what_sounds_cases.json`; a failed manifest read is "
-                                 "logged and retried. Disarms: the guard in start() off; a field named `playing` read instead "
-                                 "of the declaration; no retry; the engine's half without its audio-output condition",
+        {"id": "4.735", "title": "Only the microphone switch changes capture and the requested audio route. "
+                                 "Playback, output changes and foreground events leave the switch alone. "
+                                 "Shared media declarations and manifest retry are exercised on the phone and engine.",
             "ch": UNIT, "paths": ["tests/browser/unit/mobile/test_music_on_bluetooth_closes_the_voice.py",
                                  "tests/browser/unit/mobile/test_what_sounds_is_one_rule.py"]},
         {"id": "4.595", "title": "The phone's home draws NOTHING, whatever the face's switch (V2-928, operator 2026-11-19): "

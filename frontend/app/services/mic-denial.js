@@ -15,6 +15,9 @@ const REFUSALS = new Set(["NotAllowedError", "SecurityError", "NotFoundError", "
 export const isRefusal = (err) => REFUSALS.has(err && err.name);
 /** A silent audio stream (`__silent`): a session with no mic still joins its room, so his typed lines reach the
  *  engine. Stopping its track closes the audio context behind it. Throws where there is no audio context. */
+// Negotiate an audio sender without opening the physical device. Unlike a denial this can be replaced on unmute.
+export function placeholder() { return Object.assign(silentStream(), { __placeholder: true }); }
+
 export function silentStream() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   const ctx = new Ctx();

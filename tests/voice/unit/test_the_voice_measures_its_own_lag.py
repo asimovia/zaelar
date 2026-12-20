@@ -29,7 +29,7 @@ def acts(monkeypatch):
     async def notify(title, text, **k):
         seen["notices"].append(text)
     monkeypatch.setattr(proactive, "notify", notify)
-    monkeypatch.setattr(envelope, "shed", lambda s, source: seen["shed"].append((s, source)))
+    monkeypatch.setattr(envelope, "shed", lambda s, source, **kw: seen["shed"].append((s, source)))
     monkeypatch.setattr(envelope, "unshed", lambda source: seen.setdefault("unshed", []).append(source))
     monkeypatch.setitem(lag._state, "last_act", -1e9)
     monkeypatch.setitem(lag._state, "episode", False)

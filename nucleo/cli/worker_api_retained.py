@@ -1,7 +1,5 @@
-"""nucleo/cli/worker_api_retained.py — his yes runs the act a worker's question retained (V2-851 §3), moved by concern
-out of `worker_api_answer` (which reads his answer). The act re-crosses the exit door, runs once, and its artefact lands
-on the task; the count his yes authorised is counted again first (`consent_ask.recount`, V2-950 P5). Every name of the
-registry is read as `_m.<name>`.
+"""Run a retained action once, after rechecking consent scope and exit policy.
+Wait for the task record off the event loop before reporting the result.
 """
 from __future__ import annotations
 
@@ -180,8 +178,7 @@ async def _run_held(e: dict, rec) -> dict:
                 send_receipt.follow_soon(uid, wid, act, inner, result, dw, terms)
                 e["followed"] = True               # followed to its receipt; the worker resumes with it (`errand_end`)
         from nucleo.workers import task_files      # his yes ran it: its artefact on the task, at the door
-        task_files.record(rec, str(retained["action"]), payload, result)
-        task_files.said(rec, str(retained["action"]), payload, result)
+        await task_files.write(rec, str(retained["action"]), payload, result)
     except Exception as ex:  # noqa: BLE001
         _note(ex)
         return _UNKNOWN.copy() if dispatched else {"ok": False, "error": "not run", "outcome": "not_run"}
