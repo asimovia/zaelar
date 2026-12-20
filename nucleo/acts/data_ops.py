@@ -1,8 +1,5 @@
-"""How many widget data-ops ONE turn runs, and which (V2-391) — one decision shared by both channels.
-
-«ONE per turn» blocked a DUPLICATED `add_meeting` and an ENUMERATION of actions, but two pasted links are two
-`add`s (2026-08-27 13:36). So: same widget + same action + different payloads run; an exact duplicate collapses;
-another action on the same widget is dropped. Only FAST ops reach here (irreversible ones are CONFIRM).
+"""Both channels collapse exact duplicates, allow distinct payloads for one action per widget
+and drop competing actions. Only fast operations reach this guard.
 """
 from __future__ import annotations
 
@@ -140,7 +137,7 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
     """Dispatch a widget data-op AND announce it if it failed (V2-603). Never raises. `seal` (V2-707 F0) gets
     whether the op HAPPENED, so a refused mutation is never remembered as executed by the anti-drag guard. `row` —
     the waiting row this op resumes (V2-851: an answered question re-runs its act on its own row). `spec_box` — a
-    door that reads the act's effect back (`circuit.confirm`) gets the end state opened for it under `entry`."""
+    door that reads the act's effect back (`circuit.confirm`) gets its end state under `entry` or a `relayed` flag."""
     import widgets
     from nucleo.request import inline_ask as _ia
     reservation = {}
@@ -153,6 +150,8 @@ async def dispatch_and_report(wid: str, action_name: str, payload: dict, *, seal
             return {"ok": True, "already": True, "row": row}    # his answer already ran exactly this act
     from nucleo.acts import worker_note_relay as _relay
     if (_to := _relay.relay(wid, action_name, text)):    # a worker's own note: his words go to it (2026-10-14)
+        if spec_box is not None:
+            spec_box["relayed"] = True
         result = {"ok": True, "relayed_to": _to}
         _ia.complete(reservation, result)
         return result
