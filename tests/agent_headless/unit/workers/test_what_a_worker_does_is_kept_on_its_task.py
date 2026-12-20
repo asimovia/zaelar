@@ -131,3 +131,22 @@ def test_cancellation_waits_for_the_local_write_and_its_receipt(door, monkeypatc
         assert [row["name"] for row in ledger.artifact(door.uid, "acts")] == ["a"]
 
     asyncio.run(cancel())
+
+
+def test_the_priority_boundary_excludes_acts_until_their_record_is_durable(door, monkeypatch):
+    from nucleo.workers import task_files
+
+    seen = []
+    write = task_files.write
+
+    async def record(*args):
+        seen.append(door.rec.active_calls)
+        await write(*args)
+        seen.append(door.rec.active_calls)
+
+    monkeypatch.setattr(task_files, "write", record)
+    assert _act(door, "files")["ok"]
+    assert seen == [1, 1] and door.rec.active_calls == 0
+    door.rec.yielding = True
+    assert not _act(door, "file_put", {"name": "late", "text": "old"})["ok"]
+    assert not ledger.artifact(door.uid, "file:late")

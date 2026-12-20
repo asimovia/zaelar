@@ -140,3 +140,41 @@ def test_el_dueño_SI_pisa_su_propio_estado():
                    json={"tid": "w1", "token": dispatch.rec_token(r),
                          "progress": "9 candidatos leídos del listado"})
     assert "9 candidatos" in (r.note or "")
+
+
+def test_only_an_acknowledged_owner_checkpoint_ends_the_turn(monkeypatch, capsys):
+    import io
+    import json
+    from types import SimpleNamespace
+    from nucleo import queue
+    from nucleo.cli import report
+
+    rec = _rec()
+    calls = []
+
+    async def offer(owner, **checkpoint):
+        calls.append((owner is rec, owner.done, checkpoint))
+        return len(calls) == 2  # the first write was not acknowledged
+
+    monkeypatch.setattr(queue, "handoff", SimpleNamespace(offer=offer), raising=False)
+    monkeypatch.setenv("ZAELAR_TASK_ID", "w1")
+    client = _client()
+
+    def post(request, timeout):
+        return io.BytesIO(client.post("/api/agent/report", json=json.loads(request.data)).content)
+
+    monkeypatch.setattr(report.urllib.request, "urlopen", post)
+    step = ["progress", "draft saved", "--done", "2"]
+    checkpoint = [*step, "--next", "verify", "--refs", "draft", "sources"]
+    for token in ("", "obsolete"):
+        monkeypatch.setenv("ZAELAR_TASK_TOKEN", token)
+        report.main(checkpoint)
+    monkeypatch.setenv("ZAELAR_TASK_TOKEN", dispatch.rec_token(rec))
+    assert report.main(step) == 0
+    assert not calls
+    assert report.main(checkpoint) == 0
+    assert "END YOUR TURN" not in capsys.readouterr().out
+    assert report.main(checkpoint) == 0
+    assert "END YOUR TURN" in capsys.readouterr().out
+    assert calls == [(True, 2, {"done": 2, "note": "draft saved", "next_step": "verify",
+                                "refs": ["draft", "sources"]})] * 2

@@ -54,6 +54,7 @@ class WorkerSession(SessionNotes):
         self._spec = spec
         self._rec = record
         self._stopped = False
+        self._reaped = None
         self._model = spec.model or ""     # V2-048: worker model (observability chip) — refined by `spawned`
         self._usage: dict = {}             # `result` tokens (input/output) → size chip in the final row
         self._usage_partial: dict = {}     # tokens ACCUMULATED message by message: all we have if we kill it
@@ -92,6 +93,9 @@ class WorkerSession(SessionNotes):
         self._bus("worker.spawned", {"id": rec.task_id, "kind": rec.kind, "goal": rec.goal[:120]})
         try:
             await self._b.start(prompt, spec=self._spec)
+            if getattr(rec, "checkpoint_at", None):
+                from nucleo.queue import handoff
+                handoff.consumed(rec)
             it = self._b.events().__aiter__()
             while True:
                 # V2-645 — a hung provider stream must not hold this loop forever (nucleo/workers/stall.py).
@@ -129,6 +133,12 @@ class WorkerSession(SessionNotes):
             rec.ok = False
             rec.result_summary = rec.result_summary or "No pude completar la tarea."
         finally:
+            # A provider may emit done before stop has reaped its process group.
+            if self._reaped is not None:
+                await self._reaped.wait()
+                process = getattr(self._b, "_proc", None)
+                if process is not None and process.returncode is None:
+                    await process.wait()
             await self._finish()
 
     _on_event = _sev._on_event
@@ -170,6 +180,8 @@ class WorkerSession(SessionNotes):
         if self._stopped:
             return
         self._stopped = True
+        if reason == _ended.PRIORITY:
+            self._reaped = asyncio.Event()
         self._rec.stop_reason = str(reason or _ended.OPERATOR)
         if _ended.his_cancel(reason):
             self._rec.status = "cancelled"
@@ -178,7 +190,11 @@ class WorkerSession(SessionNotes):
             await self._b.stop(grace=grace)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"worker[{self._rec.task_id}]: backend stop failed: {e}")
-        self._bus("worker.cancelled", {"id": self._rec.task_id, "reason": reason})
+        finally:
+            if self._reaped is not None:
+                self._reaped.set()
+        if reason != _ended.PRIORITY:
+            self._bus("worker.cancelled", {"id": self._rec.task_id, "reason": reason})
 
     # ── V2-065: pause ≠ stop (see workers/base.py) — freezes without setting `status="cancelled"` ───────────
     def pause(self) -> bool:

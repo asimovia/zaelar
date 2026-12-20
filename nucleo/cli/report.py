@@ -1,23 +1,11 @@
-"""nucleo/cli/report.py — `hbnote`: CLI de REPORTE para los workers Claude Code (V2-036 · plan/progreso V2-059).
+"""Authenticated worker reports. Ordinary progress is advisory. Only an acknowledged checkpoint
+hands the turn back to the queue. The caller reports the saved result and the next step together.
 
-Un agente Claude Code headless lo invoca por Bash para contarle al FlashBrain qué está haciendo, para que el
-operador lo vea SIN esperar al final. Observabilidad ESTRUCTURADA (V2-059): además de la fase legible, el worker
-DECLARA su plan y REPORTA su progreso → el registro sabe en qué paso va y a qué % → lo ve el FlashBrain (para
-responder "¿cómo va?"), la UI (progreso) y el debug.
+    python -m nucleo.cli.report plan "collect|compare|verify"
+    python -m nucleo.cli.report progress "sources saved" --done 1 --next "compare" --refs sources
+    python -m nucleo.cli.report progress "comparing" --pct 50
 
-    python -m nucleo.cli.report phase    "navegando a Wallapop y filtrando por enduro"
-    python -m nucleo.cli.report note     "he descartado 4 anuncios de trial"
-    python -m nucleo.cli.report plan      "leer la spec|editar data.py|reescribir widget.js|validar"
-    python -m nucleo.cli.report progress  "widget.js reescrito" --done 3
-    python -m nucleo.cli.report progress  "compilando"        --pct 80
-    python -m nucleo.cli.report goal '{"all":[{"widget":"agenda","collection":"meetings","where":{"title~":"Cryptonite"},"expect":"absent"}]}'
-
-DECLARA TU OBJETIVO AL EMPEZAR (`goal`). Es CÓMO SE MIDE que el encargo está hecho, leído contra la verdad
-del propio producto cuando termines: si no se cumple, se te relanza UNA vez diciéndote qué falta, en vez de
-entregar al operador algo a medias. Cerrado en OPERADORES, abierto en CONTENIDO — mira `nucleo/circuit/verify.py`.
-
-El id de la sesión sale del entorno `ZAELAR_TASK_ID` (lo inyecta el dispatcher al lanzar el agente) → el agente no
-tiene que conocerlo. Habla por HTTP con el server vivo (ZAELAR_BASE, def localhost:43917). Fail-soft.
+Declare the goal up front. The circuit checks it against product state at completion.
 """
 from __future__ import annotations
 
@@ -57,12 +45,12 @@ def _post(payload: dict) -> int:
     except Exception as e:  # noqa: BLE001
         print(f"report error: {e}", file=sys.stderr)
         return 1
-    if isinstance(body, dict) and body.get("ok") is False and body.get("error") and "done_when" in payload:
-        print(f"{body['error']}\n{_GOAL_HELP}")      # the door refused the goal: say why and how, then exit non-zero
-        return 2
-    if isinstance(body, dict) and body.get("ok") is False and body.get("error") and "playbook" in payload:
-        print(body["error"])
-        return 2
+    if isinstance(body, dict) and body.get("ok") is False and body.get("error"):
+        if "done_when" in payload or "playbook" in payload:
+            print(body["error"] + ("\n" + _GOAL_HELP if "done_when" in payload else ""))
+            return 2
+    if isinstance(body, dict) and body.get("ok") is True and body.get("parked") is True:
+        print("Checkpoint saved. END YOUR TURN now. Do not start another action or report completion.")
     return 0
 
 
@@ -94,6 +82,9 @@ def parser():
         p.add_argument("text", nargs="?" if name == "progress" else None, default="")
         p.add_argument("--done", type=_count, default=None)
         p.add_argument("--pct", type=_count, default=None)
+        if name == "progress":
+            p.add_argument("--next", dest="next_step", help="next step after the saved result")
+            p.add_argument("--refs", nargs="+", help="saved task file names")
     pl = sub.add_parser("plan", help="declare the TASK LIST at the start (steps separated by | )")
     pl.add_argument("text")
     pb = sub.add_parser("playbook", help="checkpoint 1: name the playbook this task is (errand, message, document, lista)")
@@ -107,12 +98,7 @@ def parser():
 
 
 def _progress_body(a) -> dict:
-    body: dict = {}
-    if getattr(a, "done", None) is not None:
-        body["done"] = a.done
-    if getattr(a, "pct", None) is not None:
-        body["pct"] = a.pct
-    return body
+    return {k: v for k, v in vars(a).items() if k in ("done", "pct", "next_step", "refs") and v is not None}
 
 
 def main(argv: list[str] | None = None) -> int:

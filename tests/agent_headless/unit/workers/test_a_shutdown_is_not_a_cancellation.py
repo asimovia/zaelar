@@ -130,3 +130,76 @@ def test_reopening_it_says_it_was_interrupted_never_that_nothing_was_kept(world,
     from pathlib import Path
     js = (Path(__file__).resolve().parents[4] / "frontend/app/components/ChatRef.js").read_text()
     assert 'r.interrupted' in js and 't("chat.ref.interrupted")' in js, "the box paints the truth it is handed"
+
+
+def test_priority_waits_for_backend_cleanup_then_resumes_the_same_playbook(world, monkeypatch):
+    from nucleo import dispatch
+    from nucleo.acts import errand
+    from nucleo.cli import worker_api_resume
+    from nucleo.dispatch import session_steps
+    from nucleo.queue import handoff
+    from nucleo.workers.session import SessionRecord, WorkerSession, WorkerSpec
+
+    rec = SessionRecord(task_id="g9", goal=SPEC, uid=world["row"])
+    monkeypatch.setitem(dispatch._SESSIONS, rec.task_id, rec)
+    backend = _RunsUntilStopped()
+    session = rec.session = WorkerSession(backend, WorkerSpec(task_id=rec.task_id), rec)
+    events = []
+    monkeypatch.setattr(session, "_bus", lambda name, data: events.append(name))
+    monkeypatch.setattr(handoff, "released", lambda owner: events.append(
+        (owner is rec, rec.task_id not in dispatch._SESSIONS, backend.alive)))
+
+    async def run():
+        closing, finish = asyncio.Event(), asyncio.Event()
+        stop = backend.stop
+
+        async def close(*, grace):
+            await stop(grace=grace)
+            backend.alive = True  # EOF can precede process cleanup
+            closing.set()
+            await finish.wait()
+            backend.alive = False
+
+        monkeypatch.setattr(backend, "stop", close)
+        task = asyncio.create_task(session_steps.run_it_to_its_delivery(
+            _dev=False, _dev_settings_path="", _wd="", brief={}, escalate=errand, key=rec.task_id,
+            kind="generic", nav_tid="", prompt="test", rec=rec, req=SPEC, resume={}, session=session, trusted=True))
+        await until(lambda: backend.alive, "the owner to start")
+        rec.parked = rec.yielding = True
+        stopping = asyncio.create_task(session.stop(reason="priority"))
+        await closing.wait()
+        await until(lambda: backend._q.empty(), "the worker to consume EOF")
+        finish.set()
+        await asyncio.gather(task, stopping)
+
+    asyncio.run(asyncio.wait_for(run(), 5))
+    assert events[-1] == (True, True, False) and "worker.cancelled" not in events
+    assert rec.status != "cancelled" and ts.task_get(rec.uid)["state"] == "running"
+    ts.task_patch(rec.uid, cwd="work", playbook="errand", session_id="native")
+    grant = {"channels": ["test"]}
+    ts.artifact_put(rec.uid, handoff.SLOT, dict(at=1, session="native", playbook="errand", cwd="work", mandate=grant,
+                                                plan=["read", "verify"], done=1, note="read", next_step="verify", refs=[]))
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append(context) or 7)
+    for src in ("priority", "boot"):
+        assert worker_api_resume.resume_soon(rec.uid, {}, src=src, fresh=src == "boot") == 7
+        ctx = sent[-1]
+        assert ctx["task_uid"] == rec.uid and ctx["playbook"] == "errand" and ctx["mandate"] == grant
+        assert ctx["resume"]["checkpoint"] == {"at": 1, "plan": ["read", "verify"], "done": 1, "note": "read"}
+        assert ctx["resume"]["cwd"] == "work" and "verify" in ctx["resume"]["rebrief"]
+        assert ctx["resume"].get("native_sid") == ("native" if src == "priority" else None)
+
+    async def restart():
+        owner = SessionRecord(task_id="g10", goal=SPEC, uid=rec.uid)
+        owner.checkpoint_at = ctx["resume"]["checkpoint"]["at"]
+        replacement = _RunsUntilStopped()
+        worker = WorkerSession(replacement, WorkerSpec(task_id=owner.task_id), owner)
+        assert ts.artifact_read(rec.uid, handoff.SLOT)["at"] == 1
+        task = asyncio.create_task(worker.run(ctx["resume"]["rebrief"]))
+        await until(lambda: replacement.alive, "the next worker to start")
+        assert not ts.artifact_read(rec.uid, handoff.SLOT)
+        owner.parked = True
+        await replacement.stop()
+        await task
+
+    asyncio.run(asyncio.wait_for(restart(), 5))

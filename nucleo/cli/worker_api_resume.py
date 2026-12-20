@@ -115,12 +115,20 @@ def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | Non
     it started with — and the grant it runs under when it has one (an errand's mandate)."""
     uid = str(row.get("id") or "")
     from nucleo.dispatch.confirm import started_with     # the verdicts the row started with: never read anew
+    resume = {"answer": str(entry.get("answer") or ""), "native_sid": str(row.get("session_id") or ""),
+              "cwd": str(row.get("cwd") or ""), "rebrief": rebrief(row, entry), "brief_task": uid}
+    if src in ("priority", "boot"):
+        from nucleo.queue import handoff
+        if point := handoff._read(row):
+            resume["rebrief"] += handoff.brief(point)
+            resume["checkpoint"] = {k: point[k] for k in ("at", "plan", "done", "note")}
+            if mandate is None:
+                mandate = point.get("mandate")
     return {"src": src, **({"event": entry["event"]} if entry.get("event") else {}), **started_with(uid), **({"mandate": dict(mandate)} if mandate else {}),
             "kind": str(row.get("kind") or "generic"), "task_uid": uid,
             "playbook": str(row.get("playbook") or ""),        # a send resumes on the same playbook and model
             "sheet": str(row.get("sheet") or ""), "surface": str(row.get("surface") or ""),
-            "resume": {"answer": str(entry.get("answer") or ""), "native_sid": str(row.get("session_id") or ""),
-                       "cwd": str(row.get("cwd") or ""), "rebrief": rebrief(row, entry), "brief_task": uid}}
+            "resume": resume}
 
 
 def heard_of(uid: str) -> dict:
@@ -146,7 +154,11 @@ def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None
         from nucleo.acts import errand as _esc
         ctx = context_for(row, entry, src, mandate)
         if fresh:
-            ctx.update(heard_of(uid), resume={"brief_task": uid, "cwd": str(row.get("cwd") or "")})   # its own folder
+            ctx.update(heard_of(uid))
+            if "checkpoint" in ctx["resume"]:
+                ctx["resume"].pop("native_sid", None)
+            else:
+                ctx["resume"] = {"brief_task": uid, "cwd": str(row.get("cwd") or "")}
         tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""), context=ctx)
         logger.info(f"worker_api: answer resumes row {uid} (session {str(row.get('session_id') or '')[:12]}) → {tid}")
         return int(tid or 0)
