@@ -1,8 +1,5 @@
-"""What his words DO to the process the model named: they are delivered to it, or they stop it.
-
-The doors used — the question's answer door (`worker_api.answer_soon`), the running worker's relay
-(`dispatch.relay_his_words`) and the row's ONE cancel door (`dispatch.control.cancel_row`). Nothing here reads his
-words: whether they decide a held act is the answer door's, and what else they mean is the worker's.
+"""Deliver words to the named process. Only the answer door decides consent.
+A failed side message is never retried as an answer. Stopping a row uses its single cancel door.
 """
 from __future__ import annotations
 
@@ -24,31 +21,38 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
         changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
-        aside = reads == NEITHER and not proven and _aside(p["ask_id"], text)    # no answer: its worker reads them, its question stands
-        return aside or bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
+        if reads == NEITHER and not proven and (sent := _aside(p, text)) is not None:
+            return sent
+        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
     return False
 
 
-def _aside(ask_id: str, text: str) -> bool:
-    """Words for a waiting task that answer nothing reach the worker that owns it; its question stays unanswered and unfiled, so they grant nothing and never count toward the bound on asking it again."""
-    from nucleo.circuit import ledger
+def _aside(p: dict, text: str) -> bool | None:
+    """Only inline questions have no waiting worker. A failed delivery leaves the question unspent."""
+    from nucleo.circuit import asker, ledger
     from nucleo.cli import worker_api_answer as _a, worker_api_resume as _res
-    uid = str((e := _a._entry(ask_id) or {}).get("uid") or "")
-    if not uid or not text.strip() or e.get("inline") or (e.get("retained") or {}).get("kind") == "start" or _a.refusal(ask_id, None, None, False, addressed=True):
-        return False                           # a question of ours or a start question has no worker: the answer door reads them
+    uid, aid = p["key"], p["ask_id"]
+    e = _a._entry(aid) or {}
+    if e.get("uid") != uid or not text.strip() or not e.get("gen"):
+        return False
+    if e.get("inline") or (e.get("retained") or {}).get("kind") == "start":
+        return None
+    row = ledger.get(uid) or {}
     e["aside"] = text.strip()[:600]
-    _a._keep(uid, e)                           # still pending: only an answered question is filed
-    ledger.resumed(uid)
-    return bool(_res.resume_soon(uid, {**e, "answer": ""}))
+    if not _a._keep(uid, e, waiting=True) or not ledger.resumed(uid, receipt=e):
+        return False
+    if _res.resume_soon(uid, {**e, "answer": ""}):
+        return True
+    ledger.waiting(uid, ledger.USER_ANSWER, aid, e.get("question", ""), deadline=row.get("deadline"),
+                   now=row.get("waiting_since"), source=(asker.ASK_SLOT, "", e["gen"], e["rev"]))
+    return False
 
 
 def _absorbed(p: dict, text: str) -> bool:
-    """A process parked at its START question («shall I?») and words of his its answer door did not take (neither of
-    its two declared answers): they are part of what he asked — a detail, a change — and travel with the errand when
-    his yes relaunches it (`confirm.absorb_refinement`). Nothing new is started for them and the question stands."""
+    """Keep refinements with the parked order without relaunching it."""
     try:
         from nucleo.circuit import asker
         from nucleo.dispatch import confirm as _dc
