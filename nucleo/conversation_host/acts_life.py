@@ -5,10 +5,7 @@
   alias     a name a widget opens by, added or removed (`widgets.aliases`, its collision guard included)
   images    pictures of something, found and shown in their viewer (`flash.image_turn.voice_turn`)
 
-A widget BUILT or changed in its code is no act of this door: it is a task (`start_task` of that kind), born with the
-widget it builds (`born_with`) — that datum picks its playbook, its folder and its end state.
-
-The questions are the language pack's own lines, the widget resolved by its declared names (`widget_read.resolve`).
+Building or changing code starts a task. Restoring a hidden widget uses the shipped catalogue.
 """
 from __future__ import annotations
 
@@ -77,9 +74,12 @@ def _delete(args: dict) -> ToolResult:
 
 def _restore(args: dict) -> ToolResult:
     from widgets import lifecycle
-    wid = lifecycle.restorable_id(str(args.get("widget") or ""))
-    if not wid:
+    ids = lifecycle.restore_candidates(str(args.get("widget") or ""))
+    if len(ids) > 1:
+        return ToolResult("failed", {"reason": "name_the_widget", "field": "widget", "candidates": ids})
+    if not ids:
         return ToolResult("failed", {"reason": "nothing_to_restore", "say": _line("widget_restore_nothing")})
+    wid = ids[0]
     return _asked(wid, "restore", {}, q := _line("widget_restore_confirm", wid=wid), text=q, kind="restore")
 
 

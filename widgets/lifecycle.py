@@ -7,16 +7,13 @@ Widget memory goes through the memory.write facade. Filesystem work runs off the
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import shutil
 import time
 
 from loguru import logger
 
-from . import hidden, runtime, store
-
-from widgets import paths
+from . import aliases, hidden, paths, runtime, store
 
 HERE = paths.BUILTIN_ROOT
 
@@ -122,26 +119,25 @@ def restorable_ids() -> list[str]:
     return out
 
 
-def restorable_id(text: str) -> str:
-    """Loose match of the operator's words against what is restorable — by id, or by the SHIPPED manifest's
-    name/title/aliases. It must not lean on `runtime.identify`: a hidden widget is out of the catalog (that
-    is the point of hiding it), so the normal resolver cannot see exactly the widgets this verb exists for."""
-    q = runtime._norm(text or "")
-    if not q:
-        return ""
-    for wid in restorable_ids():
-        w = runtime._norm(wid)
-        if w and (w in q or q == w):
-            return wid
-        try:
-            man = json.load(open(os.path.join(paths.BUILTIN_ROOT, wid, "manifest.json"), encoding="utf-8"))
-        except Exception:
-            man = {}
-        names = [man.get("name") or "", man.get("title") or ""]
-        names += [str(a) for a in (man.get("aliases") or man.get("keywords") or [])]
-        if any(runtime._norm(n) and runtime._norm(n) in q for n in names):
-            return wid
-    return ""
+def restore_candidates(text: str) -> list[str]:
+    """Hidden widgets are missing from the live catalogue. Use their shipped names and personal aliases."""
+    eligible = restorable_ids()
+    q = runtime._norm(text)
+    if not eligible or not q:
+        return []
+    shipped = paths.shipped()
+    key = text.strip().lower()
+    # Resolve before filtering. A longer name may belong to a widget with nothing to restore.
+    visible = {w["id"]: w for w in runtime.catalog() if w.get("id")}
+    if key in shipped or key in visible:
+        return [key] if key in eligible else []
+    matches = set()
+    originals = [(wid, aliases.overlaid(man)) for wid, man in shipped.items()]
+    for wid, man in originals + list(visible.items()):
+        names = [runtime._norm(wid), runtime._norm(man.get("title")), *runtime._aliases_of(man)]
+        if any(n and f" {n} " in f" {q} " for n in names):
+            matches.add(wid)
+    return sorted(matches) if matches.intersection(eligible) else []
 
 
 async def restore_widget(widget_id: str, src: str = "system") -> dict:
