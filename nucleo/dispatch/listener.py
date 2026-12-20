@@ -1,10 +1,4 @@
-"""The SlowBrain's escalation listener — what turns a `escalate.requested` into a worker (V2-778 F1-11, 2026-10-01).
-
-Moved out of `nucleo/dispatch.py`, which stays the facade: `dispatch.run_listener` delegates here. The body is the
-SAME code; the one change is that every name it read from the dispatcher (its registry, `_run_session`, `inject`,
-the dedup and continuity gates…) is read THROUGH the module — `_d.<name>` — so a test or a caller that patches
-`dispatch.<name>` still governs the listener exactly as before the move.
-"""
+"""Receive worker dispatches and account for each adoption, redirection or refusal."""
 from __future__ import annotations
 
 import asyncio
@@ -38,14 +32,13 @@ _SUBSCRIBED: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
 
 
 def subscribed() -> asyncio.Event:
-    """Set while the listener of THIS loop is subscribed to `escalate.requested`: what a boot's resume waits for,
-    never a fixed delay — an escalation published before it would reach nobody. One per loop (an Event is bound to
-    the loop that first waits on it)."""
+    """Boot waits for this loop's subscription before publishing resumptions."""
     return _SUBSCRIBED.setdefault(asyncio.get_running_loop(), asyncio.Event())
 
 
 async def run_listener(stop: "asyncio.Event | None" = None) -> None:
     import bus
+    from nucleo.acts.errand import dispatch_stage
 
     sub = bus.subscribe("escalate.requested")
     ready = subscribed()
@@ -63,7 +56,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             tid = payload.get("id")
             request = (payload.get("request") or "").strip()
             ctx = payload.get("context") or {}
-            if not request:
+            if not request or not dispatch_stage(payload, "received"):
                 continue
             key = str(tid or "?")
             kind = str(ctx.get("kind", "generic"))
@@ -75,6 +68,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
                 from nucleo.acts.errand_refusals import refuse_stopped
                 refuse_stopped(request, ctx)
                 _unborn(ctx)
+                dispatch_stage(payload, "stopped")
                 continue
             # Similar requests are evidence for review. Only an explicit binding resumes a row.
             _bound = bool(ctx.get("answers") or (ctx.get("resume") or {}).get("rebrief"))   # its own row coming back
@@ -86,6 +80,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             if _redirected:
                 _d._close_escalated_flow(ctx, ok=True, status="linear_rerun")
                 _unborn(ctx)
+                dispatch_stage(payload, "redirected")
                 continue
             task = _d.Task(id=key, request=request, kind=kind,
                         trusted=bool(ctx.get("trusted", True)), context=ctx)
@@ -105,10 +100,12 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             if checkpoint:
                 from nucleo.queue import handoff
                 try:
-                    if not handoff.accept(rec, ctx):
-                        continue
+                    accepted = handoff.accept(rec, ctx)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(f"dispatch: resume deferred ({type(exc).__name__})")
+                    accepted = False
+                if not accepted:
+                    dispatch_stage(payload, "deferred")
                     continue
             else:
                 _d._SESSIONS[key] = rec
@@ -130,6 +127,7 @@ async def run_listener(stop: "asyncio.Event | None" = None) -> None:
             _d._name_errand(rec)          # V2-530 — asynchronous; the sheet is already open under its brief
 
             rec.task = asyncio.create_task(_d._run_session(task), name=f"worker-session-{key}")
+            dispatch_stage(payload, "opened")
             _d.sync_state()
     finally:
         ready.clear()
@@ -141,7 +139,8 @@ def _unborn(ctx: dict | None) -> None:
     """The row the turn wrote for an escalation that did not become a worker of its own goes (V2-844 F1a)."""
     try:
         from nucleo.circuit import ledger as _ledger
-        _ledger.unborn(str((ctx or {}).get("born_uid") or ""))
+        from nucleo.acts.errand_birth import row_write
+        row_write(_ledger.unborn, str((ctx or {}).get("born_uid") or ""))
     except Exception as e:  # noqa: BLE001
         logger.debug(f"dispatch: a born row was not withdrawn — {type(e).__name__}: {e}")
 
