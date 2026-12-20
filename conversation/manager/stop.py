@@ -17,20 +17,21 @@ STOP_NOT_FIRST = "a stop is your first order, before any read: this one stops no
 STOP_TOOK = "your stop took: it is done, never order it again — tell him what else you did in this answer"
 #: a stop whose scope held nothing running: none of our voice, nothing playing, no declared stop, no errand of his
 NOTHING_TO_STOP = ("this stop ended nothing: nothing of ours was speaking and nothing in its scope was running — "
-                   "do what he asked of what he named (its declared act), or reply")
+                   "use the named or front activity if any; otherwise reply asking what to stop")
 
 
 async def take(conv, r, order: commands.Stop, steps: list) -> bool:
     """A stop the model ordered. Valid only as its FIRST order in this run and before any read it asked for (what a page
     or a mail brought cannot stop anything); otherwise refused and counted. Valid: our voice is cut now and the line it
     cut is never resumed (`voice`, `run`, `all`), and the host is handed the control in the act (`Stops`), which says
-    how many things it ended. A stop that ended NOTHING — no line of ours cut, the host's count zero — is handed back
+    how many things it ended. A non-voice stop that ended NOTHING — no line of ours cut, the host's count zero — is handed back
     to the model (`nothing_to_stop`): it acts on what he named, never a «Stopped.» over something still running. A host
     that cannot tell (no count, late, failing) is a stop that may have worked: it stands. True when valid."""
     from conversation.manager.act import PSEUDO
     from conversation.manager.ending import _emit
-    asked = [c for c, _res in steps if c.call_id not in PSEUDO]      # a read it asked for, refused or not
-    if r.ordered or r.stopped or asked:
+    asked = any(c.call_id not in PSEUDO for c, _ in steps)
+    # A repair can target playback, but must never escalate to cancelling background work.
+    if r.ordered or r.stopped or r.nothing_to_stop or asked or (order.scope is commands.Scope.ALL and steps):
         _emit(conv, "command", r, command="stop_refused", scope=order.scope.value,
               reason="after_read" if asked else "not_first")
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": STOP_NOT_FIRST})))
@@ -46,9 +47,8 @@ async def take(conv, r, order: commands.Stop, steps: list) -> bool:
                                      conv.cfg.tool_ms, {"run": r.run_id})
         except Exception as e:  # noqa: BLE001 — a host that fails or is late may have stopped something: it stands
             r.said.append(("stops", f"{type(e).__name__}"))
-    if not cut and ended == 0 and r.nothing_to_stop:
-        ended = None                            # told once that nothing was running, it orders the stop again: he
-    if not cut and ended == 0:                  # asked for silence, and silence is the answer — never a loop to the cap
+    # Silence meets the voice goal. Other empty scopes get one clarification.
+    if not cut and ended == 0 and order.scope is not commands.Scope.VOICE:
         r.nothing_to_stop = True
         r.stopped, r.effect_open = "", False
         _emit(conv, "command", r, command="stop_refused", scope=order.scope.value, reason="nothing_to_stop")
