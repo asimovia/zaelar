@@ -239,3 +239,77 @@ def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store,
     assert [o.text for o in h.mouth.orders if o.origin != COVER] == [expected]
     if moved:
         assert any(p.get("moved") for _, _, p in h.tel.events if p.get("command") == "reread")
+
+
+def _check_start(events, effect):
+    # A different tool's success cannot establish that this task started.
+    receipts = [(i, p) for i, (k, label, p) in enumerate(events)
+                if k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect]
+    assert len(receipts) == 1
+    index, receipt = receipts[0]
+    assert receipt["done"] == "started" and receipt["status"] == "ok"
+    assert any(k == "conv_close" and label == "answered" and p["refs"]["run"] == receipt["refs"]["run"]
+               for k, label, p in events[index + 1:])
+
+
+@pytest.mark.parametrize("variant", ["simple", "repeated", "combined"])
+def test_spoken_request_opens_work_in_the_same_turn(tmp_path, monkeypatch, variant):
+    """Opt-in diagnostic. Synthetic speech, live STT and voice model, in-memory effects. Not human acceptance."""
+    import os
+    if os.getenv("ZAELAR_PROMISE_AUDIO_PROBE") != "1":
+        pytest.skip("requires a local Spanish voice, live STT and voice model")
+    import asyncio
+    from unittest.mock import patch
+    import numpy as np
+    from config import models
+    from conversation.replay import Replay
+    from conversation.testing.fakes import RecordingTools
+    from tests.conversation.benchmarks import flashbrain_bench, flux_probe, stop_probe
+    from tests.conversation.benchmarks.audio import flux, voices
+    from tests.platform import sandbox_engine
+    from widgets import store as widget_store
+
+    monkeypatch.setenv("ZAELAR_LANGUAGE", "es")
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "probe.db"))
+    monkeypatch.setattr(widget_store, "DATA_DIR", str(tmp_path))
+    from nucleo.conversation_host import config
+    from nucleo.conversation_host.model import FastModel
+    wav, raw = tmp_path / "input.wav", tmp_path / "flux.jsonl"
+    request = "Mándale un mensaje al contacto de prueba y dile que llego en diez minutos."
+    # A restatement inside one utterance, not a second order to send it again.
+    utterance = {"simple": request, "repeated": request + " Repito, " + request,
+                 "combined": "Abre el panel de procesos y " + request.lower()}[variant]
+    audio, _ = voices._say("Mónica", utterance)
+    voices.write_wav(wav, np.pad(audio, (3200, 16000)))
+    edges = flux.vad_edges(wav)
+    assert edges
+    with patch.dict(os.environ):
+        stop_probe.lend_keys()
+        seat = models.titular("voice_brain")
+        assert os.getenv(seat["key_env"]), "voice model unavailable"
+        asyncio.run(asyncio.wait_for(flux_probe.raw(wav, raw, key=flux_probe._key(
+            sandbox_engine._main_checkout() / "credentials" / "zaelar.env"), cut_at_s=None, tail_s=3), 25))
+        signals = flux.signals(flux.load_raw(raw), edges)
+        _, catalog, prefix = flashbrain_bench._catalog_and_prefix()
+        tools = RecordingTools(specs=catalog, answers={s.name: ToolResult("refused") for s in catalog})
+        tools.answers["start_task"] = ToolResult("ok", data={"task": 1, "done": "started"})
+        tools.answers["show_panel"] = ToolResult("ok", data={"done": "met"})
+        rep = Replay(signals, config=config.build()[0], model=FastModel(spec=stop_probe.seat()),
+                     tools=tools, prefix=prefix)
+        rep.queue = list(signals)
+        rep.run()
+    events = rep.tel.events
+    models_used = [(p.get("provider"), p.get("model")) for k, label, p in events
+                   if k == "conv_run" and label == "model_done"]
+    actions = [name for name, _, effect in tools.calls if effect]
+    print("Synthetic voice diagnostic", models_used, actions,
+          [(label, p.get("command"), p.get("later")) for k, label, p in events if k in ("conv_close", "conv_effect")
+           or k == "conv_run" and label == "command"])
+    assert set(models_used) == {(seat["provider"], seat["model"])}
+    assert sorted(actions) == (["show_panel", "start_task"] if variant == "combined" else ["start_task"])
+    effect = next(e for n, _, e in tools.calls if n == "start_task")
+    _check_start(events, effect)
+    # Disarm just the matching receipt, keeping the other action intact.
+    with pytest.raises(AssertionError):
+        _check_start([(k, label, p) for k, label, p in events
+                      if not (k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect)], effect)
