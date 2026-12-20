@@ -1,4 +1,6 @@
 """Background listening and export. A superseded operation cannot claim a newer draft."""
+import asyncio
+
 from nucleo import runtime_ids
 
 from .. import store
@@ -31,8 +33,7 @@ def _checkpoint(job, book, chapter, track=None, error=""):
 
 async def mix(job, book, rows):
     """Checkpoint each chapter before paying for the next one."""
-    seat = job["provider"]
-    chapter = rows[0]
+    seat, chapter = job["provider"], rows[0]
     try:
         roles = [line for c in book["chapters"] for line in c["lines"]]
         cast = audio.cast_for(roles, book["lang"], book["cast"], book["music"], seat)
@@ -41,9 +42,13 @@ async def mix(job, book, rows):
             track = await audio.render(chapter["lines"], book["lang"], cast, book["music"], title=title, seat=seat)
             if not _checkpoint(job, book, chapter, track):
                 return
+    except asyncio.CancelledError:
+        _checkpoint(job, book, chapter, error="Interrupted")
+        raise
     except Exception as exc:
         # Never put provider payloads (which can include private prose) on the face.
-        error = data.storage_error(exc) if isinstance(exc, OSError) else type(exc).__name__
+        disk = isinstance(exc, OSError) and not isinstance(exc, TimeoutError)
+        error = data.storage_error(exc) if disk else type(exc).__name__
         _checkpoint(job, book, chapter, error=error)
 
 

@@ -10,7 +10,7 @@ The worker owns authorship, interviews and editorial judgment. The native widget
 4. Verify the browser and the agent door at test node 4.868. Check the single-screen policy with the widget harness. Accept manually with a real microphone and two devices before release.
 
 A full disk stops the write with `out_of_space` and preserves the previous manuscript.
-Incomplete files are discarded. Storage alerts belong outside the engine.
+The file renderer uses the configured speech provider for casting, synthesis and metering. Each audio frame renews the phrase watchdog. The phrase stream and provider each get their own deadline to close. A stall or cancellation leaves a retryable job and keeps completed chapters. Incomplete files are discarded. Storage alerts belong outside the engine.
 
 ## Manual scenarios
 
