@@ -36,7 +36,9 @@ class WallMouth:
         self._lines: dict = {}                        # our voiced lines handed to the voice, not yet ended
 
     async def say(self, order) -> None:
+        line = _Line(order)  # Pin the question before checking it, never after a replacement.
         if withdrawn(order):                            # what it says no longer stands: never said nor shown — it
+            line.end(asked_last_.NONE)
             if self.ack is not None:                    # ends unheard, and a notice's ledger closes it (`moot`)
                 self.ack(SayEnded(order.say_id, "cleared", None, self._clock.now_ms(), order.endpoint, "unknown"))
             return
@@ -51,7 +53,6 @@ class WallMouth:
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
-        line = _Line(order)                             # its attempt opens before its first effect
         if voiced:
             for old in list(self._lines.values()):
                 if old.key and not asked_last_.pending(old.key):

@@ -84,3 +84,24 @@ def test_model_cannot_redirect_a_literal_but_can_send_an_instruction(clock, lang
         assert [x[0] for x in door] == [first]
     finally:
         observation.reset(token)
+
+
+def test_replacement_during_presentation_check(store, clock, lang, door, monkeypatch):
+    import asyncio
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import mouth
+    from nucleo.request import consent_ask
+    from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_presented_to_it import _mouth, _q
+    row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    before = asker.artefact(row)
+    wall = _mouth(monkeypatch, clock)
+
+    def already_checked(order):
+        assert asker.ask(row, {**before, "question": "Next?"}) == aid
+        return False
+
+    monkeypatch.setattr(mouth, "withdrawn", already_checked)
+    asyncio.run(wall.say(_q("s1", aid, endpoint="left", channels=("text",))))
+    clock.t += 1
+    _reply(store, clock, lang)
+    assert not door
