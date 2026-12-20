@@ -286,7 +286,7 @@ createEffect(() => {
 // V2-765 — the picker lifted the language gate: undo what the boot probe did on its way to «stopped» (mic and
 // speaker muted), exactly as ⏻ ON does. `powerOff` itself already dropped with the `run` event.
 document.addEventListener("hb:language-ready", () => {
-  mic.setMuted(false, "language-ready");
+  mic.setMuted(false, "power-on");
   store.setBotMuted(false); try { localStorage.setItem("hb_bot_muted", "0"); } catch { /* private window */ }
 });
 

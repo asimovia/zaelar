@@ -62,12 +62,6 @@
   padding: 8px 12px; border-radius: 12px; background: var(--hb-risk); color: #fff; font: 600 13px/1.35 var(--sans);
   text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .zm-micnote.show { opacity: 1; }
-.zm-micnote small { display: block; font-weight: 500; opacity: .8; }
-.zm-micnote small:empty { display: none; }
-/* V2-956 B — held by media: amber and crossed, the line says what a tap does; in call quality: the cyan line */
-.zm-micnote.held { background: var(--hb-warn); color: #2a1d00; }
-.zm-micnote.callq { background: color-mix(in srgb, var(--hb-accent2) 24%, var(--hb-bg)); color: var(--hb-ink);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hb-accent2) 50%, transparent); }
 /* V2-930 — his voice's level: one line over the dock while a voice order moves it (`components/VolumeSlider.js`), and
    a row in Settings under «Speaks out loud» for the hand. */
 .zm-volnote { position: fixed; left: 16px; right: 16px; bottom: calc(var(--dock-h, 76px) + var(--zm-safe-b, 0px) + 8px);
@@ -96,15 +90,6 @@
 .zm-dock .zm-mic svg { width: 30px; height: 30px; }
 .zm-dock .zm-mic.on { background: color-mix(in srgb, var(--hb-accent) 18%, var(--hb-bubble));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--hb-accent) 60%, transparent), 0 6px 16px rgba(0, 0, 0, .45); }
-/* held by media: amber, crossed; three blinks when it happens, then still (a blink for the whole video reads as a fault) */
-.zm-dock .zm-mic.held { color: #2a1d00; background: var(--hb-warn); box-shadow: 0 0 0 2px var(--hb-warn);
-  animation: zm-held .5s ease-in-out 6 alternate; }
-@keyframes zm-held { to { opacity: .35; } }
-/* call quality while he talks over media: the cyan phone on the lilac mic */
-.zm-callq { position: absolute; right: -4px; top: -4px; width: 22px; height: 22px; border-radius: 50%; display: none;
-  align-items: center; justify-content: center; background: var(--hb-accent2); color: #03222e;
-  box-shadow: 0 0 0 2px var(--hb-bg); }
-.zm-mic.callq .zm-callq { display: flex; }
 /* the stop, risen over the mic for 5 s after HIS mute (DockBar.js STOP_MS): a ring counts it down, then it hides */
 .zm-popoff { position: absolute; left: 50%; bottom: calc(100% + 14px); width: 48px; height: 48px; border-radius: 50%;
   border: 0; display: flex; align-items: center; justify-content: center; color: var(--hb-risk); background: var(--hb-bubble);
@@ -189,7 +174,7 @@
 .zm-ic[data-ctl="mic"].on { filter: drop-shadow(0 0 calc(var(--vu, 0) * 10px) var(--hb-ok)); }
 @media (prefers-reduced-motion: reduce) {
   .zm-ic.on svg { transform: none; }
-  .zm-mic.pwr-starting, .zm-mic.pwr-stalled, .zm-mic.pwr-pausing, .zm-dock .zm-mic.held, .zm-popoff.show::after { animation: none; }
+  .zm-mic.pwr-starting, .zm-mic.pwr-stalled, .zm-mic.pwr-pausing, .zm-popoff.show::after { animation: none; }
 }
 
 /* AUDIO PLAYBACK BLOCKED BY THE BROWSER (V2-573): rides the centre (the mic since T7), where someone who cannot hear

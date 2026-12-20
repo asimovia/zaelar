@@ -35,3 +35,19 @@ def test_the_switch_releases_and_the_park_does_not():
 def test_a_new_capture_owns_the_device_again():
     src = SRC.read_text(encoding="utf-8")
     assert "stream = captured; streamKey = key; _micDevice.reset();" in src
+
+
+def test_a_late_browser_permission_cannot_restart_a_stopped_session():
+    from tests.browser.unit.mobile.phone_page import open_phone
+    with open_phone("""
+      const session = await import('/frontend/app/services/session.js?v=3');
+      const track = {stop() {window.released = true;}};
+      let answer;
+      navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { answer = resolve; });
+      const starting = session.start();
+      session.stop();
+      answer({getTracks: () => [track], getAudioTracks: () => [track]});
+      await starting;
+      window.closedCleanly = window.released && !session.getStream() && !session.isActive();
+    """) as pg:
+        assert pg.evaluate("() => window.closedCleanly")

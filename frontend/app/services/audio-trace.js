@@ -19,7 +19,7 @@ import * as store from "../core/store.js?v=2";
 export const LABEL = "🔈 audio";
 export const MAX_PER_EPISODE = 60;
 export const MAX_PER_HOUR = 300;
-export const FIELDS = ["state", "reason", "cause", "out", "in", "prev_out", "rate", "should_resume", "by", "applied",
+export const FIELDS = ["state", "reason", "cause", "out", "in", "prev_out", "rate", "channels", "should_resume", "by", "applied",
                        "ready", "muted", "enabled", "wire", "ctx", "level", "problem", "why", "attempt", "door",
                        "result", "ms", "frozen_ms", "gap_ms", "src", "nseq"];
 const _KIND = /^[a-z0-9_:.+-]{1,40}$/;   // a kind is a short lowercase token: a name («<person>'s AirPods») never is one

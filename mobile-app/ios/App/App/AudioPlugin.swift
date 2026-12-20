@@ -6,10 +6,8 @@ import UIKit
 /// The voice's audio as the phone sees it (`window.ZaelarNative.audio`, through `www/in-app.js`): where the sound goes,
 /// forcing the loudspeaker, and the events that stop the conversation from outside — a call, Siri, another app.
 ///
-/// What it does NOT do, on purpose: set a level. iOS has no public way to scale what a WKWebView plays, and the system
-/// volume is the person's; the agent's voice level is a Web Audio gain inside the page (engine `services/volume.js`).
-/// The session's category is set once by `AppDelegate.swift` and driven by WebKit while the page captures; this plugin
-/// reads it, overrides only the output port when asked, and never changes its category or activates it.
+/// The page requests playback or voice on microphone transitions. WebKit and the system negotiate the route.
+/// Volume stays with the device. Route notifications never write back into the session.
 ///
 /// Every route change, interruption and foreground/background move is also KEPT, numbered (`nseq`) and timed (`at`, ms),
 /// in a ring of `TRAIL_MAX`: a suspended WebView hears no event, and the page reads what it missed once it is shown
@@ -20,6 +18,7 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "ZaelarAudio"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setCapture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "route", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSpeaker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
@@ -79,6 +78,28 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["available": true, "level": false, "route": true, "speaker": true, "interruptions": true])
     }
 
+    /// Only a page capture transition requests a category. Route and foreground notifications are observations.
+    @objc func setCapture(_ call: CAPPluginCall) {
+        let open = call.getBool("open") ?? false
+        DispatchQueue.main.async {
+            let session = AVAudioSession.sharedInstance()
+            do {
+                if open {
+                    var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+                    if #available(iOS 26.0, *), Self.hqRequested { options.insert(.bluetoothHighQualityRecording) }
+                    try session.setCategory(.playAndRecord, mode: .default, options: options)
+                    try session.setActive(true)
+                } else {
+                    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                    self.speakerForced = false
+                }
+                call.resolve(["applied": true])
+            } catch {
+                call.resolve(["applied": false])
+            }
+        }
+    }
+
     @objc func route(_ call: CAPPluginCall) {
         call.resolve(Self.describe(AVAudioSession.sharedInstance(), forced: speakerForced))
     }
@@ -123,11 +144,7 @@ public class AudioPlugin: CAPPlugin, CAPBridgedPlugin {
         return (session.availableInputs ?? []).contains(where: { ext.contains($0.portType) })
     }
 
-    /// `{lang}` → `{ok, why}`. While the page's voice is closed for music (the web's `media-hold.js`), an ear of the
-    /// app's own hears the phone's built-in mic WITHOUT voice processing — measured 2026-11-28: the AirPods stay on
-    /// A2DP 48 kHz, nothing ducks — and says what it hears as text (`heard {text, final}`); the page's own wake-word
-    /// matcher decides. Recognition runs ON the phone or not at all. It stops by itself on an interruption or a device
-    /// change (`earStopped {why}`), never asks twice for a refused permission, and never touches the session's category.
+    /// Optional on-device recognition. Playback never starts this capture.
     @objc func listen(_ call: CAPPluginCall) {
         ear.onText = { [weak self] text, final in self?.notifyListeners("heard", data: ["text": text, "final": final]) }
         ear.onStop = { [weak self] why in self?.notifyListeners("earStopped", data: ["why": why]) }
