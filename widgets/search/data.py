@@ -1,8 +1,4 @@
-#
-# Search / Weather widget — backend. Reflects REAL internet access: returns the URLs being consulted, each with
-# 2-3 lines of status/analysis (HANDOFF refinement from the debug log). Weather → real source URLs; general
-# query → real web search (DuckDuckGo HTML, keyless, best-effort). The widget shows them as live parallel cards.
-#
+"""Transient view of current conditions or web results. Only a data request with a query starts a lookup."""
 import html
 import json
 import re
@@ -52,9 +48,13 @@ def _location_from(q: str) -> str:
 
 
 # ---------- weather sources (each returns lines for the on-screen card, in the UI language) ----------
+def _wttr_url(loc: str) -> str:
+    return "https://wttr.in/" + urllib.parse.quote(loc, safe="")
+
+
 def _src_wttr(loc: str) -> dict:
     code = _rt.active_code()
-    cur = json.loads(_get(f"https://wttr.in/{urllib.parse.quote(loc)}?format=j1&lang={code}", timeout=5))["current_condition"][0]
+    cur = json.loads(_get(f"{_wttr_url(loc)}?format=j1&lang={code}", timeout=5))["current_condition"][0]
     w = {"temp": float(cur["temp_C"]), "feels": float(cur["FeelsLikeC"]), "humidity": int(cur["humidity"]),
          "desc": (cur.get(f"lang_{code}") or cur["weatherDesc"])[0]["value"], "wind": float(cur["windspeedKmph"])}
     return {"w": w, "lines": [_s("src_reading", "reading current conditions…"), _s("src_now_humidity",
@@ -95,7 +95,7 @@ def _weather(loc: str) -> dict:
         # No place in the words and none in his state: an honest question, never a fetch for somebody's town.
         return {"kind": "weather", "location": "", "sources": [], "result": None, "conclusion": "", "needs": "place"}
     sources, result, conclusion = [], None, ""
-    for url, fn in ((f"https://wttr.in/{loc}", _src_wttr), ("https://api.open-meteo.com/v1/forecast", _src_open_meteo)):
+    for url, fn in ((_wttr_url(loc), _src_wttr), ("https://api.open-meteo.com/v1/forecast", _src_open_meteo)):
         t0 = time.time()
         try:
             r = fn(loc)
@@ -117,10 +117,10 @@ def _failed(t0: float, lines: list, concl: str) -> dict:
 
 
 # ---------- general web search (real, keyless, best-effort) ----------
-def _web_search(q: str, n: int = 3) -> dict:
+def _web_search(q: str, n: int = 3, *, place: str = "") -> dict:
     t0 = time.time()
     try:
-        raw = _get("https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(q), timeout=7)
+        raw = _get("https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(f"{q} {place}".strip()), timeout=7)
     except Exception as e:
         return _failed(t0, [_s("web_failed_line", "couldn't start the search"), str(e)[:70]],
                        _s("web_failed", "I couldn't search «{q}» right now.", q=q))
@@ -149,7 +149,7 @@ def _request(q: str) -> tuple[str, str, str]:
             return "empty", "", ""
         kind, query, place = (request.get(key, "") for key in ("kind", "query", "place"))
         if kind in ("weather", "web") and isinstance(query, str) and isinstance(place, str):
-            return kind, query.strip(), place.strip()[:60]
+            return kind, query.strip(), place.strip()
         return "empty", "", ""
     # Legacy text-only callers predate structured queries. Never parse the caption of a structured request.
     words = "".join(c if c.isalpha() else " " for c in q.casefold()).split()
@@ -165,7 +165,7 @@ def run(q: str = "") -> dict:
         # no default place, no spinner. A search lives only while somebody asked for one.
         return {"kind": "empty", "query": "", "location": "", "sources": [], "result": {}, "conclusion": "",
                 "at": time.strftime("%H:%M")}
-    out = _weather(place or _his_place()) if kind == "weather" else _web_search(q)
+    out = _weather(place or _his_place()) if kind == "weather" else _web_search(q, place=place)
     out.update({"query": q, "at": time.strftime("%H:%M")})
     return out
 

@@ -109,8 +109,9 @@ def _local(request: str, k: int, out: SearchResult, near: str) -> None:
     """A local service: the lead chain FIRST, the places directory only when it found nobody. Blind bench on twelve
     ES/US local requests (2026-11-03, «businesses he can contact»): the lead chain (Perplexity) 7.3 of 10, Foursquare
     2.2 with his words and 4.0 with a model-shaped query — its matches run off a modifier (spas for «same-day»)."""
-    _web_search(f"{request} {near}".strip() if near and near.lower() not in request.lower() else request,
-                max(k, _LEADS_K), out, mode="results")
+    # A word in the subject may also be a town. Keep the explicit location even when its spelling occurs there.
+    near = " ".join((near or "").split())
+    _web_search(f"{request} {near}".strip(), max(k, _LEADS_K), out, mode="results")
     if out.candidates:
         return
     from .providers import foursquare as _fsq, keys as _keys
