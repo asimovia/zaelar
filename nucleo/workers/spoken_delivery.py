@@ -1,7 +1,4 @@
-"""Spoken endings use the current task's evidence in the session language.
-Unverified work gets a neutral line. A receipt can supply its own sentence.
-Otherwise a bounded composer shortens the report, with a clipped fallback.
-"""
+"""Speak measured outcomes in the session language. Keep unverified reports private."""
 from __future__ import annotations
 
 import re
@@ -25,8 +22,7 @@ def _language() -> str:
 
 
 def receipt_of(row: str) -> dict:
-    """The receipt row `row`'s end declares, written after that end was born: the end it rules and the facts its door
-    wrote to be TOLD (`tell`: never ids or hashes) — or {}: then the verdict and the worker's report are said (N9)."""
+    """Only current, compatible evidence may supply a spoken receipt."""
     try:
         from nucleo.circuit import ending, ledger, spec
         entry = (spec.of_task(row) or {}) if row else {}
@@ -39,9 +35,10 @@ def receipt_of(row: str) -> dict:
             return {}
         # A long-running check may have left the live registry before the row closed.
         closed = ending.of(row)
-        if closed.get("verdict") == "unverifiable" and closed.get("at", 0) >= entry.get("born", 0):
-            return {}
         end = spec.by_receipt(row, dw)
+        current = closed.get("verdict") if closed.get("at", 0) >= entry.get("born", 0) else None
+        if current == "unverifiable" or ("unmet" in (current, entry.get("status")) and (not end or end[0] != "unmet")):
+            return {}
         return {"verdict": end[0] if end else "met", "facts": got.get("tell") or {}}   # what its door wrote to be told
     except Exception as e:  # noqa: BLE001 — unread: told as before
         logger.debug(f"spoken_delivery: receipt of {row} unread — {e!r}")
@@ -86,8 +83,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
 
 
 def _matter_messages(matter: str, verdict: str) -> list[dict]:
-    """A task MATTER is a notice, never an ending: it is passed on as it stands, in his language, and an act in it is
-    said by its row's receipt with the SAME sentence the turn says acts by (`circuit.verdict.SAID`, CRIT-CT18)."""
+    """Pass on a notice in the session language with the verdict of its own task."""
     lang = _language()
     in_lang = f"Say it in {lang}." if lang else "Say it in the language of the notice."
     from nucleo import circuit as _circuit
@@ -108,8 +104,7 @@ def _matter_messages(matter: str, verdict: str) -> list[dict]:
 
 
 def _done_rule() -> str:
-    """The line a task that ended owes him, as the genome states it (`genesis.tasks.done_line`, Q-8): ONE short
-    sentence that opens with «done:». His own rules may change it later; this is the factory row."""
+    """Read the completion style from the genome."""
     try:
         import genome
         return str(((genome.genesis().get("tasks") or {}).get("done_line")) or "").strip()
@@ -161,6 +156,8 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
         from nucleo.circuit.ending import words
         return words("circuit.unverifiable")
     receipt = receipt_of(row)
+    if verdict == "unmet":
+        return failed(receipt)
     if receipt and (said := sentence(receipt)):   # its door named the sentence: the ONE source of this ending, as the
         if said not in summary:                    # circuit wrote it on the row (`result`), never recomposed
             return _told(receipt)
@@ -177,15 +174,11 @@ def told(row: str) -> str:
     """One receipt sentence for the row, its spoken ending and later questions (N9)."""
     receipt = receipt_of(row)
     said = sentence(receipt) if receipt else ""
-    if said and _stopped_after(row):     # INI-083 N20: done by its receipt, then HIS stop took what was left
+    from nucleo.circuit import ending
+    if said and ending.of(row).get("why") == "stopped_after":     # INI-083 N20: done by its receipt, then HIS stop took what was left
         from i18n.langs import words
         said = f"{said} {words('circuit.stopped_after') or ''}".strip()
     return said
-
-
-def _stopped_after(row: str) -> bool:
-    from nucleo.circuit import ending
-    return ending.of(row).get("why") == "stopped_after"
 
 
 def result(row: str, verdict: str, report: str) -> tuple[str, str]:
@@ -198,8 +191,7 @@ def result(row: str, verdict: str, report: str) -> tuple[str, str]:
 
 
 def sentence(receipt: dict) -> str:
-    """The sentence its door named for this end (`tell.say`, a key of that door's own), formatted with its facts, then
-    what is left by its text; "" when the door named none."""
+    """Format the named receipt sentence and up to three measured shortfalls."""
     from i18n.langs import words
     facts = receipt.get("facts") or {}
     met = receipt.get("verdict") == "met"
@@ -209,19 +201,22 @@ def sentence(receipt: dict) -> str:
     return f"{line} {'; '.join(left[:3])}".strip() if line and left and not met else line
 
 
-def _told(receipt: dict) -> str:
-    """Without a named sentence, only a met receipt can fall back to the report."""
+def failed(receipt: dict) -> str:
+    """A failed check can report measured shortfalls, never a conflicting success."""
     from i18n.langs import words
-    if (line := sentence(receipt)) or receipt.get("verdict") == "met":
-        return line
+    base = str(words("circuit.gave_up") or "")
+    if receipt.get("verdict") != "unmet":
+        return base
     left = [x for x in (receipt.get("facts") or {}).get("left") or [] if x]
-    line = str(words("circuit.gave_up") or "")
-    return f"{line} {'; '.join(left[:3])}".strip() if left else line
+    return f"{base} {sentence(receipt) or '; '.join(left[:3])}".strip()
+
+
+def _told(receipt: dict) -> str:
+    return sentence(receipt) or (failed(receipt) if receipt.get("verdict") == "unmet" else "")
 
 
 async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -> str:
-    """A task matter as speech: the notice itself, in the agent's language, an act in it said by `verdict` — its row's
-    receipt (`circuit.verdict.of_row`); a notice of no task has none and is said as it stands. Not an ending."""
+    """Speak a notice independently of the final outcome."""
     if not (text or "").strip():
         return ""
     if not LIVE:

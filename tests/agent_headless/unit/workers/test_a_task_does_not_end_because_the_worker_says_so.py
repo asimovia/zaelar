@@ -201,7 +201,7 @@ def test_the_second_failure_tells_the_operator_the_TRUTH(agenda, monkeypatch):
     assert rec.ok is False
     assert rec.result_summary.startswith(circuit._words("circuit.gave_up"))
     assert "Cryptonite" not in rec.result_summary, "what is undone is the row's ending, never glued into what is said"
-    assert "Listo, cancelada" in rec.result_summary, "what it DID achieve is not thrown away"
+    assert "Listo, cancelada" in rec.unverified_report and "Listo" not in rec.result_summary
 
 
 def test_a_cancelled_task_is_not_judged(agenda, monkeypatch):

@@ -626,8 +626,12 @@ def _close(rec, relay_cap: int) -> str:
             verdict, missing = "unmet", empty
         else:
             _breadth.note_delivery(rec)        # a short delivery says why on the sheet — never held back
-    told, said = __import__("nucleo.workers.spoken_delivery", fromlist=["x"]).result(str(getattr(rec, "uid", "") or ""), verdict, rec.result_summary)
-    rec.result_summary = said if told and verdict == "met" else rec.result_summary   # N9: its receipt's sentence, first
+    delivery = __import__("nucleo.workers.spoken_delivery", fromlist=["x"])
+    uid = str(getattr(rec, "uid", "") or "")
+    if verdict == "met":
+        told, said = delivery.result(uid, verdict, rec.result_summary)
+        if told:
+            rec.result_summary = said
     if verdict == "unmet":
         if missing.strip() and missing.strip() != (entry or {}).get("last_gap") and tries_left(rec, tries):
             # ITERATE — carrying WHAT IS MISSING, so the relaunch starts from the gap instead of from zero.
@@ -635,8 +639,10 @@ def _close(rec, relay_cap: int) -> str:
             try:
                 from nucleo.runtime_ids import errand_key   # V2-868: the brief's key is the row's
                 from nucleo.workers.relay import relaunch   # the one relauncher: the same row, what it already passed
-                relaunch(rec, "goal_unmet", request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
+                dispatch = relaunch(rec, "goal_unmet", request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
                     **({"resume": {"brief_task": errand_key(rec)}} if gap else {}))
+                if not dispatch:
+                    raise RuntimeError("Goal retry refused")
                 rec.result_summary = ""            # no delivery: the relay takes it over, without noise
                 rec.ok = False
                 rec.handoff = f"objetivo sin cumplir → retomada ({missing[:80]})"
@@ -648,17 +654,13 @@ def _close(rec, relay_cap: int) -> str:
                 logger.warning(f"worker[{rec.task_id}]: objetivo SIN cumplir → relanzada ({tries + 1}/{retries()}) · {missing}")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"worker[{rec.task_id}]: no pude relanzar por objetivo: {e}")
-                rec.ok = False
-                verdict = "unmet"
-        else:
-            # No budget left: the operator hears the TRUTH — an errand nobody could finish is never delivered
-            # as a finished one, and what it DID achieve is not thrown away. What is still undone is the row's
-            # ending (`circuit.ENDING`), read by whoever reads the row — never glued into what is said.
+        elif entry is not None:
+            entry["tries_left"] = 0
+        if verdict == "unmet":
+            # Keep the report for inspection. Only measured progress belongs in the outcome.
             rec.ok = False
-            rec.result_summary = " ".join(x for x in (_words("circuit.gave_up"), told or rec.result_summary.strip()) if x)
-            verdict = "unmet"                      # no tries left: what was «gave_up» (tries_left = 0)
-            if entry is not None:
-                entry["tries_left"] = 0
+            rec.unverified_report = rec.result_summary
+            rec.result_summary = delivery.failed(delivery.receipt_of(uid))
     rec.verdict = verdict
     _emit(rec, verdict, missing=missing, tries=tries)
     _v = _verdict.of(verdict)   # EVERY ending closes its entry, or the pulse re-reads it for its TTL (T-19 R6)
