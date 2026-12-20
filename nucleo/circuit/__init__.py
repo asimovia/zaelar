@@ -639,7 +639,8 @@ def _close(rec, relay_cap: int) -> str:
             try:
                 from nucleo.runtime_ids import errand_key   # V2-868: the brief's key is the row's
                 from nucleo.workers.relay import relaunch   # the one relauncher: the same row, what it already passed
-                dispatch = relaunch(rec, "goal_unmet", request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
+                dispatch = relaunch(rec, "goal_unmet", caller_reports_refusal=True,
+                    request=relaunch_brief(rec.goal, missing), done_when=dict(rec.done_when),
                     **({"resume": {"brief_task": errand_key(rec)}} if gap else {}))
                 if not dispatch:
                     raise RuntimeError("Goal retry refused")

@@ -66,18 +66,19 @@ def escalate_to_slowbrain(request: str, *, context: dict | None = None, task_id:
         return 0
     # THE CORE IS NOT MODIFIED (V2-655), checked here, the one portal, before any id exists; the dev channel is ours.
     ctx0 = dict(context or {})
+    notify = not ctx0.pop("caller_reports_refusal", False)
     if ctx0.get("kind") != "dev":
         from nucleo import protected_core
         if protected_core.touches_the_engine(req):
             from nucleo.acts.errand_refusals import refuse_engine
-            refuse_engine(req, protected_core.refusal(req))
+            refuse_engine(req, protected_core.refusal(req), notify=notify)
             return 0
     # A STOPPED AGENT OPENS NOTHING (V2-852 T21), read HERE, at the one portal, before any id or row exists: the
     # listener's own check came after the turn had said «I'm on it». The refusal is this door's outcome, said once.
     from nucleo import runstate
     if runstate.blocks_new_work(who="escalate"):
         from nucleo.acts.errand_refusals import refuse_stopped
-        refuse_stopped(req, ctx0)
+        refuse_stopped(req, ctx0, notify=notify)
         return 0
     tid = int(task_id) if task_id else _next_seq("escalate.task")
     _tasks[tid] = {"request": req[:200], "started_at": time.time(), "done": False, "summary": ""}

@@ -338,3 +338,30 @@ def test_an_unmet_check_cannot_repeat_the_workers_success_claim(world, monkeypat
     assert notify.await_args.args[1] == row["outcome"] == acts_reopen._ended(rec.uid) == langs.words("circuit.gave_up")
     assert report not in open_block.did(row)
     assert rec.unverified_report == report
+
+
+@pytest.mark.parametrize("protected", [False, True])
+def test_a_refused_retry_has_one_notice_owner(world, monkeypatch, protected):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import protected_core, runstate
+    from nucleo.acts import errand
+    from nucleo.pulse import notices, say_soon
+    from nucleo.workers import session_finish
+
+    wall, notify = Mock(), AsyncMock()
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(protected_core, "touches_the_engine", lambda _: protected)
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: True)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": 1})
+    rec = _rec(done_when=GONE, result_seen=True)
+    T.opened(rec, {"src": "voice"})
+    asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+    assert not rec.handoff and rec.verdict == "unmet"
+    notify.assert_awaited_once()
+    wall.assert_not_called()
+    assert errand.escalate_to_slowbrain(rec.goal) == 0
+    wall.assert_called_once()
