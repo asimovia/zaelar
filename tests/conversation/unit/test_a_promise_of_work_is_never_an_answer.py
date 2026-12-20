@@ -196,8 +196,9 @@ def test_an_unknown_submission_stays_unconfirmed_if_repair_fails(store, voice):
         assert [o.text for o in h.mouth.orders] == ["task.start:unverifiable"]
 
 
+@pytest.mark.parametrize("rephrased", [False, True])
 @pytest.mark.parametrize("moved", [False, True])
-def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store, monkeypatch, moved):
+def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store, monkeypatch, moved, rephrased):
     from conversation.ports import COVER
     from nucleo import wording
     from nucleo.conversation_host.words import PackWords
@@ -210,11 +211,23 @@ def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store,
     h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met", "undo": True})
     rounds = [[ToolCall(k, "agenda_add", {"widget": "agenda", "action": "add", "payload": {"what": k}})]
               for k in ("a", "b")[:2 if moved else 1]]
+    count = len(rounds)
     rounds.append([reply("pending", later=True), Done()])
+    if rephrased:
+        rounds.append([reply("all done"), Done()])
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
     end = h.utter([(request.split(), 0)])
     h.at(end + 20).pump()
-    assert len(h.tools.calls) == len(rounds) - 1 and not [o for o in h.mouth.orders if o.origin != COVER]
+    assert len(h.tools.calls) == count and not [o for o in h.mouth.orders if o.origin != COVER]
+    from conversation.manager import run
+    if not rephrased:
+        with monkeypatch.context() as parked:
+            from conversation.testing.fakes import FakeOwed
+            parked.setattr(h.conv, "owed", FakeOwed())
+            parked.setattr(h.conv, "waiting", h.conv.waiting or h.conv.current)
+            req = h.conv.waiting.requests[0]
+            run._owe_stalled(h.conv, {"id": req})
+            assert "rest:partial" in h.conv.owed.rows[f"conv:failed:{req}"]["text"]
     if moved:
         h.tools.now[h.tools.calls[-1][2]] = "unmet"
     h.settle()

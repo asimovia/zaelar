@@ -89,6 +89,8 @@ def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> No
             return                                 # its line is owed already, under its first request's key
         told.add(whose)
     more = {"acts": tuple(acts), "what": " ".join(hold._his(w)) if w is not None else ""} if acts else {}
+    if acts and w and w.promise_pending:
+        more["rest"] = "partial"
     conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
 
 

@@ -2,11 +2,11 @@
 Split out of `run.py`; it imports only `ending`, `act`, `say` and `failed`."""
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from conversation.inbox.mailbox import Batch
-from conversation.manager import claims as CL
-from conversation.manager import commands, stop
+from conversation.manager import claims as CL, commands, stop
 from conversation.ports import ACT_CLASS, ADD, EDIT, ToolCall, ToolResult
 from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost, went as _went
 from conversation.manager.ending import RECEIPT, RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
@@ -85,7 +85,6 @@ async def _heard_open(conv, steps) -> str:
     heard = getattr(getattr(conv, "route", None), "heard_open", None)
     if heard is None:
         return ""
-    import asyncio
     try:
         return str(await asyncio.to_thread(heard, conv.account) or "")
     except Exception as e:  # noqa: BLE001 — unreadable: the reply goes as written, the question stays on its row
@@ -113,12 +112,8 @@ CONFIRM_EVERY_MS = 250
 
 
 async def _unconfirmed(conv, r) -> bool:
-    """Verify-after-act (V2-968): every act of this run whose receipt did not see its end state and whose end state
-    can be read where it lives (`Tools.attest`) is read again until it holds or `confirm_wait_ms` passes; one that
-    holds is a fact `met` from then on. True when one still does not — it is then a fact asked and not confirmed
-    (`unverifiable`): the reply may not say it as done. An act with no end state to read, or one a later order of his
-    moved, is not waited for. Never a word of the reply is read."""
-    import asyncio
+    """Recheck observable effects until confirmed or timed out. A receipt still unseen at the
+    deadline cannot support a claim of success. Never infer a verdict from the reply text."""
     attest = getattr(conv.tools, "attest", None)
     todo = [i for i, f in enumerate(r.facts) if f.get("effect") and (f.get("data") or {}).get("done") in UNSEEN]
     until, unseen = conv.clock.mono_ms() + conv.cfg.confirm_wait_ms, set()
@@ -180,8 +175,12 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
     later = isinstance(cmd, commands.Reply) and cmd.later
     unsaid = _unsayable(cmd)
-    if isinstance(cmd, commands.Reply) and (later or not unsaid):
-        r.promise_pending = later
+    # Landed facts are append-only and exclude repeats. Rewording alone adds no receipt.
+    if later:
+        r.promise_pending = len(r.facts)
+    elif r.promise_pending and isinstance(cmd, commands.Reply) and not unsaid:
+        if any(f["data"].get("done") in ("started", "met") for f in r.facts[r.promise_pending:]):
+            r.promise_pending = 0
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -195,7 +194,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
         return False
-    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=later):
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=later or bool(r.promise_pending)):
         return True
     if later:
         await _fail(conv, r, "promise_unstarted")
