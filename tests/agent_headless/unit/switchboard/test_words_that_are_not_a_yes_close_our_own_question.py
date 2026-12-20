@@ -123,9 +123,9 @@ def test_a_parked_errand_still_keeps_his_detail(real, monkeypatch):
     from nucleo.switchboard import board
     kept = []
     monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: kept.append(("door", k)) and False)
-    monkeypatch.setattr(asker, "artefact", lambda uid: {"task_id": "t7", "inline": True, "consent": "ask_consent",
+    monkeypatch.setattr(asker, "artefact", lambda uid: {"task_id": "t7", "ask_id": "ask-3", "inline": True, "consent": "ask_consent",
                                                         "retained": {"kind": "start"}})
-    monkeypatch.setattr(confirm, "absorb_refinement", lambda tid, text: kept.append((tid, text)) or True)
+    monkeypatch.setattr(confirm, "absorb_refinement", lambda tid, text, **kw: kept.append((tid, text)) or True)
     p = {"key": "b0-3", "dispatch": "", "title": "book the table", "state": board.WAITING, "question": "Shall I?",
          "ask_id": "ask-3", "since": 1}
     r = _say_to(p, "for four people, not two", monkeypatch, reads="changes")     # a detail changes what it does

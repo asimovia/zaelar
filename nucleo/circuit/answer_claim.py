@@ -1,8 +1,5 @@
-"""A question owns one durable claim. Only the holder reserves its effect and records the result.
-Every update compares generation and revision. Taking, editing a wait and starting also check the row
-and deadline atomically. Replacement archives started or uncertain effects. Boot recovery only handles
-claims of earlier processes under the single-engine lock. A store failure never means already answered.
-"""
+"""One durable claim per question. Writes compare generation and revision, and taking or starting
+also checks the wait and deadline atomically. Only the holder reserves an effect or records its result."""
 from __future__ import annotations
 
 import time
@@ -70,12 +67,14 @@ def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict
     return moved
 
 
-def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> tuple[bool | None, dict]:
+def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, observed: dict | None = None) -> tuple[bool | None, dict]:
     """Take the ONE answer of `ask_id`: (True, claim) for the caller that moved it, (False, holder's claim) when the
     SAME generation was taken, (None, {}) when the store failed or the question is not the row's or no longer waits."""
     from nucleo.runtime_ids import process_token
     art = _read(uid)
     if str(art.get("ask_id") or "") != str(ask_id):
+        return None, {}
+    if observed is not None and any(art.get(k) != observed.get(k) for k in ("ask_id", "gen", "rev", "retained")):
         return None, {}
     gen = art.get("gen")
     if (art.get("claim") or {}).get("state"):
@@ -86,6 +85,8 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
     # A pre-generation question gains its identity only if this claim wins on the original row.
     upgrade = None if gen else {"gen": token(), "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
     if moved := _move(uid, art, mine, waits=True, fields=upgrade):
+        if upgrade and observed is not None:
+            observed["gen"] = art["gen"]  # publish only the winning generation back to the reader
         _emit(ACCEPTED, uid, art)
         return True, mine
     now = _read(uid) if moved is False else {}          # taken by another (whom), else released, replaced, not waiting
@@ -94,11 +95,9 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None) -> t
 
 def claim_observed(uid: str, aid: str, source: dict) -> tuple[bool | None, dict]:
     """Bind the call to the question it saw. Only the winning move can give a legacy question its generation."""
-    current = _read(uid)
-    if not aid or source.get("ask_id") != aid or any(
-            current.get(k) != source.get(k) for k in ("ask_id", "gen", "rev", "retained")):
+    if not aid:
         return None, {}
-    won, c = claim(uid, aid, channel="call")
+    won, c = claim(uid, aid, channel="call", observed=dict(source))
     if not won:
         return won, c
     art, by = _read(uid), holder(c)

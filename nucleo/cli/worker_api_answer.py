@@ -83,11 +83,13 @@ def _refusal(e, corr_id, text, choice, changes, addressed, reading=None):
 
 
 async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False,
-                 addressed: bool = False, by: str = "words") -> bool:
+                 addressed: bool = False, by: str = "words", observed=None) -> bool:
     """One durable answer per question. Another channel sees the holder and cannot repeat its act."""
     from nucleo.circuit import answer_claim
     uid = str((_entry(corr_id) or {}).get("uid") or "")
-    won, holder = answer_claim.claim(uid, corr_id, channel=by)
+    if observed and uid != observed[0]:
+        return False
+    won, holder = answer_claim.claim(uid, corr_id, channel=by, **({"observed": observed[1]} if observed else {}))
     if won is None:                            # the store failed, it waits no more, or no row holds it: nothing taken
         _refused(corr_id, UNRECORDED, say=False)
         return False
@@ -108,8 +110,7 @@ async def claimed(uid, corr_id, text, mine, **options):
 
 
 async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | None = None, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:
-    """Resolve question `corr_id` with his `text`: recorded on the artefact, a retained act runs only on his yes, the row stops
-    waiting and its session resumes with it; an INLINE row re-runs its act with the answer bound. True if it was open."""
+    """Only the holder may resume the row or run its inline act with the bound answer."""
     if not by:
         return await answer(corr_id, text, resume=resume, choice=choice, changes=changes, addressed=addressed)
     e = _entry(corr_id)
@@ -238,10 +239,8 @@ async def answer_task(uid: str, ask_id: str, text: str) -> bool:
 
 
 @_consequence.door("worker.answer", neutral=False)
-def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False) -> bool:
-    """Queue an addressed reply on the sessions loop after reading the row as the answer door will (`refusal`): words it would refuse are never reported bound, a spent question is said so (V2-877).
-    True says the answer was ACCEPTED, never that its act ran: how far it went — accepted, started, done — is its
-    claim's own receipt (`answer_claim.stage`), and only `done` may be said as done."""
+def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False, observed=None) -> bool:
+    """Queue an addressed answer. Acceptance alone never proves that its act ran."""
     why = refusal(ask_id, text, choice, changes, addressed=True)
     if why:
         _refused(ask_id, why)
@@ -251,11 +250,12 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: floa
 
         from nucleo import dispatch
         loop = getattr(dispatch, "_LOOP", None)
+        reply = _m.answer(ask_id, text, choice=choice, changes=changes, addressed=True, **({"observed": observed} if observed else {}))
         if loop is not None:                   # `wait`: the turn that answers waits for what ran (P4), from its thread
-            fut = asyncio.run_coroutine_threadsafe(_m.answer(ask_id, text, choice=choice, changes=changes, addressed=True), loop)
+            fut = asyncio.run_coroutine_threadsafe(reply, loop)
             late = bool(wait) and not concurrent.futures.wait([fut], wait).done
             return True if not wait or late else bool(fut.result())   # past `wait` it still runs: under way, never lost
-        asyncio.ensure_future(_m.answer(ask_id, text, choice=choice, changes=changes, addressed=True))
+        asyncio.ensure_future(reply)
         return True
     except Exception as e:  # noqa: BLE001
         _note(e)

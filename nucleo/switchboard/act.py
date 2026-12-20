@@ -1,6 +1,4 @@
-"""Deliver words to the named process. Only the answer door decides consent.
-A failed side message is never retried as an answer. Stopping a row uses its single cancel door.
-"""
+"""Only the answer door decides consent. Never retry a failed side message as an answer."""
 from __future__ import annotations
 
 from loguru import logger
@@ -15,15 +13,19 @@ ANSWER_S = 8.0
 ANSWERS, CHANGES, NEITHER = "answers", "changes", "neither"
 
 
-def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: str = "") -> bool:
+def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: str = "", observed: dict | None = None) -> bool:
     """Deliver to the named owner. Only the answer door can authorize a held act."""
     if p["state"] == _board.WAITING and p.get("ask_id"):
         changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
+        if observed is not None:
+            if observed.get("ask_id") != p["ask_id"] or p.get("gen", observed.get("gen")) != observed.get("gen"):
+                return False
+            kw["observed"] = (p["key"], observed)
         if reads == NEITHER and not proven and (sent := _aside(p, text)) is not None:
             return sent
-        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text)
+        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text, observed)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
@@ -36,7 +38,7 @@ def _aside(p: dict, text: str) -> bool | None:
     from nucleo.cli import worker_api_answer as _a, worker_api_resume as _res
     uid, aid = p["key"], p["ask_id"]
     e = _a._entry(aid) or {}
-    if e.get("uid") != uid or not text.strip() or not e.get("gen"):
+    if e.get("uid") != uid or not text.strip() or not e.get("gen") or p.get("gen", e["gen"]) != e["gen"]:
         return False
     if e.get("inline") or (e.get("retained") or {}).get("kind") == "start":
         return None
@@ -51,25 +53,22 @@ def _aside(p: dict, text: str) -> bool | None:
     return False
 
 
-def _absorbed(p: dict, text: str) -> bool:
+def _absorbed(p: dict, text: str, observed) -> bool:
     """Keep refinements with the parked order without relaunching it."""
     try:
         from nucleo.circuit import asker
         from nucleo.dispatch import confirm as _dc
-        a = asker.artefact(p["key"]) or {}
+        a = observed if observed is not None else asker.artefact(p["key"]) or {}
         if (a.get("retained") or {}).get("kind") != "start":
             return False
-        return bool(_dc.absorb_refinement(str(a.get("task_id") or ""), text))
+        return bool(_dc.absorb_refinement(str(a.get("task_id") or ""), text, **({"observed": (p["key"], a)} if observed is not None else {})))
     except Exception as e:  # noqa: BLE001 — unread: the question's own answer door takes the words
         logger.debug(f"switchboard: the parked errand did not take the words — {e!r}")
         return False
 
 
 def stop(procs: list[dict]) -> list[str]:
-    """His stop for these processes, through the row's ONE cancel door (`dispatch.control.cancel_row`, the screen's
-    button): a running or queued worker is signalled and killed past its grace, a waiting question is closed, the row
-    ends `cancelled`. Returns the keys it ended. The door runs on the loop that OWNS the sessions (the turn may be on
-    another one): a session stopped from a foreign loop is not stopped."""
+    """Cancel each row on its owning loop. A foreign loop cannot stop a live session."""
     import asyncio
 
     from nucleo import dispatch

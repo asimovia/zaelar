@@ -259,3 +259,23 @@ def test_a_known_wait_never_loses_its_context_to_a_missing_listing(fresh_db, mon
     else:
         monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: asker.artefact(uid)["retained"]["pending"])
         assert acts_amend.amend("#3", {}, "w_detail")["context"]["detail"] == "w_new"
+
+
+def test_a_replacement_cannot_absorb_an_earlier_answer(fresh_db, monkeypatch):
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api
+    from nucleo.switchboard import act, board
+
+    dispatch.remember_confirm("3", HIS_WORDS, _Task())
+    uid = _only()["uid"]
+    p = next(p for p in board.open_processes() if p["key"] == uid)
+    observed = asker.artefact(uid)
+
+    def replace(*a, **kw):
+        assert asker.ask(uid, {"ask_id": p["ask_id"], "question": "Other?", "task_id": "3",
+                               "retained": {"kind": "start", "pending": {"request": OTHER}}})
+        return False
+
+    monkeypatch.setattr(worker_api, "answer_soon", replace)
+    assert not act.deliver(p, "w_detail", observed=observed, reads=act.CHANGES)
+    assert not asker.artefact(uid)["retained"]["pending"].get("refinements")
