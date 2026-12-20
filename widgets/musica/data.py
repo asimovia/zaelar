@@ -7,8 +7,7 @@
 #  - Spotify connection (guided flow like messaging QRs) + playback control (card buttons).
 #  - Lists/recent/top tracks persisted in widget state (widgets/_data/musica/state.json).
 #
-# PLAYBACK = the existing connector (connectors.music.control()); never reinvent it here. Voice playback goes
-# through the FlashBrain play_music tool; play_playlist/play from the widget also converge on that seam.
+# Voice and card transport share the declared actions and connectors.music.control().
 #
 # Persistence invariant: the `yt` block (hidden YouTube audio) and lists share the SAME store. view_data composes
 # {persisted db} + {live state (connected/mode/now_playing)}, so saving the compound preserves everything

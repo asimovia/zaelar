@@ -1,10 +1,5 @@
-"""connectors/music/ — SHARED music layer, provider-agnostic (V2-041).
-
-Single facade used by FlashBrain (tool `play_music`) and — as a SEPARATE piece, later — the music widget. Routes the
-intent ("play music", "play Frank Sinatra", "pause", "turn up the volume") to the CONNECTED provider (Spotify today;
-the seam accepts any streaming connector). Never raises to the caller: returns a `MusicResult` with a speakable
-sentence. Network I/O -> caller runs it with `asyncio.to_thread` (respects V2-011).
-"""
+"""Shared music controls. Unqualified transport follows the current source.
+Call from a worker thread for provider I/O. Results describe the order, player reports confirm sound."""
 from __future__ import annotations
 
 import contextvars
@@ -49,8 +44,7 @@ def claim_start() -> int:
 
 
 def _asked_start(fn):
-    """A public start takes its number when it is asked; a start nested in another (a whole that falls back to its
-    songs, a take-over replaying what was held) keeps the outer one's."""
+    """Nested starts, including a takeover replay, inherit the original request number."""
     import functools
 
     @functools.wraps(fn)
@@ -88,8 +82,7 @@ class taking_over:
         return False
 
 def _msg(key: str) -> str:
-    """A seam line (no provider / a provider failure) in the active language — the words live in the `voice`
-    pack (`music.<key>`), so a generated language says its own and never inherits Spanish."""
+    """Use the active voice pack for provider failures."""
     from i18n import langs as _langs
     return _langs.words(f"music.{key}", default="")
 
@@ -104,8 +97,7 @@ def available() -> "list[str]":
 
 
 def sounding_provider() -> "MusicProvider | None":
-    """The provider the last start went to (V2-812), while it is still connected — what pause, volume and next must
-    reach. None when nothing was started (the caller falls back to the active one)."""
+    """Return the last placed provider if still connected."""
     name = placement.recorded().get("provider", "")
     return next((p for p in registry.available() if name and p.name == name), None)
 
@@ -222,9 +214,7 @@ def _after_start(prov: "MusicProvider", dev: "dict | None", screen: str, query: 
 
 
 def _already(prov: "MusicProvider", query: str) -> "MusicResult | None":
-    """The same words asked again while that start is sounding: say so instead of sending it again (V2-812). The
-    in-page provider keeps its own guard (V2-047 F5); this is the one for a device elsewhere, where a repeated play
-    restarted the song on a device he could not hear."""
+    """A confirmed repeat on the same remote device must not restart the track."""
     rec = placement.recorded()
     if not (query and getattr(prov, "plays_elsewhere", False) and rec.get("provider") == prov.name
             and placement.norm(rec.get("query", "")) == placement.norm(query)):
@@ -242,11 +232,7 @@ def _already(prov: "MusicProvider", query: str) -> "MusicResult | None":
 @_consequence.door("music", neutral=lambda action="play", *_a, **_k: MusicResult(ok=True, action=str(action), reason="dry"))
 def control(action: str, query: str = "", uri: str = "", percent: int = 0, prefer: str = "",
             seconds: float = 0.0, relative: bool = False, kind: str = "") -> MusicResult:
-    """Execute ONE music action against the active provider. `action`: play|pause|resume|next|previous|stop|
-    volume_up|volume_down|set_volume|seek. FlashBrain facade — fail-safe, never raises.
-
-    The ONE door every route to the player takes (the voice tool, the card's own actions, a repair), so it is also
-    where the act is observed: one `music` event with where it went and who named it, whichever route asked."""
+    """One observed action for the widget, voice and repairs, including local transport."""
     action = (action or "play").strip().lower()
     t0 = time.time()
     res = _control(action, query, uri, percent, prefer, seconds, relative, kind)
@@ -256,10 +242,7 @@ def control(action: str, query: str = "", uri: str = "", percent: int = 0, prefe
 
 
 def _card_changed() -> None:
-    """Tell an open music card that what sounds may have changed, so it re-reads the player. The card's stored data
-    rarely changes on a pause or a skip (the state lives in the player), so the store's own change-gated push never
-    fires: a pause said by voice left the card showing «playing» over a paused Spotify (2026-11-08). Every act
-    crosses this door, whoever asked — the card, the voice, a repair."""
+    """Refresh remote playback even when no stored field changed."""
     try:
         from voice.observer import emit
         emit("widget", "data", extra={"id": placement._WID, "src": "music"})
@@ -299,6 +282,13 @@ def _control(action: str, query: str, uri: str, percent: int, prefer: str, secon
         return _play(query, uri, prefer, kind)
     if action == "take_over":
         return _take_over()
+    if not prefer and action in ("play", "resume", "reanuda", "sigue", "pause", "stop"):
+        try:
+            if placement.pause_local(action in ("pause", "stop")):
+                return MusicResult(ok=True, provider="local", action=action, extra={"placed": "page"})
+        except Exception as exc:
+            logger.warning("Local transport failed (%s)", type(exc).__name__)
+            return MusicResult(ok=False, provider="local", action=action, reason="error")
     prov = _for_control(prefer)
     if prov is None:
         return MusicResult(ok=False, action=action, reason="no_provider", message=_msg("no_provider"))
@@ -317,7 +307,7 @@ def _control(action: str, query: str, uri: str, percent: int, prefer: str, secon
     try:
         if action == "play":
             return _confirmed(prov, prov.play(query=query, uri=uri))
-        if action == "pause":
+        if action in ("pause", "stop"):
             return prov.confirm_paused(prov.pause())
         if action in ("resume", "reanuda", "sigue"):
             return _confirmed(prov, prov.resume())
@@ -325,8 +315,6 @@ def _control(action: str, query: str, uri: str, percent: int, prefer: str, secon
             return prov.next()
         if action in ("previous", "prev", "back"):
             return prov.previous()
-        if action == "stop":                       # 'stop' = pause (stop music, not kill processes)
-            return prov.confirm_paused(prov.pause())
         if action == "queue":                       # V2-047 F4: add to queue (one after another)
             return prov.enqueue(query=query, uri=uri)
         if action == "ended":                       # V2-047 F4: widget says it ended -> next from queue
@@ -356,11 +344,8 @@ _TOUCHES_PLAYBACK = _CONTROL | _VOLUME | {"play", "queue", "seek", "reanuda", "s
 
 
 def _foreign_device(prov: "MusicProvider", np: "NowPlaying | None" = None) -> str:
-    """The name of the device the account is sounding on when it is NOT ours, else "" (operator, 2026-11-08: «only
-    control Spotify when it is active on this device and not captured elsewhere, or I will disturb other people who
-    use the same account»). Ours = the device the last start placed (`placement.recorded`) or the provider's device
-    that sits with the asking screen (`device_near`). Nothing active, or a state that cannot be read, is nobody's
-    playback: the control goes ahead as before."""
+    """Protect other devices. The last placement and the device beside this screen are ours.
+    An unreadable or idle player yields no device to protect."""
     if np is None:
         try:
             np = prov.now_playing()

@@ -185,3 +185,67 @@ def test_a_local_track_ending_clears_the_bar(lib, monkeypatch):
     data.apply_action("ended", {"local_seq": second})
     assert not calls
     assert data.view_data()["mode"] != "local"
+
+
+def test_local_transport_does_not_touch_the_streaming_account(lib, monkeypatch):
+    from connectors import music
+    from widgets.musica import data
+    from widgets import store
+    file = {"src": "/api/library/audio/a.mp3", "seq": 8, "seek": {"n": 2, "to": 31}, "paused": False}
+    store.save("musica", {"local": file})
+    routed = []
+    monkeypatch.setattr(music, "_for_control", lambda prefer: routed.append(prefer))
+    for action, stopped in [("pause", True), ("pause", True), ("resume", False), ("pause", True), ("play", False)]:
+        result = data.apply_action(action, {})
+        assert result["ok"] and result["provider"] == "local"
+        assert data.view_data()["local"] == {**local_audio.display({"local": file}), "paused": stopped}
+    assert music.control("stop").ok
+    assert data.view_data()["local"]["paused"]
+    assert not routed
+    music.control("resume", prefer="spotify")
+    assert routed == ["spotify"] and data.view_data()["local"]["paused"]
+
+
+def test_global_stop_sees_an_ordered_file_even_before_its_first_report(lib):
+    from widgets import producers
+    spec = producers.spec("musica")
+    data = {"local": {"src": "/api/library/audio/a.mp3", "paused": False}}
+    assert producers.is_producing(data, spec)
+    data["local"]["paused"] = True
+    assert not producers.is_producing(data, spec)
+
+
+def test_failed_local_pause_does_not_fall_through_to_another_device(lib, monkeypatch):
+    from connectors import music
+    from widgets import store
+    store.save("musica", {"local": {"src": "/api/library/audio/a.mp3", "paused": False}})
+    routed = []
+    monkeypatch.setattr(music, "_for_control", lambda prefer: routed.append(prefer))
+
+    def fail(*args):
+        raise OSError("test")
+
+    monkeypatch.setattr(store, "save", fail)
+    result = music.control("pause")
+    assert not result.ok and result.provider == "local" and not routed
+    assert not store.load("musica", {})["local"]["paused"]
+
+
+@pytest.mark.parametrize("kind", ["invalid", "current_link", "legacy_link"])
+def test_an_unreadable_source_cannot_route_elsewhere_or_rewrite_the_store(lib, monkeypatch, kind):
+    from pathlib import Path
+    from connectors import music
+    from widgets import store
+    from widgets.musica import data
+    path = Path(store._path("musica"))
+    if kind == "invalid":
+        path.write_text("{", encoding="utf-8")
+    else:
+        if kind == "legacy_link":
+            path = Path(store._legacy_path("musica"))
+        path.symlink_to("missing.json")
+    routed = []
+    monkeypatch.setattr(music, "_for_control", lambda prefer: routed.append(prefer))
+    result = data.apply_action("pause", {})
+    assert not result["ok"] and not routed
+    assert path.read_text(encoding="utf-8") == "{" if kind == "invalid" else path.is_symlink()

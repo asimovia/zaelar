@@ -348,7 +348,7 @@ def _a_seek(action: str, p: dict) -> dict:
         return {"ok": False, "error": str(e)[:120]}
 
 
-# Playback control from card buttons. Voice uses play_music. Converges on the same seam.
+# Transport from the card and the declared voice actions.
 # `ended` (V2-047 F4): fired by the widget when the song ends; the seam advances the queue.
 def _a_playback(action: str, p: dict) -> dict:
     if action in ("ended", "next"):
@@ -375,13 +375,12 @@ def _a_playback(action: str, p: dict) -> dict:
         r = music.control(action, query=query, uri=uri, percent=int(p.get("level") or 0),
                           prefer=str(p.get("source") or "").strip().lower())
         ok = bool(getattr(r, "ok", False))
-        # Playing a standalone track from the card (recent/top/list row) feeds recent + top tracks. Voice
-        # (play_music) goes through another path and does not pass here (Phase 1).
+        # Only a new selection feeds recent and top tracks.
         if action == "play" and ok and query:
             db = _d._load_db()
             _d._push_recent(db, _d._track_from_resolved(query, getattr(r, "track", None)))
             _d._persist(db)
-        else:
+        elif getattr(r, "provider", "") != "local":  # a local order already saved its state or refused the write
             _d._save_view()
         out = {"ok": ok, "message": getattr(r, "message", ""), "reason": getattr(r, "reason", ""),
                "provider": getattr(r, "provider", ""), **({"noop": True} if ok and (getattr(r, "extra", None) or {}).get("noop") else {})}
