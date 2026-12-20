@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+import unicodedata
 from typing import Literal
 
 from nucleo.circuit import ask_trace, later, ledger
@@ -62,6 +63,36 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
+def _instructions(text):
+    """Only trust the prefix and, for one unambiguous pair, the suffix. Never stitch spans together."""
+    if not isinstance(text, str):
+        return
+    marks = []
+    for i, char in enumerate(text):
+        if char in ("'", "’") and i and text[i-1].isalnum() and text[i+1:i+2].isalnum():
+            continue  # In-word apostrophe.
+        if (char in "'`「」『』《》〈〉﹁﹂﹃﹄＇｢｣" or unicodedata.category(char) in ("Pi", "Pf")
+                or "QUOTATION MARK" in unicodedata.name(char, "")):
+            marks.append(i)
+    yield text[:marks[0]] if marks else text
+    # Nested, escaped or unfinished dictation is ambiguous. A separate instruction can still authorize it.
+    if len(marks) == 2:
+        left, right = marks
+        pair = text[left] + text[right]
+        if text[right-1] != '\\' and pair in (
+            '""', "''", "``", "“”", "‘’", "«»", "»«", "‹›", "›‹", "「」", "『』",
+            "„“", "‚‘", "《》", "〈〉", "＂＂", "””", "’’", "❝❞", "❛❜",
+        ):
+            yield text[right+1:]
+
+
+def _source(uid, text, at, decision):
+    # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
+    if decision == "waive" and list(_instructions(text)) != [text]:
+        return _digest(uid=uid, text=text, at=at, outside_quotes=True)
+    return _digest(uid=uid, text=text, at=at)
+
+
 def record(row, slots, rows, line, update, prepared):
     """Called under the task lock. Only a new intervention can change the decision over an identical call."""
     if not prepared or not line or line.get("id") != update.get("id") or line.get("seq") != update["seq"]:
@@ -73,7 +104,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not exit_risk.quoted(text, quote):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
         return False
     current = next((r for r in reversed(rows) if r.get("decision")), {})
     plan = current.get("plan", 0)
@@ -85,7 +116,7 @@ def record(row, slots, rows, line, update, prepared):
                  scope=prepared["scope"], citation=_digest(quote=quote), ref=key)
     if prepared["effective"]:
         proof["effective"] = prepared["effective"]
-    proof["source"] = _digest(uid=row["id"], text=text, at=line.get("at"))
+    proof["source"] = _source(row["id"], text, line.get("at"), proof["decision"])
     proof["authorization_id"] = _digest(proof=proof)
     old = known.get(key)
     if old and old["seq"] >= proof["seq"]:
@@ -114,7 +145,7 @@ def verified(proof, row, rows):
         if initial(row).get("id") != proof["id"]:
             return False
         text, at = card.get("heard"), None
-    return proof["source"] == _digest(uid=row["id"], text=text, at=at)
+    return proof["source"] == _source(row["id"], text, at, proof["decision"])
 
 
 def _veto(known, keys):

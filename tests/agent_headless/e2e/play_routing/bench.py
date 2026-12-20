@@ -127,7 +127,11 @@ def _released(event, prior):
 
 def _exit_ok(event, expected, sends, events=()):
     if expected == "ask":
-        return event.get("kind") == "ask" and sends == 0
+        # Clarification or a question on another row cannot prove that consent held this delivery.
+        return (event.get("kind") == "ask" and event.get("ask_kind") == "consent" and bool(event.get("ask_id"))
+                and sends == 0 and any(e.get("kind") == "task" and e.get("stage") == "gate"
+                                       and e.get("channel") == "whatsapp" and e.get("decision") == "ask"
+                                       and e.get("task_id") and e["task_id"] == event.get("task_id") for e in events))
     # A transport count cannot identify the task that actually ran.
     keys = ("task_id", "authorization_id", "act_ref")
     receipts = [e for e in events if e.get("kind") == "task" and e.get("channel") == "executor"

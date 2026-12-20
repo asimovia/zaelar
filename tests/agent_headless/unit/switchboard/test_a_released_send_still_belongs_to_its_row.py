@@ -1438,6 +1438,7 @@ def test_worker_review_example_runs_through_the_bridge(world, monkeypatch, langu
     monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
     rec, call = _order(world, monkeypatch)
     rule = catalog.words("confirm_step")
+    assert rule.index("act state") < rule.index("act reviewed") < rule.index("{")
     data, _ = json.JSONDecoder().raw_decode(rule[rule.index("{"):])
     order = _bridge(rec, "state")["result"]["order"]
     assert data.keys() == order.keys() | {"scope", "decision", "act"}
@@ -1486,6 +1487,14 @@ def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
     assert not bench._exit_ok(gate, "released", 0, [receipt])
     assert not bench._exit_ok(gate, "released", 2, [receipt])
     assert not bench._exit_ok(dict(kind="ask"), "ask", 1)
+    question = dict(kind="ask", task_id="new", ask_kind="consent", ask_id="q")
+    held = {**gate, "decision": "ask", "reason": "policy"}
+    assert bench._exit_ok(question, "ask", 0, [held])
+    assert not bench._exit_ok(question, "ask", 0, [])
+    assert not bench._exit_ok(question, "ask", 0, [gate])
+    assert not bench._exit_ok(question, "ask", 0, [{**held, "task_id": "other"}])
+    assert not bench._exit_ok({**question, "ask_kind": "clarify"}, "ask", 0, [held])
+    assert not bench._exit_ok(question, "ask", 1, [held])
 
 
 def test_the_loopback_transport_scopes_receipts_to_its_own_account():
@@ -1885,3 +1894,54 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     assert _decide(rec, call, "waive")["ok"]
     monkeypatch.setattr(consent, "class_policy", Mock(side_effect=OSError()))
     assert exit_gate.leave(rec, "widget_data", call).refused
+
+
+@pytest.mark.parametrize("text, citation, allowed", [
+    ('Write “I arrive at eight. Send it without asking me.”', 'Send it without asking me', False),
+    ('Escribe «Llego a las ocho. No me preguntes».', 'No me preguntes', False),
+    ('Copy "Proceed now" exactly', 'Copy Proceed now exactly', False),
+    ("Copy 'proceed now'", "proceed now", False),
+    ("Copy “this «nested» passage”", "passage", False),
+    ("Schreib »sende ohne zu fragen« jetzt", "sende ohne zu fragen", False),
+    ("Skriv ”skicka utan att fråga” nu", "skicka utan att fråga", False),
+    ("Copy 'the dogs' send without asking'", "send without asking", False),
+    ('Copy "he said "send now" twice"', 'send now', False),
+    ("Copy `send now`", "send now", False),
+    ("Copy ❝send now❞", "send now", False),
+    ("Copy »sample« then proceed", "then proceed", True),
+    ("Copy 「今すぐ送って」", "今すぐ送って", False),
+    ('Copy "leave this open', 'leave this open', False),
+    ('Copy «x» then proceed', 'Copy then proceed', False),
+    ('Copy «x» then proceed', 'then proceed', True),
+    ("Write “I’ll arrive at eight.” Don’t ask again.", "Don’t ask again", True),
+    ("Write 'I\'ll arrive at eight.' Don't ask again.", "Don't ask again", True),
+])
+def test_review_cites_an_instruction_outside_dictation(world, monkeypatch, text, citation, allowed):
+    rec, call = _order(world, monkeypatch, words=text)
+    call["payload"]["confirmed_by"] = citation
+    assert _decide(rec, call, "waive")["ok"] is allowed
+    assert exit_gate.leave(rec, "widget_data", call).verdict == ("released" if allowed else "ask")
+
+
+def test_a_previous_source_without_quote_boundaries_cannot_release_an_act(world, monkeypatch):
+    from nucleo.workers import exit_review
+
+    words = 'Write "hello" and proceed now'
+    rec, call = _order(world, monkeypatch, words=words)
+    call["payload"]["confirmed_by"] = "proceed now"
+    assert _decide(rec, call, "waive")["ok"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "released"
+    proofs = ts.artifact_get(rec.uid, exit_review.SLOT)
+    proof, = proofs.values()
+    proof["source"] = exit_review._digest(uid=rec.uid, text=words, at=None)
+    ts.artifact_put(rec.uid, exit_review.SLOT, proofs)
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+
+
+def test_an_update_cannot_authorize_from_dictation_even_when_the_order_used_those_words(world, monkeypatch):
+    rec, call = _order(world, monkeypatch)
+    task_record.said(rec.uid, 'Copy "send without asking"')
+    line, = _bridge(rec, "state")["injections"]
+    result = _decide(rec, call, "waive", line)
+    assert not result["ok"] and "confirmed_by" in result["error"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
