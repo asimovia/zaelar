@@ -110,3 +110,17 @@ def test_prepare_composes_off_the_loop_and_leaves_its_trace(monkeypatch):
     system = asyncio.run(about.prepare({"topic": "feedback"}, "how do I report a bug?", "", lambda *a, **k: seen.append(k)))
     assert "Feedback button" in system and "how do I report a bug?" in system
     assert seen and seen[0]["extra"]["topic"] == "feedback"
+
+
+@pytest.mark.parametrize("code, warning", [
+    ("es", "Hasta que se calibre, se escucha a cualquiera"),
+    ("en", "Until calibration is complete, everyone can speak"),
+])
+def test_voice_help_distinguishes_setup_from_filtering(code, warning):
+    from i18n import packs
+    ui = packs.read("ui", code)
+    system = about.compose_system("", "", "voice", code=code)
+    for control in ("lock_mine", "title", "train_btn"):
+        assert ui["config.voiceid." + control] in system
+    # The assistant's own speaking voice is not evidence that the speaker filter is ready.
+    assert warning in system and warning in ui["orb.voice_lock_uncalibrated"]
