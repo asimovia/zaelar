@@ -17,32 +17,32 @@ def inject_soon(which: str, message: str, *, his: bool = False, expected: str = 
     from nucleo import dispatch
     from nucleo.dispatch import control
     from nucleo.workers import task_record
-    rec = dispatch.get_record(which) if his else None
-    uid = getattr(rec, "uid", "")
-    if expected and (not rec or expected != (uid or f"session:{which}")):
+    row = control._open_row(which) if his and not expected else None
+    rec = dispatch.get_record(which) if expected else None
+    uid = getattr(rec, "uid", "") if expected else (row or {}).get("id")
+    # The listener assigns a row before publication. A provisional session cannot acknowledge input.
+    if expected and (not uid or expected != uid):
         return False
-    if uid:
-        from conversation.manager.before_model import observation
-        turn = observation.get()
-        recorded = turn.setdefault("recorded_rows", set()) if turn and turn.get("iv") and turn.get("words") == message else set()
-        if uid in recorded:
-            return True
-        if not (line := task_record.said(uid, message)):
-            return False
-        recorded.add(uid)
+    source = "operator" if his else "system"
+    line = task_record.said(uid, message, source) if uid else None
+    if (uid and not line) or (his and not (row or rec)):
+        return False
     if (loop := dispatch._LOOP) is None:
-        return bool(uid)
+        return bool(line)
     def notify():
         if rec and dispatch.get_record(which) is not rec:
             return  # the next session reads the outstanding line from its row
-        job = control._push(which, rec, message, "operator", line) if uid else dispatch.inject(which, message, his=his)
-        loop.create_task(job)
+        if row:
+            if current := control._open_row(uid):
+                loop.create_task(control.to_row(current, message, his=True, line=line))
+        else:
+            loop.create_task(control._push(which, rec, message, source, line) if rec else dispatch.inject(which, message))
     try:
         loop.call_soon_threadsafe(notify)
         return True
     except Exception as e:  # noqa: BLE001
         logger.warning(f"inject_soon({which!r}): could not reach the registry loop: {e!r}")
-        return bool(uid)
+        return bool(line)
 
 
 def his_words_may_reach_an_errand() -> bool:

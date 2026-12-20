@@ -1681,3 +1681,109 @@ def test_resume_never_restores_the_original_waiver(world, monkeypatch, decision)
     monkeypatch.setattr(control, "_on_loop", Mock())
     assert control.pause_row(uid, go_on=True) == ""
     assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+
+
+@pytest.mark.parametrize("target", ["stop_first", "stop_all", "stop_other", "stop_failed", "number", "id", "all", "other", "next", "failed", "waiting", "batch", "uncarried"])
+def test_a_handoff_and_a_cancellation_cannot_spend_the_same_turn(world, monkeypatch, target):
+    from conversation.manager.before_model import observation
+    from nucleo import queue
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.switchboard import board
+
+    rec, _ = _order(world, monkeypatch)
+    rec.uid = queue.add("worker", "First")
+    other = world.rec("other", "Second")
+    other.uid, other.status = queue.add("worker", "Second"), "running"
+    monkeypatch.setitem(dispatch._SESSIONS, other.task_id, other)
+    monkeypatch.setattr(dispatch, "_LOOP", None)
+    monkeypatch.setattr(board, "open_processes", lambda: [
+        dict(key=rec.uid, dispatch=rec.task_id, state=board.RUNNING, ask_id="", question="")])
+    if target == "waiting":
+        from nucleo.circuit import asker
+        monkeypatch.setattr(board, "open_processes", lambda: [
+            dict(key=rec.uid, state=board.WAITING, ask_id="ask", question="Choose a time", gen="one")])
+        monkeypatch.setattr(asker, "artefact", lambda uid: dict(ask_id="ask", gen="one", state="pending"))
+        monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: True)
+    if target == "uncarried":
+        monkeypatch.delitem(dispatch._SESSIONS, rec.task_id)
+        monkeypatch.setattr(board, "open_processes", lambda: [])
+    cancel = Mock(side_effect=lambda key: [key])
+    monkeypatch.setattr(dispatch, "cancel_soon", cancel)
+    words = "Change the destination"
+    monkeypatch.setattr(routing, "said", lambda: words)
+    if target == "failed":
+        monkeypatch.setattr(task_record, "said", lambda *a: None)
+    turn = observation.set({"run": "one", "iv": None if target == "batch" else "input", "words": words + " "})
+    try:
+        if target.startswith("stop_"):
+            key = {"stop_all": "all", "stop_other": other.uid}.get(target, "#" + str(ts.task_get(rec.uid)["num"]))
+            cancel.side_effect = lambda _: [] if target == "stop_failed" else [
+                other.task_id if target == "stop_other" else rec.task_id]
+            stopped = acts_tasks._stop({"task": key})
+            assert (stopped.status == "ok") == (target != "stop_failed")
+            write = Mock(wraps=task_record.said)
+            monkeypatch.setattr(task_record, "said", write)
+            sent = acts_tasks._say({"task": rec.uid, "reads": "answers"})
+            if target in ("stop_first", "stop_all"):
+                assert sent.status == "refused" and sent.data["reason"] == "already_stopped"
+                write.assert_not_called()
+            else:
+                assert sent.status == "ok"
+                write.assert_called_once()
+            return
+        sent = acts_tasks._say({"task": rec.uid, "reads": "answers"})
+        assert (sent.status == "ok") == (target != "failed")
+        if target == "next":
+            observation.set({"run": "two", "iv": "next", "words": words})
+        number = "#" + str(ts.task_get(rec.uid)["num"])
+        key = {"number": number, "other": other.uid, "all": "all"}.get(target, rec.uid)
+        result = acts_tasks._stop({"task": key})
+        if target in ("other", "next", "failed"):
+            cancel.assert_called_once_with(other.task_id if target == "other" else rec.task_id)
+            assert result.status == "ok"
+        else:
+            cancel.assert_not_called()
+            assert result.status == "refused" and result.data["reason"] == "already_handed"
+    finally:
+        observation.reset(turn)
+
+
+
+def test_a_missing_owner_cannot_acknowledge_his_words(world, monkeypatch):
+    loop = Mock()
+    monkeypatch.setattr(dispatch, "_LOOP", loop)
+    assert not dispatch.relay_his_words("missing-row", "revision")
+    loop.call_soon_threadsafe.assert_not_called()
+
+
+@pytest.mark.parametrize("event", ["provisional", "system", "normal", "replaced"])
+def test_direct_input_keeps_the_session_and_author(world, monkeypatch, event):
+    rec = world.rec("source", "Prepare a report")
+    rec.injects, rec.status, rec.session = [], "running", None
+    if event in ("provisional", "replaced"):
+        rec.uid = ""
+    monkeypatch.setattr(dispatch, "_SESSIONS", {rec.task_id: rec})
+    key = rec.uid or f"session:{rec.task_id}"
+
+    async def run():
+        monkeypatch.setattr(dispatch, "_LOOP", asyncio.get_running_loop())
+        if event == "system":
+            assert dispatch.inject_soon(rec.task_id, "update", expected=key)
+        elif not rec.uid:
+            assert not dispatch.relay_his_words(rec.task_id, "update", expected=key)
+        else:
+            assert dispatch.relay_his_words(rec.task_id, "update", expected=key)
+        if event == "replaced":
+            dispatch._SESSIONS[rec.task_id] = world.rec("other", "Other task")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+    if event in ("provisional", "replaced"):
+        assert not rec.injects and not ts.artifact_read("other", task_record.SAID_SLOT)
+        return
+    injection, = rec.injects
+    assert injection.source == ("system" if event == "system" else "operator")
+    if rec.uid:
+        line, = ts.artifact_read(rec.uid, task_record.SAID_SLOT)
+        assert line["source"] == injection.source and ("id" in line) == (event == "normal")

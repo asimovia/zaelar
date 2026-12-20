@@ -382,7 +382,7 @@
    "act": "errand.stop", "done_when": {"door": "task", "reads": "the task row the cancel door re-reads"},
    "door": "task",
    "op": "stop",
-   "about": "Permanently cancel an entire assignment identified in OPEN by number or goal, or all assignments if explicitly requested. Use only for an unambiguous decision to abandon the whole job. A veto, delay or correction of what the worker is doing belongs to the worker via a single task_say with the original words, even if it is the only remaining step. Closing a sheet leaves the job running.",
+   "about": "Permanently cancel an entire assignment identified in OPEN by number or goal, or all assignments if explicitly requested. Use only for an unambiguous decision to abandon the whole job. A veto, delay or correction of what the worker is doing belongs to the worker via a single task_say with the original words, even if it is the only remaining step. Once task_say has handed over these words, the worker owns them. Do not cancel the same task in this turn. Closing a sheet leaves the job running.",
    "schema": {
     "type": "object",
     "required": [
