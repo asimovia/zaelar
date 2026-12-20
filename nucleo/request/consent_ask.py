@@ -13,8 +13,7 @@ from nucleo.request.inline_answer import ACTS
 
 
 def yes_no() -> list[str]:
-    """The two declared answers to a consent question, in the interface's language (`answer_yes`, `answer_no`): the
-    answers the answer door reads (`<ask_id>#0` is the yes) and the screen's two buttons."""
+    """The localized consent buttons in choice order (#0 approves, #1 declines)."""
     try:
         from i18n import langs
         spec = langs.current_language()
@@ -37,9 +36,10 @@ def _label(text: str) -> str:
 
 def declared_answer(text: str, options=None) -> str | None:
     """Only one unambiguous whole button label can bypass interpretation."""
-    said = _label(text)
-    matches = [v for v, opt in zip(("yes", "no"), options or yes_no()) if said and said == _label(opt)]
-    return matches[0] if len(matches) == 1 else None
+    labels = [_label(o) for o in (yes_no() if options is None else options)]
+    if len(labels) != 2 or not all(labels) or labels[0] == labels[1]:
+        return None
+    return dict(zip(labels, ("yes", "no"))).get(_label(text))
 
 
 def interpreted(p: dict, art: dict, said: str, reads: str = "") -> str:

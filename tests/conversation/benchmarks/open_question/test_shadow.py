@@ -240,6 +240,8 @@ def test_restart_returns_the_loan_before_booting_again(tmp_path):
     ("¿Sí?", ["Sí", "No"], None), ("‘Yes’", ["Yes", "No"], None),
     ("はい？", ["はい", "いいえ"], None), ("No…", ["Yes", "No"], None),
     ("si", ["sí", "no"], None), ("YES", ["Yes", "yes"], None),
+    ("Sí", ["Sí", "No", "Sí"], None), ("No", ["Sí", "No", "Quizá"], None),
+    ("Yes", ["Yes"], None),
     (" Si\u0301. ", ["Sí", "No"], "yes"), ("No!", ["Yes", "No"], "no"),
     ("はい。", ["はい", "いいえ"], "yes"), ("sí… no", ["sí", "no"], None),
 ])
