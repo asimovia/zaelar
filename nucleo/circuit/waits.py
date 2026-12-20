@@ -286,14 +286,9 @@ def closed(uid: str, outcome: str = "closed") -> None:
         ask_trace.finished(uid, art, outcome)
 
 
-def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> None:
+def parked(uid: str, schedule: dict, now: float = 0.0, **f) -> bool | None:
     """The one writer of a later row (V2-953 #6): born WAITING (`now`), else its clock, end, mode, due moved."""
     if not now:
-        if not f:
-            return _store().task_patch(uid, schedule=schedule)
-        if "title" in f:
-            return _store().task_patch(uid, schedule=schedule, title=f["title"], goal=f["goal"],
-                                       lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
-        return _store().task_patch(uid, schedule=schedule, lives_until=f["lives_until"], mode=f["mode"], due_at=f["due_at"])
+        return _store().task_patch(uid, schedule=schedule, **f)
     _store().task_put({"id": uid, "mode": "scheduled", "state": "waiting", "visible": True, "schedule": schedule, **f})
     _store().task_patch(uid, waiting_for="time", waiting_since=int(now))

@@ -98,20 +98,25 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     return got
 
 
+def _matches(clock, sch):
+    if not clock.get("next_run") or clock.get("type") != sch["type"]:
+        return False
+    if sch["type"] == "once":
+        return int(clock["next_run"]) // 60 == int(sch["next_run"]) // 60
+    field = "interval_s" if sch["type"] == "interval" else "cron"
+    return clock.get(field) == sch[field]
+
+
 def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
     row, art = _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}
     clock = _sch().pending_schedule(_l._job_of(row), f"{_l.ORIGIN}:{uid}")
-    kind, at = sch["type"], clock.get("next_run")
-    field = "interval_s" if kind == "interval" else "cron"
-    if not (at and clock.get("type") == kind and (kind == "once" or clock.get(field) == sch[field])
-            and (kind != "once" or (int(at) // 60 == int(sch["next_run"]) // 60
-                 and _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late)))
+    if not (_matches(clock, sch) and (sch["type"] != "once" or _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late))
             and row.get("state") in ("waiting", "running") and row.get("mode") == _mode(sch)
             and int(row.get("lives_until") or 0) == int(lives) and (row.get("schedule") or {}).get("spec") == spec
             and art.get("when") == spec and art.get("does") == does and _sch().key_for(art.get(does)) == _sch().key_for(what)):
         return {"ok": False, "error": "schedule_mismatch", "task": uid}
     return {"ok": True, "task": uid, "num": row["num"], "mode": row["mode"], "when": sch.get("display") or spec,
-            "next": int(at), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives)) if lives else "",
+            "next": int(clock["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives)) if lives else "",
             **({"existed": True} if existed else {})}
 
 
@@ -242,37 +247,37 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
         return {"ok": False, "error": "not_a_reminder" if art.get("does") != SAY else "in_course", **receipt(uid)}
     if art.get("retained") and str(when or "").strip():
         return {"ok": False, "error": "an act held for later keeps its instant: stop it and ask again", **receipt(uid)}
-    old_job, sch = _l._job_of(row), (row.get("schedule") or {})
-    spec = str(art.get("when") or sch.get("spec") or "")
-    if str(when or "").strip():
-        sch = _sch().parse_schedule(str(when).strip(), now=now)
-        if not sch:
-            return {"ok": False, "error": "bad_time", **receipt(uid)}
-        spec = _spec_of(str(when).strip(), sch)
-    else:
-        sch = _sch().parse_schedule(spec, now=now) or {"type": sch.get("type"), "next_run": sch.get("next_run")}
-    # an end he names, or a one-off's own; else the end the row already had — absent stays absent (it lives on)
-    keep = NO_END if row.get("mode") == "scheduled" else float(row.get("lives_until") or NO_END)
-    lives, bad = lifetime(sch, now, until) if (until or sch.get("type") == "once") else (keep, "")
+    old, key, when = _l._job_of(row), f"{_l.ORIGIN}:{uid}", str(when or "").strip()
+    spec = when or str(art.get("when") or (row.get("schedule") or {}).get("spec") or "")
+    sch = _sch().parse_schedule(spec, now=now)
+    if not sch or not art.get("does"):
+        return {"ok": False, "error": "bad_time", **receipt(uid)}
+    if until and sch["type"] == "once":
+        return {"ok": False, "error": "bad_until", **receipt(uid)}
+    spec, mode = _spec_of(spec, sch), _mode(sch)
+    lives, bad = lifetime(sch, now, until) if until or mode == "scheduled" else (row.get("lives_until") or NO_END, "")
     if bad:
         return {"ok": False, "error": bad, **receipt(uid)}
-    mode = _mode(sch)
-    from nucleo.circuit import waits
-    if str(when or "").strip():
-        job = clock(uid, spec, str(row.get("title") or ""))
-        if job is None:
-            return {"ok": False, "error": "clock_not_written", **receipt(uid)}
-        waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
-                           "spec": spec, "job": int(job["id"])})
-        if old_job and old_job != str(job["id"]) and _sch().is_pending(old_job):   # the new one is named on the row first
-            _sch().cancel(old_job, key=f"{_l.ORIGIN}:{uid}")
+    job = clock(uid, spec, str(row.get("title") or "")) if when else {"id": old}
+    jid = str((job or {}).get("id") or "")
+    actual = _sch().pending_schedule(jid, key)
+    if not _matches(actual, sch) or (jid != old and job.get("existed")):
+        if jid and jid != old and not job.get("existed"):
+            _sch().cancel(jid, key=key)
+        return {"ok": False, "error": "clock_not_written", **receipt(uid)}
+    at = int(actual["next_run"])
+    schedule = dict(type=sch["type"], display=sch["display"], next_run=at, spec=spec, job=int(jid))
     runs = {**(art.get("runs") or {}), "rev": int((art.get("runs") or {}).get("rev") or 1) + 1}
-    _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs,
-                                      **({SAY: what} if what else {})})
-    waits.parked(uid, (_ts().task_get(uid) or {}).get("schedule") or {}, lives_until=int(lives) or None, mode=mode,
-                 due_at=int(sch.get("next_run") or 0), **({"title": what[:120], "goal": what} if what else {}))
+    new = {**art, "when": spec, "display": sch["display"], "at": at, "runs": runs, **({SAY: what} if what else {})}
+    from nucleo.circuit import waits
+    moved = waits.parked(uid, schedule, lives_until=int(lives) or None, mode=mode, due_at=at,
+                         _artifact=(_l.SLOT, art, new, row), **({"title": what[:120], "goal": what} if what else {}))
+    if jid != old:
+        _sch().cancel(old if moved else jid, key=key)
     got = receipt(uid)
-    ok = got["clock"] == "ringing" and got["state"] in ("waiting", "running")
+    check = _ts().task_get(uid) or {}
+    ok = bool(moved and _ts().artifact_get(uid, _l.SLOT) == new and check.get("schedule") == schedule
+              and _verified(uid, sch, spec, lives, new["does"], new[new["does"]], new.get(_l.IF_LATE))["ok"])
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,
               rev=runs["rev"], spec=spec, mode=mode, lives_until=int(lives) or None, receipt=got)
-    return {"ok": ok, "rev": runs["rev"], **got}
+    return {"ok": ok, **({"rev": runs["rev"]} if ok else {"error": "schedule_mismatch"}), **got}

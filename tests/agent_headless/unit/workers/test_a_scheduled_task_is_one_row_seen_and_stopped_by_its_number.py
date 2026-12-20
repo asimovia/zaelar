@@ -937,3 +937,68 @@ def test_a_migrated_relative_clock_matches_its_absolute_minute():
     got = later.schedule("say", spec, say="Water the plants")
     assert got["ok"] and got["existed"] and got["task"] == uid
     assert got["next"] == job["schedule"]["next_run"] and len(later.live()) == 1
+
+
+def test_a_changed_instant_is_the_only_one_that_can_answer_a_retry():
+    first = _say("2h", "Water the plants")
+    uid = first["task"]
+    assert later.change(uid, when="5h")["ok"]
+    art = ledger.store().artifact_get(uid, later.SLOT)
+    assert art["at"] == _row(uid)["due_at"] == _row(uid)["schedule"]["next_run"]
+    assert _say(art["when"], "Water the plants")["task"] == uid
+    assert _say("2h", "Water the plants")["task"] != uid
+
+
+@pytest.mark.parametrize("event", ["lost", "payload", "stopped", "wrong_clock"])
+def test_a_timed_edit_never_replaces_a_concurrent_write(monkeypatch, event):
+    from nucleo.circuit import waits, later_rows
+    uid = _say("every 10m", "Water the plants")["task"]
+    old, parked = _row(uid), waits.parked
+    before = ledger.store().artifact_get(uid, later.SLOT)
+    winner = {**before, "say": "Another reminder"} if event == "payload" else before
+    if event == "wrong_clock":
+        clock = later_rows.clock
+        monkeypatch.setattr(later_rows, "clock", lambda uid, spec, title: clock(uid, "every 45m", title))
+
+    def write(task, schedule, *args, **kw):
+        if event == "lost":
+            return False
+        if event == "payload":
+            ledger.store().artifact_put(uid, later.SLOT, winner)
+        if event == "stopped":
+            later.stop(uid)
+        return parked(task, schedule, *args, **kw)
+    monkeypatch.setattr(waits, "parked", write)
+    got = later.change(uid, when="every 20m", until="2h", title="Check the oven")
+    assert not got["ok"] and got["error"]
+    assert _row(uid)["schedule"] == old["schedule"]
+    assert ledger.store().artifact_get(uid, later.SLOT) == winner
+    assert _jobs() == (set() if event == "stopped" else {str(old["schedule"]["job"])})
+
+
+def test_an_edit_without_a_new_time_preserves_the_clock():
+    uid = _say("every 10m", "Water the plants")["task"]
+    at = _row(uid)["due_at"]
+    assert later.change(uid, title="Check the oven", now=at - 300)["ok"]
+    assert _row(uid)["due_at"] == at
+    assert ledger.store().artifact_get(uid, later.SLOT)["say"] == "Check the oven"
+
+
+def test_an_end_cannot_be_applied_to_a_one_off():
+    uid = _say("3h", "Water the plants")["task"]
+    assert not later.change(uid, until="2h")["ok"]
+
+
+def test_a_title_edit_cannot_undo_a_new_end_between_reads(monkeypatch):
+    uid = _say("every 1h", "Check the oven")["task"]
+    store = ledger.store()
+    read = store.artifact_get
+
+    def during(task, slot):
+        monkeypatch.setattr(store, "artifact_get", read)
+        assert later.change(uid, until="6h")["ok"]
+        return read(task, slot)
+    monkeypatch.setattr(store, "artifact_get", during)
+    got = later.change(uid, title="Check the timer")
+    assert not got["ok"] and _row(uid)["lives_until"]
+    assert _row(uid)["title"] == "Check the oven"

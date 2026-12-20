@@ -1,22 +1,4 @@
-"""memory/tasks_store.py — the STORAGE for a user task (V2-728).
-
-The `tasks`/`task_artifacts` tables and nothing else. What OPENS a task, what makes it visible and when it
-closes are RULES, and they live in `nucleo/` (the dispatcher, the worker session, the scheduler) — exactly
-the boundary every memory store keeps for its own table.
-
-Why the task is a durable row at all. Operator, 2026-09-20: *«si le digo resérvame hora en un restaurante,
-ya no quiero ir a nada más… ya me olvido de esa tarea»*. Forgetting only works if somebody else remembers,
-and before this nobody did for long: live work sat in a RAM dict that a restart emptied, finished work in a
-50-capped JSON blob, and the RESULT inside a widget sheet that a hard cap of eight deleted on the ninth
-search. See the v6→v7 note in `memory/schema/` for the five stores this replaces.
-
-TWO WRITE RATES, and keeping them apart is the point. A task row changes a handful of times in its life
-(created, started, waiting, finished); the worker's phase/step/pct change every second and stay in
-`dispatch._SESSIONS`, in RAM, where they belong. Nothing here is on the voice path.
-
-Every function fails SOFT: a store that raises would take down
-the turn that was merely trying to record what it had just been asked to do.
-"""
+"""Durable task rows and artifacts. The caller owns lifecycle rules. Frequent worker progress stays in RAM."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -145,6 +127,7 @@ def queue_patch(task_id: str, **fields) -> bool | None:
 def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     tid = str(task_id or "").strip()
     receipt = fields.pop("_receipt", None)
+    swap = fields.pop("_artifact", None)
     sets, args = [], []
     for k, v in fields.items():
         if k not in _COLUMNS or k == "id":
@@ -168,10 +151,22 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                 guard += (" AND EXISTS (SELECT 1 FROM task_artifacts WHERE task_id=tasks.id AND slot=? "
                           "AND json_extract(payload,'$.gen')=? AND json_extract(payload,'$.rev')=?)")
                 values.extend((slot, gen, rev))
+            if swap:
+                slot, previous, replacement, row = swap
+                guard += " AND state=? AND schedule=? AND lives_until IS ? AND due_at IS ? AND mode=? AND title IS ?"
+                values.extend((row["state"], json.dumps(row["schedule"], ensure_ascii=False), row.get("lives_until"),
+                               row.get("due_at"), row["mode"], row.get("title")))
             cur.execute(f"UPDATE tasks SET {', '.join(sets)} WHERE id=? AND "
                         + ("owner IS NOT NULL AND owner<>''" if queued else "(owner IS NULL OR owner='')") + guard,
                         (*args, tid, *values))
             changed = cur.rowcount
+            if swap and changed:
+                # A stale payload rolls the row back in the same transaction.
+                cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND payload=?",
+                            (json.dumps(replacement, ensure_ascii=False), int(time.time()), tid, slot,
+                             json.dumps(previous, ensure_ascii=False)))
+                if cur.rowcount != 1:
+                    raise ValueError("artifact changed")
             if receipt:
                 return changed == 1
     except Exception:  # noqa: BLE001
@@ -182,6 +177,8 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     if "title" in fields or "goal" in fields:
         cur = task_get(tid) or {}
         _reindex(tid, str(cur.get("title") or ""), str(cur.get("goal") or ""))
+    if swap:
+        return changed == 1
 
 
 def _refused(task_id: str, fields: list) -> None:
