@@ -125,11 +125,13 @@ def test_the_reminder_and_the_return_digest_are_one_record_each(rows, monkeypatc
     monkeypatch.setattr(asked_last, "told_at", lambda ask_id, *, since: now - 100)
     monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90.0)
     monkeypatch.setattr(screens, "open_screens", lambda: ["phone-1"])
-    asyncio.run(ask_remind.beat(now, lambda t, **kw: f"{t}: {kw.get('question')}"))
-    asyncio.run(ask_remind.beat(now + 1, lambda t, **kw: t))          # its round is said: nothing more
+    monkeypatch.setattr(screens, "last_input_ms", lambda: round(now * 1000) - 1)
+    asyncio.run(ask_remind.beat(now, lambda t, **kw: f"{t}: {kw.get('question')}", since=now - 1))
+    asyncio.run(ask_remind.beat(now + 1, lambda t, **kw: t, since=now))          # its round is said: nothing more
     monkeypatch.setattr(notice_return, "parts",
                         lambda since: {"done": ["w_d"], "running": [], "waiting": [], "asks": []})
     asyncio.run(notice_return.tell("phone-1", now - 3600))
     assert [(r["what"], r["whom"], r["why"], r["outcome"]) for r in rows] == [
         ("ask_reminder", "a-1", "presence", "spoken"), ("return_digest", "phone-1", "presence", "spoken")], rows
     assert rows[0]["round"] == 1 and rows[1]["done"] == 1
+    assert rows[0]["input_age_ms"] == 1

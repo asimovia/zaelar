@@ -191,12 +191,12 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
             pass
 
     def _note_resume(self, now: float, mono: float) -> None:
-        """Whether this process was suspended since the last beat (`nucleo/idle_stop.note_tick`). It runs before
-        anything else on the beat: a sleep request whose answer never arrived is decided at the end of this same beat,
-        and a host that froze and resumed must never be read as a host that refused to freeze."""
+        """Check for resume before idle decisions. Even without auto-sleep a long gap invalidates old input."""
         try:
-            from nucleo import idle_stop
-            idle_stop.note_tick(now, mono, self.tick_s)
+            from nucleo import idle_stop, suspend
+            gap = now - getattr(self, "_reminder_tick", now)
+            if idle_stop.note_tick(now, mono, self.tick_s) or gap > self.tick_s + suspend.SLEEP_GAP_S:
+                self._reminder_tick = now
         except Exception as e:  # noqa: BLE001
             logger.debug(f"loop: resume check failed: {e!r}")
 
