@@ -34,16 +34,14 @@ export const taskToChip = (r) => ({
 });
 
 // V2-608 F7 — the title holds still; what the worker does now goes under it (only when it adds something), and the
-// facts after, the state first as a pill. V2-776 D5: the pulse's view (silent a minute or more, restarted N times).
+// facts after. The state belongs beside the title. V2-776 D5: the pulse's view (silent a minute or more, restarted N times).
 export function liveView(task, now, t, lang) {
   const k = task.waiting ? 0 : task.reply ? 1 : task.paused ? 2 : task.queued ? 4 : 3;     // reply: INI-042 #26
   // INI-078 S3 — its #number, the one the agent names it by: «stop the 7» is the same task here and there
-  const title = (task.num ? "#" + task.num + " " : "") + ((task.title || "").trim() || (task.note || "").trim()
-    || t("chat.working"));
   const note = (task.note || "").trim(), at = task.startedAt;
+  const title = (task.title || "").trim() || note || t("chat.working");
   const meta = [
     task.scheduled ? t("chat.procScheduledFire", { n: task.fire || 1 }) : "",   // ⏰ not something he just asked for
-    t(["chat.waitingYou", "chat.sentAwaitingReply", "chat.paused", "chat.running", "chat.queuedInLine"][k]),
     task.stepTag || "",
     (typeof task.pct === "number" && task.pct >= 0 ? task.pct + "%" : ""),
     at ? t("chat.procElapsed", { t: dur(now - at) }) : "",
@@ -52,7 +50,9 @@ export function liveView(task, now, t, lang) {
     (task.attempts > 0 ? t("chat.procRestarted", { n: task.attempts }) : ""),
   ].filter(Boolean);
   return { cls: "live " + ["waiting", "reply", "paused", "run", "queued"][k] + (task.scheduled ? " timed" : ""),
-           glyph: task.scheduled ? "⏰" : ["⏳", "✉", "⏸", "●", "◌"][k], title,
+           glyph: task.scheduled ? "⏰" : ["⏳", "✉", "⏸", "●", "◌"][k],
+           state: t(["chat.waitingYou", "chat.sentAwaitingReply", "chat.paused", "chat.running", "chat.queuedInLine"][k]),
+           title: (task.num ? "#" + task.num + " " : "") + title,
            note: note && note !== title ? note : "", meta };
 }
 

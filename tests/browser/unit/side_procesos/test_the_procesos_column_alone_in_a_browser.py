@@ -225,3 +225,20 @@ def test_a_refetch_while_he_types_an_answer_keeps_it(page):
     assert kept == {"same": True, "row": True, "value": "Sí", "focused": True, "caret": 1, "note": "w11"}, kept
     pg.click('#m .cw-proc-row .pe[data-task="a2"] .tq-send')
     assert "send:a2:Sí" in _read(pg)["calls"], "the send sends what he typed"
+
+
+def test_the_voice_number_follows_the_task_from_queue_to_execution(page):
+    page.evaluate("""() => {
+        __server.live = [{id:'a', num:32, state:'running', title:'w1'},
+                         {id:'b', num:6, state:'pending', title:'w2', phase:'w2'}];
+        __view.show();
+    }""")
+    until_sync(lambda: len(_read(page)["rows"]) == 2, "the live rows")
+    run, queued = _read(page)["rows"]
+    assert (run["goal"], run["pill"]) == ("#32 w1", "chat.running")
+    assert (queued["goal"], queued["pill"], queued["note"]) == ("#6 w2", "chat.queuedInLine", "")
+    assert page.locator(".cw-proc-head .cw-proc-tag.state").count() == 2
+    page.evaluate("() => { __server.live = [{...__server.live[1], state:'running'}]; __live.set(1); }")
+    until_sync(lambda: len(_read(page)["rows"]) == 1, "the remaining task")
+    current = _read(page)["rows"][0]
+    assert (current["goal"], current["pill"]) == ("#6 w2", "chat.running")

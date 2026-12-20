@@ -66,7 +66,7 @@ def note(lag_s: float, source: str) -> bool:
     if source in (LOOP, BODY):
         bound = bound_s() if source == LOOP else _body_bound_s()
         if lag_s >= bound:
-            envelope.shed(_COOLDOWN_S, source)  # quietly: neither an event nor a spoken line
+            envelope.shed(_COOLDOWN_S, source, why="waiting_voice" if source == LOOP else "waiting_host")  # quietly: neither an event nor a spoken line
         else:
             envelope.unshed(source)             # V2-867 T591: the hold ends with its cause, the minute is a ceiling
         return False
@@ -77,7 +77,7 @@ def note(lag_s: float, source: str) -> bool:
         return False
     if not _audio_flows() or _in_boot_grace():
         return False
-    envelope.shed(_COOLDOWN_S, AUDIO)    # every reading over the bound holds; only the notice waits a cooldown
+    envelope.shed(_COOLDOWN_S, AUDIO, why="waiting_voice")    # every reading over the bound holds; only the notice waits a cooldown
     if now - _state["last_act"] < _COOLDOWN_S:
         return False
     _state["last_act"] = now

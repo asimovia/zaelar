@@ -3,7 +3,7 @@
 Measured 2026-11-09: a job said «waiting for free memory» for 60 s and then «little free memory — starting anyway» on
 a host with 70 % of its memory free. The hold was the voice's loop-lag shed — a fixed one-minute clock — and the
 only words the wait had were the memory ones. The class, as mechanism:
-  · the wait names its reason: `waiting_room` only while `admits()` is false, `waiting_voice` for a shed (T590);
+  · the wait names its reason: `waiting_room` only while `admits()` is false, `waiting_voice` for a voice hold;
   · a shed names its source and ends when THAT source recovers; another source's hold stands (T591);
   · there is no deadline start, and the next worker is measured only once the previous one RUNS (T592/T593);
   · the floor is the larger of the ratio and the voice's absolute reserve (T593);
@@ -34,7 +34,7 @@ def clean(monkeypatch):
 
 def test_a_voice_shed_on_a_roomy_host_is_said_as_the_voice_never_as_memory(monkeypatch):
     monkeypatch.setattr(envelope, "measured", lambda: (4 * GB, int(0.7 * 4 * GB)))   # 70 % free: memory is fine
-    envelope.shed(60, "voice_loop")
+    envelope.shed(60, "voice_loop", why="waiting_voice")
     said = []
 
     async def run():
@@ -50,17 +50,17 @@ def test_a_voice_shed_on_a_roomy_host_is_said_as_the_voice_never_as_memory(monke
 
 def test_the_voice_recovering_never_releases_the_watchdogs_hold(monkeypatch):
     monkeypatch.setattr(envelope, "measured", lambda: (4 * GB, int(0.7 * 4 * GB)))
-    envelope.shed(60, "voice_loop")
+    envelope.shed(60, "voice_loop", why="waiting_voice")
     envelope.shed(60, "watchdog")
     envelope.unshed("voice_loop")
-    assert envelope.shedding() and envelope.reason() == "waiting_voice", "the watchdog's hold went with the voice's"
+    assert envelope.shedding() and envelope.reason() == "waiting_host", "the watchdog's hold went with the voice's"
     envelope.unshed("watchdog")
     assert not envelope.shedding() and envelope.reason() == ""
 
 
 def test_the_loop_reading_back_under_the_bound_releases_only_the_loops_shed(monkeypatch):
     from voice import lag
-    envelope.shed(60, "voice_audio")
+    envelope.shed(60, "voice_audio", why="waiting_voice")
     lag.note(1.0, lag.LOOP)
     assert set(envelope._sheds) == {"voice_audio", "voice_loop"}
     lag.note(0.0, lag.LOOP)
@@ -143,7 +143,7 @@ def test_the_waiting_row_says_the_reason_it_was_given(monkeypatch):
         for why in ("waiting_voice", "waiting_room", "queued_behind"):
             ds._say_held(d, "1", why)
     assert phases == ["waiting_voice", "waiting_room", "queued",
-                      "waiting_voice", "queued_behind", "queued_behind"], phases
+                      "waiting_voice", "waiting_room", "queued_behind"], phases
     whys = []                    # the record carries the reason as a CODE beside the words in his language
     monkeypatch.setattr(reports, "session_phase", lambda key, p, why="": whys.append(why))
     ds._say_held(SimpleNamespace(active_sessions=lambda: [], logger=SimpleNamespace(debug=print)), "1", "waiting_host")
@@ -195,3 +195,22 @@ def test_the_declared_window_is_seconds_not_a_minute():
     pol = json.loads((Path(__file__).resolve().parents[4] / "config" / "resources.default.json").read_text("utf-8"))
     assert 0 < float(pol["loop_hold_s"]) <= 20 and float(pol["loop_hold_min_s"]) >= 2.5
 
+
+def test_overlapping_holds_renew_independently_and_never_waive_the_memory_floor(monkeypatch):
+    from nucleo.pulse import shed_actuators
+    from voice import lag
+
+    monkeypatch.setattr(envelope, "host_stalled", lambda: False)
+    monkeypatch.setattr(envelope, "measured", lambda: (4 * GB, 2 * GB))
+    lag.note(2, lag.LOOP)
+    shed_actuators._engage("hold_workers")
+    assert envelope.reason(answered=True) == "waiting_host"
+    monkeypatch.setattr(envelope, "measured", lambda: (4 * GB, 1))
+    shed_actuators._engage("hold_workers")
+    assert envelope.reason(answered=True) == "waiting_room"
+    shed_actuators._release("hold_workers")
+    assert envelope.reason(answered=True) == "waiting_room"
+    monkeypatch.setattr(envelope, "measured", lambda: (4 * GB, 2 * GB))
+    assert envelope.reason() == "waiting_voice"
+    lag.note(0, lag.LOOP)
+    assert envelope.reason() == ""
