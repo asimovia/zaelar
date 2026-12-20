@@ -595,3 +595,13 @@ def test_nothing_on_the_phone_is_smaller_than_a_finger(_phone):
             .map(b => (b.title || b.className) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x'
                       + Math.round(b.getBoundingClientRect().height))""")
         assert small == [], f"{view}: {small}"
+
+
+def test_phone_file_has_only_a_mute_switch(_phone):
+    page = _phone(390, 844)
+    page.add_init_script("HTMLMediaElement.prototype.play = () => Promise.resolve()")
+    loc = {"src": "/api/library/audio/a.mp3", "title": "A", "seq": 7}
+    _mount_phone(page, _data(mode="local", local=loc, view={"kind": "now", "id": ""}))
+    assert not page.locator(".hb-mus2-vol").count()
+    page.locator(".hb-mus2-nowx .hb-mus2-ibtn").first.click(timeout=1000)
+    assert _calls(page, "mute_local") == [{"mute": True, "seq": 7}]

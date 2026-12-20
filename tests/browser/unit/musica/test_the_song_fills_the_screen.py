@@ -406,3 +406,18 @@ def test_only_the_mounted_play_can_finish_or_report(_page):
     _rerender(_page, _data(local={"src": "/api/library/audio/b.mp3", "seq": 5}))
     _page.evaluate("document.querySelector('audio').dispatchEvent(new Event('ended'))")
     assert _calls(_page, "ended") == [{"local_seq": 5}]
+
+
+def test_local_audio_uses_device_volume_and_explicit_mute(_page):
+    _page.add_init_script("HTMLMediaElement.prototype.play = () => Promise.resolve()")
+    loc = {"src": "/api/library/audio/a.mp3", "title": "A", "seq": 7}
+    data = _data(mode="local", local=loc, view={"kind": "library", "id": ""})
+    _mount(_page, data, card_w=760, card_h=720)
+    assert not _page.locator(".hb-mus2-vol").count()
+    button = ".hb-mus2-barprog .hb-mus2-cbtn"
+    _page.locator(button).first.click(timeout=1000)
+    assert _calls(_page, "mute_local") == [{"mute": True, "seq": 7}]
+    for mute in (True, False):
+        _rerender(_page, dict(data, volume={"level": None, "muted": mute}))
+        assert _page.evaluate("document.querySelector('audio').muted") is mute
+        assert _page.evaluate("document.querySelector('audio').volume") == 1

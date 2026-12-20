@@ -260,6 +260,7 @@ ACTIONS = {
     "volume_up": _a_playback,
     "volume_down": _a_playback,
     "set_volume": _a_playback,
+    "mute_local": _a_playback,
     "queue": _a_playback,
     "ended": _a_playback,
     "take_over": _a_playback,          # he chose to take the account's playback from another device
@@ -279,6 +280,15 @@ ACTIONS = {
     "played": _a_played,
     "player_error": _a_player_error,
 }
+
+
+def spec_call(action, payload):
+    if action == "set_volume":
+        loc = _load_db().get("local") or {}
+        if loc.get("src"):
+            # Numeric levels have no local target. Only a mute has a player receipt.
+            return ("mute_local", {**payload, "seq": loc.get("seq")}) if "mute" in payload else (action, {})
+    return action, payload
 
 
 def apply_action(action: str, payload: dict = None) -> dict:

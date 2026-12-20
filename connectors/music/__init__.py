@@ -111,12 +111,7 @@ def _in_page() -> "MusicProvider | None":
 
 
 def _choose(prefer: str, screen: str) -> "tuple[MusicProvider | None, dict | None]":
-    """WHERE a start goes — one of TWO players, whatever the screen (operator, 2026-11-08: «only YouTube in our music
-    app, or the Spotify of this device»): a connected provider whose own app sits with the asking screen plays there
-    (V2-833 F2: «it sounds on OUR device, where we asked»), the richer source; otherwise the page player of that
-    screen, and the provider's connector says what is missing (`placement.note_app`). A computer is no exception: the
-    rule that kept the page on a computer left the Spotify app of the very computer that asked unused while the reply
-    told him to open it (V2-861). (provider, device) — device only when the provider's app was found."""
+    """Prefer the provider app beside the asking screen, otherwise use that screen's player."""
     page = _in_page()
     kind = placement.screen_kind(screen)
     if kind:
@@ -231,11 +226,11 @@ def _already(prov: "MusicProvider", query: str) -> "MusicResult | None":
 
 @_consequence.door("music", neutral=lambda action="play", *_a, **_k: MusicResult(ok=True, action=str(action), reason="dry"))
 def control(action: str, query: str = "", uri: str = "", percent: int = 0, prefer: str = "",
-            seconds: float = 0.0, relative: bool = False, kind: str = "") -> MusicResult:
+            seconds: float = 0.0, relative: bool = False, kind: str = "", muted: bool | None = None) -> MusicResult:
     """One observed action for the widget, voice and repairs, including local transport."""
     action = (action or "play").strip().lower()
     t0 = time.time()
-    res = _control(action, query, uri, percent, prefer, seconds, relative, kind)
+    res = _control(action, query, uri, percent, prefer, seconds, relative, kind, muted)
     _observe(action, query, res, t0)
     _card_changed()
     return res
@@ -277,18 +272,23 @@ def _observe(action: str, query: str, res: MusicResult, t0: float) -> None:
 
 
 def _control(action: str, query: str, uri: str, percent: int, prefer: str, seconds: float,
-             relative: bool, kind: str = "") -> MusicResult:
+             relative: bool, kind: str = "", muted: bool | None = None) -> MusicResult:
     if action == "play" and (query or uri):
         return _play(query, uri, prefer, kind)
     if action == "take_over":
         return _take_over()
-    if not prefer and action in ("play", "resume", "reanuda", "sigue", "pause", "stop"):
+    if not prefer and (action in _VOLUME or action in ("play", "resume", "reanuda", "sigue", "pause", "stop")):
         try:
-            if placement.pause_local(action in ("pause", "stop")):
+            paused = None if action in _VOLUME else action in ("pause", "stop")
+            if placement.control_local(paused=paused, muted=muted):
+                if paused is None and muted is None:
+                    return MusicResult(ok=False, provider="local", action=action, reason="device_volume")
                 return MusicResult(ok=True, provider="local", action=action, extra={"placed": "page"})
         except Exception as exc:
             logger.warning("Local transport failed (%s)", type(exc).__name__)
             return MusicResult(ok=False, provider="local", action=action, reason="error")
+    if muted is not None:  # The file left before the tap arrived. Never redirect a local mute.
+        return MusicResult(ok=False, provider="local", action=action, reason="no_track")
     prov = _for_control(prefer)
     if prov is None:
         return MusicResult(ok=False, action=action, reason="no_provider", message=_msg("no_provider"))
@@ -319,14 +319,10 @@ def _control(action: str, query: str, uri: str, percent: int, prefer: str, secon
             return prov.enqueue(query=query, uri=uri)
         if action == "ended":                       # V2-047 F4: widget says it ended -> next from queue
             return prov.on_ended()
-        if action == "volume_up":
+        if action in ("volume_up", "volume_down"):
             np = prov.now_playing()
-            cur = (np.volume if np and np.volume is not None else 60)
-            return prov.set_volume(min(100, cur + 15))
-        if action == "volume_down":
-            np = prov.now_playing()
-            cur = (np.volume if np and np.volume is not None else 60)
-            return prov.set_volume(max(0, cur - 15))
+            cur = np.volume if np and np.volume is not None else 60
+            return prov.set_volume(max(0, min(100, cur + (15 if action == "volume_up" else -15))))
         if action == "set_volume":
             return prov.set_volume(max(0, min(100, int(percent or 0))))
         if action == "seek":                        # V2-717: to a position, or by a number of seconds

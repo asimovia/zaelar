@@ -362,9 +362,9 @@ def _a_playback(action: str, p: dict) -> dict:
                 placement.stop_local(db)
                 _d._persist(db)
             return {"ok": True, "message": "", "reason": ""}
-    if action == "set_volume":
+    if action in ("set_volume", "mute_local"):
         from . import player
-        muted = player.mute(p)                             # V2-795 — `{mute}` silences / gives the level back
+        muted = player.mute(p, local=action == "mute_local")                             # V2-795 — `{mute}` silences / gives the level back
         if muted is not None:
             return muted
     try:

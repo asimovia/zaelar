@@ -5,13 +5,13 @@
   "background": {"every": "5s"},
   "state": {
     "order": {"video": "yt.videoId", "paused": "yt.paused", "muted": "yt.muted", "volume": "yt.volume", "cmd": "yt.cmd_seq",
-              "refused": "yt.player_error", "file": "local.src", "file_paused": "local.paused", "view": "view",
+              "refused": "yt.player_error", "file": "local.src", "file_paused": "local.paused", "file_muted": "local.muted", "file_seq": "local.seq", "view": "view",
               "title": "yt.title"},
     "report": {
       "playing": {"type": "bool", "follows": ["!paused", "video", "!file_paused", "file"], "stop": {"act": "pause", "when": true}},
       "start_blocked": {"type": "bool"},
       "playing_id": {"type": "id", "follows": "video"},
-      "muted": {"type": "bool", "follows": "muted"},
+      "muted": {"type": "bool", "follows": ["muted", "file_muted", "file_seq"]},
       "volume": {"type": "int:0-100", "follows": "volume"},
       "screen": {"type": "enum:now|library|queue|playlist|collection|search|artist|album|connect", "follows": "view", "rest": "library"},
       "title": {"type": "text:60", "follows": "title", "rest": ""}
@@ -406,6 +406,16 @@
       "desc": "baja el volumen",
       "payload": {},
       "repeatable": true
+    },
+    "mute_local": {
+      "internal": true,
+      "desc": "silencia o devuelve el sonido del archivo local sin cambiar el nivel del dispositivo",
+      "payload": {"mute": "true silencia, false devuelve el sonido", "seq": "reproducción local"},
+      "types": {"mute": "bool"},
+      "done_when": {"all": [
+        {"widget": "musica", "field": "local.seq", "is": "{seq}", "exact": true},
+        {"widget": "musica", "field": "report.muted", "is": "{mute}", "exact": true}
+      ]}
     },
     "set_volume": {
       "worker": false,
