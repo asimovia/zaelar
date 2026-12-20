@@ -124,10 +124,10 @@
       "not": "It reads what you attach; it does not keep watching your screen or your camera."
     },
     "widgets": {
-      "what": "Widgets are its tools on the screen — agenda, contacts, messages, files, documents, browser, maps, markets, activity, timer, clock, results… It opens them, reads what they hold, changes their data, arranges them and can build new ones.",
+      "what": "Widgets are its tools on the screen — agenda, contacts, messages, files, documents, browser, maps, markets, activity, timer, clock, results… It opens them, reads what they hold, changes their data, arranges them and can build new ones. A clear request can start a new widget. Changing the code of an existing widget requires confirmation. Installation may also ask for permission to access your data or contact new destinations.",
       "voice": "«Open the agenda», «what time is my appointment?», «add …», «close it», «arrange the widgets», «make me a widget for …».",
       "button": "The Apps tab of the chat lists them all; Settings ⚙ ▸ Widgets and ▸ Appearance.",
-      "not": "Deleting one asks first, and a deleted widget can be restored."
+      "not": "Deleting or restoring a widget requires confirmation. Deleting it removes its private data. Restore brings back only the latest built-in version and discards any custom version. It cannot recover deleted data or a widget created from scratch."
     },
     "cycling": {
       "what": "Cycling records bike rides with GPS and can show heart rate from a connected strap. Review saved routes, splits and segment times.",
