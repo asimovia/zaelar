@@ -1,17 +1,4 @@
-"""nucleo/pulse/scheduler.py — the brain v2's OWN cron (V2-005 · T71).
-
-Scheduled tasks are persisted in `memory.journal` and fired by the orchestrator loop (`nucleo/pulse/loop.py`,
-~1 Hz), in our own process. `schedule` formats (language-agnostic parser):
-  - **one-time, relative**: `"30m"`, `"2h"`, `"1d"`, `"45s"` (also `"en 30m"`, `"in 2h"`, `"+1h"`).
-  - **one-time, ABSOLUTE DATE** (V2-121): `"2026-08-19 09:00"` / `"2026-08-19T09:00"` / `"2026-08-19"` (→ 09:00).
-    Without it «recuérdamelo el miércoles» could only be a recurring cron or a fragile `2d`.
-  - **recurring by interval**: `"every 30m"`, `"cada 2h"`.
-  - **cron 5-campos**: `"0 9 * * *"` (min hora dom mes dow; soporta `* , - /`).
-
-A fired task delivers its `prompt` through the proactive rails (voice + UI); no agent runs per task.
-This module is the public face and owns the state; parsing, spoken dates and loose-notice dedupe live in
-`scheduler_cron` and `scheduler_when`, re-exported at the bottom.
-"""
+"""The scheduler owns journal clocks. The pulse fires them. Parsing lives in scheduler_cron and scheduler_when."""
 from __future__ import annotations
 
 import re
@@ -219,6 +206,15 @@ def take_rung() -> set[str]:
     return out
 
 
+def pending_schedule(jid, key: str) -> dict:
+    """Read the actual schedule only from the pending clock owned by this row."""
+    e = _journal.get(int(jid)) if jid else None
+    d = (e or {}).get("detail") or {}
+    if e and e["status"] == "pending" and d.get("kind") == _KIND and d.get("key") == key:
+        return d.get("schedule") or {}
+    return {}
+
+
 def is_pending(jid) -> bool | None:
     """Is the job still waiting to ring? None when the id is not one of the scheduler's (unknown: leave it be)."""
     try:
@@ -251,18 +247,18 @@ def mark_fired(entry: dict, now: float | None = None) -> dict | None:
 
 
 @_consequence.door("cron.cancel", neutral=True)
-def cancel(ref: str) -> bool:
-    """Cancel a task by its numeric id or exact name. True only when a job it targeted is no longer pending (V2-883: a
-    miss is never answered as a cancel). A spoken label is resolved BEFORE this door, by `unschedule` — never here,
-    where a stale id must hit nothing rather than whatever reads closest."""
+def cancel(ref: str, *, key: str | None = None) -> bool:
+    """An owner supplies its key and exact id. Unkeyed callers may also address a job by name."""
     ref = (ref or "").strip()
     if not ref:
         return False
     targeted = []
     for e in _scheduled(_journal.list_entries(status="pending")):
         d = e["detail"]
-        if str(e["id"]) == ref or (d.get("name") or "").strip().lower() == ref.lower() \
-                or (e.get("title") or "").strip().lower() == ref.lower():
+        if key is not None and d.get("key", "") != key:
+            continue
+        if str(e["id"]) == ref or (key is None and ref.lower() in (
+                (d.get("name") or "").strip().lower(), (e.get("title") or "").strip().lower())):
             targeted.append(e)
     for e in targeted:
         _journal.update(e["id"], status="done", detail=e["detail"])

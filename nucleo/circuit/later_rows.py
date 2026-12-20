@@ -1,17 +1,6 @@
-"""nucleo/circuit/later_rows.py — ONE row type for timed work (INI-090 S1 F1): what a row DOES, when, for how long.
-
-A scheduled task is a task row with a derived clock (`later.py`). The row is the registry; the clock is an index
-`{key: task:<row id>, spec, next_run}` rebuilt from it (`later.reconcile`). Every such row:
-
-  · `does` — exactly one of `say` (a fixed sentence for him, spoken with no model), `act` (an approved held act,
-    parked by `later.park`) or `goal` (needs a datum or a judgement at fire time; its fire is a worker's, not built
-    here: until then it never reaches the notice door);
-  · `mode` — `scheduled` (one instant) or `recurring` (an `every N…` or a 5-field cron, the scheduler's own forms);
-  · `lives_until` — optional on a recurring row: set only when he names an end (`until`); absent, it lives on until
-    he stops it (a yearly reminder rings every year). Every reader treats an absent end as «lives on»; the queue's
-    generic expiry never reaches a timed row (it has no lane);
-  · its `#n`, given at birth: OPEN lists it, `stop_task #n` and `task_change #n` act on it, each answering with a
-    receipt read back from the row and its clock — never from the door's intention.
+"""Timed work lives on numbered rows. The scheduler clock is a derived index rebuilt by later.reconcile.
+A row says a fixed sentence, holds an approved act or starts a goal. Recurrences live until stopped unless
+given an end. Only a matching row, payload and clock can attest to a schedule.
 """
 from __future__ import annotations
 
@@ -21,7 +10,6 @@ from nucleo.circuit import later as _l
 
 SAY, ACT, GOAL = "say", "act", "goal"     # what a timed row does: its sentence, a held act, fresh work (F2)
 DOES = (SAY, ACT, GOAL)
-#: A repetition he named no end for: the row's `lives_until` is left empty and it lives until he stops it.
 NO_END = 0.0
 
 
@@ -66,16 +54,13 @@ def _spec_of(raw: str, sch: dict) -> str:
 
 
 def clock(uid: str, spec: str, title: str):
-    """Write the row's clock (keyed `task:<uid>`) — the scheduler's job, or None when it could not be written."""
     job = _sch().once("", spec, name=title, key=f"{_l.ORIGIN}:{uid}", origin=_l.ORIGIN)
     return job if (job or {}).get("ok") else None
 
 
 def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str = "", title: str = "",
              parent: str = "", surface: str = "", now: float | None = None, if_late: str = "") -> dict:
-    """THE door of a `say` or `goal` row: the row, its `#n`, its lifetime and its clock in one step. A clock that
-    cannot be written fails the row (never one left waiting for nothing). `{ok, task, num, mode, when, until}` or
-    `{ok: False, error}` — nothing is written on a refusal."""
+    """Create or verify an existing timed row before the first goal can run."""
     now = time.time() if now is None else now
     what = str(say if does == "say" else goal if does == "goal" else "").strip()
     if does not in ("say", "goal") or not what:
@@ -89,7 +74,7 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
     mode = _mode(sch)
     spec = _spec_of(str(when).strip(), sch)
     if (rings := ringing_at(int(sch["next_run"]) if mode == "scheduled" else spec, does, what, parent)) is not None:
-        return {"ok": True, "existed": True, **rings}            # the same notice asked again is one (V2-781 pair 3)
+        return _verified(rings, sch, spec, lives, does, what, if_late, existed=True)
     uid, name, num = opened(does, what, sch, spec, lives, title=title, parent=parent, surface=surface, now=now,
                             if_late=if_late)
     job = clock(uid, spec, name)
@@ -99,13 +84,35 @@ def schedule(does: str, when: str, *, say: str = "", goal: str = "", until: str 
         return {"ok": False, "error": "clock_not_written"}
     from nucleo.circuit import waits
     waits.parked(uid, {**(_ts().task_get(uid) or {}).get("schedule", {}), "job": int(job["id"])})
+    got = _verified(uid, sch, spec, lives, does, what, if_late)
+    if not got["ok"]:
+        from nucleo import circuit
+        circuit.settle(row=uid, state="failed", why=got["error"])
+        _sch().cancel(str(job["id"]), key=f"{_l.ORIGIN}:{uid}")
+        return got
     _l._event("⏰ a task is scheduled", f"{name} — {sch.get('display') or spec}", uid, job=job["id"], does=does,
               mode=mode, spec=spec, num=num, next_run=int(sch["next_run"]), lives_until=int(lives) or None, parent=parent)
     if does == "goal" and mode == "recurring":    # its first run is now (F2): the clock rings the later ones
         from nucleo.circuit import later_goal
         later_goal.run_goal(uid, _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}, now, first=True)
-    return {"ok": True, "task": uid, "num": num, "mode": mode, "when": sch.get("display") or spec,
-            "next": int(sch["next_run"]), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives)) if lives else ""}
+    return got
+
+
+def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
+    row, art = _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}
+    clock = _sch().pending_schedule(_l._job_of(row), f"{_l.ORIGIN}:{uid}")
+    kind, at = sch["type"], clock.get("next_run")
+    field = {"once": "display", "interval": "interval_s", "cron": "cron"}[kind]
+    if not (at and clock.get("type") == kind and clock.get(field) == (spec if kind == "once" else sch[field])
+            and (kind != "once" or (int(at) // 60 == int(sch["next_run"]) // 60
+                 and _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late)))
+            and row.get("state") in ("waiting", "running") and row.get("mode") == _mode(sch)
+            and int(row.get("lives_until") or 0) == int(lives) and (row.get("schedule") or {}).get("spec") == spec
+            and art.get("when") == spec and art.get("does") == does and _sch().key_for(art.get(does)) == _sch().key_for(what)):
+        return {"ok": False, "error": "schedule_mismatch", "task": uid}
+    return {"ok": True, "task": uid, "num": row["num"], "mode": row["mode"], "when": sch.get("display") or spec,
+            "next": int(at), "until": time.strftime("%Y-%m-%d %H:%M", time.localtime(lives)) if lives else "",
+            **({"existed": True} if existed else {})}
 
 
 def opened(does: str, what: str, sch: dict, spec: str, lives: float, *, title: str = "", parent: str = "",
@@ -130,19 +137,15 @@ def _mode(sch: dict) -> str:
     return "scheduled" if sch.get("type") == "once" else "recurring"
 
 
-def ringing_at(at, does: str, what: str, parent: str = "") -> dict | None:
-    """The live row that already says THIS at that time, under the same parent — or None. A duplicate is what it says
-    (`scheduler.key_for`) plus its time — the minute of a one-off (`at` an instant), the cadence of a repeat (`at` its
-    spec): his yes said twice, or an errand relaunched (same parent) asking for its reminder again. Another notice at
-    the same minute is another notice: it is never lost behind an «ok»."""
+def ringing_at(at, does: str, what: str, parent: str = "") -> str | None:
+    """Match one-offs by minute and repeats by spec. A conflicting end must not create another clock."""
     key, once = _sch().key_for(what), isinstance(at, int)
     for r in live():
         art = _ts().artifact_get(str(r["id"]), _l.SLOT) or {}
         when = int(art.get("at") or 0) // 60 == at // 60 if once else str(art.get("when") or "") == at
         if (r.get("mode") == ("scheduled" if once else "recurring") and art.get("does") == does and when
                 and str(r.get("parent_id") or "") == parent and _sch().key_for(art.get(does)) == key):
-            return {"task": str(r["id"]), "num": r.get("num"), "when": art.get("display"), "next": next_run(r),
-                    "until": ""}
+            return str(r["id"])
     return None
 
 
@@ -219,7 +222,7 @@ def stop(uid: str, why: str = "stopped") -> dict:
     from nucleo import circuit
     circuit.settle(row=uid, state="cancelled", why=why)
     if (job := _l._job_of(row)) and _sch().is_pending(job):
-        _sch().cancel(job)
+        _sch().cancel(job, key=f"{_l.ORIGIN}:{uid}")
     got = receipt(uid)
     ok = got["state"] == "cancelled" and got["clock"] == "none"
     _l._event("⏹ a scheduled task stopped", f"{got.get('task')} · {got.get('title') or ''}", uid, ok=ok, receipt=got)
@@ -262,7 +265,7 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
         waits.parked(uid, {"type": sch["type"], "display": sch.get("display") or spec, "next_run": int(sch["next_run"]),
                            "spec": spec, "job": int(job["id"])})
         if old_job and old_job != str(job["id"]) and _sch().is_pending(old_job):   # the new one is named on the row first
-            _sch().cancel(old_job)
+            _sch().cancel(old_job, key=f"{_l.ORIGIN}:{uid}")
     runs = {**(art.get("runs") or {}), "rev": int((art.get("runs") or {}).get("rev") or 1) + 1}
     _ts().artifact_put(uid, _l.SLOT, {**art, "when": spec, "display": sch.get("display") or spec, "runs": runs,
                                       **({SAY: what} if what else {})})

@@ -146,7 +146,7 @@ def _lived_out(uid: str, row: dict) -> dict:
     from nucleo.pulse import scheduler
     circuit.settle(row=uid, state="done", why="lived_out", outcome=str(row.get("title") or ""))
     if (job := _job_of(row)) and scheduler.is_pending(job):
-        scheduler.cancel(job)                     # the row is the registry: its clock goes with it, read back
+        scheduler.cancel(job, key=f"{_l.ORIGIN}:{uid}")                     # the row is the registry: its clock goes with it, read back
     _l._event("⌛ a scheduled task lived out", str(row.get("title") or ""), uid, lives_until=row.get("lives_until"))
     return {"ok": False, "error": "lived_out", "task": uid}
 
@@ -216,7 +216,7 @@ def on_ended(ev: dict) -> None:
     job = _job_of(_ts().task_get(uid) or {})
     from nucleo.pulse import scheduler
     if job and scheduler.is_pending(job):
-        scheduler.cancel(job)
+        scheduler.cancel(job, key=f"{_l.ORIGIN}:{uid}")
     ret = (_ts().artifact_get(uid, _l.SLOT) or {}).get("retained") or {}
     _l.tell_card(str(ret.get("action") or ""), ret.get("payload"))   # its card's strip no longer shows it
 
@@ -243,7 +243,7 @@ def reconcile(now: float | None = None) -> dict:
                 rebuilt.append(str(r["id"]))
     for j in scheduler.list_jobs(active_only=True):
         if str(j.get("origin") or "") == _l.ORIGIN and str(j.get("key") or "").split(":", 1)[-1] not in live:
-            if scheduler.cancel(str(j["id"])):
+            if scheduler.cancel(str(j["id"]), key=j.get("key") or ""):
                 out["dropped"] += 1
                 dropped.append(str(j["id"]))
     for r in cut:
