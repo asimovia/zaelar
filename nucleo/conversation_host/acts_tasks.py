@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 
 from conversation.ports import COVER, ToolResult
-from conversation.manager.before_model import receipts
+from conversation.manager.before_model import observation, receipts
 
 
 def errand_context(args: dict) -> dict:
@@ -13,7 +13,6 @@ def errand_context(args: dict) -> dict:
     from nucleo.request import kind as _kind
     said = routing.said()
     ctx: dict = {"origin": "conversation", **({"heard": said, "said": said} if said else {})}
-    from conversation.manager.before_model import observation
     turn = observation.get() or {}  # run_batch builds this only from the user's envelopes, never the tool args
     if turn.get("iv") and said and said == turn.get("words"):
         ctx["operator_iv"] = turn["iv"]
@@ -38,8 +37,7 @@ def _worker_may(wid: str, act: str) -> bool:
 
 
 def direct_instead(args: dict) -> ToolResult | None:
-    """C16's mirror (FD-0 P1): a `direct` action asked as a task is none — it comes back with its fields, to call now
-    (`widget_action`), `ok`: never a refused act to apologise for. None = a task (no action, unknown, or WORK)."""
+    """Return direct actions to widget_action with their fields. Only work starts a task."""
     from nucleo.conversation_host.acts_widget import _offered
     from widgets import actions as wactions
     from widgets import brief
@@ -164,8 +162,7 @@ def _sign_in(args: dict) -> ToolResult:
 
 
 def _note(args: dict) -> ToolResult:
-    """A note for support (`support_note.spoken`): `note` is his whole request, `amends` the row of a report it sent that
-    this one makes fuller (its choice). The receipt names the row written, which TIMELINE carries on (`_ended`)."""
+    """Return the support row receipt so the timeline can track amendments."""
     from nucleo.conversation_host import routing
     from nucleo.input import support_note
     note = str(args.get("note") or "").strip() or routing.said()
@@ -186,9 +183,10 @@ def _say(args: dict) -> ToolResult:
     asked = args.get("task")
     which = [str(w).strip() for w in (asked if isinstance(asked, list) else re.split(r"[\s,;]+", str(asked or ""))) if str(w).strip()]
     selected = board.open_processes() if args.get("mute_reminders") else None
-    if [w.lower() for w in which] in (["all"], ["*"]):
+    batch = [w.lower() for w in which] in (["all"], ["*"])
+    if batch:
         which = [str(p["key"]) for p in (selected if selected is not None else board.open_processes()) if p.get("question")]
-    got = [_say_one(w, args, selected) for w in which] or [_not_open(str(asked or ""))]
+    got = [_say_one(w, args, selected, single=not batch and len(which) == 1) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
@@ -201,7 +199,7 @@ def _say(args: dict) -> ToolResult:
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
 
-def _say_one(which: str, args: dict, selected=None) -> ToolResult:
+def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResult:
     from nucleo.conversation_host import routing
     from nucleo.switchboard import act, board
     row = numbered(which)
@@ -212,13 +210,16 @@ def _say_one(which: str, args: dict, selected=None) -> ToolResult:
     p = next((p for p in procs if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
     from nucleo.circuit import asker
     art = asker.artefact(str(p["key"])) if p and p.get("ask_id") else {}
-    if args.get("mute_reminders"):
+    # Question controls have no target on a running row. Preserve a directed revision, never a batch mute.
+    live = single and p and p.get("state") == board.RUNNING and p.get("dispatch") and not p.get("ask_id")
+    revision = live and args.get("reads") == act.CHANGES and routing.said().strip()
+    if not revision and args.get("mute_reminders"):
         if (p and p.get("state") == board.WAITING and p.get("ask_id") and p["ask_id"] == art.get("ask_id")
                 and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
                 and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True)):
             return ToolResult("ok", {"muted": p["ask_id"]})
         return ToolResult("failed", {"task": which, "delivered": False})
-    if args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
+    if not revision and args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)
         return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **_asked_last().again(p)})
@@ -262,7 +263,6 @@ def _say_one(which: str, args: dict, selected=None) -> ToolResult:
     if ok or not p.get("question"):
         return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
     return ToolResult("failed", {**out, **_asked_last().again(p)})     # still open: its gate says its question again, by its id
-
 
 
 def _asked_last():

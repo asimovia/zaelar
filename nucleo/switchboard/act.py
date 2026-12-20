@@ -37,7 +37,7 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
         return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text, observed)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
-        return bool(_d.relay_his_words(p["dispatch"], text))     # THE door for his sentence into a running errand
+        return bool(_d.relay_his_words(p["dispatch"], text, expected=p["key"]))     # THE door for his sentence into a running errand
     return False
 
 

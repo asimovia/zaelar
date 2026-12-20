@@ -1,5 +1,4 @@
-"""What the turn does to a running errand: inject a refinement, cancel, pause, resume, stop all.
-Every package name is read through `_d`, so a patch of `dispatch.<name>` reaches the code here."""
+"""Route changes, pauses and cancellations to the owning task."""
 from __future__ import annotations
 
 import asyncio
@@ -58,7 +57,7 @@ async def inject(which: str, message: str, *, his: bool = False) -> list[str]:
         return await to_row(row, message, his=his)
     source = "operator" if his else "system"
     done, written = [], {}
-    for tid in _d.resolve_sessions(which):
+    for tid in ([which] if his else _d.resolve_sessions(which)):
         if r := _d._SESSIONS.get(tid):
             uid = str(getattr(r, "uid", "") or "")
             if uid not in written:

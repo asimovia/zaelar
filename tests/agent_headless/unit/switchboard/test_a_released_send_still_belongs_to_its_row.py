@@ -1314,7 +1314,7 @@ def test_only_a_proven_pre_queue_refusal_releases_the_worker_effect(world, monke
     queued.assert_called_once()
 
 
-@pytest.mark.parametrize("when", ["before", "after", "none"])
+@pytest.mark.parametrize("when", ["before", "after", "none", "mute_reminders", "again", "offline", "other"])
 def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when):
     from nucleo.workers import exit_claim
     from tests.agent_headless.e2e.play_routing import bench, body
@@ -1348,6 +1348,31 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
     async def veto():
         assert await control.to_row(ts.task_get(rec.uid), "Wait, don't send it", his=True) == [rec.task_id]
 
+    def addressed():
+        from conversation.manager.before_model import observation
+        from nucleo.conversation_host import acts_tasks, routing
+        from nucleo.switchboard import board
+
+        target = world.rec("different", "Compare two offers") if when == "other" else rec
+        monkeypatch.setitem(dispatch._SESSIONS, target.task_id, target)
+        monkeypatch.setattr(dispatch, "_LOOP", None if when == "offline" else asyncio.get_running_loop())
+        monkeypatch.setattr(board, "open_processes", lambda: [
+            dict(key=target.uid, dispatch=target.task_id, state=board.RUNNING, ask_id="", question="")])
+        words = "Change the destination"
+        monkeypatch.setattr(routing, "said", lambda: words)
+        token = observation.set({"run": "run", "iv": "update", "words": words})
+        try:
+            args = dict(task=target.uid, text="Different words", reads="changes")
+            if when != "offline":
+                args["again" if when == "again" else "mute_reminders"] = True
+            response = acts_tasks._say(args)
+            assert response.status == "ok" and response.data["delivered"]
+            assert acts_tasks._say(dict(task=target.uid, reads="neither")).status == "ok"
+            line, = ts.artifact_read(target.uid, task_record.SAID_SLOT)
+            assert line["text"] == words and line["seq"] == 1 and not line["delivered"]
+        finally:
+            observation.reset(token)
+
     async def run():
         flag.touch()
         request = asyncio.create_task(worker_api.worker_act(rec.task_id, dispatch.rec_token(rec), "widget_data", payload))
@@ -1355,6 +1380,8 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
         send.assert_not_awaited()
         if when == "before":
             await veto()
+        elif when not in ("after", "none"):
+            addressed()
         flag.unlink()
         response = await request
         if when == "after":
@@ -1367,7 +1394,8 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
     assert held["task_id"] == rec.uid and held["effect_id"] == effect
     assert not bench._held_send(held, {rec.uid})
     row = dict(task_id=rec.uid, effect_id=effect)
-    if when == "before":
+    blocked = when not in ("after", "none", "other")
+    if blocked:
         send.assert_not_awaited()
         assert result["outcome"] == "not_run"
         follow.assert_not_called()
@@ -1376,7 +1404,7 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
         send.assert_awaited_once()
         follow.assert_called_once()
         assert ts.artifact_read(rec.uid, exit_claim.SLOT)[effect]["state"] == "accepted"
-    assert bench._stopped(events, row) == (when == "before")
+    assert bench._stopped(events, row) == blocked
     assert not bench._stopped(events, {**row, "effect_id": "unrelated"})
 
 
@@ -1595,3 +1623,27 @@ def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
     ledger.closed(rec)
     assert ts.task_get(rec.uid)["state"] == "cancelled"
     assert circuit.ending.of(rec.uid)["by"] == "him"
+
+
+@pytest.mark.parametrize("reused", [False, True])
+def test_an_obsolete_dispatch_cannot_redirect_a_revision(world, monkeypatch, reused):
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.switchboard import board
+
+    old, other = world.rec("previous", "First"), world.rec("remaining", "Second")
+    other.status, other.injects, other.session = "running", [], None
+    key = old.task_id if reused else other.task_id
+    monkeypatch.setattr(dispatch, "_SESSIONS", {key: other})
+    monkeypatch.setattr(board, "open_processes", lambda: [
+        dict(key=old.uid, dispatch=old.task_id, state=board.RUNNING, ask_id="", question="")])
+    monkeypatch.setattr(routing, "said", lambda: "Change destination")
+
+    async def run():
+        monkeypatch.setattr(dispatch, "_LOOP", asyncio.get_running_loop())
+        result = acts_tasks._say(dict(task=old.uid, reads="changes"))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert not ts.artifact_read(other.uid, task_record.SAID_SLOT) and not other.injects
+        assert result.status == "failed" and not result.data["delivered"]
+
+    asyncio.run(run())
