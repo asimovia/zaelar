@@ -79,16 +79,15 @@ def _instructions(text, citation=""):
         if text[right-1] != '\\' and text[left] + text[right] in pairs:
             spans.append((right+1, len(text)))
     for start, end in spans:
-        pos = text.find(citation, start, end)
+        pos = text.replace("’", "'").find(citation.replace("’", "'"), start, end)
         limit = next((i for i in internal if start <= i < end and not (start <= pos < i < pos+len(citation)-1)), end)
-        yield text[start:limit]
+        yield text[start:end] if len(internal) == 1 and not marks and pos > limit+1 else text[start:limit]
 
 
 def _source(uid, text, at, decision):
     # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
-    if decision == "waive" and list(_instructions(text)) != [text]:
-        return _digest(uid=uid, text=text, at=at, outside_quotes=True)
-    return _digest(uid=uid, text=text, at=at)
+    bound = decision == "waive" and list(_instructions(text)) != [text]
+    return _digest(uid=uid, text=text, at=at, **({"outside_quotes": True} if bound else {}))
 
 
 def record(row, slots, rows, line, update, prepared):
