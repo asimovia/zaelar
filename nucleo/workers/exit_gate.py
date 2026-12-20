@@ -182,23 +182,22 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
             return Exit(payload, refused=f"this act has no declared way out ({blocked}): nothing was sent and nothing "
                                          "will be. Tell him so in one line and end.")
     go = {**out, "payload": door.by(lane, out["payload"])}   # the act PASSES: its lane stamped by code, never asked
-    if mandated:                # whom a mandate reaches is ITS reading of «he named them» (`mandate.reaches`, above)
-        return Exit(go)
+    # Resolve prohibitions before either form of delegated consent. A default is not a user rule.
+    from nucleo import consent
     cls = klass(wid, act, inner)
-    if his_rule(cls) == "never":
-        return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
+    try:
+        if consent.class_policy(cls) == "never":
+            return Exit(out, refused=f"The rule forbids it ({cls}): nothing was done")
+    except Exception:  # An unreadable policy must not turn a delegation into permission.
+        return Exit(out, refused="Could not verify the consent policy. Nothing ran.")
+    if mandated:
+        return Exit(go)
     from nucleo.request.send_contact import deduced_among, shown    # a recipient only DEDUCED: nothing releases it
     guessed = ", ".join(deduced_among(rec, wid, act, inner, channel))
-    from nucleo import consent                    # money is asked by the question that held THIS act, never cited
     eligible = not held and not guessed and not consent.always_asks(cls)
     if eligible and not his_rule(cls) and review.get("decision") == "waive":
         return Exit(go, released=True, why="reviewed waiver", review=review)
     if eligible and review.get("decision") != "ask" and not asks_by_itself(wid, act, inner):      # his rule allows it, or harmless by its declared type: said once
-        try:
-            if consent.class_policy(cls) == "never":
-                return Exit(out, refused=f"his rule forbids it ({cls}): nothing was done")
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"exit_gate: his rule for {cls} unread ({e!r})")
         return Exit(go, released=True, why="his rule allows it" if his_rule(cls) else
                     "harmless by its declared type — his order is the yes")
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
