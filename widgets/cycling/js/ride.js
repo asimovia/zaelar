@@ -182,7 +182,8 @@ export async function ensureSensors(cur, ctx, repaint) {
     if (queue !== S.queue || (cur.owner !== S.owner && !tapped && !info.background_sessions)) return;
     const has = (k) => info.sensors && info.sensors[k] && info.sensors[k].available;
     const sensors = ["location", "heart_rate", "altitude"].filter(has);
-    session = await dev.activity({ sensors: sensors.length ? sensors : ["location"], label: "", kind: "cycling" },
+    const recording = JSON.stringify(["cycling", cur.id, cur.created_ms]);
+    session = await dev.activity({ recording, sensors: sensors.length ? sensors : ["location"], label: "", kind: "cycling" },
       (sample) => { if (queue === S.queue && !(sample.t < cur.created_ms)) queue.push(sample); });
     if (queue !== S.queue) return;
     if (!session || session.error) {

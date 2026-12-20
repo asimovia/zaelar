@@ -344,6 +344,7 @@ for (const delayed of ["samples", "claim", "stop"]) {
   const dev = await ctx.device();
   dev.activity = async (_, receive) => {
     const index = callbacks.push(receive);
+    assert.equal(_.recording, JSON.stringify(["cycling", id, id === 61 ? 1 : 3]));
     return { stop: async () => {
       stopped.push(index);
       if (delayed === "stop" && index === 1) await new Promise(resolve => { release = resolve; });

@@ -119,6 +119,8 @@ public class DevicePlugin: CAPPlugin, CAPBridgedPlugin {
             self.session = ["id": id, "sensors": Array(sensors).sorted(), "background": background,
                             "started_at": Date().timeIntervalSince1970 * 1000,
                             "label": call.getString("label") ?? ""]
+            // A recording can survive a WebView reload. Capture its identity before buffering.
+            self.session?["recording"] = call.getString("recording")
             if sensors.contains("location") { self.startLocation(background: background,
                                                                  activity: call.getString("activity") ?? "fitness") }
             if sensors.contains("motion_activity") { self.startActivity() }
@@ -171,6 +173,7 @@ public class DevicePlugin: CAPPlugin, CAPBridgedPlugin {
         lock.lock()
         seq += 1
         var sample = values
+        sample["recording"] = session?["recording"]
         sample["kind"] = kind
         sample["seq"] = seq
         sample["t"] = Int(date.timeIntervalSince1970 * 1000)

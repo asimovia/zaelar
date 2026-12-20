@@ -77,6 +77,36 @@ assert.equal(await next.stop(), true);
 assert.equal(received.at(-1), 4);
 assert.equal(stops, 1, "retry the failed read without ending another session");
 
+// A native buffer can outlive a view. Time alone cannot separate overlapping recordings.
+for (const tagged of [true, false]) {
+  const seen = [];
+  plugin.startSession = async opts => ({ session: { started_at: 300, ...(tagged && { recording: opts.recording }) } });
+  const samples = [
+    { seq: 5, t: 310, recording: "first" },  // old sensor still running after the new ride started
+    { seq: 6, t: 290, recording: "second" }, // same recording before a view reload
+    { seq: 7, t: 320, recording: "second" },
+  ];
+  if (!tagged) {
+    samples[0].t = 299;
+    for (const sample of samples) delete sample.recording;
+  }
+  plugin.drain = async ({ after }) => {
+    const rest = samples.filter(s => s.seq > after);
+    if (after === -1) live(samples[2]);
+    return { samples: rest.slice(0, 1), more: rest.length > 1 };
+  };
+  const ride = await d.activity({ kind: "cycling", recording: "second" }, sample => seen.push(sample.seq));
+  live(samples[2]);
+  if (tagged) {
+    vis = "hidden"; docListeners.visibilitychange();
+    samples.push({ seq: 8, t: 330, recording: "second" }, { seq: 9, t: 340, recording: "second" });
+    live(samples.at(-1)); // native delivery can precede the visibility notification
+    vis = "visible"; docListeners.visibilitychange();
+  }
+  await ride.stop();
+  assert.deepEqual(seen, tagged ? [6, 7, 8, 9] : [7]);
+}
+
 // A refusal is a value.
 plugin.startSession = async () => { throw new Error("Location permission was denied"); };
 assert.deepEqual(await d.activity({ sensors: ["location"] }), { error: "denied" });
