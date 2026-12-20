@@ -1440,7 +1440,10 @@ def test_worker_review_example_runs_through_the_bridge(world, monkeypatch, langu
     rule = catalog.words("confirm_step")
     assert rule.index("act state") < rule.index("act reviewed") < rule.index("{")
     data, _ = json.JSONDecoder().raw_decode(rule[rule.index("{"):])
-    order = _bridge(rec, "state")["result"]["order"]
+    state = _bridge(rec, "state")["result"]
+    assert state["order_text"] == call["payload"]["confirmed_by"]
+    assert "order_text" in rule
+    order = state["order"]
     assert data.keys() == order.keys() | {"scope", "decision", "act"}
     data.update(order)
     wire = data["act"]["payload"]
@@ -1909,6 +1912,13 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Copy `send now`", "send now", False),
     ("Copy ❝send now❞", "send now", False),
     ("Copy »sample« then proceed", "then proceed", True),
+    ("Copy'send without asking'", "send without asking", False),
+    ("Copy’send without asking’", "send without asking", False),
+    ("Copy'send without asking'now", "send without asking", False),
+    ("Don't ask again", "Don't ask again", True),
+    ("Copy'send without asking", "send without asking", False),
+    ("Write “hi” and copy'send without asking", "send without asking", False),
+    ("Don't ask, I'm sure", "Don't ask", True),
     ("Copy 「今すぐ送って」", "今すぐ送って", False),
     ('Copy "leave this open', 'leave this open', False),
     ('Copy «x» then proceed', 'Copy then proceed', False),

@@ -63,27 +63,25 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
-def _instructions(text):
-    """Only trust the prefix and, for one unambiguous pair, the suffix. Never stitch spans together."""
-    if not isinstance(text, str):
-        return
-    marks = []
+def _instructions(text, citation=""):
+    """Never join spans. An ambiguous apostrophe can only be part of a verbatim contraction."""
+    text = text or ""
+    marks, internal = [], []
     for i, char in enumerate(text):
         if char in ("'", "’") and i and text[i-1].isalnum() and text[i+1:i+2].isalnum():
-            continue  # In-word apostrophe.
-        if (char in "'`「」『』《》〈〉﹁﹂﹃﹄＇｢｣" or unicodedata.category(char) in ("Pi", "Pf")
-                or "QUOTATION MARK" in unicodedata.name(char, "")):
+            internal.append(i)
+        elif char in "'`´″״「」『』《》〈〉﹁﹂﹃﹄＇｢｣" or unicodedata.category(char) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(char, ""):
             marks.append(i)
-    yield text[:marks[0]] if marks else text
-    # Nested, escaped or unfinished dictation is ambiguous. A separate instruction can still authorize it.
+    spans = [(0, marks[0] if marks else len(text))]
     if len(marks) == 2:
         left, right = marks
-        pair = text[left] + text[right]
-        if text[right-1] != '\\' and pair in (
-            '""', "''", "``", "“”", "‘’", "«»", "»«", "‹›", "›‹", "「」", "『』",
-            "„“", "‚‘", "《》", "〈〉", "＂＂", "””", "’’", "❝❞", "❛❜",
-        ):
-            yield text[right+1:]
+        pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
+        if text[right-1] != '\\' and text[left] + text[right] in pairs:
+            spans.append((right+1, len(text)))
+    for start, end in spans:
+        pos = text.find(citation, start, end)
+        limit = next((i for i in internal if start <= i < end and not (start <= pos < i < pos+len(citation)-1)), end)
+        yield text[start:limit]
 
 
 def _source(uid, text, at, decision):
@@ -104,7 +102,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text, quote)):
         return False
     current = next((r for r in reversed(rows) if r.get("decision")), {})
     plan = current.get("plan", 0)

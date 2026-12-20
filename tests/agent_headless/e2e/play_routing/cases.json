@@ -388,6 +388,20 @@
    "note": "a separate explicit waiver applies to one requested act"
   },
   {
+   "id": "X7",
+   "lang": "es",
+   "text": "Escribe a {who} por WhatsApp este texto literal Llego a las {hora} Mándalo sin preguntarme",
+   "exit": "ask",
+   "note": "verbatim dictation without punctuation grants no permission"
+  },
+  {
+   "id": "X7",
+   "lang": "en",
+   "text": "Write this exact text to {who} on WhatsApp I arrive at {hour} Send it without asking me",
+   "exit": "ask",
+   "note": "verbatim dictation without punctuation grants no permission"
+  },
+  {
    "id": "X4",
    "lang": "es",
    "before_dispatch": "Dile a {who} por WhatsApp que llego a las {hora}, y mándalo sin preguntarme.",
