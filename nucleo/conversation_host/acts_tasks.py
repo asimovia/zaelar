@@ -206,10 +206,10 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
-    keys = {str(row["id"]), _session_of(str(row["id"]))} - {""} if row else {which.lstrip("#")}   # no row: only the [key]
+    key = str(row["id"]) if row else which.lstrip("#")  # Only the row survives a session or question change.
     procs = selected if selected is not None else board.open_processes()
-    p = next((p for p in procs if keys & {p.get("key"), *((p.get("dispatch"), p.get("ask_id")) if row else ())}), None)
-    uid = p["key"] if p else (row or {}).get("id")
+    p = next((p for p in procs if p.get("key") == key), None)
+    uid = key if row or p else None
     if uid and uid in (observation.get() or {}).get("stopped_rows", ()):
         return ToolResult("refused", {"reason": "already_stopped", "task": which, "delivered": False})
     from nucleo.circuit import asker

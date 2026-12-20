@@ -1827,3 +1827,36 @@ def test_directed_stop_never_moves_to_another_worker(world, monkeypatch, cut):
         assert result.status == "failed"
     else:
         end.assert_called_once()
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_reused_session_never_takes_another_rows_revision(world, monkeypatch, stopped):
+    from conversation.manager.before_model import observation
+    from nucleo import queue
+    from nucleo.conversation_host import acts_tasks, routing
+    from nucleo.switchboard import board
+
+    rec, _ = _order(world, monkeypatch)
+    first, other = queue.add("worker", "First"), queue.add("worker", "Other")
+    rec.uid = first
+
+    def snapshot():
+        rec.uid = other
+        return [dict(key=other, dispatch=rec.task_id, state=board.RUNNING, ask_id="", question="")]
+
+    monkeypatch.setattr(board, "open_processes", snapshot)
+    monkeypatch.setattr(routing, "said", lambda: "Change the destination")
+    monkeypatch.setattr(dispatch, "_LOOP", None)
+    write = Mock(wraps=task_record.said)
+    monkeypatch.setattr(task_record, "said", write)
+    token = observation.set({"run": "one", "iv": "input", "stopped_rows": {first} if stopped else set()})
+    try:
+        result = acts_tasks._say({"task": first, "reads": "changes"})
+        if stopped:
+            assert result.status == "refused"
+            write.assert_not_called()
+        else:
+            assert result.status == "ok"
+            write.assert_called_once_with(first, "Change the destination", "operator")
+    finally:
+        observation.reset(token)
