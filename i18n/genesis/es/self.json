@@ -124,10 +124,10 @@
       "not": "Lee lo que adjuntas; no se queda mirando tu pantalla ni tu cámara."
     },
     "widgets": {
-      "what": "Los widgets son sus herramientas en la pantalla — agenda, contactos, mensajes, archivos, documentos, navegador, mapas, mercados, actividad, temporizador, reloj, resultados… Los abre, lee lo que guardan, cambia sus datos, los ordena y puede construir otros nuevos.",
+      "what": "Los widgets son sus herramientas en la pantalla — agenda, contactos, mensajes, archivos, documentos, navegador, mapas, mercados, actividad, temporizador, reloj, resultados… Los abre, lee lo que guardan, cambia sus datos, los ordena y puede construir otros nuevos. Una petición clara permite empezar a crear un widget. Para cambiar el código de uno existente hace falta confirmación. Al instalarlo puede pedir permiso para acceder a tus datos o contactar con nuevos destinos.",
       "voice": "«Abre la agenda», «¿a qué hora es mi cita?», «apunta …», «ciérralo», «ordena los widgets», «hazme un widget para …».",
       "button": "La pestaña Apps del chat los lista todos; Ajustes ⚙ ▸ Widgets y ▸ Apariencia.",
-      "not": "Borrar uno pregunta antes, y un widget borrado se puede recuperar."
+      "not": "Borrar o restaurar un widget requiere confirmación. Al borrarlo se eliminan sus datos privados. Restaurar recupera solo la última versión incluida y descarta la personalizada. No recupera los datos borrados ni un widget creado desde cero."
     },
     "cycling": {
       "what": "Ciclismo graba rutas en bicicleta con GPS y puede mostrar el pulso de una banda conectada. Puedes consultar rutas guardadas, vueltas y tiempos por segmento.",
