@@ -156,20 +156,21 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
         e["state"] = "answered"
         if _asked_again(e["result"]):
             return _answered(corr_id, e)               # the same row waits on its new question (P5): nothing resumes
-    if not _receipt(uid, e, by):
+    known = _receipt(uid, e, by)
+    # A committed UNKNOWN consumes the answer. Resume for verification only on that exact revision.
+    if not known and (e.get("claim") or {}).get("state") != claim.UNKNOWN:
         claim.unknown(uid, corr_id, by=by)
         return False
     if (_artefact(uid) or {}).get("gen") != e["gen"]:
-        return True
+        return known
     _answered(corr_id, e)
-    if uid:                                    # `ledger.resumed` owns the row's end of the wait (V2-851 F1a)
-        from nucleo.circuit import ledger
-        if ledger.resumed(uid, followed=bool(e.get("followed")), receipt=e) is False:
-            return True
-    if e.get("decides") == "mesh_handoff" and said:
+    from nucleo.circuit import ledger
+    if uid and ledger.resumed(uid, followed=bool(e.get("followed")), receipt=e) is False:
+        return known
+    if known and e.get("decides") == "mesh_handoff" and said:
         from nucleo import mesh_handoff
         mesh_handoff.decided(uid, corr_id, said)
-    if not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
+    if known and not retained.get("action") and choice is not None and 0 <= choice < len(e.get("options") or []):
         from nucleo.request import send_contact    # his pick among the people a deduction offered (INI-084 A3)
         send_contact.chose(uid, str(e["options"][choice]))
     _m._clear_waiting(str(e.get("task_id") or ""), corr_id)
@@ -188,7 +189,7 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
             _res.resume_soon(uid, e)
         except Exception as ex:  # noqa: BLE001
             _note(ex)
-    return True
+    return known
 
 
 async def _inline(uid: str, e: dict, text: str, choice: int | None, said: str | None):
@@ -260,9 +261,7 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: floa
 
 
 def _refused(ask_id: str, why: str, *, say: bool = True, holder: dict | None = None) -> None:
-    """An answer the answer door would not take: recorded, and — when its question was already answered — said to him
-    once through the out-of-turn mouth, in his language (`answer_already_given`). A closed question says nothing: his
-    words were not an answer to anything open. Never raises."""
+    """Trace every refusal. Only repeat answers warrant a spoken notice."""
     try:
         from voice.observer import emit
         emit("task", "🚫 answer not taken — its question is " + why, text=str(ask_id), role="system",
