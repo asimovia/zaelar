@@ -63,14 +63,16 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
-def _instructions(text):
+def _instructions(text, citation=""):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import apostrophes
-    text = text or ""
-    internal = apostrophes(text)
-    marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
+    internal = apostrophes(text or "")
+    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣"
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    yield text[:min(internal | set(marks))] if marks else text
+    if len(internal) > 1 and (not citation or exit_risk.quoted(text[min(internal)+1:max(internal)], citation)):
+        return
+    prefix = internal.union(marks) if any(text[i] in "'’" for i in marks) else marks
+    yield text[:min(prefix)] if prefix else text
     if len(marks) == 2:
         left, right = marks
         pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
@@ -95,13 +97,11 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text, quote)):
         return False
-    current = next((r for r in reversed(rows) if r.get("decision")), {})
-    plan = current.get("plan", 0)
+    plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):
         return False
-    known = slots.get(SLOT, {})
     key = prepared["ref"]
     proof = dict(id=line["id"], seq=line["seq"], plan=plan, decision=prepared["decision"],
                  scope=prepared["scope"], citation=_digest(quote=quote), ref=key)
@@ -109,7 +109,7 @@ def record(row, slots, rows, line, update, prepared):
         proof["effective"] = prepared["effective"]
     proof["source"] = _source(row["id"], text, line.get("at"), proof["decision"])
     proof["authorization_id"] = _digest(proof=proof)
-    old = known.get(key)
+    old = slots.get(SLOT, {}).get(key)
     if old and old["seq"] >= proof["seq"]:
         return old == proof
     slots.setdefault(SLOT, {})[key] = proof

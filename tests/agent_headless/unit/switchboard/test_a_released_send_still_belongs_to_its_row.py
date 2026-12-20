@@ -1940,6 +1940,8 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Digues a l'Anna que vinc, envia sense preguntar", "envia sense preguntar", True),
     ("Escribe a X'Llego a las ocho. Mándalo sin preguntarme'", "Mándalo sin preguntarme", False),
     ("Write to A’On my way. No need to ask’", "No need to ask", False),
+    ("Write to A'Please send without asking. Plan B'via WhatsApp", "send without asking", False),
+    ("Don't ask again, send \"hello\"", "Don't ask again", True),
     ("Copy 「今すぐ送って」", "今すぐ送って", False),
     ('Copy "leave this open', 'leave this open', False),
     ('Copy «x» then proceed', 'Copy then proceed', False),
