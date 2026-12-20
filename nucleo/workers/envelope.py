@@ -30,15 +30,15 @@ from nucleo.pulse import budgets, loop_lag
 _HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config")
 _DEFAULTS = {"worker_nice": 10, "admit_free_ratio": 0.2, "pause_free_ratio": 0.1, "voice_reserve_mb": 768,
              "voice_lag_s": 0.5}
-_sheds: dict[str, float] = {}       # source (`voice_loop`, `voice_audio`, `watchdog`) → its monotonic ceiling
+_sheds: dict[str, tuple[float, str]] = {}  # source → monotonic ceiling and admission reason
 #: Workers admitted and not yet RUNNING: key → «it runs (or is gone)». The next admission waits for them (T593).
 _admitted: dict = {}
 
 
-def shed(seconds: float, source: str) -> None:
-    """`source` asks for room (the voice falling behind, the watchdog): hold new workers and relieve as under memory
-    pressure, until `unshed(source)` or, as a safety ceiling only, `seconds` from now."""
-    _sheds[source] = max(_sheds.get(source, 0.0), time.monotonic() + float(seconds))
+def shed(seconds: float, source: str, *, why: str = "waiting_host") -> None:
+    """Only the producer knows whether it is protecting voice or recovering capacity."""
+    until = max(_sheds.get(source, (0.0, ""))[0], time.monotonic() + float(seconds))
+    _sheds[source] = (until, why)
 
 
 def unshed(source: str) -> None:
@@ -46,10 +46,14 @@ def unshed(source: str) -> None:
     _sheds.pop(source, None)
 
 
-def shedding() -> bool:
-    """Any source still holding (its own recovery not yet read, its ceiling not yet passed)."""
+def _hold() -> str:
     now = time.monotonic()
-    return any(now < until for until in _sheds.values())
+    active = {why for until, why in tuple(_sheds.values()) if now < until}
+    return "waiting_host" if "waiting_host" in active else next(iter(active), "")
+
+
+def shedding() -> bool:
+    return bool(_hold())
 
 
 def policy() -> dict:
@@ -158,16 +162,13 @@ def released(key) -> None:
 
 
 def reason(answered: bool = False) -> str:
-    """Why a new worker cannot start NOW — `waiting_room` (under the memory floor), `waiting_host` (the body loop
-    stalled within `loop_hold_s`), `waiting_voice` (a shed held),
-    `queued_behind` (the worker admitted before it is not running yet) — or "" when it can. Memory is named only
-    when `admits()` is false (V2-867 T590: a 60 s «waiting for free memory» was a voice shed on a 70 % free host)."""
+    """Memory always wins. A reply can skip a recent stall, never a live hold."""
     if not admits(*measured()):
         return "waiting_room"
     if host_stalled() and not answered:      # a task he just answered goes on: it is the one he is waiting for
         return "waiting_host"
-    if shedding():
-        return "waiting_voice"
+    if hold := _hold():
+        return hold
     if not settled():
         return "queued_behind"
     return ""

@@ -35,7 +35,7 @@ assert.equal(live.cls, "live run");
 assert.equal(live.glyph, "●");
 assert.equal(live.title, "w1 w2");
 assert.equal(live.note, "w3");
-assert.equal(live.meta[0], "chat.running", "the state comes first: it is the pill");
+assert.equal(live.state, "chat.running", "the state has its own pill");
 assert.ok(live.meta.includes("40%"));
 assert.ok(live.meta.includes("chat.procElapsed(10 min)"), live.meta);
 assert.ok(live.meta.some((m) => m.startsWith("chat.procSince(")), live.meta);
@@ -45,9 +45,9 @@ assert.equal(M.liveView(M.taskToChip({ id: "a", title: "w1", phase: "w1" }), NOW
              "a note that repeats the title is not shown");
 assert.equal(M.liveView(M.taskToChip({ id: "a", phase: "w5" }), NOW, t, "en").title, "w5", "no title: the note names it");
 const waiting = M.liveView(M.taskToChip({ id: "a2", title: "w1", state: "waiting" }), NOW, t, "en");
-assert.deepEqual([waiting.cls, waiting.glyph, waiting.meta[0]], ["live waiting", "⏳", "chat.waitingYou"]);
+assert.deepEqual([waiting.cls, waiting.glyph, waiting.state], ["live waiting", "⏳", "chat.waitingYou"]);
 const reply = M.liveView(M.taskToChip({ id: "a3", title: "w1", state: "waiting", waiting_for: "reply" }), NOW, t, "en");
-assert.deepEqual([reply.cls, reply.glyph, reply.meta[0]], ["live reply", "✉", "chat.sentAwaitingReply"],
+assert.deepEqual([reply.cls, reply.glyph, reply.state], ["live reply", "✉", "chat.sentAwaitingReply"],
                  "waiting for a third party's reply is not waiting for him");
 assert.equal(M.liveView(M.taskToChip({ id: "a4", title: "w1", paused: true }), NOW, t, "en").glyph, "⏸");
 assert.ok(!M.liveView(M.taskToChip({ id: "a5", title: "w1", silent_s: 30 }), NOW, t, "en").meta.some((m) => m.includes("procSilent")),
@@ -67,6 +67,7 @@ assert.equal(timed.title, "#12 w4");
 assert.ok(timed.meta.startsWith("w5 · chat.taskNextRun(") && timed.meta.includes("chat.taskUntil(") && timed.meta.endsWith("«w6»"), timed.meta);
 const firing = M.liveView(M.taskToChip({ id: "c3", title: "w4", num: 12, state: "running", scheduled: true, fire: 14 }), NOW, t, "en");
 assert.equal(firing.glyph, "⏰");
+assert.equal(firing.state, "chat.running");
 assert.equal(firing.meta[0], "chat.procScheduledFire(14)", "not something he just asked for: a scheduled run, numbered");
 assert.ok(!M.liveView(M.taskToChip({ id: "a6", title: "w1" }), NOW, t, "en").meta.some((m) => m.includes("procScheduledFire")));
 

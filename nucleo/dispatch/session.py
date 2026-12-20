@@ -256,7 +256,7 @@ def _say_held(_d, key, why: str) -> None:
         from nucleo.workers import progress as _pg, reports as _rp
         ahead = [n for n in (str(x.get("title") or x.get("goal") or "")[:60] for x in _d.active_sessions()
                              if str(x.get("id")) != str(key) and x.get("status") == "running") if n]
-        if why in ("waiting_voice", "waiting_host") or (why == "waiting_room" and not ahead):
+        if why in ("waiting_voice", "waiting_host", "waiting_room"):
             _rp.session_phase(key, _pg.say(why, why), why=why)
         else:
             _rp.session_phase(key, _pg.say("queued_behind", "queued — waiting for a free slot behind: {names}", names=" · ".join(ahead))

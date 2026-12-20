@@ -1,8 +1,5 @@
-// side/procesos/procesos.js — the «Procesos» column (V2-728 · V2-744) as a component: it imports nothing outside this
-// folder. mount(host, bridge) → { show, hide, unmount }; the bridge (`services/procesos-bridge.js`) hands it the
-// rows and scope, their setters and fetches, reopen/openCard/removeScheduled, entry (V2-822), t, lang, icons, and
-// watch(fn)/onLiveChange(fn) → off. `show()` is entering the tab: the live set and the open sub-tab are fetched;
-// while shown, a change of the live set refetches the open sub-tab (the one that lost a row, or gained it).
+// V2-728 · V2-744 — services/procesos-bridge.js owns the data and live updates. Keep the engine's order
+// and voice numbers when refreshing the open scope. This component imports only its own view model.
 import { SUBTABS, liveView, schedView, taskToChip } from "./model.js";
 
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls }, text != null ? { textContent: text } : {});
@@ -34,7 +31,10 @@ export function mount(host, b) {
     r.className = "cw-proc-row " + v.cls;
     dot.textContent = v.glyph;
     for (const c of [...main.children]) if (c !== k.entry) c.remove();
-    main.prepend(el("div", "cw-proc-goal", v.title), ...(v.note ? [el("div", "cw-proc-note", v.note)] : []), meta);
+    const head = el("div", "cw-proc-head");
+    head.append(el("div", "cw-proc-goal", v.title));
+    if (v.state) head.append(el("span", "cw-proc-tag state", v.state));
+    main.prepend(head, ...(v.note ? [el("div", "cw-proc-note", v.note)] : []), meta);
     if (k.entry && k.entry.parentNode !== main) main.append(k.entry);
     [...r.children].slice(2).forEach((c) => c.remove());
     if (btn) r.appendChild(el("div", "cron-btns")).append(btn);
@@ -44,7 +44,7 @@ export function mount(host, b) {
   const button = (cls, title, onclick) => Object.assign(el("button", "cron-b hb-icbtn" + cls), { title, onclick });
   const live = (key, task) => {
     const v = liveView(task, Date.now(), b.t, b.lang()), meta = el("div", "cw-proc-meta");
-    v.meta.forEach((m, i) => meta.append(el("span", "cw-proc-tag" + (i ? "" : " state"), m)));
+    v.meta.forEach((m) => meta.append(el("span", "cw-proc-tag", m)));
     return paint(key, v, meta, null, JSON.stringify([task.session || task.id, task.id]));   // V2-822 — its ONE home
   };
   const sched = (key, task) => {
