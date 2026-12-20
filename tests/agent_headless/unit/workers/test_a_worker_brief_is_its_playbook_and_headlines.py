@@ -173,6 +173,9 @@ def test_the_web_brief_gives_each_bridge_once_and_the_browser_family_keeps_all(l
     assert {b: prompt.count(b) for b in _ONCE} == dict.fromkeys(_ONCE, 1)
     family = catalog.full("browser")
     assert all(b in family for b in _ONCE) and "nucleo.cli.nav visit" in prompt
+    for verb in ("look", "click_at", "type_at", "snapshot", "navigate", "scroll", "extract", "visit"):
+        command = f"{web._py()} -m nucleo.cli.nav {verb}"
+        assert command in prompt and command in family
 
 
 @pytest.mark.parametrize("lang", ["en"], indirect=True)

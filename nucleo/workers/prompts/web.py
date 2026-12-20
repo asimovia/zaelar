@@ -31,14 +31,17 @@ def driving_block(py: str, *, in_brief: bool = False) -> str:
 
 
 def _driving_nav(py: str) -> str:
-    # Keep one full invocation. Each repeated absolute interpreter path costs space in the shared brief.
+    # Keep executable examples within the brief budget, including the shared review step.
     return (
-        f'CÓMO CONDUCIR · In this directory and assigned tab: {py} -m nucleo.cli.nav visit "<url>"\n'
-        'Use visit to compare title and description in a temporary tab without losing the filtered list. '
-        'Replace visit and its arguments for other operations:\n'
-        '• look → open the PNG with Read, then click_at <x> <y> or type_at <x> <y> "<text>" --submit\n'
-        '• snapshot → click <ref> or type <ref> "<text>"\n'
-        '• navigate "<url>" replaces the page. scroll 800 moves by pixels. extract [--limit N] reads text.\n'
+        'CÓMO CONDUCIR · From this directory in your assigned tab:\n'
+        f'{py} -m nucleo.cli.nav look → Read the PNG for coordinates\n'
+        f'{py} -m nucleo.cli.nav click_at <x> <y>\n'
+        f'{py} -m nucleo.cli.nav type_at <x> <y> "<text>" --submit\n'
+        f'{py} -m nucleo.cli.nav snapshot → click <ref> or type <ref> "<text>"\n'
+        f'{py} -m nucleo.cli.nav navigate "<url>" (replaces page)\n'
+        f'{py} -m nucleo.cli.nav scroll 800\n'
+        f'{py} -m nucleo.cli.nav extract [--limit N]\n'
+        f'{py} -m nucleo.cli.nav visit "<url>" → compare title and description without losing the filtered list\n'
     )
 
 

@@ -19,11 +19,11 @@ SURE = "sure_order"
 WEB, BUILD, CHANGE, GENERIC = "web", "build_card", "change_card", "generic"
 #: The answers, declared once: the brief asks them, the readers below map them to the worker's kind.
 _KINDS = (
-    (WEB, "requires browser navigation, not an available widget or connector action: navigate or sign in to a site, book a table, a room or a flight, buy, pay a "
+    (WEB, "it has to be DONE ON a website: navigate or sign in to a site, book a table, a room or a flight, buy, pay a "
          "bill, cancel or change a subscription or account on the provider's site"),
     (BUILD, "build him a NEW widget (a widget on his screen)"),
     (CHANGE, "change the CODE or the design of one of his existing widgets, or work on one of his software projects"),
-    (GENERIC, "anything else, including work through widgets or connectors: research, comparing options, writing a document or a report, reading his own messages "
+    (GENERIC, "anything else: research, comparing options, writing a document or a report, reading his own messages "
              "or data, filling one of his widgets with data"),
 )
 
