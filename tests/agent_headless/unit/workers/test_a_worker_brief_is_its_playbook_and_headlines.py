@@ -197,6 +197,7 @@ def test_the_confirmation_step_reaches_each_worker_that_can_choose_a_send_once(l
             ctx = {key: {"widget": "mensajeria", "action": act}}
             prompt = build._build_prompt("w_request", "", True, playbook=playbook.MESSAGE, task_context=ctx)
             assert prompt.count(rule) == 1, (key, act)
+            assert prompt.index(rule) < prompt.index(f"widget data mensajeria {act}"), (key, act)
 
 
 def test_the_manifest_points_to_the_confirmation_step_instead_of_teaching_it():
