@@ -89,6 +89,8 @@ def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> No
             return                                 # its line is owed already, under its first request's key
         told.add(whose)
     more = {"acts": tuple(acts), "what": " ".join(hold._his(w)) if w is not None else ""} if acts else {}
+    if acts and w and w.promise_pending:
+        more["rest"] = "partial"
     conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
 
 
@@ -298,7 +300,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     if isinstance(order, commands.Reply):
                         r.ordered = True                 # a reply is an order: a stop after it stops nothing
                     r.judged_not_his = getattr(order, "not_his", False)
-                    if r.handed and r.handed == _real(steps):   # all it did was hand his words on: the cover answers
+                    if r.handed and r.handed == _real(steps) and not getattr(order, "later", False):
                         return await cover.handed(conv, r, batch, steps)
                     if await _command(conv, r, batch, order, steps, last_try=repaired):
                         return

@@ -45,8 +45,7 @@ class PackWords:
         """The pack of the language his words are in (`near`, when the engine can tell), else the operator's, then
         English: a reply to an English line is never a Spanish one, and a pack without the key never makes the manager
         silent."""
-        from i18n import langs
-        from i18n import spoken_lang
+        from i18n import langs, spoken_lang
         heard = spoken_lang.language_of(near) if near else ""
         packs = ([langs.spec(heard)] if heard else []) + [langs.current_language(), langs.spec(FALLBACK)]
         return next((got for got in (_of(p, key) for p in packs) if got), "")
@@ -57,26 +56,32 @@ class PackWords:
         every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
         The pack's line is the model's example and the last resort."""
         from nucleo import wording
-        said, facts = [], []
+        said, facts, met = [], [], []
         for act in acts:
             card, verdict, removal = _fact(act)
+            # Neither a card name nor a generic label identifies which of several orders landed.
+            if rest == "partial":
+                verdict = "unverifiable"
+            if verdict == "met":
+                met.append(act)
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
-            if question and verdict != "met":
+            if question and _data(act).get("done") != "met":
                 piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
             else:
-                key = _PIECES["already"] if _data(act).get("outcome") == "already" else _PIECES["remove"] if (
-                    verdict == "met" and removal) else _PIECES.get(verdict, "acted_unconfirmed")
+                key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
+                    _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed"))
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
                                                            "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
                 facts.append(fact)
-        met = [a for a in acts if _data(a).get("done") == "met"]
         if met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
         plain = " ".join(p for p in said if p)
+        if rest == "partial":
+            return plain  # No free wording can reconstruct the missing link between orders and receipts.
         tail = self.line({"let_go": "acted_let_go", "not_done": "acted_not_done"}[rest], near) if rest in (
             "let_go", "not_done") else ""            # the pack's own, true whatever is left: it stopped, or did not finish
         plain = " ".join(p for p in (plain, tail) if p)

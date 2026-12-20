@@ -2,12 +2,11 @@
 Split out of `run.py`; it imports only `ending`, `act`, `say` and `failed`."""
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from conversation.inbox.mailbox import Batch
-from conversation.manager import claims as CL
-from conversation.manager import commands
-from conversation.manager import stop
+from conversation.manager import claims as CL, commands, stop
 from conversation.ports import ACT_CLASS, ADD, EDIT, ToolCall, ToolResult
 from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost, went as _went
 from conversation.manager.ending import RECEIPT, RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
@@ -20,45 +19,24 @@ if TYPE_CHECKING:
 
 #: a refused figure's repair: the answer again without what it cannot back — the honest line only if that fails too
 RESTATE = "these figures are not in the evidence they cite: reply again without them (what was found, or a question)"
-
-
 #: an order written as the reply's words, and a silence after a refused act: what the repair round says
 AS_TEXT = "the text is what the person hears: the order is the call itself, never its words"
-
-
 SAY_THE_ACT = "an act held or refused is a reply that says so"
-
-
 EMPTY = "a reply is the words he hears: it has none"
-
-
 OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
 HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
-
-
-LATER = "work is started only by its call: call the act or start_task now, or reply with only what was done"
+LATER = ("work is started only by its call. Match each request to its own receipt. Call only missing work, "
+         "never retry a submission or override a refusal. Check uncertain results or say what remains unconfirmed.")
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
                  "if they are about something else, answer that and leave {n} open; never say done without the act")
-
-
 #: the source of an evidence built from his own entries
 HIS_WORDS = "his_words"
-
-
 NO_ORDER = "the answer is an order: reply or no_reply"
-
-
 UNREAD = "your order could not be read (its arguments were not valid JSON): send it again"
-
-
 SAY_WHAT_WAS_FOUND = "you read for his words: a reply says what was found, or what is missing to answer"
-
-
 #: the orders' names, as the model could write them in its text instead of calling them
 ORDER_NAMES = ("reply", "no_reply", *commands.STOPS)
-
-
 ORDER_TEXT = tuple(f"{n}(" for n in ORDER_NAMES) + tuple(f"<{n}" for n in ORDER_NAMES) + ("no_reply ",)
 
 
@@ -107,7 +85,6 @@ async def _heard_open(conv, steps) -> str:
     heard = getattr(getattr(conv, "route", None), "heard_open", None)
     if heard is None:
         return ""
-    import asyncio
     try:
         return str(await asyncio.to_thread(heard, conv.account) or "")
     except Exception as e:  # noqa: BLE001 — unreadable: the reply goes as written, the question stays on its row
@@ -135,12 +112,8 @@ CONFIRM_EVERY_MS = 250
 
 
 async def _unconfirmed(conv, r) -> bool:
-    """Verify-after-act (V2-968): every act of this run whose receipt did not see its end state and whose end state
-    can be read where it lives (`Tools.attest`) is read again until it holds or `confirm_wait_ms` passes; one that
-    holds is a fact `met` from then on. True when one still does not — it is then a fact asked and not confirmed
-    (`unverifiable`): the reply may not say it as done. An act with no end state to read, or one a later order of his
-    moved, is not waited for. Never a word of the reply is read."""
-    import asyncio
+    """Recheck observable effects until confirmed or timed out. A receipt still unseen at the
+    deadline cannot support a claim of success. Never infer a verdict from the reply text."""
     attest = getattr(conv.tools, "attest", None)
     todo = [i for i, f in enumerate(r.facts) if f.get("effect") and (f.get("data") or {}).get("done") in UNSEEN]
     until, unseen = conv.clock.mono_ms() + conv.cfg.confirm_wait_ms, set()
@@ -160,19 +133,18 @@ async def _unconfirmed(conv, r) -> bool:
     return bool(unseen)
 
 
-async def _by_receipt(conv, r, batch: Batch, steps: list, now: int) -> bool:
-    """The host's line of what the receipts say, never the model's words, when the words could say more than they do:
-    a create is never said as a correction (CRIT-CT18) — the change did not land and a create did: what was made, and
-    that the rest was not done —; and an act of this run whose end state does not hold after its wait (`_unconfirmed`,
-    V2-968) is said as ordered, never as done. It bounds what is SAID; the objects are their doors'. No line in his
-    language: the reply as is."""
+async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, later: bool) -> bool:
+    """Use only the receipts for a failed correction (CRIT-CT18), an unconfirmed act (V2-968)
+    or a promise still outstanding after repair. If no line is available a promise still fails closed."""
     made = _made_for_a_change(steps)
-    if not made and not await _unconfirmed(conv, r):
+    unseen = await _unconfirmed(conv, r)
+    if not r.facts or not (made or unseen or later):
         return False
     line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
         return False
-    _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts), why="correction" if made else "unconfirmed")
+    why = "correction" if made else "promise_unstarted" if later else "unconfirmed"
+    _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts), why=why)
     r.origin = RECEIPT
     if not _park(conv, r, batch, commands.Reply(line, complete=getattr(r, "reading", None)), line, _real(steps), now):
         await _publish(conv, r, batch, line, _real(steps))
@@ -201,7 +173,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     """Carry out the model's order. False = repair (a claim did not match: the answer again without it; once more when
     the honest line was our last line, so it is never said twice in a row); True = the run is over."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
-    if (unsaid := _unsayable(cmd)) is not None:      # an answer he would not hear, or our protocol's words: never said
+    later = isinstance(cmd, commands.Reply) and cmd.later
+    unsaid = _unsayable(cmd)
+    # Receipts prove individual effects, never that a repair covered every promised action.
+    r.promise_pending |= later
+    if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
             steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": unsaid[1]})))
@@ -209,14 +185,15 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         if not await _say_lost(conv, r, batch, steps, unsaid[0]):
             _silent(conv, r, unsaid[0], now)
         return True
-    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now):
+    # A receipt attests only its own call. An outstanding promise needs its own step, even after another landed.
+    if later and not last_try:
+        _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
+        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
+        return False
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=r.promise_pending):
         return True
-    if isinstance(cmd, commands.Reply) and cmd.later and not any(x.status == "ok" and isinstance(x.data, dict) and ("started" in x.data or x.data.get("done") in ("started", "met")) for _, x in steps):
-        _emit(conv, "command", r, command="promise_unstarted")   # promised, neither done nor started (a landed act whose receipt says `started` or `met` is)
-        if not last_try:
-            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
-            return False
-        await _fail(conv, r, "promise_unstarted")   # a promise twice is never closed as his answer
+    if later:
+        await _fail(conv, r, "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):
