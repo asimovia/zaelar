@@ -14,11 +14,39 @@ NOT_HIS_CANCEL = frozenset({SHUTDOWN, PAUSED, PRIORITY})
 
 
 def paused(row: dict | None) -> bool:
-    """Is this row HIS pause — the wait for him with no question? The one reading: OPEN says it, its expiry says it, a
-    resume tells the worker it, and no door takes his next words as its answer (it asks nothing)."""
+    """A manual pause waits for explicit resume without opening a question."""
     from nucleo.circuit.waits import USER_ANSWER
     return bool(row) and row.get("state") == "waiting" and row.get("waiting_for") == USER_ANSWER \
         and not row.get("ask_id") and not row.get("ask")
+
+
+def _intents(rows):
+    return next((r["intents"] for r in reversed(rows) if "intents" in r and r.get("source") == "operator"), {})
+
+
+def reviewed_stop(rec):
+    """Only a current operator stop of the whole assignment can withdraw it. An effect in flight owns its result."""
+    from nucleo.circuit import ledger
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_claim, task_record
+    uid = getattr(rec, "uid", "")
+    if not uid or send_receipt.owns_the_verdict(uid):
+        return False
+    store = ledger.store()
+    for attempt in range(2):
+        try:
+            if _intents(store.artifact_read(uid, task_record.SAID_SLOT) or []).get("task", {}).get("decision") != "stop":
+                return False
+            with store.artifact_edit(uid, task_record.SAID_SLOT, exit_claim.SLOT) as (row, slots):
+                rows = slots.get(task_record.SAID_SLOT, [])
+                return (row.get("state") == "running" and row.get("owner") == "worker"
+                        and (not row.get("session_id") or row["session_id"] == getattr(rec, "native_sid", ""))
+                        and _intents(rows).get("task", {}).get("decision") == "stop"
+                        and not any(e.get("state") != "reserved" for e in slots.get(exit_claim.SLOT, {}).values()))
+        except Exception:
+            if attempt:
+                rec.parked = True
+                raise
 
 
 def pause_evidence(row, *, resume=False):
@@ -28,7 +56,7 @@ def pause_evidence(row, *, resume=False):
     from nucleo.workers import task_record
     rows = ledger.store().artifact_read(row["id"], task_record.SAID_SLOT) or []
     updated = deepcopy(rows) if resume else rows
-    intents = next((r["intents"] for r in reversed(updated) if "intents" in r), {})
+    intents = _intents(updated)
     if intents.get("task", {}).get("decision") != "wait":
         return {}
     if resume:
@@ -85,13 +113,11 @@ def resumes_by_id(uid: str) -> bool:
 
 
 JUST_ENDED_S = 300.0     # five minutes: how long the conversation lasts in which the operator still asks
-# three-tasks-at-once (ES, 2026-10-11 11:34): 333 s after delivery the turn said it had no data on the report
-# yet. A DELIVERED errand stays a fact; a death/stop keeps the short window (V2-221/224). The block cap stands.
+# Delivered results remain available longer than a death or a stop.
 DELIVERED_KEPT_S = 900.0
 
 
-#: V2-879 O2 — how long an ending stays a flow his next words can still be ABOUT (and reopen), by HOW it ended: a
-#: declared property of the row's state. An end not declared here is final the moment it happens.
+# Only listed outcomes can be reopened within the corresponding window.
 DELIVERED = "delivered"
 #: INI-083 N2 — UNFINISHED (verdict `unmet`) stays in OPEN a day, inside the 48 h its draft is kept (`workdir._TTL_S`).
 UNFINISHED, UNFINISHED_KEPT_S = "unfinished", 86400.0
@@ -107,8 +133,7 @@ def archived_end(row: dict) -> str:
 
 
 def end_of(row: dict) -> str:
-    """How an ended row ended, in `REOPEN_GRACE_S`'s terms: a `done` that delivered is `delivered`; a session that
-    ended still saying it was queued or running ended without its own state, which is a death (`error`)."""
+    """A session that exited without a terminal state counts as an error."""
     status = str(row.get("status") or "")
     if status not in ENDED_SESSION_STATES:
         return "error"
@@ -121,10 +146,7 @@ def _window(row: dict) -> float:
 
 _ENDED_SESSIONS: dict[str, dict] = {}
 
-# V2-879 O2 — the pool belongs to ONE conversation. It was keyed by the engine's lifetime: after a session clean (the
-# Reset, the demo's reset, the lab's `clean`) a new search of the same kind was routed `reopen` into the previous
-# session's ENDED errand — and a hard reset even fed it, since the errands it cancels end after it. So the pool is bound
-# to the observability session: a new session empties it, and an errand that STARTED before it never enters it.
+# The pool excludes sessions started before the current conversation, including late exits.
 _POOL: dict = {"sid": "", "since": 0.0}
 
 
@@ -173,10 +195,8 @@ def _live_goals() -> set[str]:
 
 
 def _remember_ended(rec, resuming: bool = False) -> None:
-    """Keep lightweight endings for the conversation. Withdrawn goals stay in the archive
-    for explicit retrieval, outside automatic follow-ups and death notices.
-    """
-    if resuming or getattr(rec, "ending_why", "") == "said_no":
+    """Keep withdrawn goals out of automatic follow-ups and death notices."""
+    if resuming or getattr(rec, "ending_why", "") in ("said_no", "stopped"):
         return
     from nucleo.workers import task_record   # the death's ONE notice: before the pool's fence, which only bounds
     task_record.tell_death(rec)              # the snapshot (an errand older than the conversation still died)
@@ -190,9 +210,7 @@ def _remember_ended(rec, resuming: bool = False) -> None:
             "id": str(rec.task_id), "goal": (rec.goal or "").strip(), "status": str(rec.status or "done"),
             "title": str(getattr(rec, "title", "") or "").strip(),       # the name he hears it by (`errand_pool`)
             "ok": bool(rec.ok), "summary": (rec.result_summary or "").strip(), "at": time.time(),
-            # V2-566 — the BOX the errand was delivering into, so a follow-up of this just-ended errand can
-            # inherit it instead of opening a second one beside it. Only when the sheet really was its surface:
-            # inheriting a box the errand never wrote to would re-open an empty card for no reason.
+            # A follow-up inherits only the sheet the worker actually used.
             "sheet": (sheet_of(rec) if surfaces.opens_sheet(getattr(rec, "surface", "")) else ""),
             # V2-224 — how many turns have already CARRIED this ending forward. See `mark_death_reported`.
             "told": 0,
@@ -218,11 +236,7 @@ def recently_ended_sessions(now: float | None = None, limit: int = 3) -> list[di
     return rows[:max(1, limit)]
 
 
-# ── V2-570 — A FAST-PASS DELIVERY IS A FACT TOO ────────────────────────────────────────────────────────────
-# Session 9dcff6f5 (2026-09-03): a fast pass (V2-556) delivered 20 rows, and 7 s later the SAME hunt escalated
-# (`dedup_miss` `live: 0`) — two processes for one errand. Own store, SIBLING of `_ENDED_SESSIONS` on purpose:
-# a synthetic row there would announce «FALLÓ/TERMINÓ» for something that never was a session.
-
+# Fast-pass results stay separate from ended sessions to avoid false completion notices.
 _LISTING_DELIVERIES: dict[str, dict] = {}
 
 
@@ -266,19 +280,7 @@ def consume_listing_refinement(rec_id: str) -> bool:
 
 
 def mark_death_reported(task_ids) -> None:
-    """A turn has already carried the ending of these tasks forward (V2-224).
-
-    The harness measured V2-221's anti-repetition clause over two rounds of the SAME commit and it failed in
-    both opposite directions: in one it said it in turn 2 and repeated it in 5, 6, 7, 8 and 9 —V2-189's broken
-    record—, and in the other it said it in turn 2 and then DENIED it for seven turns («sigo con ello», «dame
-    un momento»). Same clause, same commit, opposite results: that is not a badly placed threshold, it is that
-    «did I already tell them?» was never a FACT the prompt had — it was something the model deduced from the
-    window.
-
-    WE do know it: we count the turns that carried it forward. And the lesson the harness left while
-    diagnosing it governs the wording of the new face — **silencing the repetition is not silencing the
-    state**: the announcement stops, the ban on «sigo con ello» stays.
-    """
+    """Count turns that reported an ending so the prompt can suppress repeats without losing state."""
     for tid in (task_ids or []):
         row = _ENDED_SESSIONS.get(str(tid))
         if row is not None:

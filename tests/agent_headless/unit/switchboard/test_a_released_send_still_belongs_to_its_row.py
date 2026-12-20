@@ -1545,3 +1545,53 @@ def test_a_reviewed_task_pause_survives_provider_exit(world, monkeypatch, event)
     assert not ended.paused(ts.task_get(rec.uid))
     rows = ts.artifact_read(rec.uid, task_record.SAID_SLOT)
     assert rows[0]["decision"] == "wait" and "task" not in task_record.latest(rows)["intents"]
+
+
+@pytest.mark.parametrize("event", ["stop", "status", "continue", "act", "system", "session", "accepted", "uncertain",
+                                   "started", "following", "unreadable"])
+def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
+    from nucleo import circuit, queue
+    from nucleo.circuit import ledger
+    from nucleo.workers import exit_claim, session_finish
+
+    rec = world.rec("closing", "prepare a report")
+    rec.uid = queue.add("worker", rec.heard[0], session_id="native")
+    assert queue.signal(rec.uid, "start", by="pulse")
+    rec.native_sid = "old" if event == "session" else "native"
+    rec.status, rec.injects, rec.result_seen = "running", [], True
+    rec.ok, rec.result_summary, rec.parked = True, "stale report", False
+    if event == "system":
+        task_record.said(rec.uid, "update", source="system")
+    else:
+        for decision in (["stop", event] if event in ("status", "continue") else ["stop"]):
+            task_record.said(rec.uid, "operator update")
+            line, = task_record.take(rec.uid, [])
+            scope = {"scope": "act", "act": {"action": "widget_data", "payload": SEND}} if event == "act" else {"scope": "task"}
+            assert task_record.review(rec, {**line, **scope, "decision": decision})["ok"]
+    if event in ("started", "accepted", "uncertain"):
+        ts.artifact_put(rec.uid, exit_claim.SLOT, {"effect": {"state": event}})
+    if event == "following":
+        monkeypatch.setattr(send_receipt, "owns_the_verdict", lambda uid: uid == rec.uid)
+    ending, closing = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(session_finish, "_ending", ending)
+    monkeypatch.setattr(session_finish, "_closing", closing)
+    if event == "unreadable":
+        monkeypatch.setattr(ts, "artifact_edit", Mock(side_effect=OSError("read interrupted")))
+        with pytest.raises(OSError):
+            asyncio.run(session_finish._finish(Mock(_rec=rec)))
+        closing.assert_awaited_once()
+        ending.assert_not_awaited()
+        assert rec.parked and rec.status != "cancelled"
+        return
+    asyncio.run(session_finish._finish(Mock(_rec=rec)))
+    closing.assert_awaited_once()
+    if event not in ("stop", "status"):
+        ending.assert_awaited_once()
+        assert rec.status != "cancelled"
+        return
+    ending.assert_not_awaited()
+    assert rec.status == "cancelled" and rec.ending_why == "stopped" and rec.verdict == "skipped"
+    assert not rec.result_summary and not rec.ok
+    ledger.closed(rec)
+    assert ts.task_get(rec.uid)["state"] == "cancelled"
+    assert circuit.ending.of(rec.uid)["by"] == "him"
