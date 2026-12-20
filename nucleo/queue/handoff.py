@@ -50,7 +50,9 @@ def question_point(rec):
     """An answer may need a fresh provider. Keep its cursor even before the first completed step."""
     if not getattr(rec, "session", None) or not getattr(rec, "native_sid", "") or not getattr(rec, "uid", ""):
         return None
-    row = queue._store().task_get(rec.uid) or {}
+    row = queue._store().task_get(rec.uid, strict=True)
+    if not row:
+        raise ValueError("worker task is no longer available")
     if row.get("owner") != "worker":
         return None
     if row.get("session_id") != rec.native_sid:

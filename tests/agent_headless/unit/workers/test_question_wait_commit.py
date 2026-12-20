@@ -92,3 +92,27 @@ def test_a_question_before_playbook_selection_still_belongs_to_its_session(fresh
     point["session"] = "native"
     assert asker.ask(uid, {"ask_id": "current", "question": "Which size?"}, checkpoint=point)
     assert handoff._read(ts.task_get(uid))["ask_id"] == "current"
+
+
+def test_unreadable_owner_cannot_park_without_a_checkpoint(fresh, monkeypatch):
+    from nucleo import queue
+    from nucleo.queue import handoff
+    rec = _rec()
+    rec.uid = queue.add("worker", "research", session_id=rec.native_sid)
+    rec.session = object()
+    assert queue.signal(rec.uid, "start", by="owner")
+    real = ts.task_get
+    reads = []
+
+    def interrupted(uid, *, strict=False):
+        if uid == rec.uid and not reads:
+            reads.append(strict)
+            if strict:
+                raise OSError("owner unavailable")
+            return None
+        return real(uid, strict=strict)
+
+    monkeypatch.setattr(ts, "task_get", interrupted)
+    assert not worker_api._register_ask(rec, "Which option?")
+    assert reads and not rec.parked and not asker.artefact(rec.uid)
+    assert real(rec.uid)["state"] == "running" and not ts.artifact_read(rec.uid, handoff.SLOT)
