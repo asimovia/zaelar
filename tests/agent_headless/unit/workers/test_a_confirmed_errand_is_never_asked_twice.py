@@ -103,10 +103,9 @@ def test_a_new_ask_on_the_same_row_gets_a_new_id(monkeypatch):
 
 
 def _waiting_on(uid: str, ask_id: str, state: str) -> None:
-    from nucleo.circuit import asker, ledger
-    ledger.waiting(uid, ledger.USER_ANSWER, ask_id, "Shall I build it?")
-    asker.keep(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "3", "inline": True,
-                     "question": "Shall I build it?", "state": state, "retained": {"kind": "start"}})
+    from nucleo.circuit import asker
+    assert asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "3", "inline": True,
+                     "question": "Shall I build it?", "state": state, "retained": {"kind": "start"}}) == ask_id
 
 
 def test_the_bind_door_reports_the_refusal_and_says_so(db, monkeypatch):

@@ -41,17 +41,24 @@ def test_old_write(row):
     assert asker.artefact(U)["ask_id"] == "q2"
 
 
-def test_late_receipt(row, monkeypatch):
+@pytest.mark.parametrize("known", [True, False])
+def test_late_receipt(row, monkeypatch, known):
     async def run(*a):
         q2()
-        return {"ok": True}
+        return {"ok": True} if known else {"ok": False, "outcome": "unknown"}
 
     monkeypatch.setattr(wa, "_run_retained", run)
-    assert asyncio.run(wa.answer(Q, "Yes", choice=0, resume=False))
+    assert asyncio.run(wa.answer(Q, "Yes", choice=0, resume=False)) is known
     assert (asker.artefact(U)["ask_id"], ledger.store().task_get(U)["state"]) == ("q2", "waiting")
 
 
-def test_failed_dispatch(row, monkeypatch):
+@pytest.mark.parametrize("resume", [False, True])
+def test_failed_dispatch(row, monkeypatch, resume):
+    from nucleo.cli import worker_api_resume
+    briefs = []
+    def launch(uid, entry):
+        briefs.append(worker_api_resume.rebrief(ledger.store().task_get(uid), entry))
+    monkeypatch.setattr(worker_api_resume, "resume_soon", launch)
     calls = []
 
     async def run(*a):
@@ -60,8 +67,14 @@ def test_failed_dispatch(row, monkeypatch):
 
     monkeypatch.setattr(worker_api, "_exec_allow", run)
     monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *a: True)
-    result = asyncio.run(wa.answer(Q, "Yes", choice=0, resume=False))
+    result = asyncio.run(wa.answer(Q, "Yes", choice=0, resume=resume))
     before = A.stage(Q, U)
+    current = ledger.store().task_get(U)
+    assert current["state"] == "running" and not current["waiting_for"]
+    assert not asyncio.run(wa.answer(Q, "Yes", choice=0, resume=resume))
+    assert len(briefs) == int(resume)
+    if resume:
+        assert "do not send again" in briefs[0]
     asyncio.run(wr.confirm_retained(SimpleNamespace(uid=U)))
     assert (result, before, len(calls)) == (False, "unknown", 1)
 
