@@ -56,13 +56,13 @@ def _adapt(name, p):
                          text=str(p.get("question") or p.get("text") or ""), ask_id=str(p.get("ask_id") or ""))
 
 
-async def tick(now: float | None = None) -> int:
+async def tick(now: float | None = None, *, notice=None) -> int:
     """One beat: the stream's budget and held items, then every event that arrived. Returns how many were routed."""
     now = time.time() if now is None else now
     from nucleo.events import once, stream
     stream.supervise(now)
-    for item in once.pending("new", "routed", "ready"):
-        await _route(item["event"], now, item)
+    for item in once.pending("new", "notice", "routed", "ready"):
+        await _route(item["event"], now, item, notice)
     stream.drain()
     if not start():
         return 0
@@ -83,7 +83,7 @@ async def tick(now: float | None = None) -> int:
     return admitted
 
 
-async def publish(ev: dict, *, now: float | None = None) -> dict:
+async def publish(ev: dict, *, now: float | None = None, notice=None) -> dict:
     """Route ONE event and obey the route. The entry for any source (`pulse/due` for a cron's job)."""
     now = time.time() if now is None else now
     from nucleo.events import once, route as flow_events
@@ -96,19 +96,20 @@ async def publish(ev: dict, *, now: float | None = None) -> dict:
         once.trace({"_id": request_token()}, "accept", "invalid")
         return {"as": flow_events.NOTHING, "reason": "invalid"}
     try:
-        if not once.first(ev):
+        if not once.first(ev, notice=notice is not None):
             return {"as": flow_events.NOTHING, "again": True}
     except Exception:  # noqa: BLE001 — no admission, no effect
         once.trace(ev, "accept", "store_error")
         return {"as": flow_events.NOTHING, "reason": "store_error"}
-    return await _route(ev, now)
+    return await _route(ev, now, notice=notice)
 
 
-async def _route(ev, now, item=None):
+async def _route(ev, now, item=None, notice=None):
     from nucleo.conversation_host import events_in
     from nucleo.events import once, route
     began = time.time()
     try:
+        state = (item or {}).get("state")
         if item and item.get("target"):
             if events_in.handed(ev["_id"]):
                 return
@@ -120,7 +121,20 @@ async def _route(ev, now, item=None):
             once.trace(ev, "route", r.get("reason", "selected"), r, began=began)
             if r.get("reason"):
                 return r
-            if ev.get("_id") and not once.move(ev, ("new",), "routed", r):
+            reminder = item.get("notice") if item else notice is not None
+            state = "notice" if reminder and r["as"] == route.NOTHING else "routed"
+            if ev.get("_id") and not once.move(ev, ("new",), state, r):
+                return {"as": route.NOTHING, "again": True}
+        if state == "notice":
+            # The notice ledger deduplicates by firing even after a crash between these two writes.
+            if not notice or not await notice(ev):
+                once.trace(ev, "retry", "notice_pending", r)
+                return {"as": route.NOTHING, "reason": "notice_pending"}
+            # A returned event has already spent its manager request. Only the notice receipt remains.
+            if item and item.get("returned"):
+                once.move(ev, ("notice",), "done", r)
+                return r
+            if not once.move(ev, ("notice",), "routed", r):
                 return {"as": route.NOTHING, "again": True}
         if not events_in.give(ev, r, now):
             obey(ev, r, now)
@@ -137,16 +151,28 @@ def restore(item):
     if target["as"] == route.STREAM:
         from rules import subscriptions
         rules = [r for r in subscriptions.rows(ev["origin"]) if subscriptions.matches(r, ev)]
-        r = {"as": route.STREAM, "rules": [r for r in rules if once.rule_ref(r) in target["rules"]]}
+        live = {once.rule_ref(r): r for r in rules}
+        r = {"as": route.STREAM, "rules": [live[k] for k in target["rules"] if k in live]}
     elif target["as"] == route.RESUME:
-        r = route.owner(ev)
+        r = route.owner(ev, target)
     else:
         r = {"as": route.NOTHING}
-    if not r or once.destination(r) != target:
-        once.trace(ev, "retry", "changed")
+    if not _matches(ev, target, r):
         return None
     once.trace(ev, "retry", "matched", r)
     return r
+
+
+def _matches(ev, target, current):
+    """Only retire an obsolete binding before dispatch. An ambiguous read cannot revoke it."""
+    from nucleo.events import once
+    if current and current.get("reason"):
+        once.trace(ev, "retry", current["reason"])
+    elif current and once.destination(current) == target:
+        return True
+    elif ev.get("_id"):
+        once.move(ev, ("routed", "ready", "held"), "superseded")
+    return False
 
 
 def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
@@ -163,8 +189,7 @@ def obey(ev: dict, r: dict, now: float, *, admitted=False) -> str:
             return "done"
         if ev.get("_id") and not admitted and not once.move(ev, ("routed", "ready"), "ready", r):
             return _unclaimed(ev, r)
-        if how == route.RESUME and once.destination(route.owner(ev) or {"as": route.NOTHING}) != once.destination(r):
-            once.trace(ev, "delivery", "changed", r)
+        if how == route.RESUME and not _matches(ev, target := once.destination(r), route.owner(ev, target)):
             return "nothing"
         if how == route.STREAM:
             from nucleo.events import stream

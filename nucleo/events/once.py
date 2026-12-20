@@ -92,7 +92,7 @@ def valid(ev):
     return topic in (events.CRON_DUE, events.WORKER_DONE) and bool(ev["key"] and fields.get("occurrence"))
 
 
-def first(ev: dict) -> bool:
+def first(ev: dict, *, notice=False) -> bool:
     """A duplicate never replaces the accepted data or its destination. A pulse retries an unfinished record."""
     from memory import api
     began = time.time()
@@ -105,6 +105,8 @@ def first(ev: dict) -> bool:
         fresh = receipt not in records and uid not in rows and legacy not in records.get(KEY, [])
         if fresh:
             rows[uid] = {"event": ev, "state": "new", "attempt": 0}
+            if notice:
+                rows[uid]["notice"] = True  # Only the publishing source can request a fallback.
             records[pending] = rows
     trace(ev, "accept", "stored" if fresh else "duplicate", began=began)
     return fresh
@@ -150,7 +152,10 @@ def move(ev, before, state, route=None):
             if item.get("target", target) != target:
                 return False
             item["target"] = target
-        if state in ("done", "unknown", "delegated"):
+        if state == "superseded" and item.get("notice"):
+            state = "notice"
+            item.update(target=destination({"as": "nothing"}), returned=True)
+        if state in ("done", "unknown", "delegated", "superseded"):
             del rows[uid]
             records[receipt] = state
         else:

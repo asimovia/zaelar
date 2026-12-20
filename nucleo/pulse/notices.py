@@ -125,7 +125,7 @@ def identity(text: str, *, key: str = "", task_id: str = "", ask_id: str = "", g
 async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kind: str = "reminder",
                  url: str = "", covered_by: str = "", speak: bool = True, push_: bool = True,
                  detail: dict | None = None, ask_id: str = "", asks_: bool | None = None,
-                 ephemeral: bool = False, **voice_kw) -> dict:
+                 ephemeral: bool = False, require_receipt: bool = False, **voice_kw) -> dict:
     """Deliver by identity and record the receipt. Relay generations distinguish replacements.
     `covered_by` names another system that already rings for it (`google`): the row is closed, nothing delivered.
     `asks_`: it asks him (`notice_ask`). `ephemeral`: a courtesy worth nothing later («still on it») — said now if
@@ -136,7 +136,9 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
         return {"id": None, "state": "", "channel": "", "duplicate": False}
     key = identity(text, gen=(detail or {}).get("relay_gen"), key=key, task_id=task_id, ask_id=ask_id)
     task_id = str(task_id or "")
-    ask_id = ask_id or ("" if covered_by or by_key(key) else _ask.opened(title, text, kind, detail, asks_))
+    # The question may outlive a failed notice claim. Reuse its occurrence, even if already answered.
+    occurrence = hashlib.sha256(key.encode()).hexdigest() if require_receipt else ""
+    ask_id = ask_id or ("" if covered_by or by_key(key) else _ask.opened(title, text, kind, detail, asks_, occurrence))
     detail = {**(detail or {}), "ask_id": str(ask_id)} if ask_id else detail   # shown until answered (`notice_ask`)
     detail = {**(detail or {}), **({"task_id": task_id} if task_id else {}), **({"ephemeral": True} if ephemeral else {})}
     if task_id:                                # `ephemeral`: a claim of it that did not sound is dropped, never owed
@@ -145,14 +147,14 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})
     except Exception as e:  # noqa: BLE001 — a ledger that cannot write must not swallow the notice: say it anyway
-        if bound:  # no dedupe claim: the waiting worker retries on the next beat
+        if bound or require_receipt:  # The source retries until the ledger owns it.
             logger.warning(f"notices: relay deferred ({e!r})")
             return dict(id=None, state="", channel="", duplicate=False)
         logger.warning(f"notices: ledger unavailable ({e!r}) — delivering by voice only")
         from voice import proactive
         await proactive.notify(title or "zaelar", text, key=key, speak=speak, **voice_kw)
         return {"id": None, "state": "", "channel": "voice", "duplicate": False}
-    if not fresh or (bound and _ask.closed_answered(row)) or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
+    if not fresh or ((bound or require_receipt) and _ask.closed_answered(row)) or _ask.no_longer_so(row):   # a repeat — or what it says (`detail.asserts`) no longer stands: never said
         return {"id": row["id"], "state": row["state"], "channel": row.get("channel") or "", "duplicate": not fresh}
     if covered_by:
         _set(row["id"], state="covered", channel=covered_by, delivered_at=_now())

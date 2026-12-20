@@ -75,25 +75,32 @@ class DuePulse:
 
     async def _dispatch(self, job: dict, name: str, prompt: str, fired_for, task: bool) -> str:
         """One due job: routed to what waits for it (a task, a rule), else its notice; its outcome for the record."""
-        if await self._routed({**job, "occurrence": fired_for}, name, prompt):
-            return "routed"                       # a task waits for this job, or a rule subscribes to it (V2-851 F4)
+        outcome = await self._routed({**job, "occurrence": fired_for, "task": task}, name, prompt)
+        if outcome:
+            return outcome
         if task or not prompt:
-            return "nothing"                      # a task's clock nobody claims says nothing: it is never a reminder
-        await self._deliver_notice(job, name, prompt, fired_for)
-        return "notice"
+            return "nothing"
+        return "notice" if await self._deliver_notice(job, name, prompt, fired_for) else "failed"
 
-    async def _routed(self, job: dict, name: str, prompt: str) -> bool:
-        """The job's moment is an event (`cron.due`) routed by the one door: True when a waiting task or a subscribed
-        rule took it; else the job's own handling below (relaunch or notice) stands."""
-        try:
-            from nucleo import events
-            from nucleo.events import pump
-            r = await pump.publish(events.event(events.CRON_DUE, key=str(job.get("id") or ""), text=prompt, name=name,
-                                               occurrence=str(job.get("occurrence") or "")))
-            return r.get("as") != "nothing" or bool(r.get("again") or r.get("reason") in ("ambiguous", "unavailable"))
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"due: the job was not routed ({e!r}) — its own handling stands")
-            return False
+    async def _routed(self, job: dict, name: str, prompt: str) -> str:
+        """Only an unadmitted clock can fall back locally. A stored firing belongs to the event ledger."""
+        from nucleo import events
+        from nucleo.events import pump
+        source = (job.get("detail") or {}).get("origin") or "cron"
+        reminder = bool(prompt.strip()) and not job["task"]
+        ev = events.event(events.CRON_DUE, key=str(job.get("id") or ""), text=prompt, name=name,
+                          notice_origin=source if reminder else "", occurrence=str(job["occurrence"] or ""))
+        r = await pump.publish(ev, notice=self._return_notice if reminder else None)
+        if r.get("reason") in ("invalid", "store_error"):
+            return ""
+        if r.get("again") or r.get("reason") or r["as"] != "nothing":
+            return "routed"
+        return "notice" if reminder else "nothing"
+
+    async def _return_notice(self, ev):
+        fields = ev["fields"]
+        job = {"id": ev["key"], "detail": {"origin": fields["notice_origin"]}}
+        return await self._deliver_notice(job, fields["name"], ev["text"], fields["occurrence"], stored=True)
 
     async def _report_wake(self, now: float) -> None:
         """V2-796 — tell a deployment that stops idle machines when the next notice is due (`nucleo/pulse/wake.py`)."""
@@ -113,13 +120,13 @@ class DuePulse:
             logger.debug(f"loop: push devices unreadable: {e!r}")
             return False
 
-    async def _deliver_notice(self, job: dict, name: str, prompt: str, fired_for) -> None:
+    async def _deliver_notice(self, job: dict, name: str, prompt: str, fired_for, *, stored=False) -> bool:
         """A due job's text, through the ONE notice door (V2-796): voice when he is there, his devices when not,
         owed until something takes it — and never a second time for the same firing. A test that injected its own
         `deliver` keeps the old contract."""
         if self._deliver is not _default_deliver:
             await self._deliver(name, prompt)
-            return
+            return True
         d = job.get("detail") or {}
         covered = ""
         if d.get("origin") == "agenda":
@@ -130,13 +137,14 @@ class DuePulse:
                 logger.debug(f"loop: covered_by failed: {e!r}")
         try:
             from nucleo.pulse import notices
-            await notices.notify(name.removeprefix("aviso: ") or "zaelar", prompt, kind="reminder",
-                                 key=f"job:{job.get('id')}:{fired_for}", covered_by=covered,
-                                 detail={"job": job.get("id"), "origin": d.get("origin") or "cron",
-                                         "interrupts": "rule"})    # his own rule: said over what sounds (INI-042 H5)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"loop: notice delivery failed, falling back to voice: {e!r}")
-            await self._deliver(name, prompt)
+            receipt = await notices.notify(
+                name.removeprefix("aviso: ") or "zaelar", prompt, kind="reminder", require_receipt=stored,
+                key=f"job:{job.get('id')}:{fired_for}", covered_by=covered,
+                detail={"job": job.get("id"), "origin": d.get("origin") or "cron", "interrupts": "rule"})
+            return bool(receipt.get("state") or (not stored and receipt.get("channel")))
+        except Exception as e:  # noqa: BLE001 — no replay after an uncertain voice attempt
+            logger.warning(f"loop: missing notice receipt ({type(e).__name__})")
+            return False
 
     async def _retry_owed(self, now: float) -> None:
         if self._deliver is not _default_deliver:

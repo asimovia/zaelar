@@ -1,18 +1,5 @@
-"""nucleo/events — what arrives without a turn, as a `Request` with its origin (V2-851 F4, §7).
-
-One topic per source. An event is the same thing as a request he speaks — something that may need doing — whose
-origin is the source instead of his voice, so it is routed by its own door: `nucleo.events.route.route`.
-The router answers one of three: a task WAITING for it (its row says `waiting_for = event:<topic>[:<key>]`, or a
-claimant such as an errand bound to that conversation) is resumed; a rule SUBSCRIBED to it (`rules.subscriptions`)
-hands it to the stream worker (`nucleo/events/stream.py`); else nothing (the source's own handling stands).
-
-  · `event(topic, key=, text=, **fields)` — the event: `{origin, key, text, fields, at}`; the fields are DECLARED by
-    the source (sender, platform, chat…), and a subscription matches on them, never on words;
-  · `of_message(msg)` — an inbound connector message as its event (`mail.in` for mail, `connector.msg` else);
-  · `pump.py` — the pulse's beat: drains the bus, routes, obeys the route;
-  · `said(kind, label, text, **extra)` — the one flow event of this package (`cat: events`), its label literal at the
-    call.
-"""
+"""Source events carry origin, key, time, text and declared fields. Subscriptions match fields, not free text.
+The pulse drains bus arrivals through pump. The router selects one owner, a stream or the source itself."""
 from __future__ import annotations
 
 import time

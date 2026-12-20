@@ -222,7 +222,7 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         """V2-851 F4 — what arrived without a turn, routed by the one door (`nucleo/events/pump.py`)."""
         try:
             from nucleo.events import pump
-            await pump.tick(now)
+            await pump.tick(now, notice=self._return_notice)
         except Exception as e:  # noqa: BLE001
             logger.debug(f"events tick skipped: {e}")
 

@@ -45,7 +45,7 @@ def test_with_the_manager_on_the_event_enters_as_an_event_and_its_door_obeys_the
 def test_with_the_manager_off_the_pump_obeys_and_a_conversation_that_cannot_open_obeys_the_old_way(monkeypatch):
     from nucleo.events import once, pump, route as flow
     obeyed, handed = [], []
-    monkeypatch.setattr(once, "first", lambda ev: True)
+    monkeypatch.setattr(once, "first", lambda ev, *, notice=False: not notice)
     monkeypatch.setattr(flow, "route", lambda ev: {"as": "nothing"})
     monkeypatch.setattr(pump, "obey", lambda ev, r, now: obeyed.append(r["as"]))
     monkeypatch.setattr(events_in, "_on", lambda: False)

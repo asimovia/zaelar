@@ -313,6 +313,7 @@ def test_a_stream_retries_a_failed_rule_read_only_before_dispatch(monkeypatch, a
     assert len(envs) == 1 and stream.drain() == 0
     if after == "revoke":
         launch.assert_not_called()
+        assert not once.pending()
     else:
         launch.assert_called_once()
         assert launch.call_args.kwargs["context"]["event_id"] == envs[0].body.event_id
@@ -662,3 +663,213 @@ def test_nothing_retries_a_cut_before_commit_without_starting_an_effect(monkeypa
     assert not once.pending(strict=True)
     assert traced == [("delivery", "store_error"), ("retry", "matched"), ("delivery", "done"),
                       ("result", "done"), ("delivery", "duplicate")]
+
+
+@pytest.mark.parametrize("cut", ["routed", "ready", "handoff", "ambiguous", "unreadable"])
+def test_a_bound_event_is_retired_only_after_a_definite_change(monkeypatch, cut):
+    from memory import api
+    from nucleo.events import once
+    from unittest.mock import Mock
+
+    _wait("original")
+    ev = once.normalized(_mail())
+    route = flow_events.owner(ev)
+    assert once.first(ev) and once.move(ev, ("new",), "routed", route)
+    if cut == "ready":
+        assert once.move(ev, ("routed",), "ready", route)
+    resume = Mock(return_value=1)
+    monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", resume)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    _wait("replacement")
+    transient = cut in ("ambiguous", "unreadable")
+    if transient:
+        with monkeypatch.context() as fault:
+            if cut == "unreadable":
+                fault.setattr(flow_events, "owner", Mock(side_effect=OSError("busy")))
+            asyncio.run(pump.tick())
+        assert len(once.pending()) == 1
+        ledger.store().task_patch("replacement", state="done")
+    else:
+        ledger.store().task_patch("original", state="done")
+        if cut == "handoff":
+            assert pump.obey(ev, route, time.time()) == "nothing"
+            assert not once.pending()
+    memdb.reset_db()
+    for _ in range(2):
+        asyncio.run(pump.tick())
+    assert not once.pending()
+    assert asyncio.run(pump.publish(_mail()))["again"]
+    if transient:
+        resume.assert_called_once()
+        assert resume.call_args.args[0] == "original"
+    else:
+        resume.assert_not_called()
+        assert api.kv_get("events:spent:" + ev["_id"], strict=True) == "superseded"
+
+
+@pytest.mark.parametrize("reason", ["ambiguous", "unavailable"])
+@pytest.mark.parametrize("task", [False, True])
+def test_a_recovered_clock_returns_only_a_reminder_to_its_source(monkeypatch, reason, task):
+    from nucleo.events import once
+    from nucleo.pulse.loop import OrchestratorLoop
+    from unittest.mock import AsyncMock, Mock
+
+    deliver = AsyncMock()
+    pulse = OrchestratorLoop(deliver=deliver)
+    job = {"id": "clock", "detail": {"origin": "task" if task else "agenda"}}
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(flow_events, "route", Mock(side_effect=[
+        {"as": "nothing", "reason": reason}, {"as": "nothing"}]))
+    asyncio.run(pulse._dispatch(job, "Wake", "Time", 123, task))
+    deliver.assert_not_called()
+    memdb.reset_db()
+    for _ in range(2):
+        asyncio.run(pulse._supervise_events(124))
+    asyncio.run(pulse._dispatch(job, "Wake", "Time", 123, task))
+    assert not once.pending()
+    if task:
+        deliver.assert_not_called()
+    else:
+        deliver.assert_awaited_once_with("Wake", "Time")
+
+
+def test_a_later_exact_wait_cannot_steal_an_admitted_general_wait(monkeypatch):
+    from nucleo.events import once
+    from unittest.mock import Mock
+    _wait("original")
+    ev = once.normalized(_mail())
+    assert once.first(ev) and once.move(ev, ("new",), "routed", flow_events.owner(ev))
+    _wait("later", ev["key"])
+    assert flow_events.owner(ev)["task"] == "later"
+    resume = Mock(return_value=1)
+    monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", resume)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    asyncio.run(pump.tick())
+    resume.assert_called_once()
+    assert resume.call_args.args[0] == "original" and not once.pending()
+
+
+def test_a_reminder_retries_until_its_own_ledger_accepts_the_firing(monkeypatch):
+    from nucleo.events import once
+    from nucleo.pulse import notices
+    from nucleo.pulse.loop import OrchestratorLoop
+    from unittest.mock import AsyncMock
+    pulse = OrchestratorLoop()
+    notify = AsyncMock(side_effect=[{"state": ""}, {"state": "owed"}])
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    job = {"id": "clock", "detail": {"origin": "cron"}}
+    asyncio.run(pulse._dispatch(job, "Wake", "Time", 123, False))
+    assert once.pending("notice")
+    memdb.reset_db()
+    for _ in range(2):
+        asyncio.run(pulse._supervise_events(124))
+    assert not once.pending()
+    assert [c.kwargs["key"] for c in notify.await_args_list] == ["job:clock:123"] * 2
+
+
+def test_a_crash_after_the_notice_claim_never_repeats_the_voice(monkeypatch):
+    from nucleo.events import once
+    from nucleo.pulse import notices, notice_claim
+    from nucleo.pulse.loop import OrchestratorLoop
+    from unittest.mock import AsyncMock
+
+    pulse = OrchestratorLoop()
+    voice = AsyncMock(return_value=True)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: False)
+    monkeypatch.setattr(notices, "someone_looking", lambda: True)
+    monkeypatch.setattr("voice.proactive.notify", voice)
+    move = once.move
+
+    def cut(ev, before, state, route=None):
+        if before == ("notice",):
+            raise OSError("lost receipt")
+        return move(ev, before, state, route)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(once, "move", cut)
+        asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False))
+    assert once.pending("notice") and notices.by_key("job:wake:123")
+    memdb.reset_db()
+    asyncio.run(pulse._supervise_events(124))
+    assert not once.pending()
+    voice.assert_awaited_once()
+
+
+def test_an_unadmitted_clock_can_still_use_local_voice(monkeypatch):
+    from nucleo.events import once
+    from nucleo.pulse import notices
+    from nucleo.pulse.loop import OrchestratorLoop
+    from unittest.mock import AsyncMock, Mock
+
+    voice = AsyncMock(return_value=True)
+    monkeypatch.setattr(once, "first", Mock(side_effect=OSError("offline")))
+    monkeypatch.setattr(notices, "_claim", Mock(side_effect=OSError("offline")))
+    monkeypatch.setattr("voice.proactive.notify", voice)
+    pulse = OrchestratorLoop()
+    assert asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False)) == "notice"
+    voice.assert_awaited_once()
+    assert not once.pending()
+
+
+@pytest.mark.parametrize("cut", ["notice_store", "closed_wait"])
+def test_a_standalone_reminder_can_outlive_its_initial_route(monkeypatch, cut):
+    from nucleo.events import once
+    from nucleo.pulse import notices, notice_claim
+    from nucleo.pulse.loop import OrchestratorLoop
+    from nucleo.conversation_host import events_in
+    from unittest.mock import AsyncMock, Mock
+
+    pulse = OrchestratorLoop()
+    voice = AsyncMock(return_value=True)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: False)
+    monkeypatch.setattr(notices, "someone_looking", lambda: True)
+    monkeypatch.setattr("voice.proactive.notify", voice)
+    with monkeypatch.context() as fault:
+        if cut == "notice_store":
+            fault.setattr(notices, "_claim", Mock(side_effect=OSError("busy")))
+        else:
+            _wait("original")
+            ledger.store().task_patch("original", waiting_for=events.waits_for(events.CRON_DUE, "wake"))
+            fault.setattr(events_in, "give", lambda *a: True)
+        asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False))
+    voice.assert_not_called()
+    if cut == "closed_wait":
+        ledger.store().task_patch("original", state="done")
+    assert once.pending()
+    memdb.reset_db()
+    for _ in range(3):
+        asyncio.run(pulse._supervise_events(124))
+    assert not once.pending()
+    voice.assert_awaited_once()
+
+
+def test_a_returned_notice_does_not_open_a_second_manager_request(tmp_path, monkeypatch):
+    from nucleo.conversation_host import entry, events_in
+    from nucleo.events import once
+    from nucleo.pulse.loop import OrchestratorLoop
+    from tests.conversation.unit.test_a_crash_at_any_transition_recovers import Process, FakeClock, RecordingTools
+    from unittest.mock import AsyncMock
+
+    process = Process(tmp_path / "conversation.db", FakeClock(t0_ms=0), RecordingTools())
+    process.conv.events = events_in.HostEvents()
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(events_in, "_on", lambda: True)
+    monkeypatch.setattr(events_in, "_GIVEN", {})
+    monkeypatch.setattr(entry, "_hand", lambda fn: fn(process.conv))
+    _wait("original")
+    ledger.store().task_patch("original", waiting_for=events.waits_for(events.CRON_DUE, "wake"))
+    deliver = AsyncMock()
+    pulse = OrchestratorLoop(deliver=deliver)
+    asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False))
+    ledger.store().task_patch("original", state="done")
+    process.pump()
+    for _ in range(2):
+        asyncio.run(pulse._supervise_events(124))
+        process.pump()
+    deliver.assert_awaited_once()
+    assert not once.pending() and not events_in._GIVEN
+    assert len(process.conv.inbox.rows()) == 1
+    process.store.close()
