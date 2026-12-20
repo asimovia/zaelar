@@ -185,7 +185,7 @@ def test_go_on_said_while_the_paused_session_ends_brings_it_back_once(resumed, m
     assert ledger.store().task_get(tid)["state"] == "pending" and resumed == [(tid, "his_go_on")]
 
 
-@pytest.mark.parametrize("event", ["early", "cancel", "late_callback", "published"])
+@pytest.mark.parametrize("event", ["early", "cancel", "late_callback", "published", "stop"])
 def test_continue_during_close_resumes_once_after_registry_removal(resumed, monkeypatch, event):
     import asyncio
     from unittest.mock import AsyncMock
@@ -194,11 +194,11 @@ def test_continue_during_close_resumes_once_after_registry_removal(resumed, monk
     tid = _running()
     rec = _with_session(monkeypatch, tid)
     rec.status = "running"
-    if event == "published":
+    if event in ("published", "stop"):
         from nucleo.workers import task_record
         task_record.said(tid, "hold")
         line, = task_record.take(tid, [])
-        assert task_record.review(rec, {**line, "decision": "wait", "scope": "task"})["ok"]
+        assert task_record.review(rec, {**line, "decision": "stop" if event == "stop" else "wait", "scope": "task"})["ok"]
         signal = queue.signal
 
         def publish(uid, what, **fields):
@@ -217,7 +217,7 @@ def test_continue_during_close_resumes_once_after_registry_removal(resumed, monk
     callbacks = []
     if event == "late_callback":
         monkeypatch.setattr(control, "_on_loop", callbacks.append)
-    if event != "published":
+    if event not in ("published", "stop"):
         assert control.pause_row(tid, go_on=True) == ""
     assert not resumed
     if event == "cancel":
