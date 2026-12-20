@@ -93,3 +93,83 @@ def test_the_relay_ladder_runs_the_rate_lane_on_the_loop(monkeypatch):
         await asyncio.sleep(0.2)
     asyncio.run(_run())
     assert sent == ["find me a flat in Madrid"] and rec.handoff
+
+
+@pytest.mark.parametrize("change", ["exception", "stopped", "accepted", "paused", "resumed", "cancelled", "done",
+                                    "new_attempt", "reopened", "changed_during_refusal"])
+@pytest.mark.parametrize("initial", ["pending", "running"])
+def test_a_delayed_retry_still_belongs_to_the_same_attempt(tmp_path, monkeypatch, change, initial):
+    from unittest.mock import Mock
+    from memory import db
+    from nucleo import circuit, queue, runstate
+    from nucleo.acts import errand
+    from nucleo.circuit import ledger
+    from nucleo.pulse import say_soon
+
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "test.db"))
+    db.reset_db()
+    monkeypatch.setattr(queue, "_remember", Mock())
+    monkeypatch.setattr(queue, "_next", Mock())
+    wall = Mock()
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: True)
+    rec = _rec(Z_AI_1302)
+    uid = queue.add("worker", rec.goal)
+    rec.uid = uid
+    if initial == "running":
+        assert queue.signal(uid, "start", by="owner")
+    planned = []
+    try:
+        assert rate_retry.relaunch_after_rate(rec, 2, schedule=lambda _, cb: planned.append(cb))
+        if change in ("paused", "resumed"):
+            assert queue.signal(uid, "wait", by="owner", waiting_for="user")
+            if change == "resumed":
+                assert queue.signal(uid, "back", by="owner")
+        if change in ("done", "cancelled", "reopened"):
+            circuit.settle(row=uid, state="done" if change == "done" else "cancelled")
+            if change == "reopened":
+                assert queue.signal(uid, "reopen", by="owner")
+        if change == "new_attempt":
+            queue.wrote(uid, "progress", attempts=2)
+        dispatch = Mock(wraps=errand.escalate_to_slowbrain)
+        if change == "exception":
+            dispatch.side_effect = RuntimeError("unavailable")
+        if change == "accepted":
+            from concurrent.futures import ThreadPoolExecutor
+
+            def concurrent_pause():
+                if not queue._lock.acquire(blocking=False):
+                    return False
+                try:
+                    return queue.signal(uid, "wait", by="owner", waiting_for="user")
+                finally:
+                    queue._lock.release()
+
+            def accept(*a, **kw):
+                with ThreadPoolExecutor(1) as pool:
+                    return 0 if pool.submit(concurrent_pause).result(timeout=1) else 7
+            dispatch.side_effect = accept
+        if change == "changed_during_refusal":
+            def refuse(*a, **kw):
+                queue.signal(uid, "wait", by="owner", waiting_for="user")
+                return 0
+            dispatch.side_effect = refuse
+        monkeypatch.setattr(errand, "escalate_to_slowbrain", dispatch)
+        before = ledger.get(uid)
+        planned[0]()
+        row = ledger.get(uid)
+        assert dispatch.call_count == int(change in ("accepted", "stopped", "exception", "changed_during_refusal"))
+        assert wall.call_count == int(change in ("exception", "stopped"))
+        if change == "exception":
+            assert wall.call_args.kwargs["kind"] == "done" and wall.call_args.kwargs["task_id"] == uid
+        if change in ("exception", "stopped"):
+            from i18n.langs import words
+            assert row["state"] == "failed" and row["outcome"] == words("circuit.gave_up")
+            expected = "retry_failed" if change == "exception" else "retry_refused"
+            assert circuit.ending_of(uid)["why"] == expected
+        elif change == "changed_during_refusal":
+            assert row["state"] == "waiting"
+        else:
+            assert row == before
+    finally:
+        db.reset_db()

@@ -1,26 +1,5 @@
-"""nucleo/workers/rate_retry.py — a TRANSIENT rate limit is waited out, not declared a death (2026-10-10).
-
-Measured 2026-10-10 20:54 (use case `build-workout-tracker-widget__us`): the widget agent's `claude` exited 1 seven
-seconds after it started with
-
-    API Error: Request rejected (429) · [1302][Rate limit reached for requests]
-
-— Z.ai's per-minute limit, served through its Anthropic-compatible endpoint. The CLI's own three retries
-(`CLAUDE_CODE_MAX_RETRIES=3`, `providers.env_for_worker`) are spent within those seven seconds, and the
-provider ladder only relays on a cause `providers.note_failure` returns —
-which is `None` for a rate limit, on purpose: a transient limit must not put a healthy tier on cooldown. So the
-one failure that waiting DOES fix was the one nobody waited for, and the operator was left with «I'll let you
-know the moment it's ready» over an errand that had already died.
-
-The rule lives here, in one place, for the Brain Worker relay:
-
-  · ONLY `rate`. A credit/quota limit (402, «limit exhausted», a 429 that announces its reset time) does not clear
-    in seconds, and neither does a rejected key or a bad request: retrying them burns the operator's wait and,
-    for credit, the provider's patience. `failure_class.classify` already orders quota BEFORE rate, and
-    `providers.classify_failure` adds the window/reset reading; a text must be `rate` for BOTH to qualify.
-  · BOUNDED and SMALL. A voice errand cannot sit behind a minute of backoff: two retries, jittered exponential
-    delays, and a hard ceiling on the total wait (`RATE_RETRY_MAX_TOTAL_S`).
-  · CANCELLABLE. A stop during the wait is honoured between slices, never after the whole delay.
+"""Only transient provider limits warrant a short jittered retry. Credit, credentials and
+quota reset windows have their own outcomes. The task owns its delay until it moves on.
 """
 from __future__ import annotations
 
@@ -70,35 +49,64 @@ def delays(n: int | None = None, *, base: float | None = None, cap_total: float 
 
 
 def relaunch_after_rate(rec, relay_cap: int, *, schedule=None) -> bool:
-    """A Brain Worker whose session ENDED on a transient rate limit is relaunched after one jittered delay,
-    on the same ladder the provider relay uses (`relay.relay_out_of_fuel`). Mutates `rec`; never raises.
-
-    Only the raw provider text qualifies (`rec.result_summary` as the CLI wrote it). The
-    cap is the row's one count of relaunches (`relay.tries_left`) — a relaunch that is rate-limited again ends as a death, honestly."""
+    """Schedule one bounded retry with the same row, playbook and attempt budget."""
     try:
         if (rec.ok or rec.status == "cancelled" or rec.handoff or rec.provider_down or rec.context_full
                 or not is_transient(rec.result_summary)):
             return False
         from .relay import baton, count, tries_left    # the one relaunch context and the one count: the row's
-        if not tries_left(rec):
-            return False
-        count(rec)
+        import threading
+        from nucleo import circuit, queue
+        from nucleo.circuit import ledger
+        uid, token = str(rec.uid or ""), threading.Event()
+        with queue._lock:
+            row = ledger.get(uid) if uid else None
+            if not tries_left(rec) or (uid and (row or {}).get("state") not in (queue.PENDING, queue.RUNNING)):
+                return False
+            attempt = count(rec)
+            if uid:
+                queue.deferred[uid] = token
         wait = (delays(1) or [RATE_RETRY_BASE_S])[0]
         ctx = baton(rec, "provider_failover")
         goal, tid = rec.goal, rec.task_id
 
+        def current():
+            live = ledger.get(uid) or {}
+            return (queue.deferred.get(uid) is token and live.get("state") in (queue.PENDING, queue.RUNNING)
+                    and live.get("attempts") == attempt and live.get("session_id") == row.get("session_id"))
+
         def _go():
             try:
-                from nucleo.acts import errand as _esc
-                _esc.escalate_to_slowbrain(goal, context=ctx)
+                from nucleo.acts import errand
+                from i18n.langs import words
+                from nucleo.pulse import say_soon
+                # Linearize the synchronous dispatch with pause and cancellation. The bus delivers later.
+                with queue._lock:
+                    if uid and not current():
+                        return
+                    try:
+                        if errand.escalate_to_slowbrain(goal, context=ctx):
+                            return
+                        reason = "retry_refused"  # The refusal door already issued its notice.
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning(f"worker[{tid}]: dispatch failed: {type(exc).__name__}")
+                        reason = "retry_failed"
+                    if not uid or not current():
+                        return
+                    circuit.settle(row=uid, state="failed", why=reason, outcome=words("circuit.gave_up"))
+                if reason == "retry_failed" and (ledger.get(uid) or {}).get("state") == "failed":
+                    say_soon.notify_soon(words("circuit.gave_up"), key=f"notice:{uid}:done", task_id=uid, kind="done")
             except Exception as e:  # noqa: BLE001
-                logger.warning(f"worker[{tid}]: rate-limit relaunch failed: {e}")
+                logger.warning(f"worker[{tid}]: rate-limit relaunch failed: {type(e).__name__}")
+            finally:
+                with queue._lock:
+                    if queue.deferred.get(uid) is token:
+                        queue.deferred.pop(uid, None)
         if schedule is None:
             import asyncio
             try:
                 asyncio.get_running_loop().call_later(wait, _go)
             except RuntimeError:
-                import threading
                 threading.Timer(wait, _go).start()
         else:
             schedule(wait, _go)
