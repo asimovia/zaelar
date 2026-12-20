@@ -396,3 +396,60 @@ def test_a_failed_relay_is_not_repeated_by_the_goal_check(world, monkeypatch, re
     assert not rec.handoff and rec.verdict == "unmet"
     notify.assert_awaited_once()
     assert int(T.get(rec.uid).get("attempts") or 0) == int(reason != "provider")
+
+
+@pytest.mark.parametrize("reason", ["context", "provider", "stall", "goal", "cut", "declined", "verified",
+                                    "uncertain", "interrupted", "exhausted", "handoff", "question", "no_provider", "cap"])
+def test_web_cleanup_respects_the_workers_final_decision(world, monkeypatch, reason):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import dispatch, queue
+    from nucleo.acts import errand
+    from nucleo.dispatch import session_steps
+    from nucleo.pulse import notices
+    from nucleo.workers import session_finish
+
+    publish, notify, timer = Mock(return_value=0), AsyncMock(), Mock()
+    finish = AsyncMock(return_value=[])
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", publish)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": 0 if reason == "exhausted" else 3})
+    monkeypatch.setattr(queue, "_remember", Mock())
+    monkeypatch.setattr(queue, "_next", Mock())
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(dispatch, "_finalize_web", finish)
+    monkeypatch.setattr(dispatch, "_schedule_auto_resume", timer)
+    monkeypatch.setattr(dispatch, "_remember_ended", Mock())
+    monkeypatch.setattr(dispatch, "sync_state", Mock())
+    rec = _rec(kind="web", ok=False, status="error", result_summary="Interrupted.")
+    T.opened(rec, {"src": "voice"})
+    if reason in ("context", "provider", "stall", "goal", "no_provider", "cap"):
+        from nucleo.workers import quota_wait
+        monkeypatch.setattr(quota_wait, "parked_summary", lambda goal, ctx, fallback: fallback)
+        monkeypatch.setattr(quota_wait, "is_parked", lambda uid: False)
+        if reason == "context":
+            rec.context_full = {"tokens": 12000}
+        elif reason == "provider":
+            rec.provider_down = {"next": "reserve"}
+        elif reason in ("no_provider", "cap"):
+            rec.provider_down = {"next": ""}
+            rec.relay_gen = 2 if reason == "cap" else 0
+        elif reason == "stall":
+            rec.error_class = "stalled"
+        else:
+            rec.done_when = GONE
+        asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+        assert publish.call_count == int(reason not in ("no_provider", "cap"))
+        notify.assert_awaited_once()
+    else:
+        rec.verdict = {"cut": "cannot", "declined": "skipped", "verified": "met",
+                       "uncertain": "unverifiable"}.get(reason, "undeclared")
+        rec.handoff = "next" if reason == "handoff" else ""
+        rec.ask = "Which one?" if reason == "question" else ""
+    asyncio.run(session_steps.run_it_to_its_delivery(
+        _dev=False, _dev_settings_path="", _wd="", brief={}, escalate=Mock(), key=rec.task_id,
+        kind="web", nav_tid="tab", prompt="", rec=rec, req=rec.goal, resume={}, session=AsyncMock(), trusted=True))
+    assert timer.call_count == int(reason == "interrupted")
+    finish.assert_awaited_once_with(rec, keep_open=reason in ("interrupted", "handoff", "question"))

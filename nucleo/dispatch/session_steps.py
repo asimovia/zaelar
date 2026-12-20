@@ -138,14 +138,21 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
     except Exception as e:  # noqa: BLE001
         _ds._d.logger.warning(f"dispatch: sesión {key} falló: {e}")
     finally:
-        # V2-049 CONTINUIDAD: ¿operation web that quedo SIN complete? → reanudable (manten the tab live).
-        _resumable = (kind == "web" and trusted and rec.status != "cancelled" and not rec.ok)
+        # Web recovery is for an interrupted session without a decision. A failed
+        # handoff or a judged outcome already belongs to the worker's closing path.
+        from nucleo.workers import relay as _relay
+        _waiting_user = rec.waiting_on == "user" or bool(rec.ask) or bool(getattr(rec, "parked", False))
+        _handoff = str(getattr(rec, "handoff", "") or "")
+        _resumable = (kind == "web" and trusted and rec.status != "cancelled" and not rec.ok
+                      and not getattr(rec, "relay_failed", False) and getattr(rec, "verdict", "") in ("", "undeclared"))
+        _will_resume = bool(_resumable and not _waiting_user and _relay.tries_left(rec) and not _handoff)
+        _continues = bool(_will_resume or _handoff or (getattr(rec, "parked", False) and rec.status != "cancelled"))
         _prev_count = int((resume or {}).get("count", 0))
         _swept: list = []   # the final sweep's rows: bound for EVERY session, a web one only fills it
         if nav_tid:
             try:
                 # a session that ASKED goes on when he answers: its tab and page stay, as for a resumable one
-                _swept = await _ds._d._finalize_web(rec, keep_open=_resumable or bool(getattr(rec, "parked", False)))
+                _swept = await _ds._d._finalize_web(rec, keep_open=_continues or (_resumable and _waiting_user))
             except Exception:
                 pass
         if _dev:
@@ -166,17 +173,6 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
                 escalate.finish(int(key), rec.result_summary if rec.ok else "")
         except Exception:
             pass
-        _waiting_user = (rec.waiting_on == "user") or bool(rec.ask) or bool(getattr(rec, "parked", False))
-        # V2-222 — will it CONTINUE on its own? Computed BEFORE recording the end (a resuming session hasn't ended).
-        # V2-238 — TWO ESCALATIONS FOR ONE DEATH: `_finish` already relaunched (`ok=False` on purpose) and
-        # `_resumable` fired V2-049's auto-resume too — two workers on one errand, same CLI session, dead at 400 ms.
-        _handoff = str(getattr(rec, "handoff", "") or "")
-        from nucleo.workers import relay as _relay   # the row's one count of relaunches
-        _will_resume = bool(_resumable and not _waiting_user
-                            and _relay.tries_left(rec) and not _handoff)
-        # …but the ENCARGO continua in the two ways, so that it that mira «¿esto is ha acabado?» mira esto.
-        # V2-851 — a session that ASKED continues too: its row waits and an answer resumes it by id
-        _continues = bool(_will_resume or _handoff or (getattr(rec, "parked", False) and rec.status != "cancelled"))
         # V2-079 → V2-728: the DURABLE trace of the ending execution, now a `tasks` row (was a 50-entry
         # `sys_kv` blob) with its RESULT attached. Best-effort, off the hot path.
         try:

@@ -129,11 +129,14 @@ def relay_out_of_fuel(rec, relay_cap: int) -> None:
             rec.result_summary = parked_summary(rec.goal, {"task_uid": getattr(rec, "uid", "")}, _say().worker_no_relay)
             if is_parked(getattr(rec, "uid", "")):     # the session ended, the task did not: the pulse resumes its row
                 rec.waiting_on, rec.parked = "quota", True
+            else:
+                rec.relay_failed = True
     # THE CHAIN STOPPED, and the TRUTH is told: the raw error became «I'LL RESUME it with what I had», a promise
     # nobody keeps (the V2-185 defect at another gate).
     if (not rec.handoff and rec.status != "cancelled" and (
             (rec.context_full and not tries_left(rec)) or (rec.provider_down and rec.relay_gen >= relay_cap))):
         rec.ok = False
+        rec.relay_failed = True
         _veces = int(rec.relay_gen or 0) + 1
         if rec.context_full:
             rec.result_summary = _say().worker_gave_up_context.format(times=_veces)
