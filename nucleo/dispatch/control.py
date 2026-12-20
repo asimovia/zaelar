@@ -212,9 +212,9 @@ def pause_row(uid: str, *, go_on: bool = False) -> str:
             return "not_paused"
         if not queue.signal(uid, "back", by="him", **ended.pause_evidence(row, resume=True)):
             return "not_paused"
-        if not recs:
-            _on_loop(lambda: __import__("nucleo.cli.worker_api_resume", fromlist=["x"]).resume_soon(
-                uid, {"paused": True}, src="his_go_on"))
+        if not recs or any(getattr(r, "parked", False) and r.waiting_on == waits.USER_ANSWER for r in recs):
+            from nucleo.dispatch import registry
+            _on_loop(lambda: registry.resume_paused(uid))
         return ""
     if row.get("state") == queue.WAITING:
         return f"waits_for:{row.get('waiting_for') or 'something'}"

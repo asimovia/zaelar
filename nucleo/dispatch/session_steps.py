@@ -1,9 +1,4 @@
-# One Brain Worker session, in two steps: building what it runs with (env, the web sheet, the dev jail or the
-# writes-only jail, the spec, the brief) and running it to its delivery (V2-778 F1, 2026-10-01).
-#
-# Moved out of `nucleo/dispatch/session.py::_run_session` (387 lines) with no behaviour change. Every name the
-# steps read from `dispatch_session` is read through it (`_ds.<name>`) — and it reads the dispatcher through `_d`
-# — so a patch on `nucleo.dispatch` still governs them.
+"""Build a worker session, run it to delivery and release its place before any successor starts."""
 from __future__ import annotations
 
 from nucleo.dispatch import session as _ds
@@ -233,6 +228,9 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
             # An immediate answer may already have returned this row to the queue.
             from nucleo.cli import worker_api_resume
             worker_api_resume.resume_soon(rec.uid, {}, src="question_released")
+        elif getattr(rec, "resume_after_close", False) and rec.parked and not getattr(rec, "awaiting_exit", False):
+            from nucleo.dispatch import registry
+            registry.resume_paused(rec.uid)
         elif _will_resume:
             _ds._d._schedule_auto_resume(rec, req, _ds._d._resume_entry(
                 rec, nav_tid=nav_tid, resume=resume, req=req, key=key, brief=bool((brief or {}).get("goal")),
