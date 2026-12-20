@@ -1,22 +1,7 @@
-"""Everything the agent can do is in its catalogue of itself (V2-932).
+"""Each shipped widget has one topic the agent can look up (V2-932).
 
-Measured 2026-11-17: with the camera's «look at me» on, the agent said «te veo» and nine seconds later «no tengo cámara».
-It had no description of itself: a question about what it is or how to do something of its own was answered by guess.
-The answer is `about_self` over `nucleo/self/catalog.json`, and a catalogue only works while it is COMPLETE — a new act,
-tool, voice-named surface, settings section, built connector or shipped widget that no entry covers is a thing the
-agent cannot explain. This test is that completeness, read off the engine's own declarations:
-
-  · `nucleo/acts/self_controls.ACTS`              → `act:<id>`
-  · the tool catalogue (`router.TOOLS`)            → `tool:<name>`
-  · the voice-named native surfaces (`widgets/system_surfaces.py`, the JS's mirror) → `surface:<id>`
-  · the Settings sections and tabs (`frontend/app/components/ConfigPanel.js` SECTIONS + TABS) → `settings:<id>`
-  · `connectors/catalog/*.json` with `state: built` → `connector:<id>`
-  · the shipped widget manifests (`widgets/<id>/manifest.json`) → `widget:<id>`
-
-Each is covered by some entry or listed in `NOT_USER_FACING`, which only shrinks. Every covered id exists, every entry
-has its words in English and Spanish, every live fact it needs has a reader, and the tool's schema stays under its cap.
-
-Disarm: add an act to `self_controls.Act` → `test_every_capability_is_covered` names it.
+Check both language packs, the live fact readers and the topic enum served to the model.
+Remove a widget from covers to see its manifest reported as missing.
 """
 from __future__ import annotations
 
@@ -79,3 +64,13 @@ def test_every_needed_fact_has_its_reader():
     for n in about.declared_needs():
         assert callable(getattr(snapshot, n, None)), f"«{n}» is needed by an entry and snapshot.py has no reader"
 
+
+def test_every_shipped_widget_has_one_topic_in_the_live_tool():
+    import json
+    from nucleo.conversation_host import tools_read
+    shipped = {"widget:" + json.loads(p.read_text(encoding="utf-8"))["id"]
+               for p in (ENGINE / "widgets").glob("*/manifest.json")}
+    owners = _covered()
+    assert {key for key in owners if key.startswith("widget:")} == shipped
+    tool = next(t for t in tools_read.catalog() if t.name == "about_self")
+    assert {owners[key] for key in shipped} <= set(tool.schema["properties"]["topic"]["enum"])

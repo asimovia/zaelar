@@ -123,6 +123,18 @@
       "button": "The Apps tab of the chat lists them all; Settings ⚙ ▸ Widgets and ▸ Appearance.",
       "not": "Deleting one asks first, and a deleted widget can be restored."
     },
+    "cycling": {
+      "what": "Cycling records bike rides with GPS and can show heart rate from a connected strap. Review saved routes, splits and segment times.",
+      "voice": "Ask me to start a ride, mark a lap, pause or resume. Tell me to save the ride to keep it.",
+      "button": "Start on the device that will record the ride. When you stop, choose whether to save, discard or continue.",
+      "not": "Opening Cycling does not start recording. Stopping alone does not save the ride."
+    },
+    "stories": {
+      "what": "Stories helps you draft a book chapter by chapter, revise it and listen to it. You can also build a memoir from interviews.",
+      "voice": "Ask me to write a story from an idea, reopen a book or read a chapter aloud.",
+      "button": "Open a chapter to edit or listen. Choose voices for a recording, or export the manuscript as Markdown.",
+      "not": "Opening a book does not generate audio. Wait for a chapter’s recording to be ready before downloading it. The text export leaves out interview prompts and source notes."
+    },
     "media": {
       "what": "Music, video and pictures: it plays music (a connected Spotify, or free audio with no account), plays videos, shows real photos of anything, and your own photo libraries when connected. It also reads a document aloud to its end («read it to me», «go on»). While something plays it does not talk over it: only your reminders pause it, and an urgent message from one of your contacts, which asks whether you look at it now.",
       "voice": "«Play …», «pause», «next», «put on a video of …», «show me a photo of …».",

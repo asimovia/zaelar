@@ -23,6 +23,8 @@
                 "widget:activity", "widget:agenda", "widget:archivos", "widget:clock", "widget:contactos", "widget:documento",
                 "widget:map", "widget:markets", "widget:mensajeria", "widget:navegador", "widget:results", "widget:search",
                 "widget:timer"]},
+    {"id": "cycling", "needs": [], "covers": ["widget:cycling"]},
+    {"id": "stories", "needs": [], "covers": ["widget:stories"]},
     {"id": "media", "needs": ["connectors"],
      "covers": ["tool:play_music", "tool:play_video", "tool:show_images", "settings:music", "widget:musica", "widget:youtube",
                 "widget:imagenes", "widget:fotos", "connector:spotify", "connector:youtube-audio", "connector:youtube",

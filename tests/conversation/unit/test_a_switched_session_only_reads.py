@@ -49,6 +49,17 @@ def test_a_question_about_itself_reads_its_card_and_its_live_facts(monkeypatch):
     assert spec.schema["properties"]["topic"]["enum"] == about.topics() and "your version" in spec.about
 
 
+def test_the_widget_guides_reach_the_answer_in_both_languages(monkeypatch):
+    from i18n import langs, packs
+    for code in packs.PRESET:
+        monkeypatch.setattr(langs, "current_language", lambda: langs.LANGUAGES[code])
+        for topic in ("cycling", "stories"):
+            reply = _call(tools_read.ReadTools(), "about_self", {"topic": topic})
+            assert reply.status == "ok"
+            assert reply.data["topic"] == topic
+            assert reply.data["card"] == packs.preset("self", code)["topics"][topic]
+
+
 def test_the_search_door_gets_the_proposal_and_no_judge():
     seen = {}
 
