@@ -1044,3 +1044,80 @@ def test_stop_includes_a_clock_still_awaiting_retirement(monkeypatch, recover):
         monkeypatch.setattr(scheduler, "cancel", cancel)
     assert later.stop(uid)["ok"] is recover
     assert _jobs() == (set() if recover else {old})
+
+
+@pytest.mark.parametrize("event", ["replaced", "boot", "waiting_elsewhere", "at_claim", "current", "loop_replaced", "loop_current"])
+def test_the_clock_is_still_the_owner_when_the_deferred_fire_takes_the_row(monkeypatch, heard, event):
+    from nucleo import dispatch
+    monkeypatch.setattr(dispatch, "_LOOP", None)
+    uid = _say("every 1h", "Check the oven")["task"]
+    ev = {"key": _job(uid)}
+    row = later.claim(ev)
+    store = ledger.store()
+    claim = store.task_claim
+
+    def change_first(*args, **kwargs):
+        monkeypatch.setattr(store, "task_claim", claim)
+        assert later.change(uid, when="every 3h")["ok"]
+        return claim(*args, **kwargs)
+
+    async def deliver():
+        if event.startswith("loop_"):
+            monkeypatch.setattr(dispatch, "_LOOP", asyncio.get_running_loop())
+        later.on_claimed(row, {} if event == "boot" else ev, time.time())
+        if event in ("replaced", "boot", "loop_replaced"):
+            assert later.change(uid, when="every 2h")["ok"]
+        elif event == "waiting_elsewhere":
+            store.task_patch(uid, waiting_for="user_answer")
+        elif event == "at_claim":
+            monkeypatch.setattr(store, "task_claim", change_first)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+    asyncio.run(deliver())
+    count = int(event in ("current", "loop_current"))
+    assert len(heard) == later.facts(_row(uid))["fire_count"] == count
+    assert _row(uid)["state"] == "waiting"
+    if event != "waiting_elsewhere":
+        assert later.claim({"key": _job(uid)})["id"] == uid
+
+
+def test_an_edit_during_delivery_cannot_be_undone_by_the_firing_task(monkeypatch):
+    from nucleo.pulse import notices
+    uid = _say("every 1h", "Water the plants")["task"]
+    old = _job(uid)
+    attempts = []
+
+    async def notify(*a, **kw):
+        attempts.append(later.change(uid, when="every 3h"))
+        return {"id": 1, "state": "said", "channel": "voice"}
+    monkeypatch.setattr(notices, "notify", notify)
+    asyncio.run(later.fire(uid))
+    assert attempts[0].get("error") == "in_course" and _job(uid) == old
+    assert later.change(uid, when="every 3h")["ok"]
+    assert _job(uid) != old and later.facts(_row(uid))["fire_count"] == 1
+
+
+@pytest.mark.parametrize("event", ["before", "save", "receipt"])
+def test_an_edit_needs_the_clock_wait_from_read_to_receipt(monkeypatch, event):
+    from nucleo.circuit import waits
+    uid = _say("every 1h", "Water the plants")["task"]
+    old, parked = _job(uid), waits.parked
+
+    def change_wait():
+        ledger.store().task_patch(uid, waiting_for="user_answer")
+
+    def write(*args, **kw):
+        if event == "save":
+            change_wait()
+        result = parked(*args, **kw)
+        if event == "receipt":
+            change_wait()
+        return result
+    monkeypatch.setattr(waits, "parked", write)
+    if event == "before":
+        change_wait()
+    got = later.change(uid, when="every 3h")
+    assert not got["ok"] and got["error"]
+    assert _row(uid)["waiting_for"] == "user_answer"
+    if event != "receipt":
+        assert _jobs() == {old} and _job(uid) == old
