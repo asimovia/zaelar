@@ -159,8 +159,8 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
     known = _receipt(uid, e, by)
     # A committed UNKNOWN consumes the answer. Resume for verification only on that exact revision.
     if not known and (e.get("claim") or {}).get("state") != claim.UNKNOWN:
-        # If the full receipt fails, recover only from the holder's durable minimal record.
-        if not claim.unknown(uid, corr_id, by=by, answered=bool(retained.get("action"))) or not retained.get("action"):
+        completed = e if retained.get("action") else None
+        if not claim.unknown(uid, corr_id, by=by, answered=completed) or not completed:
             return False
         saved = _artefact(uid)
         if saved.get("gen") != e["gen"] or claim.holder(saved.get("claim") or {}) != by:
