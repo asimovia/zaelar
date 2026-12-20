@@ -41,7 +41,7 @@ def ran(door, monkeypatch):
         got.append(text)
         _decides(uid, entry, text, choice)
         from nucleo import circuit
-        circuit.settle(row=uid, state="done", outcome="ran")
+        circuit.settle(row=uid, verdict="met", outcome="ran")
         return {"ok": True, "removed": 3, "undo": "restore", "done": "met"}
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
@@ -110,7 +110,7 @@ def slow(door, monkeypatch):
         _decides(uid, entry, text, choice)
         await asyncio.get_running_loop().run_in_executor(None, gate.wait, 5)
         from nucleo import circuit
-        circuit.settle(row=uid, state="done", outcome="ran")
+        circuit.settle(row=uid, verdict="met", outcome="ran")
         return {"ok": True, "removed": 3}
     from nucleo.request import inline_ask
     monkeypatch.setattr(inline_ask, "rerun", _rerun)
@@ -175,6 +175,8 @@ def _door_returns(monkeypatch, result, *, decide=True, then=None):
     async def _rerun(uid, entry, text, choice=None):
         if decide:
             _decides(uid, entry, text, choice)
+        else:
+            entry["decision"] = None  # the answer door now pre-fills this before rerun
         if then:
             then(uid)
         return result
@@ -193,11 +195,21 @@ def test_a_receipt_with_no_done_is_never_said_done(door, monkeypatch, wid, actio
     assert r.status == "ok" and r.data["done"] == "unverifiable", r.data
 
 
-@pytest.mark.parametrize("handed", [{"ok": True, "worker": "t-9"}, {"ok": True, "relayed_to": "t-9"}])
-def test_an_act_handed_on_is_under_way(door, monkeypatch, handed):
+@pytest.mark.parametrize("leaves", [True, False])
+def test_an_act_handed_on_is_under_way(door, monkeypatch, leaves):
+    import widgets
+    from widgets import effects
+    from nucleo.request import answered_task
+    from nucleo.acts import worker_note_relay
     _lang(monkeypatch, "es")
-    _door_returns(monkeypatch, handed)
-    r = _say_to(_question(*ASKED[0]), YES["es"], monkeypatch)
+    p = _question(*ASKED[0])
+    monkeypatch.setattr(effects, "leaves", lambda *a: leaves)
+    monkeypatch.setattr(answered_task, "start", lambda *a, **kw: 9 if leaves else pytest.fail("unexpected start"))
+    monkeypatch.setattr(worker_note_relay, "relay", lambda *a: ["w_name"] if not leaves else pytest.fail("unexpected relay"))
+    monkeypatch.setattr(widgets, "dispatch_tag", lambda *a, **kw: pytest.fail("unexpected dispatch"))
+    monkeypatch.setattr(worker_api, "answer_soon",
+                        lambda a, t, choice=None, **_k: asyncio.run(worker_api.answer(a, t, choice=choice)))
+    r = _say_to(p, YES["es"], monkeypatch)
     assert r.status == "ok" and r.data["done"] == "started", r.data
 
 
@@ -208,7 +220,9 @@ def test_nothing_left_to_go_is_said_as_it_already_was_so(door, monkeypatch, lang
     _lang(monkeypatch, lang)
     monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
     p = _question(*ASKED[0])
-    _door_returns(monkeypatch, {"outcome": "already", "done": "met"})
+    from nucleo import circuit
+    _door_returns(monkeypatch, {"outcome": "already", "done": "met"},
+                  then=lambda uid: circuit.settle(row=uid, state="done", why="already_so"))
     r = _say_to(p, YES[lang], monkeypatch)
     assert r.status == "ok" and r.data["outcome"] == "already", r.data
     from nucleo.circuit import asker
@@ -222,8 +236,10 @@ def test_a_count_that_changed_is_its_new_question_said_by_its_gate(door, monkeyp
     p = _question(*ASKED[0])
 
     def _asks_again(uid):                                              # P5: the same row asks again with its count
-        asker.keep(uid, {**asker.artefact(uid), "ask_id": "w_new", "question": "w_q5", "state": "pending",
-                         "result": None, "decision": ""})
+        previous = asker.artefact(uid)
+        assert asker.ask(uid, {"ask_id": "w_new", "question": "w_q5", "options": previous["options"],
+                               "retained": {**previous["retained"], "n": 5}, "inline": True,
+                               "consent": "ask_consent"}, source=(previous["gen"], previous["rev"])) == "w_new"
     _door_returns(monkeypatch, {"outcome": "asked_again", "ask_id": "w_new", "question": "w_q5"}, then=_asks_again)
     r = _say_to(p, YES["es"], monkeypatch)
     assert r.status == "failed" and r.data["asked"] == "w_q5" and r.data["ask_id"] == "w_new", r.data
@@ -270,3 +286,23 @@ def test_a_yes_that_ended_within_the_wait_leaves_no_notice(ran, monkeypatch):
     _lang(monkeypatch, "es")
     r = _say_to(_question(*ASKED[0]), YES["es"], monkeypatch)
     assert r.data["done"] == "met" and left == [], (r.data, left)
+
+
+@pytest.mark.parametrize("verdict,answer", [
+    ("unmet", {"ok": True, "done": "met"}),
+    ("unmet", {"ok": True, "outcome": "already"}),
+    ("unmet", {"ok": True, "worker": "w_owner"}),
+    ("", {"ok": True, "worker": "w_owner"}),
+    ("", {"ok": True, "relayed_to": ["w_owner"]}),
+    ("", {"ok": True, "done": "met"}),
+    ("unmet", {"ok": False, "result": {"done": "met"}}),
+    ("met", {"ok": True, "done": 4}),
+    ("", {"ok": True, "result": {"done": "met"}}),
+])
+def test_the_approved_widget_cannot_supply_its_own_verdict(door, monkeypatch, verdict, answer):
+    from nucleo import circuit
+    _lang(monkeypatch, "en")
+    _door_returns(monkeypatch, answer, then=lambda uid: circuit.settle(row=uid, verdict=verdict) if verdict else None)
+    r = _say_to(_question(*ASKED[0]), YES["en"], monkeypatch)
+    assert r.data["answered"] == "yes"
+    assert r.data["done"] == (verdict or "unverifiable")

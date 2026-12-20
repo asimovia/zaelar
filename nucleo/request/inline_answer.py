@@ -1,11 +1,5 @@
-"""nucleo/request/inline_answer.py — his answer resumes the inline row that asked: the kept act re-runs, bound.
-
-The second half of `nucleo/request/inline_ask` (split by concern, 2026-11-12 A5: the ask door stays there — the row
-waits, the answering call is claimed —, the ANSWER's re-run lives here). `rerun` is the one door every bound or
-screen answer to an inline row crosses (`worker_api_answer.answer`): a task matter, a notice, a
-«for X or new?», a parked errand, a card's consent act, our own question about an act of a card (`answered_offer`), an
-answer that needs composing about an act that leaves (`answered_task`), and the plain re-run of the kept act with the
-answer bound into its slot through the card's own door.
+"""Resume the inline row that asked. Both screen and speech rerun its retained act through the same door.
+A handoff belongs to the claimed answer generation. A widget's result is never evidence of a worker taking over.
 """
 from __future__ import annotations
 
@@ -105,7 +99,10 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     if leaves:
         # F2e, V2-931 — any answer about an act that LEAVES is its worker task on this row: the worker owns the send
         # and asks his one confirmation; nothing here re-runs a send inline.
-        return {"ok": True, "worker": answered_task.start(uid, entry, text, choice, by=by), "row": uid}
+        worker = answered_task.start(uid, entry, text, choice, by=by)
+        if worker:
+            entry["handed_gen"] = entry.get("gen")
+        return {"ok": bool(worker), "worker": worker, "row": uid}
     wid, action = str(retained.get("widget") or ""), str(retained.get("action") or "")
     if not inline_ask.take(uid, str(entry.get("ask_id") or entry.get("corr_id") or ""), by=by):
         return {"ok": False, "row": uid, "unclear": True} if by else None
@@ -139,8 +136,12 @@ async def rerun(uid: str, entry: dict, text: str, choice: int | None = None):
     inline_ask._remember(wid, action, slot, str(payload.get(slot) or "") if slot else "", uid)
     row = ledger.get(uid) or {}
     from nucleo.acts import data_ops
-    return await data_ops.dispatch_and_report(wid, action, payload, row=uid,
-                                              text=str(row.get("goal") or row.get("title") or ""))
+    box = {}
+    result = await data_ops.dispatch_and_report(wid, action, payload, row=uid, spec_box=box,
+                                                text=str(row.get("goal") or row.get("title") or ""))
+    if box.get("relayed"):
+        entry["handed_gen"] = entry.get("gen")
+    return result
 
 
 async def _direct(uid, entry, text, choice):

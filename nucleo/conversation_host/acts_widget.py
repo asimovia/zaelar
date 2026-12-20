@@ -231,34 +231,37 @@ def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
 
 def ran(key: str, asked: dict, verdict: str = "") -> dict:
     """Read the answer on its own row. Approval alone never establishes completion."""
-    from nucleo.circuit import asker, ledger, waits
+    from nucleo.circuit import asker, ending, ledger, waits
     art = asker.artefact(key)
-    if art.get("ask_id") and str(art["ask_id"]) != str(asked.get("ask_id") or "") and art.get("state") == "pending":
-        return {"asked": str(art.get("question") or ""), "ask_id": str(art["ask_id"]), "says": "door",
-                "answers": list(art.get("options") or [])}      # its count changed: the same row asks again (P5)
+    renewed = art.get("ask_id") and art["ask_id"] != asked.get("ask_id") and art.get("state") == "pending"
     decided, changed = verdict or str(art.get("decision") or ""), __import__("nucleo.dispatch.confirm", fromlist=["x"]).CHANGED
-    if decided not in ("yes", "no") and decided != changed:
-        return {"asked": str(asked.get("question") or ""), "ask_id": str(asked.get("ask_id") or ""), "says": "door",
-                "answers": list(asked.get("options") or [])}
+    if renewed or decided not in ("yes", "no", changed):
+        question = art if renewed else asked
+        return {"asked": str(question.get("question") or ""), "ask_id": str(question.get("ask_id") or ""),
+                "says": "door", "answers": list(question.get("options") or [])}
     if decided == "no" or decided == changed:    # his no, or his words as a parked start's new order (started)
         return {"answered": decided, "done": "cancelled" if decided == "no" else "started"}
     res = art.get("result")
     if res is None and art.get("state") == waits.APPROVED and waits.said_under_way(str(asked.get("ask_id") or ""),
                                                                                    _owed(key, asked)):
         return {"answered": "yes", "done": "started"}
-    res = asker.artefact(key).get("result") if res is None else res      # it ended meanwhile: what it left
-    if isinstance(res, dict) and res.get("outcome") == "already":
+    art = asker.artefact(key) if res is None else art
+    res = art["result"] if isinstance(art.get("result"), dict) else {}
+    retained = asked.get("retained") or {}
+    if retained.get("kind") == "start" and res.get("ok"):
+        return {"answered": "yes", "done": "started", "errand": True}
+    done = (ledger.store().task_get(key) or {}).get("verdict")
+    if not done and res.get("outcome") == "already" and ending.of(key).get("why") == "already_so":
         return {"answered": "yes", "outcome": "already", "done": "met"}
-    started = (asked.get("retained") or {}).get("kind") == "start" and isinstance(res, dict) and res.get("ok")
-    if started or (isinstance(res, dict) and (res.get("worker") or res.get("relayed_to"))):
-        return {"answered": "yes", "done": "started", **({"errand": True} if started else {})}   # handed on: it runs there
-    inner = res.get("result") if isinstance(res, dict) and isinstance(res.get("result"), dict) else res
-    inner = inner if isinstance(inner, dict) else {}
+    if not done and art.get("gen") and art.get("handed_gen") == art["gen"] == asked.get("gen"):
+        return {"answered": "yes", "done": "started"}
+    # A widget returns raw data, including counts called done. Only its circuit row attests the write.
+    card = str(retained.get("widget") or "")
+    widget = card and not retained.get("kind")
+    inner = res["result"] if not widget and isinstance(res.get("result"), dict) else res
     ok = inner.get("ok", True) is not False and not inner.get("error")
-    card = str((asked.get("retained") or {}).get("widget") or "")
-    row = ledger.store().task_get(key) or {}
-    done = str(inner.get("done") or row.get("verdict") or "unverifiable")
-    return {"answered": "yes", "ran": receipt(card, inner, ok), "done": done}
+    return {"answered": "yes", "ran": receipt(card, inner, ok, reserved=_HOST if widget else ()),
+            "done": done or (None if widget else inner.get("done")) or "unverifiable"}
 
 
 def _owed(key: str, asked: dict):
