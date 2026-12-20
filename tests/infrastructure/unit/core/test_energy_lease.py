@@ -193,3 +193,63 @@ def test_a_slow_lease_write_never_holds_the_loop_or_restores_an_old_grant(monkey
         assert api.kv_get(energy_lease._KV_KEY) == energy_lease._state
     finally:
         db.reset_db()
+
+
+def test_cancel_while_the_worker_charge_waits_for_a_thread(monkeypatch):
+    import asyncio
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from nucleo.energy import meter
+    from nucleo.workers.session_finish import _closing
+    from tests.agent_headless.unit.workers import session_door
+
+    events = []
+    worker = session_door.session(monkeypatch, status="cancelled", ok=False)
+    worker._usage_partial = {"input_tokens": 40}
+
+    async def probe():
+        loop = asyncio.get_running_loop()
+        monkeypatch.setattr(meter, "_loop", loop)
+        monkeypatch.setattr(meter, "report_worker_usage", lambda **kw: events.append(kw["prompt_tokens"]))
+        queued, stopping, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        release = threading.Event()
+
+        async def stop():
+            stopping.set()
+            await stopped.wait()
+            events.append("closed")
+
+        monkeypatch.setattr(worker._b, "stop", stop)
+        pool = ThreadPoolExecutor(max_workers=1)
+        loop.set_default_executor(pool)
+        busy = pool.submit(release.wait, 5)
+        submit = pool.submit
+
+        def signal(*args, **kwargs):
+            result = submit(*args, **kwargs)
+            queued.set()
+            return result
+
+        monkeypatch.setattr(pool, "submit", signal)
+        closing = asyncio.create_task(_closing(worker, worker._rec))
+        try:
+            await asyncio.wait_for(queued.wait(), 2)
+            assert not busy.done()
+            closing.cancel()
+            await asyncio.sleep(0)
+            assert not closing.done() and not events
+            release.set()
+            await asyncio.wait_for(stopping.wait(), 2)
+            assert events == [40]
+            closing.cancel()
+            await asyncio.sleep(0)
+            assert not closing.done()
+        finally:
+            release.set()
+            stopped.set()
+            with pytest.raises(asyncio.CancelledError):
+                await closing
+        assert events == [40, "closed"]
+
+    asyncio.run(probe())

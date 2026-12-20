@@ -41,11 +41,8 @@ def _summary(action: str, payload: dict, res) -> dict:
     return out
 
 
-async def write(rec, action, payload, result=...):
-    """Only local writes finish through cancellation. Dispatch and permission checks remain cancellable."""
-    saving = result is ...
-    work = asyncio.to_thread(put, rec, payload) if saving else asyncio.to_thread(
-        record, rec, action, {} if action == "reviewed" else payload, result)
+async def finish_local(work):
+    """Finish an owed write or cleanup exactly once. Return cancellation for the caller to propagate."""
     pending = asyncio.create_task(work)
     cancelled = None
     while not pending.done():
@@ -53,7 +50,15 @@ async def write(rec, action, payload, result=...):
             await asyncio.shield(pending)
         except asyncio.CancelledError as exc:
             cancelled = exc
-    value = pending.result()
+    return pending.result(), cancelled
+
+
+async def write(rec, action, payload, result=...):
+    """Only local writes finish through cancellation. Dispatch and permission checks remain cancellable."""
+    saving = result is ...
+    work = asyncio.to_thread(put, rec, payload) if saving else asyncio.to_thread(
+        record, rec, action, {} if action == "reviewed" else payload, result)
+    value, cancelled = await finish_local(work)
     if not saving:
         said(rec, action, payload, result)
     elif cancelled:
