@@ -203,3 +203,18 @@ def test_both_search_callers_preserve_the_place_at_the_provider(provider_queries
     worker = asyncio.run(web_search_bridge.run({"args": {"query": other}}, SimpleNamespace()))
     assert worker["ok"]
     assert provider_queries == [query, other]
+
+
+@pytest.mark.parametrize("provider_queries", [""], indirect=True)
+@pytest.mark.parametrize("subject, place", [("car rental", "Rent"), ("librerías", "Ría"), ("nice hotels", "Nice")])
+def test_an_explicit_place_is_not_inferred_from_the_subject(provider_queries, monkeypatch, subject, place):
+    import asyncio
+    from search import api
+    from search.providers import keys
+
+    monkeypatch.setattr(keys, "present", lambda *_: False)
+    body = {"query": subject, "route": "local_service"}
+    for near in ("", place, place):
+        result = asyncio.run(api.find({**body, "near": near}))
+        assert result["route"] == "local_service" and result["query"] == subject
+    assert provider_queries == [subject, f"{subject} {place}"]

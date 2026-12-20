@@ -175,3 +175,16 @@ def test_the_widget_data_route_passes_the_explicit_place(monkeypatch):
     with ThreadPoolExecutor(1) as pool:  # the module browser owns the event loop in this thread
         out = json.loads(pool.submit(asyncio.run, server_api.widget_data("search", q=q)).result().body)
     assert calls and out["location"] == "Lisbon" and out["query"] == "Weather for Lisbon"
+
+
+@pytest.mark.parametrize("place", ["Frankfurt/Oder", "São José " + "do Vale " * 7 + "Norte"])
+def test_the_explicit_place_reaches_both_sources_intact(monkeypatch, place):
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(d, "_his_place", lambda: pytest.fail("unexpected location read"))
+    out = d.view_data(json.dumps({"kind": "weather", "query": "Weather", "place": place}))
+    path, lookup = map(urlsplit, calls)
+    assert len(path.path.split("/")) == 2 and unquote(path.path[1:]) == place
+    assert parse_qs(lookup.query)["name"] == [place]
+    assert out["location"] == place
