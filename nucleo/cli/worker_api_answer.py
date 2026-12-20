@@ -39,7 +39,7 @@ def _entry(corr_id: str) -> dict | None:
     uid = str((_m._ACTS.get(corr_id) or {}).get("uid") or "")
     e = _artefact(uid) if uid else {}
     if e.get("ask_id") != corr_id:
-        uid = next((a["task_id"] for a in open_asks() if a["ask_id"] == corr_id), "")
+        uid = next((a["task_id"] for a in open_asks(ask_id=corr_id) if a["ask_id"] == corr_id), "")
         e = _artefact(uid) if uid else {}
     return {**e, "uid": uid} if e.get("ask_id") == corr_id else None
 

@@ -101,7 +101,10 @@ def _heard_last() -> dict | None:
     it (`asked_last.last`); None when there is none."""
     from nucleo.circuit import asked_last, asker
     from nucleo.switchboard import board
-    for p in board.open_processes():
+    from conversation.manager.before_model import observation
+    run = observation.get() or {}
+    target = binding(run) if "origin" in run else None
+    for p in (board.open_processes(ask_id=target) if target else board.open_processes()):
         entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
         if (p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT
                 and entry.get("ask_id") == p["ask_id"] and asked_last.last(p["ask_id"], gen=entry.get("gen"))):

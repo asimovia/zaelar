@@ -62,6 +62,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     data = result.data if isinstance(result.data, dict) else {}
     if data.get(DECLINED) is True:
         r.actions_held = DECLINED
+    if data.get("says") == DOOR and data.get("ask_id") and not str(data.get("asked") or "").strip():
+        raise RuntimeError("Question unavailable")  # End through the run's failure path before any later action.
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
         r.door_gen = str(data.get("ask_gen") or "")
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model

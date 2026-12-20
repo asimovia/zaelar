@@ -101,13 +101,13 @@ def _register_ask(rec, question: str, action: str = "ask_user", retained: dict |
 
 
 # ── what waits (the rows are the truth) ────────────────────────────────────────────────────────────────────
-def open_asks() -> list[dict]:
+def open_asks(*, ask_id: str = "") -> list[dict]:
     """Every task that waits for his answer, oldest first: `{task_id (row id), ask_id, question, title, since}`."""
     out = []
     try:
         from nucleo.circuit import ledger
         _ts = ledger.store()
-        rows = _ts.tasks_where(states=("waiting",), visible_only=False, limit=50, waiting_for=USER_ANSWER)
+        rows = _ts.tasks_where(states=("waiting",), visible_only=False, limit=50, waiting_for=USER_ANSWER, **({"ask_id": ask_id} if ask_id else {}))
     except Exception:  # noqa: BLE001
         rows = []
     for r in rows:

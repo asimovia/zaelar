@@ -16,14 +16,14 @@ def _note(what: str, e: Exception) -> None:
     logger.debug(f"switchboard.board: {what} unread — {type(e).__name__}: {e}")
 
 
-def open_processes() -> list[dict]:
+def open_processes(*, ask_id: str = "") -> list[dict]:
     """`[{key, dispatch, title, state, question, ask_id, since}]`, oldest first. `key` is the row id; `dispatch` the
     live session's id ("" when the process ended after asking); `state` is `waiting` while a question of it is open.
     Never raises: an unreadable source is left out."""
     out: dict[str, dict] = {}
     try:
         from nucleo.cli import worker_api
-        for a in worker_api.open_asks():
+        for a in worker_api.open_asks(**({"ask_id": ask_id} if ask_id else {})):
             key = str(a.get("task_id") or "")
             if key:
                 out[key] = {"key": key, "dispatch": "", "title": str(a.get("title") or "")[:160], "state": WAITING,

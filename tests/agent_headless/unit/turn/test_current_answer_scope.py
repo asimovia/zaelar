@@ -4,7 +4,7 @@ from tests.conversation.unit.convkit import Harness
 from nucleo.circuit import asked_last
 from nucleo.conversation_host import routing
 from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_presented_to_it import clock, _say
-from tests.agent_headless.unit.turn.test_his_exact_answer_answers_before_the_model import lang, door, store, _asked, ASKED, SAID
+from tests.agent_headless.unit.turn.test_his_exact_answer_answers_before_the_model import lang, door, store, world, _asked, ASKED, SAID
 
 
 def _reply(store, clock, lang, h=None):
@@ -131,5 +131,20 @@ def test_a_closed_question_cannot_be_announced_again(monkeypatch):
     from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_presented_to_it import _q
     order = replace(_q("s1", "same"), ask_gen="generation")
     monkeypatch.setattr(worker_api_answer, "_entry", lambda _: {"gen": "generation", "state": "answered"})
-    monkeypatch.setattr(worker_api_asks, "pending_asks", lambda: [])
+    monkeypatch.setattr(worker_api_asks, "open_asks", lambda **kw: [])
     assert mouth.withdrawn(order)
+
+
+def test_question_lookup_is_independent_of_the_first_page(world):
+    from nucleo.circuit import asker
+    from nucleo.cli.worker_api_asks import open_asks
+    for i in range(52):
+        uid = asker.open_row(f"Goal {i}", kind="generic")
+        world["rows"].append(uid)
+        assert asker.ask(uid, {"ask_id": f"page-{i}", "question": f"Question {i}?"})
+    hidden = next(f"page-{i}" for i in range(52) if f"page-{i}" not in {a["ask_id"] for a in open_asks()})
+    from nucleo.switchboard import board
+    from nucleo.cli.worker_api_answer import _entry
+    assert _entry(hidden)["ask_id"] == hidden
+    assert any(p["ask_id"] == hidden for p in board.open_processes(ask_id=hidden))
+    assert asked_last.question(hidden)["asked"] == f"Question {hidden.split('-')[1]}?"

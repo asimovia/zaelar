@@ -178,3 +178,14 @@ def test_the_usage_read_during_the_look_is_still_counted(store):
     done = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "model_done"]
     assert len(done) == 1, "the first answer's own (the second answer's order ends the run before its)"
     assert [c[0] for c in h.tools.calls] == ["agenda_add", "task.start"]
+
+
+def test_a_waiting_question_without_text_stops_the_turn(store):
+    h = Harness(store, grace=False)
+    h.tools.answers["task.start"] = ToolResult("ok", data={"asked": "", "ask_id": "waiting", "says": "door"})
+    h.model.default = lambda ids: [ToolCall("c1", "task.start", {"to": "w_ana"}),
+                                   ToolCall("c2", "agenda_add", {}), Done()]
+    h.typed("w_tell ana goodnight", 0)
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["task.start"]
+    assert len(h.model.calls) == 1
