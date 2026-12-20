@@ -3200,3 +3200,6 @@ _raise("memory", 3)  # Select a pending question by its handle before applying t
 _raise("nucleo/circuit", 1)  # Only a unique open record supplies a presentation.
 _raise("conversation", 2)  # A missing question receipt must end the current stream.
 _raise("nucleo/conversation_host", 3)  # Resolve the current presentation directly, beyond the first task page.
+_raise("nucleo/circuit", 23)  # Require a single open owner and whole presentation across channels for typed replies.
+_raise("nucleo/conversation_host", 2)  # Abstain before scanning unrelated tasks when an input has no target.
+_raise("conversation", 1)  # Carry the sealed envelope kind into host routing.

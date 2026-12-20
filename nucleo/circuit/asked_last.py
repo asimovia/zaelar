@@ -114,14 +114,14 @@ def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
                 _ENTRY.pop(next(iter(_ENTRY)))
 
 
-def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> dict | None:
+def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int) -> dict | None:
     """Compare at the ear's millisecond precision. Round intervals outwards, preserving raw times for legacy readers."""
     at = round(onset * 1000)
     if at <= horizon:
         return None
     latest, winner = horizon, None
     for row in rows:
-        if row["conv"] != conv or row["endpoint"] not in ("", endpoint) or math.floor(row["start"] * 1000) > at:
+        if row["conv"] != conv or (endpoints is not None and row["endpoint"] not in endpoints) or math.floor(row["start"] * 1000) > at:
             continue
         end = math.ceil(row["end"] * 1000) if row["end"] is not None else None
         if end is None or end > at:
@@ -134,8 +134,10 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
     return None
 
 
-def bound(iv: str = "", *, origin=None) -> dict | None:
+def bound(iv: str = "", *, origin=None, typed=False) -> dict | None:
     """Use the sealed input for decisions. Only diagnostic lookups by intervention use the event cache."""
+    if typed and origin:
+        return _typed(*origin)
     entry = dict(onset=origin[0] / 1000, endpoint=origin[1] or "", conv=_conv()) if origin else None
     with _LOCK:
         _expire()
@@ -143,7 +145,28 @@ def bound(iv: str = "", *, origin=None) -> dict | None:
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
-        return _bind(_ROWS, **e, horizon=horizon)
+        return _bind(_ROWS, e["onset"], {"", e["endpoint"]}, e["conv"], horizon)
+
+
+def _typed(ms, endpoint):
+    """Client labels cannot choose between tasks. Require one open question before crossing from voice."""
+    from nucleo.circuit import ledger
+    from nucleo.conversation_host.voice_session import ENDPOINT
+    try:
+        waiting = ledger.store().tasks_where(states=("waiting",), visible_only=False, limit=2,
+                                             waiting_for=ledger.USER_ANSWER, strict=True)
+    except Exception as exc:  # noqa: BLE001 — no unique owner can be established
+        __import__("logging").getLogger("zaelar.circuit").debug("Question lookup failed: %s", type(exc).__name__)
+        return None
+    if len(waiting) != 1 or not waiting[0].get("ask_id"):
+        return None
+    conv, endpoints = _conv(), {"", endpoint or "", ENDPOINT}
+    with _LOCK:
+        _expire()
+        # A client label cannot hide an intervening line on a different screen.
+        horizon = max((value for (account, _), value in _HORIZON.items() if account == conv), default=0)
+        seen = _bind(_ROWS, ms / 1000, None, conv, horizon)
+    return seen if seen and seen["endpoint"] in endpoints and seen["ask_id"] == waiting[0]["ask_id"] else None
 
 
 def _told(ask_id: str = "") -> list:
@@ -166,7 +189,7 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     ask_id = str(ask_id or "")
     run = observation.get()
     if any_line and run is not None and "origin" in run:
-        seen = bound(origin=run["origin"]) or {}
+        seen = bound(origin=run["origin"], typed=run.get("typed")) or {}
         return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
