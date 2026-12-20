@@ -11,32 +11,47 @@ from nucleo.workers import ended as _ended, task_record
 
 
 def _schedule_auto_resume(rec, req: str, resume: dict) -> None:
-    """V2-049: an incomplete web operation goes on by itself after a brief pause (without an operator nudge) — on its
-    OWN row, through the one relauncher: the same tab and the same CLI session (`resume`), never a new errand matched
-    back by its words. `resume["count"]` caps the chain if something is genuinely broken."""
+    """Continue the failed web session only while its timer still owns the row."""
+    from nucleo import queue
+    from nucleo.circuit import ledger
+    from nucleo.request import send_receipt
+    from nucleo.workers import relay
+    from voice.observer import emit
+    uid = rec.uid
+
     async def _later() -> None:
         try:
             await asyncio.sleep(5.0)
-            from nucleo.workers.relay import relaunch
-            tid = relaunch(rec, "web_resume", request=req, resume=dict(resume), caller_reports_refusal=False)
-            from voice.observer import emit
-            emit("task", "resume", role="system", text=req[:120],
-                 extra={"id": str(tid), "uid": str(getattr(rec, "uid", "") or ""), "nav_task": resume.get("nav_task", ""),
-                        "reason": "reanuda gestión web incompleta (no re-lanza de cero)"})
-            logger.info(f"dispatch: AUTO-RESUME de gestión web incompleta: {req[:80]}")
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"dispatch: auto-resume falló: {e}")
-    try:
-        asyncio.create_task(_later())
-    except Exception:
-        pass
+            # Even a reopen followed by another failure retires this timer. Keep the
+            # check and publication together, never hold the queue while sleeping.
+            with queue._lock:
+                row = ledger.get(uid) or {}
+                reason = ""
+                if queue.deferred.get(uid) is not asyncio.current_task() or row.get("state") != "failed":
+                    reason = "superseded"
+                elif rec.native_sid and row.get("session_id") not in (None, "", rec.native_sid):
+                    reason = "session_changed"
+                elif send_receipt.owns_the_verdict(uid):
+                    reason = "receipt"
+                elif not relay.tries_left(rec):
+                    reason = "limit"
+                if reason:
+                    emit("task", "resume_skipped", role="system", extra={"uid": uid, "reason": reason})
+                    return
+                tid = relay.relaunch(rec, "web_resume", request=req, counts=False, resume=dict(resume),
+                                     caller_reports_refusal=False)
+            emit("task", "resume", role="system", extra={"id": str(tid), "uid": uid, "nav_task": resume.get("nav_task", "")})
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"dispatch: web resume failed: {type(exc).__name__}")
+
+    with queue._lock:
+        if uid and uid not in queue.deferred:
+            queue.deferred[uid] = asyncio.get_running_loop().create_task(_later())
 
 
 # ── inyeccion (↓) ────────────────────────────────────────────────────────────────────────────────────────
 async def inject(which: str, message: str, *, his: bool = False) -> list[str]:
-    """Inject `message` into the session(s) `which` resolves to; returns the injected tids (V2-029, §v3·G). `which`
-    an id that names an open task ROW goes to that row (`to_row`), never through the phrase match over sessions.
-    `his`: they are HIS words (`relay_his_words`); our own note is written as the engine's (`system`)."""
+    """Route an explicit row by id before matching sessions. Keep operator and system authorship distinct."""
     message = str(message or "").strip()     # one spelling for the RAM queue and the row (their dedupe compares it)
     row = _open_row(which)
     if row is not None:
@@ -54,9 +69,7 @@ async def inject(which: str, message: str, *, his: bool = False) -> list[str]:
 
 
 async def _push(tid, r, message: str, source: str, line) -> bool:
-    """One session record takes the line: on its ROW first (the RAM queue may be served while we yield, and the row must
-    know it then), then its process — or, still QUEUED (no process), pending on the record, piggybacked on the worker's
-    first contact (§v3·H)."""
+    """Record the line before yielding. Queue it on the record until the worker makes contact."""
     try:
         if source == "operator" and getattr(r, "uid", "") and not line:
             return False
@@ -74,8 +87,7 @@ async def _push(tid, r, message: str, source: str, line) -> bool:
 
 
 def _open_row(which) -> dict | None:
-    """The open task `which` names by its id (a uid, or the `#n` the caller resolved to one) in a lane a session carries
-    (`sweep.CARRIED`), or None: an errand or the conversation's own order is not reached by this door."""
+    """Resolve an open row by id only in a lane carried by a session."""
     from nucleo import queue
     from nucleo.circuit import ledger
     from nucleo.queue import sweep
@@ -84,12 +96,7 @@ def _open_row(which) -> dict | None:
 
 
 async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
-    """Words to a task by its ROW (V2-941 Q4): written on the row first, always (`said_mid_task`, with their author).
-    A session of the row takes them as before; none, and nothing else carries it — HIS words bring it back by id
-    (`queue/sweep.bring_back`: one rule, here at once and in the sweep for words written inside the carrier's grace),
-    and the new worker reads them from the row. A waiting row (its died-worker pause, a time, a reply) only gets them
-    written: what it waits for resumes it. Our own note never relaunches a row. Returns the session ids that took them
-    (`resumed` when it was brought back)."""
+    """Write first. Only operator input can revive an unattended row. Waiting rows keep their own trigger."""
     from nucleo.queue import sweep
     uid, source = str(row["id"]), "operator" if his else "system"
     line = task_record.said(uid, message, source)
@@ -102,8 +109,7 @@ async def to_row(row: dict, message: str, *, his: bool) -> list[str]:
 
 
 def take_pending_injects(tid) -> list[dict]:
-    """Piggyback: worker_api the calls al responder a a bridge → entrega the inyecciones pending (§v3·H).
-    Lee the RECORD (no the session): also entrega it inyectado mientras the task esperaba in the cola of the pool."""
+    """Include input received while the worker was queued."""
     r = _d._SESSIONS.get(str(tid))
     if not r:
         return []
@@ -112,8 +118,7 @@ def take_pending_injects(tid) -> list[dict]:
 
 # ── MATAR (with cortesia) ─────────────────────────────────────────────────────────────────────────────────
 def cancel_session(tid, *, reason: str = "operator") -> bool:
-    """Mata a session: cancela su asyncio.Task (→ the backend mata the grupo of procesos) and purge record +
-    chip + state of inmediato (reflejo instantaneo). Idempotente."""
+    """Cancel the backend and clear the session and its chip immediately. Safe to repeat."""
     key = str(tid)
     r = _d._SESSIONS.get(key)
     if not r:
@@ -190,12 +195,8 @@ def cancel_row(uid: str, *, why: str = "stopped", by: str = "him", outcome: str 
 
 
 def pause_row(uid: str, *, go_on: bool = False) -> str:
-    """HIS pause of one task and his «go on» (V2-941 Q5): signals of his on its ROW, the process following the row. A
-    pause is the wait for HIM — the wait for his answer, with no question (its period, its closing line, its sweep) —
-    and a live session of the row ends the way the host's stop ends one (`ended.PAUSED`: nothing of an ending runs,
-    what it produced is kept). «Go on» is `back`, and with no session of the row it is resumed by id (`resume_soon`), as
-    an answer resumes it. Only a task of a lane a session carries; a row that waits for something else is refused.
-    Returns "" when done, else why not (`not_open` · `not_paused` · `waits_for:<what>`)."""
+    """Pause a carried task without losing its work. Resume by id only from a manual pause.
+    Return an empty string on success or the reason the row refused the transition."""
     from nucleo import queue
     from nucleo.circuit import ledger, waits
     from nucleo.queue import sweep
@@ -225,8 +226,7 @@ def pause_row(uid: str, *, go_on: bool = False) -> str:
 
 
 def _on_loop(fn) -> None:
-    """Run `fn` on the registry's loop (a session stops there; a resume is born there), from whatever thread asks; a
-    coroutine it returns is run there too. With no loop running (a test, the boot), here and now."""
+    """Run on the registry loop when available, otherwise locally."""
     loop = getattr(_d, "_LOOP", None)
 
     def run():

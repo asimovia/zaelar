@@ -36,7 +36,7 @@ JUMPS = {
 }
 #: the columns each signal may carry; the rest of what a caller passes is not the signal's to write
 FIELDS = {
-    "reopen": ("progress",),
+    "reopen": ("progress", "attempts"),
     "progress": ("phase", "progress", "heartbeat_at", "reported_at", "error_class", "attempts", "session_id", "cwd",
                  "playbook", "sheet", "title", "deadline", "lives_until"),
     "wait": ("ask", "ask_id", "waiting_for", "deadline"), "start": ("lives_until",), "follow": ("lives_until", "phase"),
