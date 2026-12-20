@@ -24,8 +24,13 @@ YES = {"es": "sí", "en": "yes"}
 
 
 @pytest.fixture
-def waiting(monkeypatch):
+def waiting(door, monkeypatch):
+    from nucleo.cli import worker_api_resume
+    ts.task_put({"id": "r-1", "goal": "Arrange a visit", "state": "running", "created_at": int(time.time())})
+    rec = SimpleNamespace(task_id="1", uid="r-1")
     taken: list = []
+    monkeypatch.setattr(worker_api_resume, "resume_soon",
+                        lambda uid, e: taken.append((e["ask_id"], e["aside"], False)) or 1)
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, **k: taken.append((a, t, k.get("changes"))) or True)
     monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
 
@@ -34,10 +39,9 @@ def waiting(monkeypatch):
         p = {"key": "r-1", "dispatch": "", "title": "a table", "state": board.WAITING, "question": question,
              "ask_id": "ask-1", "since": 1}
         monkeypatch.setattr(board, "open_processes", lambda: [p])
-        monkeypatch.setattr(asker, "artefact", lambda key: {"ask_id": "ask-1", "question": question,
-                                                            **({"options": options} if options else {})})
 
         def say(words: str, **verdict):
+            assert worker_api._register_ask(rec, question, options=options, ask_id="ask-1") == "ask-1"
             monkeypatch.setitem(routing._last, "said", words)
             return acts_tasks._say({"task": "r-1", **verdict})
         return say
@@ -190,3 +194,61 @@ def test_muting_only_the_selected_question_keeps_it_pending(door, monkeypatch):
     assert asker.artefact(uid)["state"] == "pending"
     assert asker.artefact("b0-2").get("reminder", {}).get("enabled", True)
     assert not door.ran and not door.resumed
+
+
+@pytest.mark.parametrize("fault", ["read", "row", "write", "claimed", "replace", "launch"])
+def test_failed_progress_input_is_never_an_answer(door, monkeypatch, fault):
+    from nucleo.circuit import answer_claim, ledger
+    from nucleo.cli import worker_api_answer, worker_api_resume
+    from nucleo.switchboard import act
+    uid = "w_wait"
+    ts.task_put({"id": uid, "goal": "Arrange a visit", "state": "running", "created_at": int(time.time())})
+    aid = worker_api._register_ask(SimpleNamespace(task_id="1", uid=uid), "When?")
+    p = {"key": uid, "state": board.WAITING, "ask_id": aid}
+    before = ts.task_get(uid)
+    monkeypatch.setattr(worker_api, "answer_soon", lambda *a, **k: pytest.fail("progress treated as an answer"))
+    if fault == "read":
+        monkeypatch.setattr(worker_api_answer, "_entry", lambda *a: None)
+    elif fault == "row":
+        monkeypatch.setattr(ledger, "get", lambda uid: None)
+    elif fault == "write":
+        monkeypatch.setattr(ts, "artifact_move", lambda *a, **k: None)
+    elif fault == "claimed":
+        assert answer_claim.claim(uid, aid, channel="screen")[0]
+    elif fault == "replace":
+        resume = ledger.resumed
+
+        def replaced(key, **kw):
+            assert asker.ask(uid, {"ask_id": aid, "question": "Where?"}) == aid
+            return resume(key, **kw)
+        monkeypatch.setattr(ledger, "resumed", replaced)
+    else:
+        monkeypatch.setattr(worker_api_resume, "resume_soon", lambda *a: 0)
+    assert not act.deliver(p, "How is it going?", reads=act.NEITHER)
+    assert not door.resumed and not door.ran and not asker.answered(uid)
+    after = ts.task_get(uid)
+    assert after["state"] == "waiting" and after["ask_id"] == aid
+    assert after["deadline"] == before["deadline"]
+    if fault == "replace":
+        assert asker.artefact(uid)["question"] == "Where?"
+
+
+@pytest.mark.parametrize("stage", ["resume", "launch"])
+def test_the_answer_after_a_failed_aside_reaches_the_worker(door, monkeypatch, stage):
+    from nucleo.circuit import ledger
+    from nucleo.cli import worker_api_resume
+    from nucleo.switchboard import act
+    uid = "w_follow"
+    ts.task_put({"id": uid, "goal": "Arrange a visit", "state": "running", "created_at": int(time.time())})
+    aid = worker_api._register_ask(SimpleNamespace(task_id="1", uid=uid), "When?")
+    with monkeypatch.context() as patch:
+        if stage == "resume":
+            patch.setattr(ledger, "resumed", lambda *a, **k: False)
+        else:
+            patch.setattr(worker_api_resume, "resume_soon", lambda *a: 0)
+        assert not act.deliver({"key": uid, "state": board.WAITING, "ask_id": aid}, "w_progress", reads=act.NEITHER)
+    assert asyncio.run(worker_api.answer_task(uid, aid, "w_answer"))
+    [(key, entry)] = door.resumed
+    brief = worker_api_resume.context_for(ts.task_get(key), entry)["resume"]["rebrief"]
+    assert "w_answer" in brief and "w_progress" not in brief
+    assert not asker.artefact(uid).get("aside")

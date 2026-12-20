@@ -121,9 +121,8 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
     from nucleo.circuit import answer_claim as claim
     if claim.holder(e.get("claim") or {}) != by:
         return False
-    e["answer"] = text or ""
-    e["state"] = "answered"
-    e["answered_at"] = time.time()
+    # A prior side message may still be on the row after a failed worker launch.
+    e.update(answer=text or "", aside="", state="answered", answered_at=time.time())
     e["changes"] = bool(changes)               # what the manager's verdict took them as: kept on the row's record
     retained = e.get("retained") or {}
     said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id) if (
