@@ -75,7 +75,7 @@ def _task_view(t: dict) -> dict:
         "title": (t.get("title") or t.get("goal") or "").strip()[:70],
         "goal": t.get("goal", ""),
         "goal_summary": t.get("goal_summary", ""),
-        "status": t.get("status", ""),
+        "status": t.get("status", ""), "unverified": t.get("unverified", False),
         "phase": t.get("phase", ""), "phase_active": t.get("phase_active", False),
         "awaiting_login": t.get("awaiting_login", False),
         "url": t.get("url", ""), "page_title": t.get("page_title", ""),

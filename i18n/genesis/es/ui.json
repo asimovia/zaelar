@@ -1565,6 +1565,7 @@
  "widgets.navegador.st_needs_input": "pregunta",
  "widgets.navegador.st_open": "abierto",
  "widgets.navegador.st_queued": "en cola",
+ "widgets.navegador.st_unverifiable": "sin verificar",
  "widgets.navegador.st_working": "trabajando",
  "widgets.results.rej_unsourced": "Sin enlace ni fuente con que comprobarlo",
  "widgets.results.rej_off_category": "No es lo que pediste",

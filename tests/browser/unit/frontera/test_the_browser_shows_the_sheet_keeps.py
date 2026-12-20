@@ -192,3 +192,62 @@ def test_a_web_errand_opens_the_sheet_in_the_first_place():
     from nucleo import surfaces
     assert surfaces.opens_sheet(surfaces.resolve(None, "web")), (
         "un encargo web dejó de abrir la hoja: entonces lo que entrega `intake` no lo ve nadie")
+
+
+@pytest.mark.parametrize("verdict, expected", [
+    ("met", "done"), ("undeclared", "done"), ("unverifiable", "done"), ("skipped", "done"),
+    ("unmet", "failed"), ("cancelled", "cancelled"), ("paused", "working"),
+])
+def test_navigation_shows_the_verdict_without_changing_the_task_lifecycle(tarea, verdict, expected):
+    import asyncio
+    from types import SimpleNamespace
+    from nucleo import dispatch
+
+    tasks.set_status(tarea, "working")
+    tasks.set_phase(tarea, "Checking")
+    rec = SimpleNamespace(nav_task=tarea, verdict=verdict, ok=expected == "done",
+                          status="cancelled" if verdict == "cancelled" else "done",
+                          result_summary="Final report")
+    asyncio.run(dispatch._finalize_web(rec, keep_open=verdict == "paused"))
+    row = tasks.get(tarea)
+    view = navdata._task_view(row)
+    assert view["status"] == expected
+    assert view["phase_active"] is (expected == "working")
+    if expected in ("done", "failed"):
+        assert row["events"][-1]["text"].startswith("✅") is (verdict in ("met", "undeclared"))
+        assert view["unverified"] is (verdict in ("skipped", "unverifiable"))
+        tasks.set_status(tarea, "working")
+        assert not navdata._task_view(tasks.get(tarea)).get("unverified")
+
+
+def test_clarifying_a_finished_tab_does_not_extend_its_reuse_window(tarea):
+    tasks.finish(tarea, "done")
+    first = tasks.get(tarea)["finished"]
+    tasks.finish(tarea, "done", unverified=True)
+    tasks.set_status(tarea, "done")
+    assert tasks.get(tarea)["finished"] == first
+    assert navdata._task_view(tasks.get(tarea))["unverified"]
+
+
+@pytest.mark.parametrize("language", ["es", "en"])
+@pytest.mark.parametrize("verdict, report", [("skipped", "✅ Sent"), ("unverifiable", "✅ Sent"), ("undeclared", ""), ("", "✅ Sent"), ("unmet", "")])
+def test_an_unconfirmed_report_cannot_leak_into_the_feed_or_conclusion(tarea, monkeypatch, language, verdict, report):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from i18n import langs
+    from nucleo import dispatch
+    from widgets.navegador import owner
+
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
+    monkeypatch.setattr(owner, "_task_browsers", {tarea: SimpleNamespace(extract_listings=AsyncMock(return_value=[FILA]))})
+    monkeypatch.setattr(intake, "push", Mock())
+    rec = SimpleNamespace(nav_task=tarea, verdict=verdict, ok=verdict != "unmet", status="done", result_summary=report,
+                          done_when={"receipt": True} if not verdict else {})
+    asyncio.run(dispatch._finalize_web(rec))
+    row = tasks.get(tarea)
+    view = navdata._task_view(row)
+    expected = langs.words("circuit.unverifiable" if rec.ok else "circuit.gave_up")
+    assert expected and row["results"]["conclusion"] == expected
+    assert view["state"][-1] == expected
+    assert view["unverified"] is rec.ok

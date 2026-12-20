@@ -213,24 +213,29 @@ async def _prepare_web(rec: "_d.SessionRecord", req: str, reuse_tid: str = "") -
 
 
 async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> list:
-    """Cierra the APP of the browser with it encontrado: extrae the anuncios that quedaron in pantalla (the
-    tab of the owner continues live although the worker haya dead/sido matado) and fija the state final. Best-effort.
-    V2-049: if `keep_open` (operation web incompleta that is va a REANUDAR), NO the marca «failed» — the leaves in PAUSA
-    (working) for that the tab and su pagina is conserven and the worker reanudado continue donde estaba.
-    Returns the rows its final sweep read: they are told once the session closed its row (`session_steps`)."""
+    """Keep a continuing tab or close it with one public outcome shared by the feed and final sweep."""
     tid = getattr(rec, "nav_task", "")
     if not tid:
         return []
     items: list = []
     try:
+        from nucleo.circuit.ending import words
         from widgets.navegador import tasks as navtasks
+        summary = (rec.result_summary or "").strip()
+        verdict = getattr(rec, "verdict", "")
+        report = verdict == "undeclared" or (not verdict and not getattr(rec, "done_when", None))
+        unverified = rec.ok and verdict != "met" and not (report and summary)
+        if unverified:
+            summary = words("circuit.unverifiable")
+        elif not rec.ok and not summary and not keep_open and rec.status != "cancelled":
+            summary = words("circuit.gave_up")
         try:
             from widgets.navegador import owner
             tb = owner._task_browsers.get(str(tid))
             if tb is not None:
                 items = await tb.extract_listings()
                 if items:
-                    navtasks.set_results(tid, {"conclusion": (rec.result_summary or "").strip()[:300],
+                    navtasks.set_results(tid, {"conclusion": summary[:300],
                                                "items": items[:5]})
         except Exception:
             pass
@@ -239,9 +244,9 @@ async def _finalize_web(rec: "_d.SessionRecord", keep_open: bool = False) -> lis
         elif keep_open:
             navtasks.set_phase(tid, "en pausa — reanudando la gestión", True)     # pestaña VIVA para el resume
         else:
+            mark = "✅ " if rec.ok and not unverified and summary else ""
             navtasks.finish(tid, "done" if rec.ok else "failed",
-                            ("✅ " if rec.ok else "") + ((rec.result_summary or "").strip()[:200]
-                                                        or "sin resultado"))
+                            mark + summary[:200], unverified=unverified)
         # V2-257 — tercer and ultimo camino by the that the browser encuentra something; the three pasan already by the same
         # puerta (`widgets/results/intake`). Va DESPUÉS of the cierre by two razones: mantiene pegados the
         # `set_results` and the final that exige the invariante of V2-192 (a task VIVA no can tener results),
