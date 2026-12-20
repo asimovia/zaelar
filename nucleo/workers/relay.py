@@ -9,19 +9,13 @@ from loguru import logger
 from .handoff import BRIEF_KEY, context_handoff
 
 def _say():
-    """The language table (V2-682). These endings are SPOKEN, and they were Spanish literals inline — a
-    worker that dies in a language the operator does not speak is a fault he cannot even read. It lives
-    here because five of its six uses are the relay endings below; `session.py` imports it from here."""
+    """Localized relay outcomes."""
     from i18n import langs as _lg
     return _lg.current_language()
 
 
 def baton(rec, src: str, **more) -> dict:
-    """What EVERY relaunch of a session's row carries, built in ONE place: the same row (`task_uid`), where he is
-    looking (sheet, surface), the chain's generation, what the row's start passed and started with (`started_with`:
-    a relaunch is never asked again nor read anew), the grant and the verdicts its acts read (mandate, reading), its
-    end state, and a send's playbook (measured 2026-11-18: a relaunch with no playbook ran a send on the chain's next
-    provider). `more` is the one thing each cause adds (its brief)."""
+    """Carry the task identity, authorizations, playbook and checks across every relay."""
     uid = str(getattr(rec, "uid", "") or "")
     from nucleo.dispatch.confirm import started_with
     from nucleo.cli.worker_api_resume import standing_answer
@@ -34,15 +28,13 @@ def baton(rec, src: str, **more) -> dict:
 
 
 def playbook_kept(rec) -> dict:
-    """The playbook the row chose, carried as it is by every relaunch — whichever it is (its model rides with it:
-    measured 2026-11-18, a send relaunched with none ran on the chain's next provider)."""
+    """Keep the original playbook and its provider selection."""
     name = str(getattr(rec, "playbook_chosen", "") or "")
     return {"playbook": name} if name else {}
 
 
 def restarts_left(uid: str) -> bool:
-    """May row `uid` be relaunched once more? ONE count on the row (`attempts`), ONE cap (`circuit.retries`), whatever
-    the cause: silence, a death, a blown context, a rate limit, an end state unmet, an unfinished web session."""
+    """Every restart spends the same durable attempt budget."""
     from nucleo import circuit
     from nucleo.circuit import ledger as _tasks
     row = _tasks.get(uid) if uid else None
@@ -50,8 +42,7 @@ def restarts_left(uid: str) -> bool:
 
 
 def tries_left(rec, floor: int = 0) -> bool:
-    """`restarts_left` for a session's row; with no row to count on, the chain's own generation (and `floor`, a count
-    the caller already holds) stands in."""
+    """Use the generation and caller floor when the ledger has no row."""
     from nucleo import circuit
     from nucleo.circuit import ledger as _tasks
     uid = str(getattr(rec, "uid", "") or "")
@@ -61,8 +52,7 @@ def tries_left(rec, floor: int = 0) -> bool:
 
 
 def count(rec) -> int:
-    """One more relaunch of this session's row is spent: written on the row (a death writes the same
-    column in `waits.worker_died`). Its value."""
+    """Spend one attempt on the row, sharing the count with worker death recovery."""
     from nucleo import queue
     from nucleo.circuit import ledger as _tasks
     uid = str(getattr(rec, "uid", "") or "")
@@ -161,15 +151,7 @@ def stuck_notice(s: dict) -> dict:
 
 
 def restart_stalled(rec) -> None:
-    """A worker the watchdog stopped for SILENCE gets a fresh start, carrying what it learned (V2-776 D2), while its
-    row has relaunches left (`restarts_left`).
-
-    The operator (2026-09-27): the pulse «se va a encargar de … vigilarlos y de ver cuando uno se cuelga para
-    reiniciarlo». Until this a stall was the end: `mark_stalled` wrote an honest death and the errand was over,
-    so a provider stream that hung once cost the operator the whole commission. The count lives in the durable
-    row (`tasks.attempts`), not on the record: every restart builds a fresh record, and a per-record flag is the
-    unbounded-relay bug `relay_gen` exists for (six workers for one car search, 2026-08-17). Mutates `rec`;
-    never raises. Out of relaunches, the stall ends the errand with `error_class=stalled`, and the ending says so."""
+    """Resume a silent session while the durable row still has attempts left."""
     if (str(getattr(rec, "error_class", "") or "") != "stalled" or rec.status == "cancelled" or rec.handoff
             or getattr(rec, "relay_failed", False)):
         return

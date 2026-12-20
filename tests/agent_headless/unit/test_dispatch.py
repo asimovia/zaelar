@@ -883,3 +883,90 @@ def test_dispatch_distinguishes_publication_receipt_and_adoption(fresh_db, monke
         release.set()
         errand.rows_settled()
         errand.reset()
+
+
+@pytest.mark.parametrize("change", ["none", "write_error", "web", "partial", "paused", "resumed", "cancelled", "done", "other_worker", "receipt"])
+@pytest.mark.parametrize("halted", [False, True])
+def test_only_the_current_relay_can_adopt_or_close_its_row(fresh_db, monkeypatch, change, halted):
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import circuit, queue, runstate
+    from nucleo.acts import errand
+    from nucleo.circuit import ledger
+    from nucleo.dispatch import listener
+    from nucleo.pulse import say_soon
+    from nucleo.request import send_receipt
+    from nucleo.workers import relay
+
+    local = bus.Bus()
+    wall, launch = Mock(), AsyncMock()
+    events = []
+    monkeypatch.setattr(bus, "subscribe", local.subscribe)
+    monkeypatch.setattr(bus, "emit_sync", local.emit_sync)
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: halted and kw["who"] == "dispatch")
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(dispatch, "_run_session", launch)
+    monkeypatch.setattr(dispatch, "_name_errand", Mock())
+    monkeypatch.setattr(dispatch, "sync_state", Mock())
+    monkeypatch.setattr(queue, "_remember", Mock())
+    monkeypatch.setattr(queue, "_next", Mock())
+    monkeypatch.setattr("voice.observer.emit", lambda *a, **k: events.append(k.get("extra") or {}))
+    errand.reset()
+    uid = queue.add("worker", "review a checklist")
+    assert queue.signal(uid, "start", by="owner")
+    rec = dispatch.SessionRecord(task_id="old", goal="review a checklist", uid=uid)
+
+    if change in ("web", "partial"):
+        circuit.settle(row=uid, state="failed")
+    if change == "partial":
+        def partial_open(*a, **k):
+            assert queue.signal(uid, "reopen", by="owner")
+            raise RuntimeError("progress unavailable")
+        monkeypatch.setattr(ledger, "opened", partial_open)
+    if change == "write_error":
+        monkeypatch.setattr(ledger, "opened", Mock(side_effect=RuntimeError("storage unavailable")))
+
+    async def probe():
+        task = asyncio.create_task(listener.run_listener())
+        await asyncio.wait_for(listener.subscribed().wait(), 1)
+        try:
+            tid = relay.relaunch(rec, "web_resume" if change in ("web", "partial") else "provider_failover", counts=False)
+            if change in ("paused", "resumed"):
+                assert queue.signal(uid, "wait", by="owner", waiting_for="user")
+                if change == "resumed":
+                    assert queue.signal(uid, "back", by="owner")
+                    assert queue.signal(uid, "start", by="owner")
+            elif change in ("cancelled", "done"):
+                circuit.settle(row=uid, state=change)
+            elif change == "other_worker":
+                ledger.opened(dispatch.SessionRecord(task_id="new", goal=rec.goal), {"task_uid": uid})
+            elif change == "receipt":
+                monkeypatch.setattr(send_receipt, "owns_the_verdict", lambda key: key == uid)
+            before = ledger.get(uid)
+            await until(lambda: launch.called or not errand.pending(), "relay receipt", timeout_s=1)
+            return before, tid
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            errand.rows_settled()
+
+    try:
+        before, tid = asyncio.run(probe())
+        eligible = change in ("none", "write_error", "web", "partial")
+        assert launch.await_count == int(eligible and not halted)
+        assert wall.call_count == int(eligible and halted)
+        if not eligible:
+            assert ledger.get(uid) == before and not errand.pending()
+            assert any(e.get("dispatch_stage") == "deferred" for e in events)
+        elif halted:
+            assert ledger.get(uid)["state"] == "failed"
+            if change in ("web", "partial"):
+                assert ledger.get(uid) == before  # already archived before the timer fired
+            else:
+                assert circuit.ending_of(uid)["why"] == "retry_refused"
+        else:
+            assert dispatch._SESSIONS[str(tid)].uid == uid
+            if change in ("write_error", "partial"):
+                assert any(e.get("kind_diag") == "row_not_written" for e in events)
+    finally:
+        errand.reset()

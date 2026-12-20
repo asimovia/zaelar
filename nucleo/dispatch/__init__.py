@@ -1,16 +1,5 @@
-"""nucleo/dispatch.py — Manager of Brain Worker sessions (V2-038; reframes dispatcher V2-006/V2-036).
-
-Receives escalations from FlashBrain (`bus:escalate.requested`) and converts them into live **Brain Workers**
-(`nucleo/workers/`): an agnostic backend (`get_backend`) driven by a `WorkerSession`. Maintains the **SINGLE
-IN-MEMORY REGISTRY** of live sessions (`_SESSIONS`), which is the **SOURCE OF TRUTH** (§v2·C) — absorbs and replaces
-the three partial registries from before (`escalate._tasks`, `_INFLIGHT`, old `_SESSIONS`, §v3·G). Exposes:
-  · `active_sessions()`/`has_active()`/`pending_summaries()` — projection for STATE/prompt/`/api/tasks`.
-  · `inject(which, msg)` — injects into a live session (refinement; replaces V2-029's deduplicate-and-discard).
-  · `cancel_session(tid)`/`cancel_all()` — terminate politely (terminate the process group through the backend).
-  · `resolve_sessions(query)` — “for that process” → deterministic tid(s).
-
-The confirmation gate for irreversible actions (V2-007) and kind classification are retained. Design:
-initiatives/V2-038-brain-workers-interactivos.md.
+"""Manage worker sessions. The listener adopts each dispatch before creating a worker.
+The live registry owns injection and cancellation. The task row survives a session handoff.
 """
 from __future__ import annotations
 
