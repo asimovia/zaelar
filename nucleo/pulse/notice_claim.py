@@ -1,10 +1,5 @@
-"""nucleo/pulse/notice_claim.py — a notice CLAIMED for the conversation manager's voice (V2-941, v3.1 §1.7, B6).
-
-While a session of the manager holds the voice, `notices.notify` paints the line and claims it here — no push, no
-`shown` — so the retry and the drain to the next screen, which read `owed`, never touch it: one consumer at a time.
-The manager says it and the row is `spoken`; or it does not, and the row goes back to `owed`, for its other ways. A
-claim past its deadline goes back by itself on the retry pulse. Every move compares the state. `notices` stays the
-one writer's module; this one moves only what is claimed.
+"""The conversation manager claims the voice. Only a confirmed utterance becomes spoken.
+Unspoken ephemeral notices expire. Other claims return to owed. All transitions compare the prior state.
 """
 from __future__ import annotations
 
@@ -29,10 +24,7 @@ def held_for_the_manager() -> bool:
 
 
 def claim_for_voice(row: dict) -> dict:
-    """The manager says it, by voice, when it is free and nobody speaks, and its mouth writes the line on the wall —
-    `notify` paints nothing, so the line is one. The row is CLAIMED — no push, no `shown` — so the retry and the drain
-    to the next screen, which read `owed`, never touch it. One consumer at a time; a claim past its deadline goes back
-    to `owed` (`release_expired`), and then the retry shows it."""
+    """Claim the voice exclusively until delivery or expiry. Painting waits for the manager."""
     N = _n()
     N._set(row["id"], state="claimed", channel="", next_try_at=N._now() + CLAIM_S)
     N._observe(row, "claimed", "voice")
@@ -58,6 +50,9 @@ def spoken(key: str) -> bool:
     if row is None or not N._store.move(row["id"], "claimed", "spoken", channel="voice", delivered_at=N._now()):
         return False
     N._observe(row, "spoken", "voice")
+    if "reminder_round" in (detail := row.get("detail") or {}):
+        from nucleo.pulse import ask_remind
+        ask_remind.record(detail, time.time(), delivered=True)
     return True
 
 
