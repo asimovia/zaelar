@@ -162,10 +162,26 @@ def test_a_local_track_in_a_playlist_is_never_queued_into_the_connector(lib, mon
     assert data.view_data()["mode"] == "local"                # and the local first track is what plays
 
 
-def test_a_local_track_ending_clears_the_bar(lib):
+def test_a_local_track_ending_clears_the_bar(lib, monkeypatch):
     from widgets.musica import data
     (lib.dir_for("audio") / "a.mp3").write_bytes(b"x")
     data.apply_action("play_local", {"path": "audio/a.mp3"})
     assert data.view_data()["mode"] == "local"
-    data.apply_action("ended", {})
+    first = data.view_data()["local"]["seq"]
+    data.apply_action("ended", {"local_seq": True})
+    data.apply_action("ended", {})  # a late iframe notification
+    assert data.view_data()["mode"] == "local"
+    data.apply_action("next", {})
+    assert data.view_data()["mode"] != "local"
+    data.apply_action("play_local", {"path": "audio/a.mp3"})
+    second = data.view_data()["local"]["seq"]
+    assert second != first
+    data.apply_action("ended", {"local_seq": first})
+    assert data.view_data()["mode"] == "local"
+    data.apply_action("ended", {"local_seq": second})
+    assert data.view_data()["mode"] != "local"
+    calls = []
+    monkeypatch.setattr("connectors.music.control", lambda *a, **k: calls.append(a))
+    data.apply_action("ended", {"local_seq": second})
+    assert not calls
     assert data.view_data()["mode"] != "local"

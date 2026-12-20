@@ -1,17 +1,8 @@
 """connectors/music/placement.py — where the sound goes, and what is really sounding (V2-812).
 
-A music request comes from a SCREEN (`voice.screens`: the voice holder for a spoken turn, the typing screen for a
-typed one). A provider that plays on a device somewhere else (Spotify Connect) used to be picked whenever it was
-connected and sent the song to its active device or the first one it listed — a computer at home while he listened
-on his phone — and «ok» was only the API's 204. This module holds the three facts the facade needs to stop that:
-
-  · THE ASKING SCREEN and its kind (`phone` / `computer`), read from `voice.screens`. Unknown (a test, an API call
-    with no turn) means «no placement»: the facade keeps its old choice.
-  · THE RECORD of what was last started and where — provider, device, screen, the words it was asked with. It lives
-    in the music card's store next to the in-page player's own block, so the card and the brain read the same
-    fact, and controls (pause, volume, next) go to the provider that is SOUNDING instead of the first connected.
-  · Nothing else: which remote device sits with which screen is the provider's own knowledge (`device_near`), and
-    whether it really sounds is the provider's own read-back (`confirm`).
+The asking screen identifies where playback belongs. The placement record names the provider
+and device for controls. Providers resolve nearby devices and confirm actual playback.
+A confirmed placement replaces local audio only if a newer start has not taken its turn.
 """
 from __future__ import annotations
 
@@ -61,6 +52,12 @@ def recorded() -> dict:
         return {}
 
 
+def stop_local(db: dict) -> None:
+    if db.get("local"):
+        db.setdefault("local_seq", db["local"].get("seq", 0))
+        db["local"] = {}
+
+
 def record(provider: str, *, device_id: str = "", device: str = "", screen: str = "", query: str = "") -> None:
     """Write what was just started, and where. Read-modify-write under the card's own lock, so it never erases the
     in-page player's block written a moment before."""
@@ -68,6 +65,10 @@ def record(provider: str, *, device_id: str = "", device: str = "", screen: str 
         from widgets import store
         with store.mutating(_WID):
             db = store.load(_WID, {}) or {}
+            from . import superseded
+            if superseded():
+                return
+            stop_local(db)
             # `live`: this is OUR session until he lets it go (`release`) — what the card keeps showing, locked,
             # when somebody else takes the account's playback on another device (operator, 2026-11-08).
             db[_KEY] = {"provider": provider, "device_id": device_id, "device": device, "screen": screen,

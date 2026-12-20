@@ -232,3 +232,19 @@ def test_a_provider_he_named_waits_for_his_choice(account, monkeypatch):
     registry.register(yta.YouTubeAudioProvider())
     r = music.control("play", "lena hall", prefer="spotify")
     assert not r.ok and r.reason == "elsewhere" and started == []
+
+
+def test_a_late_transfer_does_not_stop_a_newer_file(account, monkeypatch):
+    from widgets import store
+    _start_world(account, monkeypatch)
+    transfer = sp_provider.SpotifyProvider.take_over
+
+    def during_transfer(*args, **kwargs):
+        result = transfer(*args, **kwargs)
+        music.claim_start()
+        store.save("musica", {"local": {"src": "/api/library/audio/b.mp3", "seq": 8}})
+        return result
+
+    monkeypatch.setattr(sp_provider.SpotifyProvider, "take_over", during_transfer)
+    assert music.control("take_over").ok
+    assert store.load("musica", {})["local"]["seq"] == 8

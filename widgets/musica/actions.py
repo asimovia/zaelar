@@ -351,14 +351,17 @@ def _a_seek(action: str, p: dict) -> dict:
 # Playback control from card buttons. Voice uses play_music. Converges on the same seam.
 # `ended` (V2-047 F4): fired by the widget when the song ends; the seam advances the queue.
 def _a_playback(action: str, p: dict) -> dict:
-    if action in ("ended", "next") and (_d._load_db().get("local") or {}).get("src"):
-        # A local file finished (or was skipped): it is not in the connector's queue — that holds query
-        # strings it re-resolves — so clear the bar here instead of asking the connector to advance past
-        # something it never knew about.
-        _db = _d._load_db()
-        _d._local.stop(_db)
-        _d._persist(_db)
-        return {"ok": True, "message": "", "reason": ""}
+    if action in ("ended", "next"):
+        db = _d._load_db()
+        loc = db.get("local") or {}
+        # A late local end must never advance a connector, nor an iframe end stop a local play.
+        if loc.get("src") or (action == "ended" and "local_seq" in p):
+            seq = p.get("local_seq")
+            if loc.get("src") and (action == "next" or (type(seq) is int and seq == loc.get("seq"))):
+                from connectors.music import placement
+                placement.stop_local(db)
+                _d._persist(db)
+            return {"ok": True, "message": "", "reason": ""}
     if action == "set_volume":
         from . import player
         muted = player.mute(p)                             # V2-795 — `{mute}` silences / gives the level back
