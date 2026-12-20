@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from . import data as _d
-from . import title_when as _tw
 from . import twins as _twins
 from widgets.agenda import actions as _actions  # read through the module so a patch on actions governs
 
@@ -79,7 +78,7 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
     # as unknown; a notice that cannot ring is said back in `notice_error`, and the write is kept.
     raw = next((payload[k] for k in _d.reminders.ASK_KEYS if payload.get(k) not in (None, "", False, True)), None)
     from . import free as _free                    # demo pass 109, C3: «ok book it» books the slot just found
-    payload = _tw.said_when(_free.with_the_slot_found(db, payload, _d._resolve_date))   # a title says what, not when
+    payload = _actions.booking(db, payload)   # a title says what, not when
     res = _actions._a_add_meeting(action, {k: v for k, v in payload.items() if k not in _d.reminders.ASK_KEYS}, db, _extra)
     # the row the write landed on, by IDENTITY — a lookup by title overlap rang a neighbour's notice
     # («Dentist» for «Kids' dentist appointment», EN live 2026-11-06) and refused the asked hour against its day

@@ -113,7 +113,9 @@
             "collection": "meetings",
             "where": {
               "title~": "{title}",
-              "date": "{date?}"
+              "date": "{date}",
+              "startTime": "{startTime?}",
+              "endTime": "{endTime?}"
             }
           },
           {
@@ -121,7 +123,11 @@
             "collection": "writes",
             "where": {
               "action": "add_meeting",
-              "title|asked~": "{title}"
+              "title|asked~": "{title}",
+              "date": "{date}",
+              "startTime": "{startTime?}",
+              "endTime": "{endTime?}",
+              "schedule": "{schedule}"
             },
             "expect": "added"
           }
