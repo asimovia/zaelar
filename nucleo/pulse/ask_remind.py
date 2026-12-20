@@ -3,14 +3,15 @@ from __future__ import annotations
 
 def last_told(asks: list[dict], told_at) -> tuple[dict, float] | None:
     """The open question told to him last, with when; None when none was delivered."""
-    told = [(a, max(float(a.get("told_at") or 0), told_at(a["ask_id"]) or 0)) for a in asks if a.get("ask_id")]
-    told = [(a, t) for a, t in told if t > 0]
-    return max(told, key=lambda x: x[1]) if told else None
+    def clock(a):
+        created, saved = float(a.get("created") or 0), float(a.get("told_at") or 0)
+        return max(saved if saved >= created else 0, told_at(a["ask_id"], since=created) or 0)
+    told = ((a, clock(a)) for a in asks if a.get("ask_id"))
+    return max((pair for pair in told if pair[1] > 0), key=lambda x: x[1], default=None)
 
 
 def due(asks: list[dict], now: float, after_s: float, open_: bool, told_at) -> tuple[dict, int, float] | None:
-    """`(ask, round, base)` to re-tell now, or None: an interface open, the last told question, its round's time come —
-    `after_s` after the tell it counts from, then twice that, four times…"""
+    """While present, count each doubling interval from the latest delivery or attempt."""
     if not open_ or after_s <= 0 or (got := last_told(asks, told_at)) is None:
         return None
     a, told = got
@@ -22,8 +23,7 @@ def due(asks: list[dict], now: float, after_s: float, open_: bool, told_at) -> t
 
 
 async def beat(now: float, say) -> dict | None:
-    """Re-tell the last told open question if its round came (`notices.notify`, keyed per round: once). Painted or
-    said, never pushed and never owed: a reminder nobody sees is worth nothing later."""
+    """Remind once per round, never pushed or owed."""
 
     from nucleo import style_policy
     from nucleo.circuit import asked_last

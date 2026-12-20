@@ -132,11 +132,10 @@ def _told(ask_id: str = "") -> list:
     return [r for r in _ROWS if r["end"] is not None and r["outcome"] != NONE and (not ask_id or r["ask_id"] == ask_id)]
 
 
-def told_at(ask_id: str) -> float:
-    """When `ask_id` was last delivered to him in this process (wall seconds), 0.0 when never: what a reminder counts
-    from (`pulse/ask_remind`), so a question told on his return is not reminded seconds later."""
+def told_at(ask_id: str, *, since: float = 0) -> float:
+    """Only presentations begun since this question existed count, even if a previous one ended later."""
     with _LOCK:
-        return max((r["end"] for r in _told(str(ask_id or ""))), default=0.0) if ask_id else 0.0
+        return max((r["end"] for r in _told(str(ask_id)) if r["start"] >= since), default=0.0) if ask_id else 0.0
 
 
 def last(ask_id: str, *, any_line: bool = True) -> bool:

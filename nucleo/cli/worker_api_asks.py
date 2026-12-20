@@ -97,14 +97,14 @@ def open_asks() -> list[dict]:
         if str(r.get("waiting_for") or "") != USER_ANSWER or not r.get("ask_id"):
             continue
         art = _artefact(str(r.get("id") or ""))
-        # The row holds a preview. Never pair stale words with a newer generation.
+        # Words and creation clock belong to the same generation.
         question = str((art.get("question") if art else r.get("ask")) or "")
         if art and (art.get("ask_id") != r["ask_id"] or not question):
             continue
         out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r["ask_id"]),
                     "question": question, "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""), "gen": art.get("gen"),
-                    # an inline door's ASK_WHICH: the candidates his answer is one of (V2-851 §3a)
+                    "created": art.get("created"),
                     "told_at": art.get("told_at"), "reminder": art.get("reminder") or {},
                     "candidates": [str(c) for c in (art.get("candidates") or [])], "said": bool(art.get("said"))})
     return out
