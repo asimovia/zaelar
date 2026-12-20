@@ -266,3 +266,31 @@ def test_the_close_keeps_an_unreadable_result_out_of_success_notices(world, monk
         line = notify.await_args.args[1]
         assert line and line != "Completed successfully."
         assert line == rec.result_summary == row["outcome"] == langs.words("circuit.unverifiable")
+
+
+def test_recall_uses_the_persisted_ending_after_the_live_spec_was_evicted(world, monkeypatch):
+    import time
+    from nucleo.conversation_host import acts_reopen, open_block
+    from nucleo.workers import spoken_delivery
+    from widgets import acceptance, install
+
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    rec = _rec(done_when=acceptance.done_when("w-expenses"))
+    T.opened(rec, {"src": "voice"})
+    uid = rec.uid
+    T.store().artifact_put(uid, acceptance.RECEIPT, {"criteria": {}, "at": time.time(), "tell": install.tellable([])})
+    assert spoken_delivery.told(uid)
+    spec.reset()
+    assert not circuit._entry_for(rec)
+    monkeypatch.setattr(circuit, "verdict_of", lambda _: ("unverifiable", ""))
+    assert circuit.close(rec, 1) == "unverifiable"
+    rec.status = "done"
+    T.closed(rec)
+    assert circuit.ending_of(uid)["verdict"] == "unverifiable"
+    outcome = circuit._words("circuit.unverifiable")
+    assert acts_reopen._ended(uid) == outcome
+    assert outcome in open_block.did(T.store().task_get(uid))
+    # A new goal on the same row must not inherit that old verdict.
+    spec.open(rec.done_when, task_id=uid, now=circuit.ending_of(uid)["at"] + 1)
+    T.store().artifact_put(uid, acceptance.RECEIPT, {"criteria": {}, "at": time.time() + 2, "tell": install.tellable([])})
+    assert spoken_delivery.told(uid)

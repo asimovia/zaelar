@@ -28,7 +28,7 @@ def receipt_of(row: str) -> dict:
     """The receipt row `row`'s end declares, written after that end was born: the end it rules and the facts its door
     wrote to be TOLD (`tell`: never ids or hashes) — or {}: then the verdict and the worker's report are said (N9)."""
     try:
-        from nucleo.circuit import ledger, spec
+        from nucleo.circuit import ending, ledger, spec
         entry = (spec.of_task(row) or {}) if row else {}
         if entry.get("status") == "unverifiable":
             return {}  # An empty receipt cannot promote a check the circuit could not read.
@@ -36,6 +36,10 @@ def receipt_of(row: str) -> dict:
         slot = str((dw or {}).get(spec.RECEIPT) or "") if isinstance(dw, dict) else ""
         got = ledger.store().artifact_get(row, slot) if slot else None
         if not isinstance(got, dict) or spec.receipt_owed(row, dw):
+            return {}
+        # A long-running check may have left the live registry before the row closed.
+        closed = ending.of(row)
+        if closed.get("verdict") == "unverifiable" and closed.get("at", 0) >= entry.get("born", 0):
             return {}
         end = spec.by_receipt(row, dw)
         return {"verdict": end[0] if end else "met", "facts": got.get("tell") or {}}   # what its door wrote to be told
@@ -170,8 +174,7 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
 
 
 def told(row: str) -> str:
-    """The sentence of the receipt row `row` holds, with its numbers, or "" (none, or its door named none): the ONE
-    source of what the row says it did — its result (`circuit._close`), its spoken ending and its line in OPEN (N9)."""
+    """One receipt sentence for the row, its spoken ending and later questions (N9)."""
     receipt = receipt_of(row)
     said = sentence(receipt) if receipt else ""
     if said and _stopped_after(row):     # INI-083 N20: done by its receipt, then HIS stop took what was left
@@ -186,9 +189,7 @@ def _stopped_after(row: str) -> bool:
 
 
 def result(row: str, verdict: str, report: str) -> tuple[str, str]:
-    """(its receipt's sentence, the row's result): the sentence alone, whole — and on a MET end the worker's report after
-    it, as context (INI-083 N9-met). Which of the two is right where they disagree is not read here (no reader of words
-    decides it): the receipt is said first and never changed; what the report says is its playbook's (step REPORT)."""
+    """Keep the receipt first and unchanged. Only a met end carries the report as context (N9)."""
     said = told(row)
     extra = str(report or "").strip()
     if not said or verdict != "met" or not extra or said in extra:
@@ -209,8 +210,7 @@ def sentence(receipt: dict) -> str:
 
 
 def _told(receipt: dict) -> str:
-    """A receipt said without the model: its door's sentence (`sentence`). A door that named none: an unmet end is
-    still said as unmet (`circuit.gave_up`), never the report; a met one gives "" and the report is said (R5)."""
+    """Without a named sentence, only a met receipt can fall back to the report."""
     from i18n.langs import words
     if (line := sentence(receipt)) or receipt.get("verdict") == "met":
         return line
