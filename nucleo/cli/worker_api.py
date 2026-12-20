@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Request
 from fastapi.responses import JSONResponse
 
 from nucleo.runtime_ids import next_seq as _next_seq
@@ -69,7 +69,8 @@ def _verify(task_id: str, token: str):
 # ── endpoints ────────────────────────────────────────────────────────────────────────────────────────────
 @router.post("/api/worker/act")
 async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("", embed=True),
-                     action: str = Body(..., embed=True), payload: dict = Body(default={}, embed=True)):
+                     action: str = Body(..., embed=True), payload: dict = Body(default={}, embed=True),
+                     request: Request = None):
     """The worker requests an action. Verify token → policy → execute (immediate ALLOW), park (ask/CONFIRM), or
     deny. Always carries the injection piggyback."""
     rec = _verify(task_id, token)
@@ -80,16 +81,23 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
     from nucleo.workers import task_files
     if not handoff.enter(rec):
         return JSONResponse({"ok": False, "error": "worker yielding", "injections": []}, status_code=409)
+    sending = False
     try:
         res = await _one_act(rec, action, payload)
         await task_files.write(rec, action, payload, res)
+        # A retiring process cannot consume another instruction. The row carries it to its successor.
+        deliver = (res.get("ok") is not False and not res.get("denied") and not getattr(rec, "parking_question", "")
+                   and _verify(task_id, token) is rec)
+        res["injections"] = _piggyback(task_id) if deliver else []
+        if request is None:
+            return JSONResponse(res)
+        reply = _BridgeReply(res)
+        reply.carrier = rec
+        sending = True
+        return reply
     finally:
-        handoff.leave(rec)
-    # V2-886 fila 9: a note to the worker rides AFTER an answer that worked, never inside a failure — read in front of an
-    # error it was taken as the answer («run report» for «read the widget»); unserved, it stays pending for the next.
-    deliver = res.get("ok") is not False and not res.get("denied") and _verify(task_id, token) is rec
-    res["injections"] = _piggyback(task_id) if deliver else []
-    return JSONResponse(res)
+        if not sending:
+            handoff.leave(rec)
 
 
 async def _one_act(rec, action: str, payload: dict) -> dict:
@@ -254,6 +262,8 @@ async def worker_say(task_id: str = Body(..., embed=True), token: str = Body("",
                      text: str = Body("", embed=True)):
     """The worker SAYS something to the user (EXPLICIT say, §v2·E·Q3) — recounted by voice+UI with attribution. Piggyback."""
     rec = _verify(task_id, token)
+    if getattr(rec, "parking_question", ""):
+        return JSONResponse({"ok": False, "error": "worker yielding", "injections": []}, status_code=409)
     inj = _piggyback(task_id) if rec is not None else []
     if rec is None:
         return JSONResponse({"ok": False, "error": "task/token no válido", "injections": inj}, status_code=403)
@@ -279,7 +289,7 @@ from nucleo.cli.worker_api_exec import (  # noqa: E402,F401 — moved by concern
     _own_sheet, _decide_deadline, _exec_allow,
 )
 from nucleo.cli.worker_api_asks import (  # noqa: E402,F401 — moved by concern (refactor2710-10b)
-    purge_task, _prune, _register_ask, has_pending_ask, pending_asks, open_asks, emit_ask,
+    _BridgeReply, purge_task, _prune, _register_ask, has_pending_ask, pending_asks, open_asks, emit_ask,
     _clear_waiting, ask_said,
 )
 from nucleo.cli.worker_api_answer import (  # noqa: E402,F401 — V2-851: the answer, moved by concern

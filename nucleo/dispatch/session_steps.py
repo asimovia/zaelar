@@ -194,7 +194,10 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
             except Exception:
                 pass
         _ds._d._remember_ended(rec, resuming=_continues)     # V2-199: el final es un HECHO — antes de tirar el registro
-        _ds._d._SESSIONS.pop(key, None)
+        if getattr(rec, "question_reap_failed", False):
+            rec.awaiting_exit = True
+        else:
+            _ds._d._SESSIONS.pop(key, None)
         # V2-227 ambito C — DESPUÉS of the pop, never before: the sheet reads the record live, so that mientras this
         # session siguiera inside `alive` seguiria diciendo that si. Y no al resume: the errand continua.
         if not _continues and _ds._d.surfaces.opens_sheet(getattr(rec, "surface", "")):
@@ -226,6 +229,10 @@ async def run_it_to_its_delivery(*, _dev, _dev_settings_path, _wd, brief, escala
         if getattr(rec, "yielding", False):
             from nucleo.queue import handoff
             handoff.released(rec)
+        elif getattr(rec, "parking_question", "") and not getattr(rec, "awaiting_exit", False):
+            # An immediate answer may already have returned this row to the queue.
+            from nucleo.cli import worker_api_resume
+            worker_api_resume.resume_soon(rec.uid, {}, src="question_released")
         elif _will_resume:
             _ds._d._schedule_auto_resume(rec, req, _ds._d._resume_entry(
                 rec, nav_tid=nav_tid, resume=resume, req=req, key=key, brief=bool((brief or {}).get("goal")),

@@ -190,7 +190,10 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
             return False, None
         put["priority"], put["position"] = got
     guard = fields.get("_receipt") if what in ("back", "follow", "wait") else None
-    if not _store().queue_patch(tid, state=to, **put, **({"_receipt": guard} if guard else {})) and guard:
+    evidence = {"_receipt": guard} if guard else {}
+    if what == "wait" and "_opening" in fields:
+        evidence["_opening"] = fields["_opening"]
+    if not _store().queue_patch(tid, state=to, **put, **evidence) and evidence:
         return False, None
     if row["owner"] == "worker" and by == "him" and (
             (what == "priority" and fields.get("urgent") is True) or (what == "move" and fields.get("before") == "first")):
@@ -198,7 +201,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
     elif _first == tid and what != "progress":
         _first = ""
     _say(what, row, by, state=to,          # inside the lock: the events come out in the order signals applied
-         changed={k: str(v)[:160] for k, v in put.items() if k != "progress"})
+         changed={k: str(v)[:160] for k, v in put.items() if k not in ("progress", "ask")})
     if to == WAITING and what == "wait":
         _next()                              # a task that waits for him leaves its place: the next one starts now
     return True, None

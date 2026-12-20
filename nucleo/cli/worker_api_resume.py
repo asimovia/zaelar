@@ -115,15 +115,35 @@ def context_for(row: dict, entry: dict, src: str = "answer", mandate: dict | Non
     it started with — and the grant it runs under when it has one (an errand's mandate)."""
     uid = str(row.get("id") or "")
     from nucleo.dispatch.confirm import started_with     # the verdicts the row started with: never read anew
+    from nucleo.queue import handoff
+    point = handoff._read(row) if src in ("priority", "boot", "question_released") or (
+        src == "answer" and row.get("owner") == "worker") else {}
+    if point.get("ask_id"):
+        # The answer can precede process exit or survive a lost publication. Read it from
+        # the same question on every path. A checkpoint alone never grants permission.
+        from nucleo import dispatch
+        from nucleo.circuit import asker
+        saved = asker.artefact(uid)
+        if (row.get("state") != "pending" or not point.get("gen")
+                or any(saved.get(k) != point[k] for k in ("ask_id", "gen"))
+                or (entry and entry.get("gen") != point["gen"])
+                or not (saved.get("state") == "answered" and (saved.get("claim") or {}).get("state") == "done"
+                        or saved.get("state") == "pending" and saved.get("aside"))):
+            return {}
+        if uid in dispatch.unclosed_uids() and not saved.get("aside"):
+            return {}  # session_steps retries after the previous carrier leaves the registry
+        entry, src = saved, "answer"
+    elif src == "question_released":
+        return {}
+    elif src == "answer":
+        point = {}
     resume = {"answer": str(entry.get("answer") or ""), "native_sid": str(row.get("session_id") or ""),
               "cwd": str(row.get("cwd") or ""), "rebrief": rebrief(row, entry), "brief_task": uid}
-    if src in ("priority", "boot"):
-        from nucleo.queue import handoff
-        if point := handoff._read(row):
-            resume["rebrief"] += handoff.brief(point)
-            resume["checkpoint"] = {k: point[k] for k in ("at", "plan", "done", "note")}
-            if mandate is None:
-                mandate = point.get("mandate")
+    if point:
+        resume["rebrief"] += handoff.brief(point)
+        resume["checkpoint"] = {k: point[k] for k in ("at", "plan", "done", "note")}
+        if mandate is None:
+            mandate = point.get("mandate")
     return {"src": src, **({"event": entry["event"]} if entry.get("event") else {}), **started_with(uid), **({"mandate": dict(mandate)} if mandate else {}),
             "kind": str(row.get("kind") or "generic"), "task_uid": uid,
             "playbook": str(row.get("playbook") or ""),        # a send resumes on the same playbook and model
@@ -153,6 +173,8 @@ def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None
             return 0
         from nucleo.acts import errand as _esc
         ctx = context_for(row, entry, src, mandate)
+        if not ctx:
+            return 0
         if fresh:
             ctx.update(heard_of(uid))
             if "checkpoint" in ctx["resume"]:

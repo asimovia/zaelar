@@ -180,6 +180,8 @@ class WorkersPulse:
             self._last_reconcile = now
             try:
                 from nucleo.circuit import ledger as _tasks
+                from nucleo.queue import handoff
+                handoff.reconcile_exits(dispatch._SESSIONS)
                 n = _tasks.reconciled(dispatch.unclosed_uids(), now=now)
                 if n:
                     _emit("task.reconciled", {"n": n})

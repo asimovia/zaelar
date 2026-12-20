@@ -3180,3 +3180,15 @@ _PACKAGE_CEILINGS["nucleo/queue"] -= 2  # Existing room.
 _raise("nucleo/conversation_host", 94)  # Read typed evidence across complete, possibly multiline records.
 _raise("widgets", 78)  # Keep unknown units outside selections and exact row keys through dispatch and writes.
 _TOTAL_MAX -= 57  # Remaining headroom after speech chunk handling. Measured total 216141.
+
+# Worker wait handoff (§8). The same transaction owns the playbook cursor and the question.
+_raise("memory", 23)  # Share the transactional slot write with the guarded task transition.
+_raise("nucleo/circuit", 13)  # Verify the committed wait after a missing acknowledgement and ignore stale snapshots.
+_raise("nucleo/cli", 46)  # Drain bridge responses and rebuild the pending turn from its exact answer.
+_raise("nucleo/queue", 44)  # Fence the carrier and persist the playbook position for an unanswered question.
+_raise("nucleo/workers", 43)  # Reap a parked provider, including silent streams and failed terminations.
+_raise("nucleo/queue", 31)  # Require a readable owner. Transfer the cursor only from the verified source and retain carriers until provider exit.
+_raise("nucleo/circuit", 2)  # Reissue the new generation from the matching saved position.
+_raise("nucleo/pulse", 2)  # Reconcile failed stops with the existing orphan sweep.
+_raise("nucleo/workers", 1)  # Track failed cleanup independently from receipt of an answer.
+_raise("nucleo/dispatch", 3)  # Keep the old owner registered until its actual exit.

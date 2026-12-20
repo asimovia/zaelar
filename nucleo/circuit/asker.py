@@ -223,7 +223,8 @@ def same_question(old: dict | None, new: dict | None) -> bool:
             and str(old.get("action") or "") == str(new.get("action") or ""))
 
 
-def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None) -> str:
+def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None,
+        checkpoint: dict | None = None) -> str:
     """Record the question `entry` ({ask_id, question, retained, options, session, …}) on row `uid`: the artefact
     keeps it, the row waits for his answer, and the question goes on screen. Returns its `ask_id` — the one already
     open when `entry` asks the same thing again (`same_question`): nothing new is kept, said or drawn."""
@@ -250,16 +251,20 @@ def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None)
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))
     from nucleo.circuit import answer_claim
-    if uid and not answer_claim.open_question(uid, prev, entry):
-        return ""
-    ask_trace.superseded(uid, prev, entry)
     if uid:
         try:
-            if ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""), cls=entry["event"],
-                              source=(ASK_SLOT, "", entry["gen"], entry["rev"])) is False:
-                return ""
-        except Exception as e:  # noqa: BLE001
+            opening = answer_claim.opening(uid, prev, entry, checkpoint, source)
+            saved = ledger.waiting(uid, ledger.USER_ANSWER, ask_id, str(entry.get("question") or ""),
+                                   cls=entry["event"], opening=opening)
+        except Exception as e:  # noqa: BLE001 — the commit may have succeeded before its acknowledgement failed
             _note(e)
+            saved = False
+        if not saved:
+            row, current = _row(uid), artefact(uid)
+            if (row.get("state") != "waiting" or row.get("waiting_for") != ledger.USER_ANSWER
+                    or row.get("ask_id") != ask_id or current.get("gen") != entry["gen"] or current.get("rev") != entry["rev"]):
+                return ""
+    ask_trace.superseded(uid, prev, entry)
     _subscribe()
     opts = [str(o) for o in (entry.get("options") or []) if str(o or "").strip()]
     try:
