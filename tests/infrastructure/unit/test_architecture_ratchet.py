@@ -3192,5 +3192,7 @@ _raise("nucleo/circuit", 2)  # Reissue the new generation from the matching save
 _raise("nucleo/pulse", 2)  # Reconcile failed stops with the existing orphan sweep.
 _raise("nucleo/workers", 1)  # Track failed cleanup independently from receipt of an answer.
 _raise("nucleo/dispatch", 3)  # Keep the old owner registered until its actual exit.
-_raise("nucleo/circuit", 17)  # Resolve a sealed input at its onset against the generation captured at presentation.
+_raise("nucleo/circuit", 23)  # Resolve a sealed input at its onset against the generation captured at presentation.
 _raise("nucleo/switchboard", 6)  # Enforce the same literal destination on model-directed deliveries.
+_raise("nucleo/conversation_host", 5)  # Attach the source generation to the question and reject withdrawn orders.
+_raise("conversation", 2)  # Carry the question generation from the tool receipt into its immutable order.

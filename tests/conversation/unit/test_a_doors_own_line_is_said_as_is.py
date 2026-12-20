@@ -24,12 +24,13 @@ LINE = "W_Ana: «w_goodnight». w_send it?"
 
 def test_a_doors_line_is_published_as_is_and_the_model_is_not_asked_again(store):
     h = Harness(store, grace=False)
-    h.tools.answers["task.start"] = ToolResult("ok", data={"asked": LINE, "ask_id": "w_a1", "says": "door"})   # its door ASKS
+    h.tools.answers["task.start"] = ToolResult("ok", data={"asked": LINE, "ask_id": "w_a1", "ask_gen": "gen-1", "says": "door"})   # its door ASKS
     h.model.default = lambda ids: ([ToolCall("c1", "task.start", {"to": "w_ana"}), ToolCall("c2", "agenda_add", {}),
                                     Done()] if len(h.model.calls) == 1 else [reply("w_shall I send it?"), Done()])
     h.typed("w_tell ana goodnight", 0)
     h.settle(3000)
     assert [o.text for o in h.mouth.orders] == [LINE] and len(h.model.calls) == 1
+    assert (h.mouth.orders[0].asks, h.mouth.orders[0].ask_gen) == ("w_a1", "gen-1")
     assert ("conv_run", "door") in {(k, p.get("command")) for k, _lab, p in h.tel.events if isinstance(p, dict)}
     skipped = [p for k, _lab, p in h.tel.events if isinstance(p, dict) and p.get("command") == "door_skipped"]
     assert skipped and skipped[0]["tools"] == ["agenda_add"] and [c[0] for c in h.tools.calls] == ["task.start"]

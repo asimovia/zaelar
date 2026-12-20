@@ -244,7 +244,7 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
     if replaced or decided not in ("yes", "no", changed):
         question = art if replaced else asked
         return {"asked": str(question.get("question") or ""), "ask_id": str(question.get("ask_id") or ""),
-                "says": "door", "answers": list(question.get("options") or [])}
+                "ask_gen": question.get("gen"), "says": "door", "answers": list(question.get("options") or [])}
     if decided == "no" or decided == changed:    # his no, or his words as a parked start's new order (started)
         return {"answered": decided, "done": "cancelled" if decided == "no" else "started"}
     res = art["result"] if isinstance(art.get("result"), dict) else {}

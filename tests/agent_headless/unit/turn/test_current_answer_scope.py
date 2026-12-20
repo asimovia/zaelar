@@ -101,7 +101,24 @@ def test_replacement_during_presentation_check(store, clock, lang, door, monkeyp
         return False
 
     monkeypatch.setattr(mouth, "withdrawn", already_checked)
-    asyncio.run(wall.say(_q("s1", aid, endpoint="left", channels=("text",))))
+    from dataclasses import replace
+    asyncio.run(wall.say(replace(_q("s1", aid, endpoint="left", channels=("text",)), ask_gen=before["gen"])))
+    clock.t += 1
+    _reply(store, clock, lang)
+    assert not door
+
+
+def test_replacement_before_the_mouth(store, clock, lang, door, monkeypatch):
+    import asyncio
+    from dataclasses import replace
+    from nucleo.circuit import asker
+    from nucleo.request import consent_ask
+    from tests.agent_headless.unit.turn.test_an_entry_is_bound_to_the_question_presented_to_it import _mouth, _q
+    row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    before = asker.artefact(row)
+    order = replace(_q("s1", aid, endpoint="left", channels=("text",)), text=before["question"], ask_gen=before["gen"])
+    assert asker.ask(row, {**before, "question": "Next?"}) == aid
+    asyncio.run(_mouth(monkeypatch, clock).say(order))
     clock.t += 1
     _reply(store, clock, lang)
     assert not door

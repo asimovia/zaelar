@@ -76,6 +76,7 @@ class Running:
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
+    door_gen: str = ""
     door_asks: str = ""                   # …when that line is a question of his yes: its row's `ask_id`, said with it
     effects: dict = field(default_factory=dict)   # call_id → the reservation of the act it claimed (`Claimed.effect_id`)
     promise_pending: bool = False        # keep receipt wording scoped through repair, waits and failure

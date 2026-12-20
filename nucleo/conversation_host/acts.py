@@ -119,11 +119,12 @@ def _asked(wid: str, action: str, payload: dict | None, question: str, more: dic
     hold it, nothing is asked and nothing runs. The one receipt of every such act (a card's, a card's delete or restore,
     a cluster's): its question is the line the gate says (`says: door`), tied to its row (`ask_id`) — the model words
     nothing about an act that waits."""
+    from nucleo.circuit import asked_last
     from nucleo.request import consent_ask
     row, ask_id = consent_ask.ask_consent(wid, action, payload, question, **kw)
     if not row:
         return ToolResult("failed", {"reason": "no_row_to_ask_on"})
-    return ToolResult("ok", {"asked": question, "ask_id": ask_id, "says": "door", "waits_for": "his yes", **(more or {})})
+    return ToolResult("ok", {**(more or {}), **asked_last.question(ask_id), "says": "door", "waits_for": "his yes"})
 
 
 def _which(ids: list[str]) -> ToolResult:

@@ -63,6 +63,7 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     if data.get(DECLINED) is True:
         r.actions_held = DECLINED
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
+        r.door_gen = str(data.get("ask_gen") or "")
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model
     if result.status != "ok":
         r.acts_refused.append(call.name)

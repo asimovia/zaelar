@@ -49,21 +49,27 @@ def pending(key: str) -> bool:
         return any(r["key"] == key and r["end"] is None for r in _ROWS)
 
 
-def _generation(ask_id: str):
+def snapshot(ask_id: str) -> dict:
     """The public handle can be reused. Snapshot its owner before delivery, outside the presentation lock."""
     if ask_id:
         try:
             from nucleo.cli.worker_api_answer import _entry
-            return (_entry(ask_id) or {}).get("gen")
+            return _entry(ask_id) or {}
         except Exception as exc:  # noqa: BLE001 — no identity, no implicit answer
             __import__("logging").getLogger("zaelar.circuit").debug("Presentation unavailable: %s", type(exc).__name__)
-    return None
+    return {}
 
 
-def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
+def question(ask_id: str) -> dict:
+    """Compose the line and its identity from the same authoritative row."""
+    e = snapshot(ask_id)
+    return {"asked": e.get("question", ""), "ask_id": ask_id, "ask_gen": e.get("gen", "")}
+
+
+def deliver(ask_id: str = "", *, gen=None, endpoint: str = "", start: float | None = None) -> str:
     """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
     row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
-           "conv": _conv(), "endpoint": str(endpoint or ""), "gen": _generation(ask_id),
+           "conv": _conv(), "endpoint": str(endpoint or ""), "gen": snapshot(ask_id).get("gen") if gen is None else gen,
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
         _expire()
@@ -188,6 +194,6 @@ def again(p: dict) -> dict:
     that already said it (INI-042 H2). Its answers are the asker's artefact's, read there."""
     from nucleo.circuit.asker import artefact
     ask_id = str(p.get("ask_id") or "")
-    return {"asked": str(p.get("question") or ""), "ask_id": ask_id,
+    return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),
             **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
             "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}
