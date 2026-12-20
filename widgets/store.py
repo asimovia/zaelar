@@ -269,33 +269,40 @@ def has_state(widget_id: str) -> bool:
 
 
 def forget(widget_id: str) -> None:
-    """Forget the last-save fingerprint. Must be called when `state.json` is touched OUTSIDE `save()` (today: reset
-    deletes it to leave the surface blank) — otherwise `save` anti-flood thinks what is on disk is the last thing it
-    wrote and SKIPS the next identical save, leaving the widget empty on screen with new data that was never written."""
+    """External changes invalidate the fingerprint so the next identical save still writes the file."""
     with _lock:
         _last_hash.pop(widget_id, None)
 
 
-def delete(widget_id: str) -> bool:
-    """Remove the widget's ENTIRE data directory (state.json + any media/files it kept there). Called when the
-    widget itself is deleted — per-widget storage lives and dies with its widget, so no orphan files pile up
-    under _data/. Also sweeps the legacy flat-file path, in case it was never migrated (widget never re-read)."""
+def absent(path) -> bool:
+    """Only a missing entry proves absence. A denied read or a dangling link does not."""
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    return False
+
+
+def cleared(widget_id: str) -> bool:
+    return absent(os.path.join(DATA_DIR, _safe_id(widget_id))) and absent(_legacy_path(widget_id))
+
+
+def delete(widget_id: str, *, verify=False) -> bool:
+    """Normally report whether anything was removed. Lifecycle needs proof that both locations are absent."""
     d = os.path.join(DATA_DIR, _safe_id(widget_id))
     legacy = _legacy_path(widget_id)
     had = False
     with _lock:
-        if os.path.isdir(d):
-            try:
-                shutil.rmtree(d)
-                had = True
-            except Exception:
-                pass
-        if os.path.exists(legacy):
-            try:
-                os.remove(legacy)
-                had = True
-            except Exception:
-                pass
         _last_hash.pop(widget_id, None)
+        for path, exists, remove in ((d, os.path.isdir, shutil.rmtree), (legacy, os.path.exists, os.remove)):
+            if exists(path):
+                try:
+                    remove(path)
+                    had = True
+                except OSError:
+                    if verify:
+                        raise
+            if verify and not absent(path):
+                return False
         _unreadable.discard(os.path.join(d, "state.json"))
-    return had
+    return verify or had
