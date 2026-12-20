@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 from conversation.ports import COVER, ToolResult
+from conversation.manager.before_model import receipts
 
 
 def errand_context(args: dict) -> dict:
@@ -231,21 +232,24 @@ def _say_one(which: str, args: dict, selected=None) -> ToolResult:
         routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
-    from nucleo.conversation_host import acts_widget
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
+    from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
-    proven = consent_ask.vouched_yes(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
+    proven = consent_ask.interpreted(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
+    if proven == "retry":
+        if receipts.get() is not None:
+            receipts.get().append((p["ask_id"], "retry"))
+        return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "which"})
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), observed=art, **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
     routing.handed(p["key"], ok)
-    from conversation.manager.before_model import receipts
     if (observed := receipts.get()) is not None and p.get("ask_id"):
         observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))
-    if ok and proven:                    # counted only once the answer door took it
+    if ok and proven == "yes":                    # counted only once the answer door took it
         consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
-    if ok and unsure:                    # the act it held comes back to the model that drives it: never its question
+    if ok and (unsure or (own and proven == "no")):                    # the act it held comes back to the model that drives it: never its question
         got = acts_widget.ran(str(p.get("key") or ""), art, "no")
         # A change also closes the old question as "no". Only an answer declines it for this turn.
         declined = got.get("answered") == "no" and args.get("reads") == act.ANSWERS
@@ -286,14 +290,3 @@ def run(op: str, args: dict) -> ToolResult:
     if door is None:
         return ToolResult("rejected", {"reason": "unknown_door", "op": op})
     return door(args if isinstance(args, dict) else {})
-
-
-def trace_answer(state, route, bound, actual, outcome, **fields):
-    """Only identities and closed vocabularies. Never include the question, his words or the action payload."""
-    try:
-        from voice import observer
-        observer.emit("task", "answer_shadow", role="system", extra={"run": state["run"], "iv": state["iv"],
-                      "route": route, "bound": bound, "actual": actual, "outcome": outcome,
-                      "reading": "n/a", "judge": "n/a", **fields})
-    except Exception as exc:  # noqa: BLE001 — telemetry cannot change a delivery
-        logging.getLogger(__name__).debug("answer trace unavailable: %s", type(exc).__name__)

@@ -315,3 +315,24 @@ def test_mute_all_cannot_follow_a_replacement(door, monkeypatch, reuse):
     assert result.status == "failed" and "muted" not in result.data
     assert asker.artefact(uid)["reminder"]["enabled"]
     assert not door.ran and not door.resumed
+
+
+@pytest.mark.parametrize("lang,words", [("es", "¿Ya lo enviaste?"), ("en", "Did it go through?")])
+def test_status_goes_aside_while_consent_is_pending(door, monkeypatch, lang, words):
+    from conversation.manager import before_model
+    from tests.agent_headless.unit.switchboard.test_his_words_reach_a_task_unread_and_its_answer_door_decides import (
+        _to_held, _say_to,
+    )
+    p = _to_held(monkeypatch, door, lang)
+    uid = p["key"]
+    entry = asker.artefact(uid)
+    state = before_model.observation.set({"typed": True})
+    try:
+        result = _say_to(p, words, monkeypatch, reads="neither")
+    finally:
+        before_model.observation.reset(state)
+    assert result.status == "ok" and result.data["delivered"]
+    owner, receipt = door.resumed[-1]
+    assert owner == uid and receipt["aside"] == words and not receipt["answer"]
+    assert asker.artefact(uid)["gen"] == entry["gen"] and asker.artefact(uid)["state"] == "pending"
+    assert not door.ran and not asker.answered(uid)

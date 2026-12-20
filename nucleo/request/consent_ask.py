@@ -1,10 +1,11 @@
-"""nucleo/request/consent_ask.py — the ONE entry of a consent question: an act waits for his yes ON ITS ROW.
+"""Consent belongs to one pending question and its retained act.
 
-`ask_consent` opens it through the one asker (`inline_ask.held` → `circuit/asker`): the row waits with its `ask_id`, the
-act is retained on it, its two answers are DECLARED (`#0` yes, `#1` no: the screen's buttons, the card's own button
-`widgets/confirm_answer.py`), and the yes re-runs the act through its own door once (`inline_ask.rerun`, `take`).
+The screen and voice share the same choices (#0 yes, #1 no). Only the owning row can claim a reply
+and rerun the held act once through inline_ask.rerun.
 """
 from __future__ import annotations
+
+import unicodedata
 
 from nucleo.request import base, note
 from nucleo.request.inline_ask import held
@@ -24,47 +25,50 @@ def yes_no() -> list[str]:
 
 
 def _flat(text) -> str:
-    import unicodedata
     n = unicodedata.normalize("NFKD", str(text or ""))
     return " ".join("".join(c for c in n if not unicodedata.combining(c)).casefold().split())
 
 
-def _words(text: str) -> list[str]:
-    import re
-    return re.findall(r"\w+", text)
+def _label(text):
+    value = unicodedata.normalize("NFC", str(text or "").strip().casefold())
+    return value[:-1] if value.endswith((".", "!", "。", "！")) else value
 
 
-def declared_answer(text: str, options=None, *, lead: bool = False) -> str | None:
-    """'yes' | 'no' | None — his reply IS one of the question's two DECLARED answers (`options`, default `yes_no()` in
-    his language): the whole reply, accents, case and punctuation aside. The one reader of a yes/no that is not the
-    screen's pick (V2-878 §4b) — a declared datum of the row, never a word table; anything longer is read by whoever drives the act.
-    `lead`: his words only START with the declared yes, accents kept («Sí, adelante», never «Si quieres…») — the proof
-    half of a longer yes; it decides only with the model's `is: yes` beside it (`vouched_yes`, INI-042 H2)."""
-    opts = [str(o) for o in (options or yes_no())][:2]
-    said = _words(_flat(text))
-    for verdict, opt in zip(("yes", "no"), opts):
-        if said and said == _words(_flat(opt)):
-            return verdict
-    words, yes = _words(str(text or "").casefold()), _words(opts[0].casefold())
-    return "yes" if lead and yes and words[:len(yes)] == yes else None
+def declared_answer(text: str, options=None) -> str | None:
+    """Only an unambiguous whole option can bypass interpretation. Quotes, questions and accents matter."""
+    labels = [_label(o) for o in (yes_no() if options is None else options)]
+    if len(labels) != 2 or not all(labels) or labels[0] == labels[1]:
+        return None
+    return dict(zip(labels, ("yes", "no"))).get(_label(text))
 
 
-def vouched_yes(p: dict, art: dict, said: str, declared: str, reads: str = "") -> str:
-    """'yes' when his LONGER words (`said`, routed by `task_say` to process `p`) START with the declared yes of its
-    yes/no question (`art`: one DECLARED so — a consent question, or one that declares the requirement it decides —
-    INI-083 N16: a `--decides` question took only its bare declared yes), heard last but for lines of ours that asked nothing
-    (`asked_last.last(any_line=False)`: only another QUESTION displaces it), AND the model that read them whole
-    declares them a plain yes to it (`is`): his words are the proof, `is` only the veto — it never makes a yes (INI-042
-    H2). A yes that carries a change (`reads: changes`, the manager's verdict) stays undecided: its worker reads it. A
-    bare answer is not: it carries nothing the model can check, and after a line of ours it may answer that line (C1).
-    '' otherwise, and the answer door reads his words as always."""
+def interpreted(p, art, said, declared, reads):
+    """The live question and the independent assessment must agree. Neither can grant by itself."""
+    from conversation.manager.before_model import answer, observation
     from nucleo.circuit import asked_last, asker
-    ask, opts = str(p.get("ask_id") or ""), art.get("options") or None
-    yes_no = asker.kind_of(art) == asker.KIND_CONSENT or bool(art.get("decides"))   # what it declares, never its shape (options)
-    if declared != "yes" or reads == "changes" or not ask or not yes_no or declared_answer(said, opts) \
-            or declared_answer(said, opts, lead=True) != "yes" or not asked_last.last(ask, any_line=False, gen=art.get("gen")):
+    aid, evidence = p.get("ask_id"), answer.get()
+    if not aid:
         return ""
-    return "yes"
+    if art.get("ask_id") != aid or art.get("state") != "pending":
+        return "retry"
+    if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+        return ""
+    # A worker can take a side message without spending the question. Inline and start rows have no worker.
+    if (observation.get() is None and not evidence) or (
+            reads == "neither" and not art.get("inline") and (art.get("retained") or {}).get("kind") != "start"):
+        return ""
+    if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
+            or not evidence.gen or evidence.gen != art.get("gen")):
+        return "retry"
+    literal = declared_answer(said, art.get("options"))
+    if reads == "changes" and evidence.reading == "changes" and not literal:
+        return ""
+    if (reads != "answers" or (literal and literal != evidence.reading)
+            or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
+        return "retry"
+    if evidence.reading == "no" and declared != "yes":
+        return "no"
+    return "yes" if evidence.reading == "yes" and declared in ("", "yes") and evidence.judge == "clear" else "retry"
 
 
 def unconfirmed(art: dict, said: str) -> bool:
@@ -82,12 +86,8 @@ def unconfirmed(art: dict, said: str) -> bool:
 
 
 def vouched_taken(ask_id: str, said: str) -> None:
-    """The answer door TOOK a yes `vouched_yes` proved: counted in the Master, with whether it decided past a line of
-    ours — what tells whether the rule misfires. Never for a delivery that failed."""
-    from nucleo.circuit import asked_last
     from voice.observer import emit
-    emit("task", "👍 his yes, vouched by the model, decided its question", text=said[:160], role="system",
-         extra={"cat": "conversation", "ask_id": ask_id, "past_our_line": not asked_last.last(ask_id)})
+    emit("task", "semantic approval delivered", role="system", extra={"cat": "conversation", "ask_id": ask_id})
 
 
 def _own_row(wid: str, action: str, text: str) -> str:

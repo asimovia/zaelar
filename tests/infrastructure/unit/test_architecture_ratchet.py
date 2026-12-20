@@ -3204,3 +3204,7 @@ _raise("nucleo/circuit", 23)  # Require a single open owner and whole presentati
 _raise("nucleo/conversation_host", 2)  # Abstain before scanning unrelated tasks when an input has no target.
 _raise("conversation", 1)  # Carry the sealed envelope kind into host routing.
 _raise("nucleo/switchboard", 2)  # Model-selected typed decisions require the same unique owner as literal options.
+_raise("conversation", 32)  # Keep a non-replayable assessment for the current tool invocation and wait for its veto.
+_raise("nucleo/circuit", 1)  # Limit the question-only view to complete non-question lines.
+_raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed generation to the durable claim.
+_raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.

@@ -132,6 +132,21 @@ def open_ask(uid: str) -> dict | None:
     return next((a for a in open_asks() if a["task_id"] == str(uid or "")), None)
 
 
+def screen_pick(uid, ask_id, text):
+    """Match the button and row from one still-open generation. Never choose between duplicate labels."""
+    a = next((r for r in open_asks(ask_id=ask_id) if r["task_id"] == uid), None)
+    if a is None or a["ask_id"] != str(ask_id or ""):
+        return None
+    entry = _artefact(uid)
+    if entry.get("ask_id") != ask_id or not entry.get("gen") or entry["gen"] != a.get("gen") or entry.get("state") != "pending":
+        return None
+    opts = [str(o) for o in (entry.get("options") or [])]
+    if opts.count(str(text)) > 1:
+        return None
+    choice = opts.index(str(text)) if str(text) in opts else None
+    return entry, choice
+
+
 def has_pending_ask() -> bool:
     return bool(open_asks())
 

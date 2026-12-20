@@ -70,7 +70,6 @@ def answered(text: str) -> str | None:
             return None
         from conversation.manager.before_model import observation
         if state := observation.get():
-            from nucleo.conversation_host.acts_tasks import trace_answer
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
@@ -136,3 +135,31 @@ def binding(state):
     except Exception as exc:  # noqa: BLE001 — shadow cannot change a literal delivery
         logging.getLogger(__name__).debug("binding unavailable: %s", type(exc).__name__)
         return None
+
+
+def observe(state, bound, reading, judge):
+
+    def receipt(status, rows, cut):
+        def report(task=None):
+            verdict, ms = "n/a", None
+            if task:
+                verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
+            for actual, outcome in rows or [(None, status)]:
+                trace_answer(state, "task_say", bound, actual, outcome, reading=reading, judge=verdict,
+                             judge_ms=ms, cut=cut, presented="artefact", status=status)
+        if judge:
+            judge.add_done_callback(report)
+        else:
+            report()
+    return receipt
+
+
+def trace_answer(state, route, bound, actual, outcome, **fields):
+    """Only identities and closed vocabularies. Never include the question, his words or the action payload."""
+    try:
+        from voice import observer
+        observer.emit("task", "answer_shadow", role="system", extra={"run": state["run"], "iv": state["iv"],
+                      "route": route, "bound": bound, "actual": actual, "outcome": outcome,
+                      "reading": "n/a", "judge": "n/a", **fields})
+    except Exception as exc:  # noqa: BLE001 — telemetry cannot change a delivery
+        logging.getLogger(__name__).debug("answer trace unavailable: %s", type(exc).__name__)

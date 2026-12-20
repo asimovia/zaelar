@@ -114,7 +114,7 @@ def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
                 _ENTRY.pop(next(iter(_ENTRY)))
 
 
-def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int) -> dict | None:
+def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int, questions=False) -> dict | None:
     """Compare at the ear's millisecond precision. Round intervals outwards, preserving raw times for legacy readers."""
     at = round(onset * 1000)
     if at <= horizon:
@@ -126,7 +126,8 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
         end = math.ceil(row["end"] * 1000) if row["end"] is not None else None
         if end is None or end > at:
             return None
-        if row["outcome"] != NONE and end >= latest:
+        # Only a statement already over when speech began can be skipped.
+        if row["outcome"] != NONE and end >= latest and not (questions and not row["ask_id"] and row["outcome"] == WHOLE):
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
@@ -134,7 +135,7 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
     return None
 
 
-def bound(iv: str = "", *, origin=None, typed=False) -> dict | None:
+def bound(iv: str = "", *, origin=None, typed=False, questions=False) -> dict | None:
     """Use the sealed input for decisions. Only diagnostic lookups by intervention use the event cache."""
     if typed and origin:
         return _typed(*origin)
@@ -145,7 +146,7 @@ def bound(iv: str = "", *, origin=None, typed=False) -> dict | None:
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
-        return _bind(_ROWS, e["onset"], {"", e["endpoint"]}, e["conv"], horizon)
+        return _bind(_ROWS, e["onset"], {"", e["endpoint"]}, e["conv"], horizon, questions)
 
 
 def _typed(ms, endpoint):
@@ -188,8 +189,8 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
     run = observation.get()
-    if run is not None and "origin" in run and (any_line or run.get("typed")):
-        seen = bound(origin=run["origin"], typed=run.get("typed")) or {}
+    if run is not None and "origin" in run:
+        seen = bound(origin=run["origin"], typed=run.get("typed"), questions=not any_line) or {}
         return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
