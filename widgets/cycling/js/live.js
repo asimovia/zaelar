@@ -112,6 +112,8 @@ export const LIVE = { inPlace: true, mount, update, unmount };   // its pages ar
 // ── what a push changes ───────────────────────────────────────────────────────────────────────────────────────────
 function patch(h) {
   const { d, ctx } = h.a, cur = d.current || {}, now = Date.now(), page = pageOf(h.a.part);
+  // The host reuses the buttons. End a held keyboard activation before they represent a different ride.
+  if (h.ovRide !== cur.id) h.acts.querySelector?.(":focus")?.blur();
   const evs = cur.events || [], maxN = evs.length ? evs[evs.length - 1].n : 0;
   if (S.seenEv === null || S.seenEv.ride !== cur.id) S.seenEv = { ride: cur.id, n: maxN };   // never replay the past
   const fresh = evs.filter((e) => e.n > S.seenEv.n);
