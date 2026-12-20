@@ -927,3 +927,13 @@ def test_a_stale_row_cannot_cancel_another_tasks_clock():
     waits.parked(first, {**_row(first)["schedule"], "job": int(job)})
     later.stop(first)
     assert scheduler.is_pending(job) and _row(other)["state"] == "waiting"
+
+
+def test_a_migrated_relative_clock_matches_its_absolute_minute():
+    from nucleo.circuit import later_migrate
+    job = scheduler.create("Water the plants", "3h")
+    uid = later_migrate.adopt(scheduler._journal.get(job["id"]), time.time())
+    spec = ledger.store().artifact_get(uid, later.SLOT)["when"]
+    got = later.schedule("say", spec, say="Water the plants")
+    assert got["ok"] and got["existed"] and got["task"] == uid
+    assert got["next"] == job["schedule"]["next_run"] and len(later.live()) == 1

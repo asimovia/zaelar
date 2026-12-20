@@ -102,8 +102,8 @@ def _verified(uid, sch, spec, lives, does, what, late, *, existed=False):
     row, art = _ts().task_get(uid) or {}, _ts().artifact_get(uid, _l.SLOT) or {}
     clock = _sch().pending_schedule(_l._job_of(row), f"{_l.ORIGIN}:{uid}")
     kind, at = sch["type"], clock.get("next_run")
-    field = {"once": "display", "interval": "interval_s", "cron": "cron"}[kind]
-    if not (at and clock.get("type") == kind and clock.get(field) == (spec if kind == "once" else sch[field])
+    field = "interval_s" if kind == "interval" else "cron"
+    if not (at and clock.get("type") == kind and (kind == "once" or clock.get(field) == sch[field])
             and (kind != "once" or (int(at) // 60 == int(sch["next_run"]) // 60
                  and _l.if_late(art.get(_l.IF_LATE)) == _l.if_late(late)))
             and row.get("state") in ("waiting", "running") and row.get("mode") == _mode(sch)
