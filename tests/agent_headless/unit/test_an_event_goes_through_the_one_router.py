@@ -811,3 +811,65 @@ def test_an_unadmitted_clock_can_still_use_local_voice(monkeypatch):
     assert asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False)) == "notice"
     voice.assert_awaited_once()
     assert not once.pending()
+
+
+@pytest.mark.parametrize("cut", ["notice_store", "closed_wait"])
+def test_a_standalone_reminder_can_outlive_its_initial_route(monkeypatch, cut):
+    from nucleo.events import once
+    from nucleo.pulse import notices, notice_claim
+    from nucleo.pulse.loop import OrchestratorLoop
+    from nucleo.conversation_host import events_in
+    from unittest.mock import AsyncMock, Mock
+
+    pulse = OrchestratorLoop()
+    voice = AsyncMock(return_value=True)
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(notice_claim, "held_for_the_manager", lambda: False)
+    monkeypatch.setattr(notices, "someone_looking", lambda: True)
+    monkeypatch.setattr("voice.proactive.notify", voice)
+    with monkeypatch.context() as fault:
+        if cut == "notice_store":
+            fault.setattr(notices, "_claim", Mock(side_effect=OSError("busy")))
+        else:
+            _wait("original")
+            ledger.store().task_patch("original", waiting_for=events.waits_for(events.CRON_DUE, "wake"))
+            fault.setattr(events_in, "give", lambda *a: True)
+        asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False))
+    voice.assert_not_called()
+    if cut == "closed_wait":
+        ledger.store().task_patch("original", state="done")
+    assert once.pending()
+    memdb.reset_db()
+    for _ in range(3):
+        asyncio.run(pulse._supervise_events(124))
+    assert not once.pending()
+    voice.assert_awaited_once()
+
+
+def test_a_returned_notice_does_not_open_a_second_manager_request(tmp_path, monkeypatch):
+    from nucleo.conversation_host import entry, events_in
+    from nucleo.events import once
+    from nucleo.pulse.loop import OrchestratorLoop
+    from tests.conversation.unit.test_a_crash_at_any_transition_recovers import Process, FakeClock, RecordingTools
+    from unittest.mock import AsyncMock
+
+    process = Process(tmp_path / "conversation.db", FakeClock(t0_ms=0), RecordingTools())
+    process.conv.events = events_in.HostEvents()
+    monkeypatch.setattr(pump, "start", lambda: False)
+    monkeypatch.setattr(events_in, "_on", lambda: True)
+    monkeypatch.setattr(events_in, "_GIVEN", {})
+    monkeypatch.setattr(entry, "_hand", lambda fn: fn(process.conv))
+    _wait("original")
+    ledger.store().task_patch("original", waiting_for=events.waits_for(events.CRON_DUE, "wake"))
+    deliver = AsyncMock()
+    pulse = OrchestratorLoop(deliver=deliver)
+    asyncio.run(pulse._dispatch({"id": "wake"}, "Wake", "Time", 123, False))
+    ledger.store().task_patch("original", state="done")
+    process.pump()
+    for _ in range(2):
+        asyncio.run(pulse._supervise_events(124))
+        process.pump()
+    deliver.assert_awaited_once()
+    assert not once.pending() and not events_in._GIVEN
+    assert len(process.conv.inbox.rows()) == 1
+    process.store.close()

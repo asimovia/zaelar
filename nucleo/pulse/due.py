@@ -90,7 +90,7 @@ class DuePulse:
         reminder = bool(prompt.strip()) and not job["task"]
         ev = events.event(events.CRON_DUE, key=str(job.get("id") or ""), text=prompt, name=name,
                           notice_origin=source if reminder else "", occurrence=str(job["occurrence"] or ""))
-        r = await pump.publish(ev, notice=self._return_notice)
+        r = await pump.publish(ev, notice=self._return_notice if reminder else None)
         if r.get("reason") in ("invalid", "store_error"):
             return ""
         if r.get("again") or r.get("reason") or r["as"] != "nothing":

@@ -96,7 +96,7 @@ async def publish(ev: dict, *, now: float | None = None, notice=None) -> dict:
         once.trace({"_id": request_token()}, "accept", "invalid")
         return {"as": flow_events.NOTHING, "reason": "invalid"}
     try:
-        if not once.first(ev):
+        if not once.first(ev, notice=notice is not None):
             return {"as": flow_events.NOTHING, "again": True}
     except Exception:  # noqa: BLE001 — no admission, no effect
         once.trace(ev, "accept", "store_error")
@@ -121,7 +121,7 @@ async def _route(ev, now, item=None, notice=None):
             once.trace(ev, "route", r.get("reason", "selected"), r, began=began)
             if r.get("reason"):
                 return r
-            reminder = ev["origin"] == _events.CRON_DUE and ev["fields"].get("notice_origin")
+            reminder = item.get("notice") if item else notice is not None
             state = "notice" if reminder and r["as"] == route.NOTHING else "routed"
             if ev.get("_id") and not once.move(ev, ("new",), state, r):
                 return {"as": route.NOTHING, "again": True}
@@ -130,6 +130,10 @@ async def _route(ev, now, item=None, notice=None):
             if not notice or not await notice(ev):
                 once.trace(ev, "retry", "notice_pending", r)
                 return {"as": route.NOTHING, "reason": "notice_pending"}
+            # A returned event has already spent its manager request. Only the notice receipt remains.
+            if item and item.get("returned"):
+                once.move(ev, ("notice",), "done", r)
+                return r
             if not once.move(ev, ("notice",), "routed", r):
                 return {"as": route.NOTHING, "again": True}
         if not events_in.give(ev, r, now):
