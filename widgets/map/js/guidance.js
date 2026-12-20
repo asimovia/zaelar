@@ -234,11 +234,16 @@ export function follow(view, target, ctx, t, paint, report, stopped){
   }
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
-    report("idle","");
-    const result = await ctx.action("stop_navigation", {trip:target.trip});
+    // GPS is off locally. Only the matching trip's confirmed removal can report idle.
+    stop.disabled = resume.hidden = true;
+    show("unavailable", "…");
+    let result;
+    try{ result = await ctx.action("stop_navigation", {trip:target.trip}); }
+    catch(error){ result = null; }
     if(closed) return;
-    if(result?.ok) stopped();
-    else wait(t("stop_failed", null, "Unable to end trip"));
+    if(result?.ok) return stopped();
+    stop.disabled = false;
+    wait(t("stop_failed", null, "Unable to end trip"));
   });
   // A shared map may be open on several devices. Only the local tap starts a watcher.
   const origin = target.origin?.name;
