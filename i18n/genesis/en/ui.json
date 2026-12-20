@@ -912,7 +912,7 @@
  "vaultsvc.passkey_cancelled": "passkey cancelled",
  "vaultsvc.passkey_didnt_open": "the passkey didn't open the vault",
  "vaultsvc.unlock_first": "unlock the vault first",
- "viz.mic_in_use": "🔇 Microphone in use by another app — I can't hear you",
+ "viz.mic_in_use": "🔇 The microphone has stopped delivering audio. I can’t hear you.",
  "viz.mic_silent": "🔇 I can't pick up your mic · is another app using it (SuperWhisper)?",
  "voice.alert_lost_audio": "Lost the audio connection with zaelar.",
  "voice.alert_not_ready": "The agent did not get ready. Tap to retry.",

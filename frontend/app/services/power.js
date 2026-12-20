@@ -47,7 +47,7 @@ export function setPower(off, where = "orb") {
     });
   }
   // The phone's first touch is also the gesture a mobile browser needs to play audio (V2-573).
-  try { session.unlockAudio && session.unlockAudio(); } catch (_) {}
+  try { if (!off) session.unlockAudio?.(); } catch (_) {}
   api.uiEvent(where === "dock" ? "mobile:power" : "orb:power", { state: off ? "off" : "on" });
   return landed;
 }
