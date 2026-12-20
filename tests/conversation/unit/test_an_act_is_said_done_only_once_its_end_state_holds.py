@@ -90,3 +90,43 @@ def test_an_act_with_no_end_state_to_read_is_not_waited_for(store):
 def test_a_receipt_already_met_is_not_read_again(store):
     h, said, _reads = _run(store, ["unmet"], done="met")
     assert said == [WRITTEN] and not _by_receipt(h), "met by its receipt: nothing to wait for"
+
+
+@pytest.mark.parametrize("done", ["started", "unverifiable"])
+@pytest.mark.parametrize("gap", [None, "unverifiable", "started"])
+def test_losing_a_negative_read_never_confirms_an_act(store, done, gap):
+    h, said, _ = _run(store, ["unmet", gap], done=done)
+    assert _by_receipt(h) and said and said != [WRITTEN]
+
+
+def test_an_act_can_recover_after_a_gap_in_the_readback(store):
+    h, said, reads = _run(store, ["unmet", None, "met"])
+    assert reads >= 3 and said == [WRITTEN] and not _by_receipt(h)
+
+
+def test_an_order_superseded_during_verification_stays_silent(store):
+    from conversation.ports import RELIEVED
+    _, said, _ = _run(store, ["unmet", RELIEVED, None])
+    assert not said
+
+
+def test_each_effect_keeps_its_own_verdict_across_a_read_gap():
+    import asyncio
+    from types import SimpleNamespace
+    from conversation.manager.order import _unconfirmed
+
+    class Clock:
+        tick = 0
+
+        def mono_ms(self):
+            return self.tick
+
+        async def sleep_until(self, tick):
+            self.tick = tick
+
+    outcomes = {"pending": iter(["unmet", None]), "finished": iter(["unmet", "met"]), "opaque": iter([None])}
+    conv = SimpleNamespace(clock=Clock(), cfg=SimpleNamespace(confirm_wait_ms=200),
+                           tools=SimpleNamespace(attest=lambda effect: next(outcomes[effect])))
+    r = SimpleNamespace(relieved=set(), facts=[{"effect": e, "data": {"done": "started"}} for e in outcomes])
+    assert asyncio.run(_unconfirmed(conv, r))
+    assert [f["data"]["done"] for f in r.facts] == ["unverifiable", "met", "started"]

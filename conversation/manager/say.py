@@ -112,22 +112,28 @@ def _typed_only(r: "Running") -> bool:
 UNWORDED = "unworded"
 
 
+async def _read_effect(r, attest, effect):
+    """Supersession is final for this reservation, including later rounds of the same run."""
+    if effect in r.relieved:
+        return RELIEVED
+    verdict = await asyncio.to_thread(attest, effect)
+    if verdict == RELIEVED:
+        r.relieved.add(effect)
+    return verdict
+
+
 async def _reread(conv: "Conversation", r: "Running", text: str, *, waited: bool = True) -> tuple[str | None, str]:
-    """The facts a line asserts as DONE (`r.facts` whose receipt said `met`, each with its reservation), re-read NOW
-    where they live (`Tools.attest`) — only a done fact can have fallen since; one that was still `started` may only
-    have risen, and its line stays. All as they were → the line as it is; some changed by a later order of his
-    (`RELIEVED`) and none otherwise → nothing to say; one that reads otherwise now → the line redone from the facts as
-    they read now (`_acted`), in the language of his words — and with no words for it, nothing (`UNWORDED`), never the
-    line that is no longer true. Never a word of the line is read: only its facts. A line that did NOT wait reads only
-    whether a later order of his moved what an act of it started or did (`RELIEVED`): an earlier run never says «it
-    plays» over his «stop» (H4). (line or None, why not)"""
+    """A later order supersedes its effect even if the last read fails. Never speak over it.
+    Rebuild a delayed line when a previously met effect changed. With no truthful wording,
+    leave the facts owed. A started effect alone makes no assertion of completion."""
     attest = getattr(conv.tools, "attest", None)
     if attest is None:
         return text, ""
     facts, moved, relieved, read = [], [], False, {}
     for f in r.facts:
         was = (f.get("data") or {}).get("done")
-        now = await asyncio.to_thread(attest, f["effect"]) if f.get("effect") else None
+        effect = f.get("effect")
+        now = await _read_effect(r, attest, effect) if effect else None
         if now is not None and now != was:
             read[f["effect"]] = now             # the book keeps it: TIMELINE draws the act as it reads now
         if now == RELIEVED:                     # a later order of his moved it: whether it was done or started
