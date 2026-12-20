@@ -349,3 +349,48 @@ def test_an_ended_answer_does_not_spend_the_next_wait(ran, monkeypatch):
     monkeypatch.setattr(asker, "artefact", lambda uid: again)
     assert acts_widget.ran(p["key"], again)["done"] == "started"
     assert len(waits._UNDER_WAY) == 1
+
+
+@pytest.mark.parametrize("legacy,replace", [(True, False), (True, True), (False, True)])
+def test_the_queued_answer_stays_with_the_observed_question(slow, monkeypatch, legacy, replace):
+    from nucleo.circuit import asker, ledger
+    _lang(monkeypatch, "en")
+    got, gate = slow
+    gate.set()
+    p = _question(*ASKED[0])
+    key = p["key"]
+    entry = asker.artefact(key)
+    if legacy:
+        entry = {k: v for k, v in entry.items() if k not in ("gen", "rev", "claim", "as_asked")}
+        ledger.store().artifact_put(key, asker.ASK_SLOT, entry)
+    if replace:
+        send = worker_api.answer_soon
+
+        def changed(*a, **kw):
+            other = {**entry, "retained": {**entry["retained"], "payload": {"id": "w_other"}}}
+            assert asker.ask(key, other) == p["ask_id"]
+            assert asker.artefact(key)["gen"] != entry.get("gen")
+            return send(*a, **kw)
+        monkeypatch.setattr(worker_api, "answer_soon", changed)
+    result = _say_to(p, YES["en"], monkeypatch)
+    if replace:
+        assert not got and not asker.artefact(key).get("claim")
+        assert result.data.get("done") != "met"
+    else:
+        assert got == [YES["en"]] and asker.artefact(key)["gen"]
+        assert result.data["done"] == "met" and result.data["ran"]["removed"] == 3
+
+
+def test_an_unreadable_question_cannot_take_a_recovered_yes(ran, monkeypatch):
+    from nucleo.circuit import asker
+    _lang(monkeypatch, "en")
+    p = _question(*ASKED[0])
+    read = asker.artefact
+
+    def recover(aid, text, **kw):
+        monkeypatch.setattr(asker, "artefact", read)
+        return asyncio.run(worker_api.answer(aid, text, observed=kw.get("observed")))
+    monkeypatch.setattr(asker, "artefact", lambda uid: {})
+    monkeypatch.setattr(worker_api, "answer_soon", recover)
+    _say_to(p, YES["en"], monkeypatch)
+    assert not ran and not read(p["key"]).get("claim")

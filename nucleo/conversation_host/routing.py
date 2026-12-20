@@ -63,10 +63,10 @@ def answered(text: str) -> str | None:
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
     if (p := _heard_last()) is not None:     # a consent question, ours or a worker's held act — never its own question
-        entry = asker.artefact(str(p.get("key") or ""))
+        entry = p.get("observed") or asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
-        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S):
+        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S, observed=entry):
             return None
         from conversation.manager.before_model import observation
         if state := observation.get():
@@ -104,7 +104,7 @@ def _heard_last() -> dict | None:
     for p in board.open_processes():
         entry = asker.artefact(str(p.get("key") or "")) if p.get("ask_id") else {}
         if p.get("state") == board.WAITING and asker.kind_of(entry) == asker.KIND_CONSENT and asked_last.last(p["ask_id"]):
-            return p
+            return {**p, "observed": entry}
     return None
 
 

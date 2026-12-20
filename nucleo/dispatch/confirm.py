@@ -189,14 +189,10 @@ REFINEMENTS_KEPT, REFINEMENT_CHARS = 5, 300
 
 
 # ── what he adds ────────────────────────────────────────────────────────────────────────────────────────────────
-def absorb_refinement(task_id: str, text: str) -> str:
-    """Fold a repeated/refined request into the errand parked as `task_id` instead of opening a second one.
-    Returns the QUESTION still waiting for him ("" when nothing was parked under that id).
-
-    The refinement travels with the «yes»: `rerun_start` re-escalates the request WITH what he added while
-    waiting, so the worker that finally runs has all of it. It is written on the row, so it survives a restart."""
+def absorb_refinement(task_id: str, text: str, *, observed=None) -> str:
+    """Keep the refinement on the same parked order for rerun_start. A replacement owns none of it."""
     p = _find(task_id)
-    if not p:
+    if not p or (observed is not None and (p["uid"], p["source"]) != observed):
         return ""
     refs = list(p.get("refinements") or [])
     t = (text or "").strip()
