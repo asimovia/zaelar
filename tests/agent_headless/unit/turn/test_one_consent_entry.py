@@ -178,6 +178,8 @@ def _inside_the_entry() -> bool:
 def built_outside(monkeypatch):
     """Every consent question the asker writes: (built inside `ask_consent`, its question)."""
     from nucleo.circuit import asker
+    from nucleo.request import model
+    token = model._TURN.set(None)  # A previous language may have opened a row that left with its test.
     real, seen = asker.ask, []
 
     def _ask(uid, entry, **kw):
@@ -185,7 +187,8 @@ def built_outside(monkeypatch):
             seen.append((_inside_the_entry(), str(entry.get("question") or entry.get("ask_id"))))
         return real(uid, entry, **kw)
     monkeypatch.setattr(asker, "ask", _ask)
-    return seen
+    yield seen
+    model._TURN.reset(token)
 
 
 def _door_asks_his_yes(monkeypatch, lang: str) -> list[str]:
@@ -223,7 +226,7 @@ def test_every_caller_asks_through_the_entry(built_outside, lang, monkeypatch):
     from widgets import confirm_gate, lifecycle, server_api
     monkeypatch.setattr(confirm_gate, "decide", lambda c, a, p: {"kind": "ask", "question": f"¿{a}?"})
     monkeypatch.setattr(send_gate, "verdict", lambda: {"verdict": consent.ASK_CONSENT})
-    monkeypatch.setattr(lifecycle, "restorable_id", lambda spoken: "clock")
+    monkeypatch.setattr(lifecycle, "restorable_ids", lambda: ["clock"])
     monkeypatch.setattr(acts_life, "_named", lambda args: "meteo")
     assert acts_widget._ask("agenda", "clear_all", {}).status == "ok"
     assert acts_life.DOORS["delete"]({"widget": "meteo"}).status == "ok"

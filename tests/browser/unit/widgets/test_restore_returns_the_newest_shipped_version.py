@@ -74,15 +74,15 @@ def test_a_purely_user_widget_has_nothing_to_restore_to(lab):
     assert os.path.isdir(folder)                                # and it did NOT delete the user's widget
 
 
-def test_restorable_id_sees_what_identify_cannot(lab):
-    assert lifecycle.restorable_id("restaura el clock") == ""   # nothing forked, nothing hidden → nothing restorable
+def test_restore_candidates_see_what_identify_cannot(lab):
+    assert lifecycle.restore_candidates("restaura el clock") == []   # nothing forked, nothing hidden → nothing restorable
     hidden.hide("clock")
     runtime.invalidate()
-    assert lifecycle.restorable_id("clock") == "clock"          # exact id
+    assert lifecycle.restore_candidates("clock") == ["clock"]          # exact id
     man = json.load(open(os.path.join(paths.BUILTIN_ROOT, "clock", "manifest.json"), encoding="utf-8"))
     alias = next((str(k) for k in (man.get("aliases") or man.get("keywords") or []) if str(k).strip()), "")
     if alias:
-        assert lifecycle.restorable_id(f"quiero recuperar {alias}") == "clock"   # by the SHIPPED manifest's words
+        assert lifecycle.restore_candidates(f"quiero recuperar {alias}") == ["clock"]   # by the SHIPPED manifest's words
 
 
 def test_the_registry_flags_a_fork_so_the_ui_can_offer_restore(lab):
@@ -152,7 +152,7 @@ def test_restore_needs_the_original_back_before_it_reports_success(lab, monkeypa
         assert effects == []
         if stage == "remove":
             assert os.path.isdir(fork)
-    assert lifecycle.restorable_id("clock") == "clock"
+    assert lifecycle.restore_candidates("clock") == ["clock"]
     assert asyncio.run(lifecycle.restore_widget("clock"))["ok"]
     assert effects == ["restore", "delete", "memory"]
     assert "clock" not in hidden.ids()
@@ -174,3 +174,11 @@ def test_accepting_the_question_does_not_certify_the_restore(lab, monkeypatch):
     assert os.path.isdir(fork)
     assert ledger.store().task_get(uid)["state"] == "failed"
     assert circuit.ending_of(uid)["why"] == "failed_on_yes"
+
+
+def test_the_restore_button_never_resolves_a_different_id(lab):
+    from widgets import server_api
+    hidden.hide("clock")
+    response = asyncio.run(server_api.widget_restore_ask("alarmclock"))
+    assert response.status_code == 404
+    assert consent_ask.open_for_widget("clock", "restore") is None
