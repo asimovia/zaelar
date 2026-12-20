@@ -1,10 +1,5 @@
-# Contacts widget — data layer (V2-541). ONE directory for every identity the operator keeps: people, places
-# and companies, with freeform group labels, a city, favorites and parent/child links (the people you deal with
-# AT a restaurant hang from it). A favourite place IS a directory entry with `favorite` as a flag — never a
-# parallel per-kind list or widget (V2-523).
-#
-# Reads/writes ONLY the widget's isolated store ("widgets/_data/contactos/state.json"). The record shape (kind
-# person/place/company, parentId nesting, groupers) keeps a future memory integration a projection, not a rewrite.
+# Contacts (V2-541): a single isolated directory for people, places and companies.
+# Groups, parent links and favorites belong to those rows, never parallel per-kind lists.
 import re
 import time
 
@@ -250,7 +245,6 @@ def visible(db: dict) -> list[dict]:
     return [c for c in (db.get("contacts") or []) if not c.get("hidden")]
 
 
-
 def _find(db: dict, cid) -> dict | None:
     """The row with this id — or, for the id of a row folded into another, the row that holds the person now."""
     for c in db.get("contacts", []):
@@ -261,6 +255,15 @@ def _find(db: dict, cid) -> dict | None:
         real = fusion.resolve_id(db, cid)
         return next((c for c in db.get("contacts", []) if str(c.get("id")) == real), None)
     return None
+
+
+def spec_call(action, payload):
+    """The visible row uses the current directory id even when a caller kept a folded id."""
+    if action in ("show_contact", "show_contact_members"):
+        row = _find(store.load(WIDGET_ID, {}), payload.get("contactId"))
+        valid = row and (action == "show_contact" or row.get("kind") == "group")
+        payload = {**payload, "contactId": row["id"] if valid else None}
+    return action, payload
 
 
 _FIELDS = ("name", "city", "address", "phone", "email", "notes")

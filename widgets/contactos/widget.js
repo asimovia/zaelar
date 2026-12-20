@@ -122,10 +122,10 @@ export function render(el, data, ctx){
   reportShown(ctx, detail, detail ? "contact" : "list");
 }
 
-// V2-884 — what the card SHOWS, said through the host's one door after every paint with the revision it applied: the
-// contact whose card is open, by the name it shows ("" = none), and the screen (the manifest's `screen` enum).
+// The rendered directory row proves identity. The display name alone cannot distinguish namesakes.
 function reportShown(ctx, detail, screen){
   if(!ctx || typeof ctx.state !== "function") return;
   const selected = detail ? String(detail.name || detail.id || "").slice(0, 40) : "";
-  try{ Promise.resolve(ctx.state({selected, screen}, {applied: true})).catch(()=>{}); }catch(_){}
+  const selected_id = detail?.id?.length <= 40 ? detail.id : "";
+  try{ Promise.resolve(ctx.state({selected, selected_id, screen}, {applied: true})).catch(()=>{}); }catch(_){}
 }

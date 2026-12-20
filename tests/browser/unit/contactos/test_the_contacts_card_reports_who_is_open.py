@@ -86,7 +86,7 @@ def test_the_rendered_card_says_who_is_open_through_the_door(ct, card_page):
     data = {**d.view_data(), "_rev": state.stamp("contactos")}
     mount(card_page, "contactos", data, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": "", "screen": "list"}
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": "", "screen": "list", "selected_id": ""}
     deliver("contactos", sent)
     assert state_render.clause("contactos", dev=a).endswith(": at rest")
 
@@ -94,16 +94,70 @@ def test_the_rendered_card_says_who_is_open_through_the_door(ct, card_page):
                        LUCIA)
     card_page.wait_for_timeout(200)
     sent = posts(card_page)
-    assert len(sent) == 1 and not sent[0]["full"] and sent[0]["patch"] == {"selected": LUCIA, "screen": "contact"}, sent
+    assert len(sent) == 1 and not sent[0]["full"] and sent[0]["patch"] == {"selected": LUCIA, "screen": "contact", "selected_id": _id(d, LUCIA)}, sent
     deliver("contactos", sent)
 
     d.apply_action("show_contact", {"contactId": _id(d, TOMAS)})                       # the voice
     pushed = {**d.view_data(), "_rev": state.stamp("contactos")}
     push(card_page, pushed)
     sent = posts(card_page)
-    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"selected": TOMAS, "screen": "contact"}
+    assert sent and sent[-1]["full"] and sent[-1]["ack"] == pushed["_rev"] and sent[-1]["patch"] == {"selected": TOMAS, "screen": "contact", "selected_id": _id(d, TOMAS)}
     deliver("contactos", sent)
-    assert state_render.clause("contactos", dev=a).endswith(f': selected="{TOMAS}", screen=contact')
+    assert state_render.clause("contactos", dev=a).endswith(
+        f': selected_id="{_id(d, TOMAS)}", selected="{TOMAS}", screen=contact')
     after = state_render.clause("contactos", dev=a)                       # the dust settles (step-5 audit P1-1)
     settle(card_page, "contactos")
     assert state_render.clause("contactos", dev=a) == after, "a previous paint spoke after the last one"
+
+
+@pytest.mark.parametrize("target", ["contact", "members"])
+def test_only_the_requested_row_confirms_the_view(ct, card_page, target):
+    from nucleo.circuit import spec, verify
+    from widgets import runtime
+
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    db = d.load_db()
+    first, second = db["contacts"][:2]
+    first["name"] = second["name"] = "Example"
+    if target == "contact":
+        assert spec.render("contactos", "show_contact_members", {"contactId": first["id"]}) is None
+    if target == "members":
+        for row in (first, second):
+            row.update(kind="group", members=[])
+    first["aliases"] = ["ExampleAlias"]
+    db["merged"] = {"c900": {"into": first["id"]}}
+    store.save("contactos", db)
+    via = runtime.get("contactos")["protocol"]["targets"][target]
+    action = via["via"]
+    payload = {via["args"]["id"]: first["id"]}
+    goal = spec.render("contactos", action, payload)
+    assert goal == spec._fill(via["done_when"], payload)
+    from nucleo.conversation_host import acts_widget
+    resolved = acts_widget._widget_target({"widget": "contactos", "action": action,
+                                          "payload": {"contactId": "ExampleAlias"}})
+    assert spec.render(*resolved) == goal
+    assert goal and "Example" not in json.dumps(goal)
+    assert spec.render("contactos", action, {"contactId": "c900"}) == goal
+    d.apply_action(action, {"contactId": second["id"]})
+    mount(card_page, "contactos", {**d.view_data(), "_rev": state.stamp("contactos")}, dev)
+    deliver("contactos", posts(card_page))
+    assert verify.check(goal) is False
+    assert d.apply_action(action, {"contactId": "c900"})["ok"]
+    assert verify.check(goal) is None
+    push(card_page, {**d.view_data(), "_rev": state.stamp("contactos")})
+    deliver("contactos", posts(card_page))
+    assert verify.check(goal) is True
+
+
+def test_an_unnamed_row_keeps_its_label_and_is_distinct_from_no_selection(ct, card_page):
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    db = d.load_db()
+    db["contacts"][0].update(id="none", name="")
+    store.save("contactos", db)
+    assert d.apply_action("show_contact", {"contactId": "none"})["ok"]
+    mount(card_page, "contactos", {**d.view_data(), "_rev": state.stamp("contactos")}, dev)
+    assert posts(card_page)[-1]["patch"] == {"screen": "contact", "selected": "none", "selected_id": "none"}
