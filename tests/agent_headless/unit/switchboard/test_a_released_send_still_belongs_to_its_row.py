@@ -1363,6 +1363,9 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
 
     result = asyncio.run(run())
     effect = next(e["effect_id"] for e in events if e["stage"] == "reserve")
+    held, = [e for e in events if bench._held_send(e, set())]
+    assert held["task_id"] == rec.uid and held["effect_id"] == effect
+    assert not bench._held_send(held, {rec.uid})
     row = dict(task_id=rec.uid, effect_id=effect)
     if when == "before":
         send.assert_not_awaited()
@@ -1385,3 +1388,16 @@ def test_a_revocation_opens_the_same_unasked_order_as_the_waiver(lang):
     revoke = bench._vary(cases["X4"], 1, ["Example"])
     assert revoke["before_dispatch"] == bench._vary(cases["X2"], 1, ["Example"])["text"]
     assert "open" not in revoke and revoke["sent"] == 0
+
+
+def test_a_missing_reservation_is_inconclusive_unless_the_order_asked_or_sent():
+    from tests.agent_headless.e2e.play_routing import bench
+
+    blank = bench._setup_failure({}, 0)
+    assert blank["ok"] is None and blank["got"] == "INFRA"
+    assert bench._exit_code([blank], 1) == 2
+    assert bench._exit_code([{"ok": True}], 2) == 2
+    assert bench._exit_code([{"ok": True}], 1) == 0
+    for sends, asked in [(0, True), (1, False), (1, True)]:
+        row = bench._setup_failure({}, sends, asked)
+        assert row["ok"] is False and bench._exit_code([row], 1) == 1
