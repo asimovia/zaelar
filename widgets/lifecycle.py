@@ -1,24 +1,8 @@
 """widgets/lifecycle.py: widget lifecycle plus memory integration (V2-017).
 
-A widget is born (CREATE), changes (MODIFY), and dies (DELETE). Each transition must leave a trace in central
-memory (`memory/`), not so the widget "exists" in memory (the live catalog is the source of truth for what is on
-the canvas), but so zaelar has human memory of what it did: if tomorrow the operator asks where an old widget went,
-zaelar can answer that it was deleted on a specific date.
-
-Rules (see `zaelar-memory.md` actions <-> memory section):
-  - **History is never deleted — but only the newest chapter is VALID** (V2-577). Deleting a widget removes its
-    CODE and DATA from disk and writes a tombstone event; the tombstone supersedes the widget's prior
-    `[widget:<id>]` pills (creation, restore) instead of coexisting with them. Measured 2026-09-04 (V2-576
-    cause B): recall served a still-valid «was CREATED» next to its own tombstone and the fix worker went to
-    the deleted widget first. The superseded chain keeps created-at and deleted-at for auditing; recall serves
-    ONE coherent answer, so zaelar does not hallucinate that the widget is still present.
-  - **Widgets write memory through the facade** (`memory.write`, loop-agnostic async queue); durable widgets are
-    sanctioned memory writers (see CLAUDE.md).
-
-DELETE is deterministic (rm folder + `store.delete` + invalidate catalog + close the card). It does NOT need the
-headless code agent, which is only for CREATE/MODIFY because those write code. Therefore FlashBrain can trigger it
-instantly after confirmation (see `nucleo/request/consent_ask.py`) in the loop resolving confirmation, either the voice
-job-thread or the server loop: `delete_widget` is a coroutine that runs disk I/O in a thread.
+The live catalogue owns visibility. Only a completed operation may close an open card and publish a
+memory entry. A deletion supersedes the earlier creation or restoration in recall without erasing history.
+Widget memory goes through the memory.write facade. Filesystem work runs off the event loop.
 """
 from __future__ import annotations
 
@@ -170,10 +154,7 @@ def restorable_id(text: str) -> str:
 
 
 async def restore_widget(widget_id: str, src: str = "system") -> dict:
-    """Bring a widget back to the (newest) SHIPPED version (V2-515): discard the user's fork if one shadows
-    it, unhide the id if it was "deleted". Because the shipped folder was never touched while shadowed —
-    engine updates kept landing on it — restore always returns the LATEST system version, not the one the
-    fork was cut from. Deterministic, runs disk I/O in a thread, never raises."""
+    """Discard a fork or unhide a widget. Restore always returns the latest shipped version."""
     wid = (widget_id or "").strip().lower()
     if not wid:
         return {"ok": False, "error": "empty id"}
@@ -182,16 +163,32 @@ async def restore_widget(widget_id: str, src: str = "system") -> dict:
         return {"ok": False, "id": wid, "error": "no shipped version to restore to"}
     fork = os.path.join(paths.generated_root(), wid)
     had_fork = os.path.isdir(fork)
+    requested = had_fork or wid in hidden.ids()
 
-    def _restore() -> None:
+    def _restore() -> bool:
         if had_fork and not paths.is_repo_source(fork):
-            shutil.rmtree(fork, ignore_errors=True)
+            shutil.rmtree(fork)
+        if os.path.lexists(fork):
+            return False
         hidden.unhide(wid)
+        return paths.dir_for(wid) == shipped and wid not in hidden.ids()
 
-    await asyncio.to_thread(_restore)
-    paths.forget_modules(wid)          # a live process must stop answering from the discarded fork
+    try:
+        restored = await asyncio.to_thread(_restore)
+    except OSError as exc:
+        logger.warning(f"widget restore failed: {type(exc).__name__}")
+        restored = False
+    # A partial removal can change what resolves even when the restore failed.
+    paths.forget_modules(wid)
     runtime.invalidate()
-    meta = runtime.get(wid) or {}
+    if not restored or not (meta := runtime.get(wid)):
+        # A partial cleanup may have lost the manifest that made this id eligible for a retry.
+        if requested and not os.path.isfile(os.path.join(fork, "manifest.json")):
+            try:
+                await asyncio.to_thread(hidden.hide, wid)
+            except OSError as exc:
+                logger.warning(f"widget retry unavailable: {type(exc).__name__}")
+        return {"ok": False, "id": wid, "error": "widget restoration not verified"}
     title = meta.get("title") or wid
     _emit_widget("restore", wid, src)  # audit trail: what happened is a RESTORE…
     _emit_widget("delete", wid, src)   # …and the open card (stale fork UI + cached code) must close/flush
