@@ -184,3 +184,20 @@ def test_a_later_read_of_an_unverified_task_never_promotes_its_empty_receipt(row
     assert outcome in open_block.did(task)
     entry.update(status="met", born=1500.0)
     assert sd.told(uid) and sd.told(uid) != outcome
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_failed_goal_is_not_rewritten_by_a_receipt_without_measurements(row, monkeypatch, lang):
+    from i18n.langs import words
+    from nucleo.conversation_host import acts_reopen, open_block
+
+    _lang(monkeypatch, lang)
+    uid = row("missing-evidence-" + lang, {})
+    entry = dict(spec.of_task(uid), status="unmet")
+    monkeypatch.setattr(spec, "of_task", lambda _: entry)
+    expected = words("circuit.gave_up")
+    task = {"id": uid, "state": "failed", "title": "Widget", "outcome": expected}
+    monkeypatch.setattr(ledger.store(), "task_get", lambda *_: task)
+    assert asyncio.run(sd.line("a widget", "Success.", row=uid, verdict="unmet", ok=False)) == expected
+    assert acts_reopen._ended(uid) == expected
+    assert not sd.told(uid) or expected in open_block.did(task)

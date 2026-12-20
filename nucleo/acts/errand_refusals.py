@@ -1,9 +1,4 @@
-"""nucleo/acts/errand_refusals.py — what the errand door does when it refuses (V2-655, V2-852 T21, V2-854 F4).
-
-Split from `nucleo/acts/errand.py` by concern: the portal decides (the core is not modified; a stopped agent opens
-nothing) before any id or row exists, and these are the refusals it then owes — a timeline row and one line said
-out of turn (`pulse/notices`), never «nothing happened» as the only trace; a stopped refusal also closes its flow.
-"""
+"""Record refused dispatches even when the caller delivers the outcome on its own task row."""
 from __future__ import annotations
 
 from loguru import logger
@@ -14,15 +9,15 @@ from loguru import logger
 WALL = {"speak": False, "push_": False}
 
 
-def refuse_engine(req: str, reason: str) -> None:
-    """The refusal TRAVELS: to him out of turn (`pulse/say_soon`) and to
-    the timeline — «nothing happened» is never the only trace."""
+def refuse_engine(req: str, reason: str, *, notify: bool = True) -> None:
     try:
         from voice.observer import emit
         emit("task", "blocked", role="system", text=req[:120],
              extra={"reason": "el núcleo y el motor no se modifican desde la voz ni el chat"})
     except Exception as e:  # noqa: BLE001
         logger.debug(f"escalate: the engine refusal left no timeline row — {e!r}")
+    if not notify:
+        return
     try:
         from nucleo.pulse import say_soon
         say_soon.notify_soon(reason, key="errand:refused:engine", **WALL)
@@ -31,10 +26,7 @@ def refuse_engine(req: str, reason: str) -> None:
     logger.info(f"escalate: RECHAZADA — pide modificar el motor: {req[:80]}")
 
 
-def refuse_stopped(req: str, ctx: dict | None = None) -> None:
-    """The errand did not start because the agent is stopped (⏻): one `task/blocked` row and one line, the door's
-    `cannot`, said out of turn — and its flow closed explicitly,
-    as the listener's refusal did (V2-113: the turn marked the trace just-escalated, and no session will close it)."""
+def refuse_stopped(req: str, ctx: dict | None = None, *, notify: bool = True) -> None:
     try:
         trace = str((ctx or {}).get("trace") or "")
         if not trace:
@@ -49,6 +41,8 @@ def refuse_stopped(req: str, ctx: dict | None = None) -> None:
         emit("task", "blocked", role="system", text=req[:120], extra={"reason": "agent stopped (⏻): no new work opens"})
     except Exception as e:  # noqa: BLE001
         logger.debug(f"escalate: the stopped refusal left no timeline row — {e!r}")
+    if not notify:
+        return
     try:
         from i18n import langs
         from nucleo.pulse import say_soon

@@ -78,7 +78,7 @@ def test_the_bound_is_the_operators_and_the_count_lives_on_the_spec(world, monke
     rec2 = _rec(done_when=GONE, relay_gen=1, uid=rec.uid, goal_retried=False)
     assert circuit.close(rec2, relay_cap=5) == "unmet", "retries=1 means one relaunch, then the truth"
     assert len(esc) == 1
-    assert rec2.ok is False and "Listo, cancelada" in rec2.result_summary and "Cryptonite" not in rec2.result_summary
+    assert rec2.ok is False and "Listo, cancelada" in rec2.unverified_report and "Listo" not in rec2.result_summary and "Cryptonite" not in rec2.result_summary
     rec2.status = "done"
     T.closed(rec2)                                          # the session's close settles the row, as in the product
     assert "Cryptonite" in str(circuit.ending_of(rec.uid).get("clauses")), "what is undone is read from the slot"
@@ -294,3 +294,74 @@ def test_recall_uses_the_persisted_ending_after_the_live_spec_was_evicted(world,
     spec.open(rec.done_when, task_id=uid, now=circuit.ending_of(uid)["at"] + 1)
     T.store().artifact_put(uid, acceptance.RECEIPT, {"criteria": {}, "at": time.time() + 2, "tell": install.tellable([])})
     assert spoken_delivery.told(uid)
+
+
+@pytest.mark.parametrize("mode", ["exhausted", "exception", "refused", "accepted"])
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_an_unmet_check_cannot_repeat_the_workers_success_claim(world, monkeypatch, mode, lang):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from i18n import langs
+    from nucleo.conversation_host import acts_reopen, open_block
+    from nucleo.pulse import notices
+    from nucleo.workers import relay, session_finish, spoken_delivery
+
+    attempts = []
+
+    def dispatch(*args, **kwargs):
+        attempts.append(args)
+        if mode == "exception":
+            raise RuntimeError("unavailable")
+        return 0 if mode == "refused" else 7
+
+    monkeypatch.setattr(relay, "relaunch", dispatch)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": int(mode != "exhausted")})
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    monkeypatch.setattr(spoken_delivery, "LIVE", False)
+    notify = AsyncMock()
+    monkeypatch.setattr(notices, "notify", notify)
+    report = "The change was applied."
+    rec = _rec(done_when=GONE, result_seen=True, result_summary=report)
+    T.opened(rec, {"src": "voice"})
+    asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+    T.closed(rec)
+    assert len(attempts) == int(mode != "exhausted")
+    if mode == "accepted":
+        assert rec.handoff and rec.verdict == "started" and not notify.await_count
+        return
+    row = T.store().task_get(rec.uid)
+    assert not rec.ok and not rec.handoff and rec.verdict == "unmet"
+    assert row["state"] == "failed" and spec.of_task(rec.uid)["status"] == "unmet"
+    assert notify.await_count == 1
+    assert notify.await_args.args[1] == row["outcome"] == acts_reopen._ended(rec.uid) == langs.words("circuit.gave_up")
+    assert report not in open_block.did(row)
+    assert rec.unverified_report == report
+
+
+@pytest.mark.parametrize("protected", [False, True])
+def test_a_refused_retry_has_one_notice_owner(world, monkeypatch, protected):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from nucleo import protected_core, runstate
+    from nucleo.acts import errand
+    from nucleo.pulse import notices, say_soon
+    from nucleo.workers import session_finish
+
+    wall, notify = Mock(), AsyncMock()
+    monkeypatch.setattr(say_soon, "notify_soon", wall)
+    monkeypatch.setattr(notices, "notify", notify)
+    monkeypatch.setattr(protected_core, "touches_the_engine", lambda _: protected)
+    monkeypatch.setattr(runstate, "blocks_new_work", lambda **kw: True)
+    monkeypatch.setattr(spec, "_schedule", lambda coro: coro.close())
+    monkeypatch.setattr(circuit, "settings", lambda: {"retries": 1})
+    rec = _rec(done_when=GONE, result_seen=True)
+    T.opened(rec, {"src": "voice"})
+    asyncio.run(session_finish._ending(SimpleNamespace(_RELAY_CAP=2, _bus=lambda *_: None), rec))
+    assert not rec.handoff and rec.verdict == "unmet"
+    notify.assert_awaited_once()
+    wall.assert_not_called()
+    assert errand.escalate_to_slowbrain(rec.goal) == 0
+    wall.assert_called_once()
