@@ -81,7 +81,7 @@ def instruction(line):
     return (f"{line['text']}\nUpdate {line['id']} #{line['seq']} (same ID = same update). After considering it, "
             "acknowledge in order with `python -m nucleo.cli.bridge act reviewed @review.json`. Write "
             f'{{"id":"{line["id"]}","seq":{line["seq"]},"plan":{line["plan"]},"decision":"<one>","scope":"task"}} choosing one of {", ".join(get_args(Decision))}. '
-            'For one act only use "scope":"act" and "act":{"action":"<bridge action>","payload":<its original call>}. '
+            'If a veto or pause leaves no next step, use wait with task scope and return. For one act only use "scope":"act" and "act":{"action":"<bridge action>","payload":<its original call>}. '
             'For consent follow the confirmation step. Use status for information, change for a revised plan, defer for scheduling only. Never repeat an effect.')
 
 

@@ -579,13 +579,11 @@ def active_decline(got, card):
 def goal_withdrawn(rec) -> bool:
     """A refusal ends only the current goal it withdraws. Silence any stale worker report."""
     from nucleo.circuit import spec
-    from nucleo.workers import ended
-    no = spec.his_no(str(getattr(rec, "uid", "") or ""), getattr(rec, "done_when", None))
-    if not no and not ended.reviewed_stop(rec):
+    if not (no := spec.his_no(str(getattr(rec, "uid", "") or ""), getattr(rec, "done_when", None))):
         return False
     rec.ok, rec.status, rec.result_summary = False, "cancelled", ""
-    rec.verdict, rec.ending_why = "skipped", "said_no" if no else "stopped"
-    _emit(rec, rec.verdict, missing=no or _verdict.REASONS["stopped"])
+    rec.verdict, rec.ending_why = "skipped", "said_no"
+    _emit(rec, rec.verdict, missing=no)
     return True
 
 

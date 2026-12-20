@@ -24,31 +24,6 @@ def _intents(rows):
     return next((r["intents"] for r in reversed(rows) if "intents" in r and r.get("source") == "operator"), {})
 
 
-def reviewed_stop(rec):
-    """Only a current operator stop of the whole assignment can withdraw it. An effect in flight owns its result."""
-    from nucleo.circuit import ledger
-    from nucleo.request import send_receipt
-    from nucleo.workers import exit_claim, task_record
-    uid = getattr(rec, "uid", "")
-    if not uid or send_receipt.owns_the_verdict(uid):
-        return False
-    store = ledger.store()
-    for attempt in range(2):
-        try:
-            if _intents(store.artifact_read(uid, task_record.SAID_SLOT) or []).get("task", {}).get("decision") != "stop":
-                return False
-            with store.artifact_edit(uid, task_record.SAID_SLOT, exit_claim.SLOT) as (row, slots):
-                rows = slots.get(task_record.SAID_SLOT, [])
-                return (row.get("state") == "running" and row.get("owner") == "worker"
-                        and (not row.get("session_id") or row["session_id"] == getattr(rec, "native_sid", ""))
-                        and _intents(rows).get("task", {}).get("decision") == "stop"
-                        and not any(e.get("state") != "reserved" for e in slots.get(exit_claim.SLOT, {}).values()))
-        except Exception:
-            if attempt:
-                rec.parked = True
-                raise
-
-
 def pause_evidence(row, *, resume=False):
     """Match the current projection atomically with the queue move. Keep the decision history and act holds."""
     from copy import deepcopy
@@ -57,7 +32,7 @@ def pause_evidence(row, *, resume=False):
     rows = ledger.store().artifact_read(row["id"], task_record.SAID_SLOT) or []
     updated = deepcopy(rows) if resume else rows
     intents = _intents(updated)
-    if intents.get("task", {}).get("decision") != "wait":
+    if intents.get("task", {}).get("decision") not in ("wait", "stop"):
         return {}
     if resume:
         del intents["task"]
@@ -68,15 +43,21 @@ def park_reviewed(rec):
     """At provider exit a task-wide pause takes precedence over recovery and goal verification."""
     from nucleo import queue
     from nucleo.circuit import ledger, waits
+    from nucleo.request import send_receipt
+    from nucleo.workers import exit_claim
     uid = getattr(rec, "uid", "")
     for attempt in range(2):
         try:
             row = ledger.store().task_get(uid, strict=True) if uid else None
-            if not row or not row.get("owner") or row["state"] != queue.RUNNING:
+            if not row or row.get("owner") != "worker" or row["state"] != queue.RUNNING:
                 return False
             if row.get("session_id") and row["session_id"] != getattr(rec, "native_sid", ""):
                 return False
             if not (guard := pause_evidence(row)):
+                return False
+            # The held intent blocks new starts. An already started effect still owns the outcome.
+            if send_receipt.owns_the_verdict(uid) or any(
+                    e.get("state") != "reserved" for e in (ledger.store().artifact_read(uid, exit_claim.SLOT) or {}).values()):
                 return False
             if queue.signal(uid, "wait", by="him", waiting_for=waits.USER_ANSWER,
                             deadline=int(time.time() + waits.answer_wait_s()), **guard):
@@ -89,6 +70,7 @@ def park_reviewed(rec):
                 rec.parked = True  # Leave recovery to the queue. An unreadable row cannot authorize a relay.
                 raise
     rec.waiting_on, rec.parked = waits.USER_ANSWER, True
+    rec.ok, rec.result_summary = False, ""
     ledger.kept_result(rec)
     return True
 

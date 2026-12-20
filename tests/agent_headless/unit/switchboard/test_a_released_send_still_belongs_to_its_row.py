@@ -1578,9 +1578,8 @@ def test_a_reviewed_task_pause_survives_provider_exit(world, monkeypatch, event)
 @pytest.mark.parametrize("event", ["stop", "status", "continue", "act", "system", "session", "accepted", "uncertain",
                                    "started", "following", "unreadable"])
 def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
-    from nucleo import circuit, queue
-    from nucleo.circuit import ledger
-    from nucleo.workers import exit_claim, session_finish
+    from nucleo import queue
+    from nucleo.workers import ended, exit_claim, session_finish
 
     rec = world.rec("closing", "prepare a report")
     rec.uid = queue.add("worker", rec.heard[0], session_id="native")
@@ -1588,8 +1587,10 @@ def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
     rec.native_sid = "old" if event == "session" else "native"
     rec.status, rec.injects, rec.result_seen = "running", [], True
     rec.ok, rec.result_summary, rec.parked = True, "stale report", False
+    rec.ask_corr, rec.session = "", None
+    monkeypatch.setattr(session_finish._process_view, "keep", Mock())
     if event == "system":
-        task_record.said(rec.uid, "update", source="system")
+        assert "id" not in task_record.said(rec.uid, "update", source="system")
     else:
         for decision in (["stop", event] if event in ("status", "continue") else ["stop"]):
             task_record.said(rec.uid, "operator update")
@@ -1604,7 +1605,14 @@ def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
     monkeypatch.setattr(session_finish, "_ending", ending)
     monkeypatch.setattr(session_finish, "_closing", closing)
     if event == "unreadable":
-        monkeypatch.setattr(ts, "artifact_edit", Mock(side_effect=OSError("read interrupted")))
+        read = ts.artifact_read
+
+        def interrupted(uid, slot):
+            if slot == exit_claim.SLOT:
+                raise OSError("read interrupted")
+            return read(uid, slot)
+
+        monkeypatch.setattr(ts, "artifact_read", interrupted)
         with pytest.raises(OSError):
             asyncio.run(session_finish._finish(Mock(_rec=rec)))
         closing.assert_awaited_once()
@@ -1618,11 +1626,18 @@ def test_a_reviewed_task_stop_precedes_recovery(world, monkeypatch, event):
         assert rec.status != "cancelled"
         return
     ending.assert_not_awaited()
-    assert rec.status == "cancelled" and rec.ending_why == "stopped" and rec.verdict == "skipped"
+    assert rec.parked and ended.paused(ts.task_get(rec.uid)) and rec.status != "cancelled"
     assert not rec.result_summary and not rec.ok
-    ledger.closed(rec)
-    assert ts.task_get(rec.uid)["state"] == "cancelled"
-    assert circuit.ending.of(rec.uid)["by"] == "him"
+    assert not ts.artifact_get(rec.uid, exit_claim.SLOT)
+    from nucleo.cli import worker_api_resume
+    resume = Mock()
+    monkeypatch.setattr(dispatch, "_SESSIONS", {})
+    monkeypatch.setattr(worker_api_resume, "resume_soon", resume)
+    monkeypatch.setattr(control, "_on_loop", lambda fn: fn())
+    assert control.pause_row(rec.uid, go_on=True) == ""
+    assert control.pause_row(rec.uid, go_on=True) == "not_paused"
+    resume.assert_called_once_with(rec.uid, {"paused": True}, src="his_go_on")
+    assert "task" not in task_record.latest(ts.artifact_read(rec.uid, task_record.SAID_SLOT))["intents"]
 
 
 @pytest.mark.parametrize("reused", [False, True])
@@ -1647,3 +1662,22 @@ def test_an_obsolete_dispatch_cannot_redirect_a_revision(world, monkeypatch, reu
         assert result.status == "failed" and not result.data["delivered"]
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("decision", ["stop", "wait"])
+def test_resume_never_restores_the_original_waiver(world, monkeypatch, decision):
+    from nucleo import queue
+    from nucleo.workers import ended
+
+    rec, call = _order(world, monkeypatch)
+    uid = rec.uid = queue.add("worker", rec.heard[0], playbook="message", progress=ts.task_get(rec.uid)["progress"])
+    assert queue.signal(uid, "start", by="pulse")
+    assert _decide(rec, call, "waive")["ok"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "released"
+    task_record.said(uid, "hold")
+    line, = _bridge(rec, "state")["injections"]
+    assert _bridge(rec, "reviewed", {**line, "decision": decision, "scope": "task"})["ok"]
+    assert ended.park_reviewed(rec)
+    monkeypatch.setattr(control, "_on_loop", Mock())
+    assert control.pause_row(uid, go_on=True) == ""
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
