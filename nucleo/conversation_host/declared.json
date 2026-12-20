@@ -921,12 +921,12 @@
   "COMPLETE",
   "LENGTH"
  ],
- "stop_rule": "stop before reads only if asked to stop or cancel (handoffs don't count); bare stop: prefer the front activity's (stop: …) in SCREEN; honor explicit pause, silence or target; handle other requests next in this same answer; stop or screen close alone ends it",
+ "stop_rule": "stop on request before reads, not handoffs; bare stop: prefer the front activity's (stop: …) in SCREEN via widget_action. If absent, reply asking which activity. Never infer global scope. honor explicit pause, silence or target; handle other requests next; stop or close alone ends it",
  "stops": {
   "stop_voice": "he asks you to be quiet: your voice stops; reply only if he asked something besides stopping",
-  "stop_media": "he asks to stop or pause what plays: it stops, no more",
-  "stop_run": "he asks you to stop or cancel what you are doing: your voice stops, this answer is dropped",
-  "stop_all": "he asks to stop everything: your voice, what plays, his errands"
+  "stop_media": "explicitly stop playback across media, not one front activity",
+  "stop_run": "explicitly cancel your current answer and voice",
+  "stop_all": "Cancel EVERY background task too. Requires an explicit universal scope. Forbidden for an unspecified target: ask which activity instead."
  },
  "arrived": "arrived for him while you talk, owed to him by voice: say it in this reply, briefly and keeping its facts, beside what you answer; after this reply it is not said again",
  "presentation": {"owed": "present yourself, owed once on this install: first answer what he said (never instead of it), then add a short part of your reply that presents you, in your own words and his language, telling only the points listed below that fit this turn (what does not fit, because he moved on or interrupted, waits). For each point you tell, name in `reply.told` its id and, in `said`, the exact words of your reply that carry it — a point counts only if those words are in the reply", "bound": "the points offered this turn (tell no more than these)", "opener": "the first words of your message, already decided: write them in `opener` and let `text` go on from them as one message — never greet him or say your name again", "field": "the first words of your message, the one in `lang`: copy it exactly; `text` continues straight after it, so do not greet or say your name again"},
