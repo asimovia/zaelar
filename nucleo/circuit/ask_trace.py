@@ -149,7 +149,7 @@ async def answered(answer, entry: dict | None, decision, corr_id: str, text: str
     record line. What he said is read BEFORE the answer clears the question (`decision`, the door's own reader)."""
     from nucleo.circuit import asker
     e0 = dict(entry or {})
-    said = decision(str(e0.get("question") or ""), text, kw.get("choice"), e0.get("options"), corr_id) \
+    said = decision(str(e0.get("question") or ""), text, kw.get("choice"), e0.get("options"), corr_id, gen=e0.get("gen")) \
         if e0 and asker.kind_of(e0) == asker.KIND_CONSENT else None
     if e0.get("inline") and asker.kind_of(e0) == asker.KIND_CONSENT:
         kw["reading"] = (e0.get("gen"), said)

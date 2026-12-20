@@ -1,7 +1,7 @@
 """One attempt per presentation, from before its first effect to its first terminal receipt (V2-979).
 At entry onset, any overlapping attempt or missing evidence vetoes binding. Otherwise only a unique latest
 whole question on this conversation and screen ("" reaches all screens) can bind. Safe omissions do not displace.
-Legacy readers still compare closed lines across endpoints, independent of the new binding.
+Literal replies use the sealed input of this run. Telemetry may arrive late or describe another turn.
 """
 from __future__ import annotations
 
@@ -49,10 +49,28 @@ def pending(key: str) -> bool:
         return any(r["key"] == key and r["end"] is None for r in _ROWS)
 
 
-def deliver(ask_id: str = "", *, endpoint: str = "", start: float | None = None) -> str:
+def snapshot(ask_id: str) -> dict:
+    """The public handle can be reused. Snapshot its owner before delivery, outside the presentation lock."""
+    if ask_id:
+        try:
+            from nucleo.cli.worker_api_asks import open_asks
+            rows = open_asks(ask_id=ask_id)
+            return rows[0] if len(rows) == 1 and rows[0]["ask_id"] == ask_id else {}
+        except Exception as exc:  # noqa: BLE001 — no identity, no implicit answer
+            __import__("logging").getLogger("zaelar.circuit").debug("Presentation unavailable: %s", type(exc).__name__)
+    return {}
+
+
+def question(ask_id: str) -> dict:
+    """Compose the line and its identity from the same authoritative row."""
+    e = snapshot(ask_id)
+    return {"asked": e.get("question", ""), "ask_id": ask_id, "ask_gen": e.get("gen", "")}
+
+
+def deliver(ask_id: str = "", *, gen=None, endpoint: str = "", start: float | None = None) -> str:
     """Open before the first effect. Each attempt gets its own key and wall-clock interval."""
     row = {"deadline": time.monotonic() + _MAX_OPEN_S, "key": f"p{next(_SEQ)}", "ask_id": str(ask_id or ""),
-           "conv": _conv(), "endpoint": str(endpoint or ""),
+           "conv": _conv(), "endpoint": str(endpoint or ""), "gen": snapshot(ask_id).get("gen") if gen is None else gen,
            "start": time.time() if start is None else float(start), "end": None, "outcome": None}
     with _LOCK:
         _expire()
@@ -112,15 +130,16 @@ def _bind(rows: list, onset: float, endpoint: str, conv: str, horizon: int) -> d
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
-        return dict(ask_id=winner["ask_id"], conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
+        return dict(ask_id=winner["ask_id"], gen=winner.get("gen"), conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
     return None
 
 
-def bound(iv: str) -> dict | None:
-    """A missing interval can hide either an overlap or a newer line on this screen."""
+def bound(iv: str = "", *, origin=None) -> dict | None:
+    """Use the sealed input for decisions. Only diagnostic lookups by intervention use the event cache."""
+    entry = dict(onset=origin[0] / 1000, endpoint=origin[1] or "", conv=_conv()) if origin else None
     with _LOCK:
         _expire()
-        e = _ENTRY.get(str(iv or ""))
+        e = entry or (_ENTRY.get(str(iv)) if iv else None)
         if not e:
             return None
         horizon = max(_HORIZON.get((e["conv"], ep), 0) for ep in ("", e["endpoint"]))
@@ -138,12 +157,17 @@ def told_at(ask_id: str, *, since: float = 0) -> float:
         return max((r["end"] for r in _told(str(ask_id)) if r["start"] >= since), default=0.0) if ask_id else 0.0
 
 
-def last(ask_id: str, *, any_line: bool = True) -> bool:
+def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     """Is `ask_id` the last thing we delivered, and did his words begin after it ended? False when it was never
     delivered in this process (created only, or a restart: fail closed), when any line of ours came after it, or when
     his words were already on their way when it sounded. `any_line=False` (his longer yes the model declared, INI-042
     H2): only another QUESTION of ours after it displaces it."""
+    from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
+    run = observation.get()
+    if any_line and run is not None and "origin" in run:
+        seen = bound(origin=run["origin"]) or {}
+        return bool(gen) and seen.get("ask_id") == ask_id and seen.get("gen") == gen
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]
@@ -171,6 +195,6 @@ def again(p: dict) -> dict:
     that already said it (INI-042 H2). Its answers are the asker's artefact's, read there."""
     from nucleo.circuit.asker import artefact
     ask_id = str(p.get("ask_id") or "")
-    return {"asked": str(p.get("question") or ""), "ask_id": ask_id,
+    return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),
             **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
             "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}

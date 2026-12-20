@@ -278,9 +278,10 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
                     _opening.note("addressed", spoken)
                 except Exception:  # noqa: BLE001
                     pass
-            if not _still_asks(key):                  # answered while it waited for quiet: never said (V2-979)
+            row = _told(key)  # Pin the generation before the final validity check.
+            if not _still_asks(key):
+                _shown(row, False)
                 return False
-            row = _told(key)
             token = _VOICE_ATTEMPT.set([row] if row else None)
             try:
                 if not await _say_bounded(spoken):

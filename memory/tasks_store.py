@@ -474,7 +474,7 @@ def task_get(task_id: str, *, strict=False) -> dict | None:
 
 def tasks_where(states: tuple = LIVE_STATES, *, modes: tuple = (), visible_only: bool = True,
                 limit: int = 100, newest_first: bool = False, exclude_kinds: tuple = (),
-                since: float | None = None, waiting_for: str = "", strict=False) -> list[dict]:
+                since: float | None = None, waiting_for: str = "", strict=False, ask_id: str = "") -> list[dict]:
     """Tasks matching a state (and optionally a mode). The defaults are what the «En curso» sub-tab asks for.
 
     `visible_only` is the admission gate the operator chose: the list shows HIS commissions, and the internal
@@ -492,6 +492,9 @@ def tasks_where(states: tuple = LIVE_STATES, *, modes: tuple = (), visible_only:
     if exclude_kinds:
         where.append("kind NOT IN (%s)" % ",".join("?" for _ in exclude_kinds))
         args.extend(exclude_kinds)
+    if ask_id:
+        where.append("ask_id=?")
+        args.append(ask_id)
     if waiting_for:                    # what a waiting row waits on, in the query: a LIMIT never hides one kind behind another
         where.append("waiting_for=?")
         args.append(str(waiting_for))

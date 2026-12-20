@@ -36,7 +36,9 @@ class WallMouth:
         self._lines: dict = {}                        # our voiced lines handed to the voice, not yet ended
 
     async def say(self, order) -> None:
+        line = _Line(order)  # Pin the question before checking it, never after a replacement.
         if withdrawn(order):                            # what it says no longer stands: never said nor shown — it
+            line.end(asked_last_.NONE)
             if self.ack is not None:                    # ends unheard, and a notice's ledger closes it (`moot`)
                 self.ack(SayEnded(order.say_id, "cleared", None, self._clock.now_ms(), order.endpoint, "unknown"))
             return
@@ -51,7 +53,6 @@ class WallMouth:
         voiced = "voice" in order.channels and self.voice is not None
         if voiced and not notice:                       # owed BEFORE its voice can start it
             observer.emit("brain", REPLY, text=order.text, role="assistant", extra=extra, piece="f_mouth")
-        line = _Line(order)                             # its attempt opens before its first effect
         if voiced:
             for old in list(self._lines.values()):
                 if old.key and not asked_last_.pending(old.key):
@@ -167,6 +168,8 @@ def withdrawn(order) -> bool:
         row = notices.by_key(key[len("owed:"):] if key.startswith("owed:") else key) if key else None
         if row and row.get("state") in ("claimed", "owed") and notice_ask.moot(row):
             return True                                 # its ledger closed it: never said again by any way
+        if ask and (gen := getattr(order, "ask_gen", "")):
+            return asked_last_.snapshot(ask).get("gen") != gen
         return bool(ask) and not notice_ask.still_asked(ask)
     except Exception as e:  # noqa: BLE001 — unreadable: the line is said, as before
         __import__("logging").getLogger("zaelar.conversation_host").debug(f"mouth: line not re-read ({e!r})")
@@ -181,8 +184,10 @@ class _Line:
         self.stopped = False
         self.order, self.key, self.ended, self.reached = order, "", False, False
         if getattr(order, "origin", "") != COVER:
-            self.key = _note(lambda a: a.deliver(getattr(order, "asks", "") or ask_of(getattr(
-                order, "notice_key", None)), endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
+            direct, key = getattr(order, "asks", ""), getattr(order, "notice_key", None)
+            gen = getattr(order, "ask_gen", "") if direct and not key else None
+            self.key = _note(lambda a: a.deliver(direct or ask_of(key), gen=gen,
+                                                 endpoint=str(getattr(order, "endpoint", "") or ""))) or ""
 
     def end(self, outcome: str, at: float | None = None) -> None:
         if not self.ended:

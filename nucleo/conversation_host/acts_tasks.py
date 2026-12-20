@@ -88,7 +88,7 @@ def _start(args: dict) -> ToolResult:
         from nucleo import danger
         q = danger.confirm_question(request, cls=cls)
         ask_id = confirm.require_consent(request, context=ctx, question=q)
-        return ToolResult("ok", {"asked": q, "ask_id": ask_id, "says": "door", "waits_for": "his yes"}) \
+        return ToolResult("ok", {**_asked_last().question(ask_id), "says": "door", "waits_for": "his yes"}) \
             if ask_id else ToolResult("failed", {"reason": "no_row_to_ask_on"})
     tid = errand.escalate_to_slowbrain(request, context={**ctx, _kind.SURE: True})
     if not tid:                                    # stopped (⏻): its door says so; the reply never says it is on it

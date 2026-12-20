@@ -52,7 +52,21 @@ def lang(request, monkeypatch):
 def door(monkeypatch):
     """The answer door's last step (it hands the answer to the server loop): recorded, nothing else replaced."""
     got: list = []
-    monkeypatch.setattr(worker_api, "answer_soon", lambda ask_id, text, choice=None, **_k: got.append((ask_id, text, choice)) or True)
+    from nucleo.circuit import asker
+    read, receipts = asker.artefact, {}
+
+    def acknowledge(ask_id, text, choice=None, *, observed, **kw):
+        uid, entry = observed
+        assert entry["ask_id"] == ask_id
+        got.append((ask_id, text, choice))
+        if choice is None:
+            return True
+        receipts[uid] = {**entry, "decision": ("yes", "no")[choice],
+                         "claim": {"state": "done", "receipts": {"started": True}}}
+        return True
+
+    monkeypatch.setattr(worker_api, "answer_soon", acknowledge)
+    monkeypatch.setattr(asker, "artefact", lambda uid: receipts.get(uid) or read(uid))
     return got
 
 
@@ -101,11 +115,11 @@ def test_in_the_manager_his_bare_yes_never_reaches_the_model(lang, store, door):
     from conversation.testing.scripted_model import reply
     from tests.conversation.unit.convkit import Harness
     asked_last.reset()
-    _asked(*ASKED[0])
+    question = _asked(*ASKED[0])
     h = Harness(store, grace=False)
     h.conv.route = routing.HostRoute()
     h.model.default = lambda ids: [reply("w9"), Done()]
-    h.typed(SAID[lang][0], 0)
+    h.typed(SAID[lang][0], int(asked_last.told_at(question) * 1000) + 1)
     h.settle(3000)
     assert not h.model.calls and len(door) == 1, (h.model.calls, door)
     assert [o.text for o in h.mouth.orders] and h.mouth.orders[0].text != "w9"
