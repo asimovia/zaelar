@@ -168,8 +168,7 @@ def live() -> list[dict]:
 
 def next_run(row: dict) -> int | None:
     """When its clock rings next, read from the CLOCK by its job (never copied onto the row): None with no clock."""
-    job = _l._job_of(row)
-    j = next((j for j in _sch().list_jobs(active_only=True) if job and str(j["id"]) == job), None)
+    j = _sch().pending_schedule(_l._job_of(row), f"{_l.ORIGIN}:{row.get('id')}")
     return int(j["next_run"]) if j and isinstance(j.get("next_run"), (int, float)) else None
 
 
@@ -210,11 +209,10 @@ def line(row: dict) -> str:
 def receipt(uid: str) -> dict:
     """What IS true of the row and its clock now: its state, whether a clock still rings for it, when."""
     row = _ts().task_get(uid) or {}
-    job = _l._job_of(row)
-    pending = _sch().is_pending(job) if job else None
+    pending = next_run(row)
     return {"task": f"#{row.get('num')}" if row.get("num") else uid, "title": row.get("title"),
             "state": row.get("state"), "clock": "ringing" if pending else "none",
-            **({"next": _hm(next_run(row)), "cadence": facts(row)["cadence"],
+            **({"next": _hm(pending), "cadence": facts(row)["cadence"],
                 **({"until": _hm(row["lives_until"])} if row.get("lives_until") else {})} if pending else {})}
 
 
@@ -276,7 +274,8 @@ def change(uid: str, *, when: str = "", until: str = "", title: str = "", now: f
         _sch().cancel(old if moved else jid, key=key)
     got = receipt(uid)
     check = _ts().task_get(uid) or {}
-    ok = bool(moved and _ts().artifact_get(uid, _l.SLOT) == new and check.get("schedule") == schedule
+    ok = bool(moved and got["clock"] == "ringing" and (jid == old or _sch().is_pending(old) is False)
+              and _ts().artifact_get(uid, _l.SLOT) == new and check.get("schedule") == schedule
               and _verified(uid, sch, spec, lives, new["does"], new[new["does"]], new.get(_l.IF_LATE))["ok"])
     _l._event("✏️ a scheduled task changed", f"{got.get('task')} · {got.get('cadence') or ''}", uid, ok=ok,
               rev=runs["rev"], spec=spec, mode=mode, lives_until=int(lives) or None, receipt=got)

@@ -1002,3 +1002,21 @@ def test_a_title_edit_cannot_undo_a_new_end_between_reads(monkeypatch):
     got = later.change(uid, title="Check the timer")
     assert not got["ok"] and _row(uid)["lives_until"]
     assert _row(uid)["title"] == "Check the oven"
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_an_edit_checks_the_clock_even_outside_the_journal_page(monkeypatch, move):
+    uid = _say("every 1h", "Check the oven")["task"]
+    old = _job(uid)
+    monkeypatch.setattr(scheduler._journal, "list_entries", lambda **kw: [])
+    got = later.change(uid, when="every 2h" if move else "", title="Water the plants")
+    assert got["ok"] and got["clock"] == "ringing"
+    assert scheduler.is_pending(old) is (not move)
+    assert got["next"] != "none" and later.facts(_row(uid))["next_run"] == _row(uid)["due_at"]
+
+
+def test_an_edit_does_not_confirm_two_ringing_clocks(monkeypatch):
+    uid = _say("every 1h", "Check the oven")["task"]
+    monkeypatch.setattr(scheduler, "cancel", lambda *a, **kw: False)
+    got = later.change(uid, when="every 2h")
+    assert not got["ok"] and got["error"]

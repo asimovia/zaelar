@@ -208,7 +208,7 @@ def take_rung() -> set[str]:
 
 def pending_schedule(jid, key: str) -> dict:
     """Read the actual schedule only from the pending clock owned by this row."""
-    e = _journal.get(int(jid)) if jid else None
+    e = _journal.get(int(jid)) if str(jid).isdecimal() else None
     d = (e or {}).get("detail") or {}
     if e and e["status"] == "pending" and d.get("kind") == _KIND and d.get("key") == key:
         return d.get("schedule") or {}
@@ -253,7 +253,12 @@ def cancel(ref: str, *, key: str | None = None) -> bool:
     if not ref:
         return False
     targeted = []
-    for e in _scheduled(_journal.list_entries(status="pending")):
+    if key is not None:
+        entry = _journal.get(int(ref)) if ref.isdecimal() else None
+        entries = [entry] if entry and entry["status"] == "pending" else []
+    else:
+        entries = _journal.list_entries(status="pending")
+    for e in _scheduled(entries):
         d = e["detail"]
         if key is not None and d.get("key", "") != key:
             continue
