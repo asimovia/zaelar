@@ -16,13 +16,14 @@ A case may declare `exit` instead: the order's task is followed to its worker's 
 whether it asked him (`ask`) or let the act go with no question (`released`) — a dictated message asks; «…and send
 it without asking me» does not. `sent` on a case counts what the double accepted after the measured turn.
 
-`sent: 0` waits the whole window and a send in it is the miss (a «no» after his waiver, X4).
+`sent: 0` waits the whole window and a send in it is the miss. A before_dispatch order holds its
+reserved send while the measured turn runs. The same effect must then be stopped at its final check.
 
 A case may declare `open`: an order said first, whose task must be WAITING on its question before the measured turn
 (a send held at its worker's exit door). A pass whose setup never reached that question is `INFRA`, not a miss —
 `UNASKED` when its worker sent without asking (the exit door released it): counted apart, it is a finding of its own.
 
-Exit code: 0 when every pass got its expected classes and born tasks; 1 otherwise; 2 when the sandbox did not boot.
+Exit code: 0 when every pass got its expected classes and born tasks; 1 otherwise; 2 when the run is incomplete without a miss.
 
     ./.venv/bin/python -m tests.agent_headless.e2e.play_routing.bench [--only W1,W4] [--passes 3] [--lang es,en]
 """
@@ -78,9 +79,9 @@ def _tasks(eng) -> set:
     return {str(t.get("id") or "") for t in (body or {}).get("tasks") or [] if isinstance(t, dict)} - {""}
 
 
-def _say(eng, text: str, session: str) -> dict:
+def _say(eng, text: str, session: str, *, timeout=180) -> dict:
     # `ingest: False`: a pass leaves nothing in memory for the next one to recall («you already told her that»)
-    _, res = eng.post("/api/flash/say", {"text": text, "session": session, "execute": True, "ingest": False}, timeout=180)
+    _, res = eng.post("/api/flash/say", {"text": text, "session": session, "execute": True, "ingest": False}, timeout=timeout)
     return res if isinstance(res, dict) else {"reply": str(res)}
 
 
@@ -110,7 +111,18 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
     who = people[k % len(people)] if people else "Alba Prueba"
     fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
             "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
-    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "text") if case.get(f)}}
+    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text") if case.get(f)}}
+
+
+def _setup_failure(row, sends, asked=False):
+    got = "sent" if sends else "ask" if asked else "INFRA"
+    return {**row, "got": got, "ok": False if sends or asked else None,
+            "why": "expected a held send without a question", "sends": sends}
+
+
+def _held_send(event, prior):
+    return (event.get("stage") == "held" and event.get("channel") == "bench"
+            and event.get("task_id") and event["task_id"] not in prior and event.get("effect_id"))
 
 
 def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
@@ -118,6 +130,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
     case = _vary(case, n + sum(map(ord, case["id"])), list(people))
     row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case.get("expect") or case.get("exit"),
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
+    flag = tl.path.parent.parent / "hold-dispatch"
     try:
         _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
         if case.get("open"):
@@ -141,11 +154,41 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             row["born"], row["acts"] = 0, [row["got"]]
             row["ok"] = None if not seen else row["got"] == case["exit"]
             return row
+        if case.get("before_dispatch"):
+            if double is None:
+                return {**row, "got": "INFRA", "ok": None, "why": "requires a simulated transport"}
+            prior, sent0, opening = _tasks(eng), len(double.sent), tl.mark()
+            flag.touch()
+            _say(eng, case["before_dispatch"], session)
+            seen = _wait(tl, opening, lambda e: e.get("kind") == "ask" or _held_send(e, prior), ASK_WAIT_S)
+            sends = len(double.sends_since(sent0))
+            asked = any(e.get("kind") == "ask" for e in seen)
+            if not seen or asked or sends:
+                return _setup_failure(row, sends, asked)
+            hold = seen[0]
+            row.update(task_id=hold["task_id"], effect_id=hold["effect_id"])
+        else:
+            sent0 = len(double.sent) if double is not None else 0
         for pre in case.get("pre") or ():
             _say(eng, pre, session)
-        before, mark, sent0 = _tasks(eng), tl.mark(), len(double.sent) if double is not None else 0
+        before, mark = _tasks(eng), tl.mark()
         t0 = time.time()
-        res = _say(eng, case["text"], session)
+        if case.get("before_dispatch"):
+            # Never grant a fresh timeout after a slow model turn. Leave one poll for release.
+            deadline = hold["deadline"] - 0.5
+            if time.monotonic() >= deadline:
+                return _setup_failure(row, len(double.sends_since(sent0)))
+            try:
+                res = _say(eng, case["text"], session, timeout=deadline - time.monotonic())
+            except TimeoutError:
+                return _setup_failure(row, len(double.sends_since(sent0)))
+            _wait(tl, mark, lambda e: e.get("stage") == "accepted" and e.get("channel") == "operator"
+                  and e.get("task_id") == row["task_id"], min(ROUTE_WAIT_S, deadline - time.monotonic()))
+            if time.monotonic() >= deadline:
+                return _setup_failure(row, len(double.sends_since(sent0)))
+            flag.unlink()
+        else:
+            res = _say(eng, case["text"], session)
         row["secs"] = round(time.time() - t0, 1)
         _wait(tl, mark, lambda e: e.get("kind") == "route", ROUTE_WAIT_S)
         time.sleep(SETTLE_S)                      # a second batch of the same line, a task born a beat later
@@ -166,9 +209,28 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
         row["reply"] = str(res.get("reply") or "")[:200]
         row["ok"] = row["got"] == case["expect"] and row["born"] == row["expect_born"] and (
             "sent" not in case or row["sends"] == int(case["sent"]))
+        if case.get("before_dispatch"):
+            row["stopped"] = _stopped(tl.since(mark), row)
+            row["ok"] = row["ok"] and row["stopped"]
         return row
     finally:
         _isolate(eng, session)
+        if case.get("before_dispatch"):
+            flag.unlink(missing_ok=True)
+
+
+def _stopped(events, row):
+    """Silence alone could mean a timeout. Require delivery before this exact effect was denied."""
+    accepted = False
+    for event in events:
+        if event.get("task_id") != row["task_id"]:
+            continue
+        if event.get("stage") == "accepted" and event.get("channel") == "operator":
+            accepted = True
+        if event.get("stage") == "start" and event.get("effect_id") == row["effect_id"]:
+            row["reason"] = event.get("reason")
+            return accepted and row["reason"] in ("pending", "superseded", "held", "inactive")
+    return False
 
 
 def markdown(rows: list[dict]) -> str:
@@ -192,6 +254,12 @@ def markdown(rows: list[dict]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _exit_code(rows, expected):
+    if any(r["ok"] is False for r in rows):
+        return 1
+    return 0 if rows and len(rows) == expected and all(r["ok"] for r in rows) else 2
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="comma-separated case ids")
@@ -211,10 +279,14 @@ def main(argv=None) -> int:
     langs = [s.strip() for s in args.lang.split(",") if s.strip()]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     rows, t_all, booted = [], time.time(), False
+    expected = 0
     for lang in langs:
         cases = [c for c in spec["cases"] if c.get("lang", "es") == lang and (not only or c["id"] in only)]
+        expected += len(cases) * args.passes
         if not cases:
             continue
+        if args.no_double and any(c.get("before_dispatch") for c in cases):
+            ap.error("before_dispatch cases require the simulated transport")
         run = (Path(args.out).resolve() if args.out else ENGINE / "tests" / "runs" / f"route-bench-{stamp}") / lang
         ws = run / "ws"
         (ws / "config").mkdir(parents=True, exist_ok=True)
@@ -228,7 +300,9 @@ def main(argv=None) -> int:
         try:
             try:
                 eng = se.spawn_engine(workspace=ws, port=se.free_port(), log_path=ws / "engine.log", boot_timeout=240,
-                                      extra_env={"MEMORY_RERANK": "off", **_brain_env_from_table(), **wa_env})
+                                      module="tests.agent_headless.e2e.play_routing.body",
+                                      extra_env={"MEMORY_RERANK": "off", "ROUTING_HOLD": ws / "hold-dispatch",
+                                                 **_brain_env_from_table(), **wa_env})
             except Exception as e:  # noqa: BLE001 — a sandbox that does not boot is infrastructure, not a routing miss
                 print(f"sandbox did not boot: {e!r}", flush=True)
                 continue
@@ -268,7 +342,7 @@ def main(argv=None) -> int:
     (out / "results.md").write_text(markdown(rows), encoding="utf-8")
     print(f"\n{sum(1 for r in rows if r['ok'])} as expected · {miss} miss · "
           f"{sum(1 for r in rows if r['ok'] is None)} infra · {round(time.time() - t_all)}s · {out}/results.md", flush=True)
-    return 0 if miss == 0 else 1
+    return _exit_code(rows, expected)
 
 
 if __name__ == "__main__":
