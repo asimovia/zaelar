@@ -184,7 +184,7 @@ def test_the_audio_lag_inside_the_cold_start_neither_sheds_nor_speaks(monkeypatc
     from voice import lag, observer, proactive
     got = {"shed": [], "events": []}
     monkeypatch.setattr(envelope, "policy", lambda: {**envelope._DEFAULTS, "voice_lag_s": 0.2})
-    monkeypatch.setattr(envelope, "shed", lambda s, source: got["shed"].append(source))
+    monkeypatch.setattr(envelope, "shed", lambda s, source, **kw: got["shed"].append(source))
     monkeypatch.setattr(envelope, "unshed", lambda source: None)
     monkeypatch.setattr(observer, "emit", lambda kind, label, **k: got["events"].append(label))
     monkeypatch.setattr(lag, "_audio_flows", lambda: True)

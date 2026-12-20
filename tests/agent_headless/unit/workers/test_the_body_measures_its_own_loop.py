@@ -31,7 +31,7 @@ def world(monkeypatch):
     seen = {"events": [], "shed": [], "unshed": []}
     monkeypatch.setattr(envelope, "policy", lambda: {**envelope._DEFAULTS, "loop_lag_s": 0.3, "voice_lag_s": 0.5})
     monkeypatch.setattr(observer, "emit", lambda kind, label, **k: seen["events"].append((kind, label, k.get("extra") or {})))
-    monkeypatch.setattr(envelope, "shed", lambda s, source: seen["shed"].append(source))
+    monkeypatch.setattr(envelope, "shed", lambda s, source, **kw: seen["shed"].append(source))
     monkeypatch.setattr(envelope, "unshed", lambda source: seen["unshed"].append(source))
     monkeypatch.setattr(lag, "_state", {**lag._state, "loops": set()})
     monkeypatch.setattr(loop_lag, "_state", {"loops": set(), "last": 0.0, "worst": 0.0, "n": 0, "total_s": 0.0,
