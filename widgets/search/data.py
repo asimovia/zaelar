@@ -117,10 +117,10 @@ def _failed(t0: float, lines: list, concl: str) -> dict:
 
 
 # ---------- general web search (real, keyless, best-effort) ----------
-def _web_search(q: str, n: int = 3) -> dict:
+def _web_search(q: str, n: int = 3, *, place: str = "") -> dict:
     t0 = time.time()
     try:
-        raw = _get("https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(q), timeout=7)
+        raw = _get("https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(f"{q} {place}".strip()), timeout=7)
     except Exception as e:
         return _failed(t0, [_s("web_failed_line", "couldn't start the search"), str(e)[:70]],
                        _s("web_failed", "I couldn't search «{q}» right now.", q=q))
@@ -165,7 +165,7 @@ def run(q: str = "") -> dict:
         # no default place, no spinner. A search lives only while somebody asked for one.
         return {"kind": "empty", "query": "", "location": "", "sources": [], "result": {}, "conclusion": "",
                 "at": time.strftime("%H:%M")}
-    out = _weather(place or _his_place()) if kind == "weather" else _web_search(q)
+    out = _weather(place or _his_place()) if kind == "weather" else _web_search(q, place=place)
     out.update({"query": q, "at": time.strftime("%H:%M")})
     return out
 

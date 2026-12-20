@@ -188,3 +188,15 @@ def test_the_explicit_place_reaches_both_sources_intact(monkeypatch, place):
     assert len(path.path.split("/")) == 2 and unquote(path.path[1:]) == place
     assert parse_qs(lookup.query)["name"] == [place]
     assert out["location"] == place
+
+
+@pytest.mark.parametrize("place", ["Nice", "São Tomé & Príncipe"])
+def test_a_web_lookup_preserves_the_place_separately_from_the_caption(monkeypatch, place):
+    from urllib.parse import parse_qs, urlsplit
+
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(d, "_his_place", lambda: pytest.fail("unexpected location read"))
+    out = d.view_data(json.dumps({"kind": "web", "query": "nice hotels", "place": place}))
+    url, = calls
+    assert parse_qs(urlsplit(url).query) == {"q": [f"nice hotels {place}"]}
+    assert out["query"] == "nice hotels"
