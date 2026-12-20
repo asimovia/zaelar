@@ -17,7 +17,7 @@ Four mechanisms, each general, each seen red here with its guard disarmed:
   · «everything since was not his» counts from his last WORDS, never from when the reply was ready (it sounded in
     the middle of his next sentence), and the tail of a voice that closed (`no_voice`) is no evidence of it.
 
-And a stop that stops nothing, ordered again, is the silence he asked for — never a loop to the step cap.
+An already quiet voice meets a request for silence without another model call.
 """
 from __future__ import annotations
 
@@ -235,17 +235,16 @@ class _Stops:
 
 
 def test_a_stop_that_stops_nothing_ordered_again_is_silence(store):
-    """«Be quiet» with nothing sounding: told once that nothing was running, the model orders the stop again. He asked
-    for silence: the batch closes stopped, nothing said — never six refusals and «I lost that»."""
+    """Silence already holds. A second model round could turn that request into a broader stop."""
     h = Harness(store, grace=False)
     h.conv.stops = _Stops()
     h.model.default = lambda ids: [Command("stop_voice", {}), Done()]
     h.utter([(["w1"], 0)], terminal=True)
     h.settle(3000)
     cmds = [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
-    assert cmds.count("stop_refused") == 1 and "max_steps" not in cmds
+    assert "stop_refused" not in cmds and "max_steps" not in cmds
     assert [p.get("outcome") for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"] == ["stopped"]
-    assert h.mouth.orders == [] and len(h.model.calls) == 2
+    assert h.mouth.orders == [] and len(h.model.calls) == 1
 
 
 def test_a_waiting_reply_never_goes_out_between_a_batch_leaving_the_inbox_and_its_run(store, monkeypatch):
