@@ -227,7 +227,6 @@ def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
 
 
 def ran(key: str, asked: dict, verdict: str = "") -> dict:
-    """Read the generation last so a replacement during the wait cannot lend us its verdict."""
     from nucleo.circuit import asker, ending, ledger, waits
     aid, gen = asked.get("ask_id"), asked.get("gen")
     first = asker.artefact(key)
@@ -280,7 +279,6 @@ def _owed(key: str, asked: dict):
 
 
 def ran_line(ran: dict, asked: dict, near: str, rest: str = "not_done") -> str:
-    """Word a direct answer from the same receipt as the task path."""
     from nucleo.conversation_host.words import PackWords
     ret = asked.get("retained") or {}
     if ran.get("outcome") == "unknown":

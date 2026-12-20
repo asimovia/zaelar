@@ -77,8 +77,7 @@ def _receipt(uid: str, e: dict, by: str) -> bool:
     result = receipt(e) if dispatched else e.get("result")
     uncertain = isinstance(result, dict) and result.get("outcome") == claim.UNKNOWN
     state = claim.UNKNOWN if uncertain else claim.DONE
-    # Retry only the revision-bound write, never the dispatch. Replacement cannot inherit it.
-    if not _keep(uid, e, by=by, finish=state) and not (dispatched and _keep(uid, e, by=by, finish=state)):
+    if not _keep(uid, e, by=by, finish=state):
         return claim._store().archive_receipt(uid, claim.GENS_SLOT, by, state,
                                               {"state": e["state"], "result": e.get("result")}) and not uncertain
     return not uncertain
@@ -110,9 +109,7 @@ def _moved(uid: str, ask_id: str, e: dict, *, by: str) -> dict | None:
 
 
 async def _run_retained(e: dict, rec) -> dict:
-    """The held act, run with its PROVENANCE: a call his hand wrote on the screen (`approved: hand`, kept on the task
-    by the screen's route only) keeps its screen keys at the model's door (`field_types.his_hand`). Read here, ONCE,
-    for every caller: its time (`later_fire.fire`) or his yes at the answer door."""
+    """Only calls approved by hand on screen keep screen keys, including scheduled calls."""
     from contextlib import nullcontext
     from widgets import field_types
     uid = str(e.get("task_id") or e.get("uid") or getattr(rec, "uid", "") or "")
@@ -122,9 +119,7 @@ async def _run_retained(e: dict, rec) -> dict:
 
 
 async def _run_held(e: dict, rec) -> dict:
-    """His yes runs the act the question retained: it crosses the exit door again for the act's own refusal (the
-    question it would ask is the one he answered), runs, and its artefact lands on the task. A send that was queued is
-    FOLLOWED to the connector's receipt (`send_receipt.follow`): the engine says the one final line and ends the row."""
+    """Recheck the exit gate. A queued send follows its connector receipt to completion."""
     retained = e.get("retained") or {}
     from nucleo.request import consent_ask       # the count his yes authorised, counted again before it runs (P5)
     if (moved := consent_ask.recount(e, rec=rec)):

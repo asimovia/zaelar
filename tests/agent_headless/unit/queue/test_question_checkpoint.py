@@ -132,12 +132,11 @@ def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, s
     if source == "write":
         from nucleo.cli import worker_api_retained
         keep = worker_api_retained._keep
-        def fail_once(*args, **kw):
+        def unavailable(*args, **kw):
             if kw.get("finish"):
-                monkeypatch.setattr(worker_api_retained, "_keep", keep)
                 return False
             return keep(*args, **kw)
-        monkeypatch.setattr(worker_api_retained, "_keep", fail_once)
+        monkeypatch.setattr(worker_api_retained, "_keep", unavailable)
     monkeypatch.setattr(dispatch, "_SESSIONS", {})
     monkeypatch.setattr(worker_api, "_exec_allow", lost)
     monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *a: True)

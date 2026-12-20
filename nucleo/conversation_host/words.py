@@ -23,9 +23,7 @@ REST = {"not_done": "Whatever else he asked that these facts do not cover was NO
                     "he can ask for it again.",
         "let_go": "He stopped it: whatever else he asked that these facts do not cover was let go, not done — say so "
                   "in a few words."}
-#: a receipt's verdict, in the pack's three pieces: confirmed, confirmed removal, not confirmed
-#: `started` (an act still running or handed on) is said under way; `cancelled` (his no) as not done; `already` (P5: nothing
-#: was left to go) as it already was so. No receipt outside his answer carries `cancelled`.
+# Only a receipt can establish completion. An absent verdict stays unconfirmed.
 _PIECES = {"met": "acted_done", "remove": "acted_removed", "started": "acted_running", "cancelled": "acted_declined",
            "already": "acted_already"}
 
@@ -44,10 +42,7 @@ class PackWords:
         return next((got for got in (_of(p, key) for p in packs) if got), "")
 
     def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
-        """What landed, from declared data only: each act's card (`card_name`), whether its action is of the `remove`
-        class its manifest declares, its receipt's verdict (`done`: only `met` is done); «it can be undone» only when
-        every confirmed act's receipt carries `undo`; an act that only asked his yes (`asked`) is said as its question.
-        The pack's line is the model's example and the last resort."""
+        """Only a met verdict confirms completion. Preserve open questions and use localized fallback lines."""
         from nucleo import wording
         said, facts, met = [], [], []
         for act in acts:

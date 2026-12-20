@@ -48,8 +48,7 @@ class HostRoute:
 
 
 def answered(text: str) -> str | None:
-    """Bind a declared answer only to the last presented open consent question through the normal answer door.
-    Return the inline receipt or acknowledge a held action without claiming completion. Defer uncertainty to the model."""
+    """Bind only to the presented question. Distinguish consumption from confirmed execution."""
     from nucleo.circuit import asker
     from nucleo.request import consent_ask
     from nucleo.switchboard import act
@@ -57,8 +56,11 @@ def answered(text: str) -> str | None:
         entry = p.get("observed") or asker.artefact(str(p.get("key") or ""))
         verdict = consent_ask.declared_answer(text, entry.get("options") or None)
         inline = bool(entry.get("inline"))
-        if verdict is None or not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S, observed=entry):
+        from nucleo.conversation_host import acts_widget
+        if verdict is None:
             return None
+        if not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S, observed=entry):
+            return acts_widget.ran_line({"outcome": "unknown"}, entry, text) if uncertain(p, entry) else None
         if state := observation.get():
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
@@ -72,7 +74,6 @@ def answered(text: str) -> str | None:
             return ""
         if verdict == "yes" and not (claim.get("receipts") or {}).get("started"):
             return ""
-        from nucleo.conversation_host import acts_widget   # its own one-step act: what it did, as task_say says it
         if inline and not (got := acts_widget.ran(str(p["key"]), entry, verdict)).get("errand"):
             return acts_widget.ran_line(got, entry, text)      # …a yes that STARTED its errand: the fixed ack below
         if verdict == "no":                  # handed on as its pick (`proven`): the door takes it as his no — never covered
@@ -85,9 +86,15 @@ def answered(text: str) -> str | None:
     return None
 
 
+def uncertain(p, observed):
+    from nucleo.circuit import asker
+    current = asker.artefact(p["key"])
+    return bool(observed.get("gen") and current.get("gen") == observed["gen"] and current.get("ask_id") == p["ask_id"]
+                and (current.get("claim") or {}).get("state") == "unknown")
+
+
 def _heard_last() -> dict | None:
-    """The open process whose CONSENT question (ours, or a worker's held act) he was told last, his words begun after
-    it (`asked_last.last`); None when there is none."""
+    """Return only the consent question presented before this reply began."""
     from nucleo.circuit import asked_last, asker
     from nucleo.switchboard import board
     run = observation.get() or {}
