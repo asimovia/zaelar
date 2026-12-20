@@ -90,9 +90,17 @@ def a_start(action: str, p: dict) -> dict:
             "bike": bike}
 
 
-def a_pause(action: str, p: dict) -> dict:
+def _recording(p):
+    """Check the screen's ride against the same snapshot the control will change."""
     db = _d._load()
     cur = db.get("current")
+    if "recording" in p and (not cur or type(p["recording"]) is not int or p["recording"] != cur["id"]):
+        raise ValueError("recording changed")
+    return db, cur
+
+
+def a_pause(action: str, p: dict) -> dict:
+    db, cur = _recording(p)
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
     if R.is_paused(cur):
@@ -106,8 +114,7 @@ def a_pause(action: str, p: dict) -> dict:
 
 def a_resume(action: str, p: dict) -> dict:
     """The clock back on — from a pause, and from the held ride's choice (its «Continue»)."""
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
     cur.pop("save_request", None)
@@ -140,8 +147,7 @@ def _derive(db: dict, sess: dict) -> dict:
 
 def a_lap(action: str, p: dict) -> dict:
     """Close the lap running now (a mark in time; its figures are worked out at the save)."""
-    db = _d._load()
-    cur = db.get("current")
+    db, cur = _recording(p)
     if not cur:
         return {"ok": False, "error": "no ride is being recorded"}
     n = R.lap(cur, max(_now(), cur["started_ms"]))
