@@ -84,12 +84,12 @@ def event_of(entry) -> str:
         return ""
 
 
-def said(uid: str, ask_id: str) -> None:
-    """Question `ask_id` of row `uid` was SAID to him: the mark every mouth that says a question writes, on its durable
-    entry — it sounds once, a restart never repeats it, and one nobody answered never stands in front of a later one."""
-    entry = artefact(uid)
-    if entry and str(entry.get("ask_id") or "") == str(ask_id or "") and not entry.get("said"):
-        keep(uid, {**entry, "said": True, "told_at": time.time()})
+def said(uid: str, ask_id: str, *, entry=None) -> bool:
+    """Credit only the live generation that reached the user. The write checks its revision again."""
+    entry = artefact(uid) if entry is None else entry
+    if entry and entry.get("ask_id") == ask_id and not entry.get("said"):
+        return keep(uid, {**entry, "said": True, "told_at": time.time()}, waiting=True)
+    return False
 
 
 #: What a durable question IS (V2-886 D1): `consent` — an act waits for his yes (a card with ✕, the only kind drawn);

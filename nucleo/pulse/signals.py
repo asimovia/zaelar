@@ -88,15 +88,11 @@ def _tick(payload: dict) -> None:
         emit("pulse", "tick", role="system", extra={"n": payload.get("n"), "ms": ms})
 
 
-async def _default_deliver(title: str, text: str, key: str = "", task_id: str = "", ask_id: str = "") -> None:
-    """Deliver through the out-of-turn mouth (`notices.notify`, V2-851 F2): a line of a task names its `task_id`, a
-    notice its `key`. Best-effort.
-
-    `key` (V2-353) is the notice's identity at the out-of-turn door (the brain's notes mailbox it also reached went in
-    V2-851 F5).
-    """
+async def _default_deliver(title: str, text: str, key: str = "", task_id: str = "", ask_id: str = "",
+                           detail: dict | None = None):
+    """Return the notice ledger receipt to the relay."""
     try:
         from nucleo.pulse import notices
-        await notices.notify(title or "zaelar", text, key=key, task_id=task_id, ask_id=ask_id, kind="info")
+        return await notices.notify(title or "zaelar", text, detail=detail, key=key, task_id=task_id, ask_id=ask_id, kind="info")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"loop deliver failed: {e}")

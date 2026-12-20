@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import unicodedata
 
 logger = logging.getLogger("zaelar.notices")
@@ -116,8 +117,7 @@ def bind_ask(key: str, ask_id: str) -> bool:
 
 
 def still_asked(ask_id: str) -> bool:
-    """Is question `ask_id` still open — not answered, cancelled, expired, nor replaced by a new question (which has its
-    own `ask_id`: the one asker keeps an id only for the same question)? Unreadable asks: yes, as before."""
+    """Legacy notices carry only the question id. Bound notices use current()."""
     try:
         from nucleo.cli import worker_api_asks as _asks
         return any(a.get("ask_id") == ask_id for a in _asks.pending_asks())
@@ -125,16 +125,43 @@ def still_asked(ask_id: str) -> bool:
         return not logger.debug(f"notices: open asks unreadable: {e!r}")
 
 
+def current(detail, now):
+    """Only reminder rounds obey the mute flag. Every relay must still own its question."""
+    from nucleo.circuit import asker, ledger
+    uid, aid = detail["task_id"], detail["ask_id"]
+    row, art = ledger.get(uid) or {}, asker.artefact(uid)
+    if (row.get("state") == "waiting" and row.get("waiting_for") == ledger.USER_ANSWER
+            and row.get("ask_id") == aid == art.get("ask_id") and art.get("state") == "pending"
+            and art.get("gen") == detail.get("relay_gen", detail.get("reminder_gen")) and not (art.get("claim") or {}).get("state")
+            and (not row.get("deadline") or row["deadline"] > now)
+            and ("reminder_round" not in detail or (art.get("reminder") or {}).get("enabled", True))):
+        return art
+
+
+def rearm(row, detail):
+    """An answer reservation may be released without consuming the question. Reuse its undelivered row once."""
+    from nucleo.pulse import notices
+    return bool(detail.get("relay_gen") and row["state"] == "answered" and not row.get("delivered_at")
+                and row.get("detail") == detail and current(detail, time.time())
+                and notices._store.move(row["id"], "answered", "owed"))
+
+
+def delivered(detail):
+    if "relay_gen" in detail and current(detail, time.time()):
+        from nucleo.cli import worker_api_asks
+        worker_api_asks.ask_said(detail)
+
+
 def closed_answered(row: dict) -> bool:
     """Retire stale questions and reminders before a deferred delivery."""
-    import time
-    from nucleo.pulse import ask_remind
     detail = row.get("detail") or {}
     ask = detail.get("ask_id")
-    if not ask or (ask_remind.current(detail, time.time()) if "reminder_round" in detail else still_asked(ask)):
+    bound = "reminder_round" in detail or "relay_gen" in detail
+    if not ask or (current(detail, time.time()) if bound else still_asked(ask)):
         return False
     from nucleo.pulse import notices
-    notices._set(row["id"], state="answered", next_try_at=None)
+    if not notices._store.move(row["id"], row["state"], "answered", next_try_at=None):
+        return True
     row.update(state="answered")
     notices._observe(row, "answered", "")
     return True

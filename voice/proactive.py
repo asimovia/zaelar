@@ -141,7 +141,7 @@ def ephemeral_speaker():
     return _ephemeral_speaker
 
 
-def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> None:
+def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bool = False) -> bool:
     """The UI half: the line on the screen, with its identity (`key` / `task_id`) for whoever reads the flow. A
     question shown here is ONE presentation (`_told`): its attempt opens before it is painted, and closes whole only
     when some channel took it."""
@@ -164,7 +164,8 @@ def _paint(kind: str, title: str, text: str, *, key: str, task_id: str, conv: bo
             if not shown:
                 shown = None
             logger.warning(f"proactive notify (wall) failed: {e}")
-    _shown(row, shown)                    # a question shown out of band is told: noted as the mouth notes its own
+    _shown(row, shown)
+    return bool(shown)
 
 
 def _told(key: str) -> str:
@@ -192,15 +193,15 @@ def _shown(row: str, shown: bool | None) -> None:
 
 
 def _still_asks(key: str) -> bool:
-    """Right before its voice: is the question this line voices (`ask:<ask_id>`, a reminder's round too) still open?
-    Answered by his button, cancelled or replaced while the line waited its turn, it is never said; its ledger then
-    closes it (`notice_ask.moot`). No question, or unreadable: yes, as before."""
-    try:
-        from nucleo.conversation_host.mouth import ask_of
-        from nucleo.pulse import notice_ask
-        return not (ask := ask_of(key)) or notice_ask.still_asked(ask)
-    except Exception as e:  # noqa: BLE001
-        return not logger.debug(f"proactive: open question unread ({e!r})")
+    """Revalidate the generation after waiting for quiet."""
+    from nucleo.conversation_host.mouth import ask_of
+    if not (ask := ask_of(key)):
+        return True
+    from nucleo.pulse import notice_ask, notices
+    detail = (notices.by_key(key) or {}).get("detail") or {}
+    if "relay_gen" in detail or "reminder_round" in detail:
+        return bool(notice_ask.current(detail, time.time()))
+    return notice_ask.still_asked(ask)
 
 
 def paint(title: str, text: str, *, key: str = "", task_id: str = "") -> None:
@@ -222,7 +223,7 @@ def _to_conversation(spoken: str, notice: str) -> None:
 
 async def notify(title: str, text: str, *, speak: bool = True, kind: str = "notify",
                  key: str = "", opens_window: bool = True, carry: bool = True, about: str = "",
-                 task_id: str = "") -> bool:
+                 task_id: str = "", screen_receipt: list | None = None) -> bool:
     """Paint first, then queue speech if live. The ledger in pulse/notices owns identity and retry.
     Unless opens_window is false, the answer needs no wake word. The return reports the speaker call,
     while binding requires independent evidence of delivery. carry and about are legacy arguments."""
@@ -238,7 +239,8 @@ async def notify(title: str, text: str, *, speak: bool = True, kind: str = "noti
     text = (text or "").strip()
     if not text:
         return False
-    _paint(kind, title, text, key=key, task_id=task_id)
+    if _paint(kind, title, text, key=key, task_id=task_id) and screen_receipt is not None:
+        screen_receipt.append(True)
     # Without a voice the screen stands alone. The ledger retries the owed notice.
     if not (speak and _speaker is not None):
         return False

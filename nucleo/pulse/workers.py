@@ -4,6 +4,8 @@ No clock ends a task (V2-852 R2): it runs until its `done_when` is met, he stops
 (the stall watchdog's dead provider, a died worker). Age is never a cause, and nothing here asks «stop or keep going?»."""
 from __future__ import annotations
 
+import time
+
 from nucleo.request import title as _errand_title
 from nucleo.workers import relay as _relay
 from nucleo.pulse.signals import (_BEAT_SECS, _REPORT_SECS, _REPORTING_BACKENDS, _STUCK_KEY, REPORT_DEMAND, _emit,
@@ -87,16 +89,18 @@ class WorkersPulse:
             _emit("task.remote_jobs_failed", {"error": repr(e)[:160]})
 
     def _next_relay(self, worker_api, now: float):
-        """The oldest open question nobody has SAID yet, marked said on its durable entry as it is taken — an inline
-        door's was said by the turn's own mouth (V2-851); one the pulse relays is marked here, so each sounds once, a
-        restart never repeats it and none stands in front of a later one. After a restart every open question goes
-        back on SCREEN once, never by voice."""
+        """A notice already claimed or owed has its own delivery path. Leave room for later questions."""
+        from nucleo.pulse import notices, notice_ask
         self._reshow_after_boot(worker_api, now)
         try:
-            a = next((p for p in worker_api.pending_asks() if not p.get("said")), None)
-            if a:
-                worker_api.ask_said(a)
-            return a
+            for a in worker_api.pending_asks():
+                if a.get("said"):
+                    continue
+                detail = dict(task_id=a["task_id"], ask_id=a["ask_id"], relay_gen=a.get("gen"))
+                key = notices.identity("", ask_id=a["ask_id"], gen=a.get("gen"))
+                row = notices.by_key(key)
+                if (not row or row["state"] == "answered") and (not a.get("gen") or notice_ask.current(detail, now)):
+                    return a, key, detail
         except Exception as e:  # noqa: BLE001 — nothing to relay this beat; said
             _emit("task.relay_unreadable", {"error": repr(e)[:160]})
             return None
@@ -187,28 +191,15 @@ class WorkersPulse:
         self._stuck_informed &= live_ids
         self._last_beat = {k: v for k, v in self._last_beat.items() if k in live_ids}
         self._report_asked = {k: v for k, v in self._report_asked.items() if k in live_ids}
-        # (2) relay the oldest question not said yet, ONCE (its durable `said` mark), with attribution (§v3·D/N).
-        a = self._next_relay(worker_api, now)
-        if a:
-            goal = ""
-            for s in sessions:
-                if s["id"] == a["task_id"]:
-                    # V2-530 — the errand's NAME, not its brief. `goal[:40]` of a raw turn is what made the
-                    # voice say «el proceso "Me parece bien. Oye, una cosita, estabas" pregunta: …»: the cut
-                    # landed before the errand was even mentioned. `title` falls back to the brief, so this
-                    # is never worse than it was.
-                    goal = s.get("title") or s.get("goal") or ""
-                    break
-            # V2-655 — the window is no longer opened HERE. `note_directed()` before the delivery anchored the
-            # silence clock at the FIRST word, so a 10-20 s relayed question could consume its own window and
-            # leave the answer ambient — the same defect, one size smaller, that the 90-second delivery of
-            # session 85eec898 made unmissable. `proactive.notify` now ARMS the window and `note_bot_speech`'s
-            # falling edge anchors it at the LAST word, which is what «§v3·D: his immediate response is
-            # DIRECTED» meant all along.
+        if relay := self._next_relay(worker_api, now):
+            from nucleo.pulse import notice_ask
+            a, key, detail = relay
+            goal = next((s.get("title") or s.get("goal") or "" for s in sessions if s["id"] == a["task_id"]), "")
             line = await __import__("asyncio").to_thread(relay_line, self._say, a["question"], goal)
-            if any(p.get("corr_id") == a["corr_id"] for p in worker_api.pending_asks()):   # still open once worded
-                await self._deliver_keyed("zaelar", line, f"ask:{a['corr_id']}", str(a.get("task_id") or ""),
-                                          ask_id=str(a.get("ask_id") or a["corr_id"]))
+            if a in worker_api.pending_asks() and (not a.get("gen") or notice_ask.current(detail, time.time())):
+                out = await self._deliver_keyed("zaelar", line, key, a["task_id"], ask_id=a["ask_id"], detail=detail)
+                if isinstance(out, dict) and (out.get("state") in ("spoken", "shown") or out.get("channel") in ("voice+push", "screen+push")):
+                    notice_ask.delivered(detail)
         from nucleo.pulse import ask_remind, still_on_it   # (2b) a question unanswered is re-told while he is there;
         await ask_remind.beat(now, self._say)                 # nobody talking while an errand runs: told it goes on
         await still_on_it.beat(sessions, now, self._say)
