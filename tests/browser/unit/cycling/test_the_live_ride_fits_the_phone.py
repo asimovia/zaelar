@@ -49,7 +49,7 @@ _RENDER = """async ([d, words, lang]) => {
   const mod = await import('/widgets/cycling/widget.js');
   const dev = { details: async () => ({ sensors: {} }), activity: async () => ({ error: 'no_sensors' }) };
   await mod.render(document.getElementById('host'), d, { device: async () => dev, lang, top() {}, close() {},
-    state: async () => ({}), action: async () => ({ ok: true }), t: (k, p) => { let s = words[k] ?? k;
+    state: async () => ({}), action: async (name, payload) => { (window.calls ||= []).push([name, payload]); return { ok: true }; }, t: (k, p) => { let s = words[k] ?? k;
       for (const x in (p || {})) s = s.split('{' + x + '}').join(String(p[x])); return s; }, running: true });
 }"""
 
@@ -239,6 +239,33 @@ def test_the_heart_card_follows_the_strap_chosen_or_the_bpm_arriving(cyc, browse
             page.wait_for_timeout(80)
             got = page.evaluate(read)
             assert {k: got[k] for k in want} == want, (cur, got)
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("button,action", [("pause", "pause"), ("lap", "lap"), ("end", "stop")])
+@pytest.mark.parametrize("gesture", ["replace", "refresh", "click"])
+def test_activation_stays_with_the_displayed_recording(cyc, browser, button, action, gesture):
+    view, words = _riding(cyc), _words("en")
+    ctx, page, errors = _page(browser, 1024, 800)
+    try:
+        page.evaluate(_RENDER, [view, words, "en"])
+        key = page.locator(".cy-actions .cy-" + button)
+        page.evaluate("window.calls = []")
+        if gesture == "click":
+            key.evaluate("el => el.click()")  # Activation without a pointer or a preceding key event.
+        else:
+            key.focus()
+            page.keyboard.down("Space")
+            if gesture == "replace":
+                view["current"]["id"] += 1
+            page.evaluate(_RENDER, [view, words, "en"])
+            page.keyboard.up("Space")
+            if gesture == "replace":
+                assert page.evaluate("window.calls") == []
+                key.press("Space")
+        assert page.evaluate("window.calls") == [[action, {"recording": view["current"]["id"]}]]
         assert not errors, errors
     finally:
         ctx.close()
