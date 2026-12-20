@@ -57,3 +57,40 @@ def test_verify_reads_the_end_state_and_never_closes(door, monkeypatch):
     got = _act(door, "verify")["result"]
     assert got["met"] is False and got["missing"] == ["results: items present"]
     assert (ledger.get(door.uid) or {}).get("state") == before          # the circuit closes; verify writes nothing
+
+
+def test_two_completed_acts_append_to_one_task_without_blocking_its_loop(door, monkeypatch):
+    """Both summaries are ready together. Reading then replacing the list loses a receipt."""
+    import threading
+    from nucleo.workers import task_files
+
+    owner = threading.get_ident()
+    ready = threading.Barrier(2, timeout=3)
+    summary, put = task_files._summary, task_files.put
+    threads = []
+
+    def overlap(*args):
+        threads.append(threading.get_ident())
+        if threading.get_ident() != owner:
+            ready.wait()
+        return summary(*args)
+
+    def save(*args):
+        threads.append(threading.get_ident())
+        return put(*args)
+
+    monkeypatch.setattr(task_files, "_summary", overlap)
+    monkeypatch.setattr(task_files, "put", save)
+
+    async def write(name):
+        response = await door.api.worker_act("k1", "t", "file_put", {"name": name, "text": name})
+        assert json.loads(response.body)["ok"]
+        assert ledger.artifact(door.uid, "file:" + name)["text"] == name
+        assert any(row["name"] == name for row in ledger.artifact(door.uid, "acts"))
+
+    async def both():
+        await asyncio.gather(write("a"), write("b"))
+
+    asyncio.run(both())
+    assert len(threads) == 4 and owner not in threads
+    assert sorted(row["name"] for row in ledger.artifact(door.uid, "acts")) == ["a", "b"]

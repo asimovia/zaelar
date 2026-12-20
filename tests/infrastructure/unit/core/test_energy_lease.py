@@ -64,7 +64,7 @@ def test_un_arriendo_caducado_no_sirve_aunque_le_quede_saldo(monkeypatch):
 _REAL_PERSIST = energy_lease._persist
 
 
-def test_the_lease_really_persists_to_sys_kv(monkeypatch):
+def test_the_lease_really_persists_to_sys_kv(monkeypatch, tmp_path):
     """The durable counter is what stops a restart LOOP from being uncapped spend: without it every boot
     puts `spent` back to zero and asks for a fresh lease.
 
@@ -76,13 +76,15 @@ def test_the_lease_really_persists_to_sys_kv(monkeypatch):
     `_persist` swallows everything on purpose (saving must never break a turn), so asserting "it did not
     raise" proves nothing at all. The only assertion worth making is that the write LANDED.
     """
-    from memory import api as memapi
-    written = {}
-    monkeypatch.setattr(memapi, "kv_set", lambda k, v: written.update({k: v}))
-    energy_lease._state.update({"lease_id": "L1", "granted": 100.0, "spent": 3.0})
-    _REAL_PERSIST()
-    assert energy_lease._KV_KEY in written, "the lease never reached sys_kv: a restart would forget it"
-    assert written[energy_lease._KV_KEY]["spent"] == 3.0
+    from memory import api, db
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "lease.db"))
+    db.reset_db()
+    try:
+        energy_lease._state.update({"lease_id": "L1", "granted": 100.0, "spent": 3.0})
+        _REAL_PERSIST()
+        assert api.kv_get(energy_lease._KV_KEY)["spent"] == 3.0
+    finally:
+        db.reset_db()
 
 
 def test_a_spend_metered_in_a_worker_thread_still_asks_for_the_renewal(monkeypatch):
@@ -108,3 +110,48 @@ def test_a_spend_metered_in_a_worker_thread_still_asks_for_the_renewal(monkeypat
         await until(lambda: asked, "a renewal asked from a worker thread", timeout_s=2)
     asyncio.run(main())
     assert asked == ["half_spent"], "a spend from a worker thread never asked for a renewal"
+
+
+def test_a_slow_lease_write_never_holds_the_loop_or_restores_an_old_grant(monkeypatch, tmp_path):
+    import asyncio
+    import threading
+    from memory import api, db
+
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "lease.db"))
+    db.reset_db()
+    _con_arriendo(monkeypatch)
+    monkeypatch.setattr(energy_lease, "_tell_gauge", lambda: None)
+    from contextlib import contextmanager
+    ready, release, stalled = threading.Event(), threading.Event(), threading.Event()
+    real_edit = api.kv_edit
+
+    @contextmanager
+    def delayed(key):
+        if not ready.is_set():
+            ready.set()
+            if not release.wait(2):
+                stalled.set()
+        with real_edit(key) as values:
+            yield values
+
+    monkeypatch.setattr(energy_lease, "_persist", _REAL_PERSIST)
+    monkeypatch.setattr(api, "kv_edit", delayed)
+
+    async def probe():
+        try:
+            energy_lease.note_spend(3)
+            assert not stalled.is_set() and energy_lease.remaining() == 97
+            assert await asyncio.to_thread(ready.wait, 1)
+            energy_lease._state.update(lease_id="L2", spent=0.0)
+            energy_lease.note_spend(4)
+            assert energy_lease.remaining() == 96
+            await until(lambda: api.kv_get(energy_lease._KV_KEY) == energy_lease._state,
+                        "the new grant written before the first writer resumes", timeout_s=1)
+        finally:
+            release.set()
+
+    try:
+        asyncio.run(probe())
+        assert api.kv_get(energy_lease._KV_KEY) == energy_lease._state
+    finally:
+        db.reset_db()

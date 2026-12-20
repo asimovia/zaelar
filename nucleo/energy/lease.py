@@ -1,15 +1,12 @@
-# ENERGY LEASE — a local spending ceiling the instance enforces on itself.
-# The endpoint (CONTROL_PLANE_URL + ZAELAR_USER_ID) grants Energy with an expiry; each metered op is an in-process
-# subtraction (no network), renewal is asked in the background at ENERGY_LEASE_RENEW_AT. No renewal → the account is
-# OUT OF CREDIT: what thinks is refused (`families.py`), everything manual keeps working, ⏻ stays the person's own.
-# A SPENT LEASE IS NOT AN EMPTY ACCOUNT (V2-801): running out asks again at once, with a short bounded backoff, and
-# goes out of credit only on a persisted cause — `energy_denied` (the endpoint ANSWERED `"ok": false`, any reason) or
-# `lease_unrenewed` (no answer: network, timeout, 5xx, no `ok`). While a request is in flight the fuse never blows.
-# Self-host (no ZAELAR_USER_ID): `allowed()` is always True, no state, no network.
+"""Enforce the spending ceiling locally. No account means no lease or network.
+Debit immediately, renew in the background. Exhaustion triggers recovery, never a power-off.
+Only a denial or failed recovery limits paid actions. Manual actions stay available.
+"""
 from __future__ import annotations
 
 import asyncio
 import os
+import threading
 import time
 
 from loguru import logger
@@ -25,6 +22,7 @@ _PATH = "/lease"
 # In process (a debit is a subtraction) AND in `sys_kv` (a restart loop must not reset the spend). NEVER the root
 # state: `compose_state` dumps every scalar into each turn's prompt.
 _state: dict = {"lease_id": None, "granted": 0.0, "spent": 0.0, "expires_at": 0.0, "at": 0.0, "cause": None}
+_state_lock = threading.Lock()  # debit and renewal never interleave a read-modify-write
 _loaded = False
 _renewing = False
 _recovering = False       # a recovery (`_renew_or_blow`) is between attempts: still no stop decision
@@ -48,8 +46,6 @@ def _load_once() -> None:
         return
     _loaded = True
     try:
-        # `from memory import api`, NOT bare `import memory` (re-exports nothing → silent no-persist). 2026-08-14:
-        # seven leases in a row with `reported_spent = 0`, each restart asking for a fresh 50.
         from memory import api as memory
         raw = memory.kv_get(_KV_KEY)
         if isinstance(raw, dict):
@@ -60,10 +56,14 @@ def _load_once() -> None:
 
 def _persist() -> None:
     try:
-        from memory import api as memory   # see the note in `_load_once`: the bare import is a no-op
-        memory.kv_set(_KV_KEY, dict(_state))
+        from memory import api as memory
+        # Sample only inside the write transaction. A delayed job can never restore an
+        # older balance over a newer debit or renewal, even across event loops.
+        with memory.kv_edit(_KV_KEY) as values:
+            with _state_lock:
+                values[_KV_KEY] = dict(_state)
     except Exception as e:  # noqa: BLE001
-        logger.debug(f"energy_lease: no se pudo guardar el arriendo: {e}")
+        logger.warning(f"energy_lease: write failed ({type(e).__name__})")
 
 
 def remaining() -> float:
@@ -131,12 +131,7 @@ def allowed() -> bool:
     return remaining() > 0 and not expired()
 
 
-# ── THE GATE IN FRONT OF PAID WORK (`lease_gate.py`) ─────────────────────────────────────────────────────────
-# Nothing used to ask `allowed()`: a machine with no lease spent until the first report. `check()`/`admit()` are
-# asked BEFORE paid work, at the doors it already passes (egress, FastClient, search keys, runstate, a few direct
-# callers); `test_paid_work_passes_the_lease_gate` pins that every metering file passes one.
-
-# The refusal's words: text-only error handlers (the provider ladder) recognise it, so no cooldown opens.
+# Paid work passes lease_gate before metering. Provider ladders must recognize this refusal.
 REFUSAL_MARK = "no energy lease"
 
 
@@ -157,8 +152,14 @@ def note_spend(energy: float) -> None:
         return
     try:
         _load_once()
-        _state["spent"] = float(_state["spent"]) + float(energy)
-        _persist()
+        with _state_lock:
+            _state["spent"] = float(_state["spent"]) + float(energy)
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            _persist()
+        else:
+            loop.run_in_executor(None, _persist)
         _tell_gauge()
         if remaining() <= 0:
             # THE SLICE IS SPENT, NOT THE ACCOUNT (V2-801): one worker charge can exceed it. Ask again now.
