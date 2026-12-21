@@ -54,7 +54,7 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None, target
         if (note := " ".join(str(prog.get("note") or "").split())):
             bits.append(f"NOT finished; its last progress note: «{note[:160]}»")   # a note, never its delivery
     elif row.get("state") == "waiting" and row.get("ask"):
-        asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
+        asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{' '.join(str(row['ask']).split())[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row, targets)) else ""))
     elif __import__("nucleo.workers.ended", fromlist=["x"]).paused(row):   # his pause: no question, nothing to answer
         bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")
@@ -114,25 +114,24 @@ def did(row: dict) -> str:
     return " · ".join(b for b in [*bits, not_done(row), _installed(row)] if b)
 
 
-def _other_questions(numbered: set) -> list[str]:
+def _other_questions(numbered: set) -> tuple[list[str], list]:
     """Questions open on something that is not a task of the queue (an act waiting for his yes), by their key."""
     out = []
     try:
         from nucleo.switchboard import board
-        for p in board.open_processes():
-            if p.get("question") and str(p.get("key") or "") not in numbered:
+        questions = [p for p in board.open_processes() if p.get('question')]
+        for p in questions:
+            if str(p.get("key") or "") not in numbered:
                 out.append(f"[{p['key']}] · question · {str(p.get('title') or '')[:120]} · ASKED: «"
                            f"{str(p['question'])[:240]}»")
     except Exception as e:  # noqa: BLE001 — the queue's own tasks still list
         __import__("loguru").logger.debug(f"open_block: the other questions unread ({e!r})")
-        return out
-    return out
+        return [], []
+    return out, [(p.get('ask_id'), p.get('gen')) for p in questions]
 
 
 def _timed() -> list[tuple[dict, str]]:
-    """Every timed row still alive (`later.live`: a reminder, a repetition, an act for later), each by its `#n` with
-    its cadence, next ring, end and last fire (`later.line`) — the model knows what is scheduled even when no screen
-    shows it."""
+    """Include the current clocks even when no screen shows them."""
     try:
         from nucleo.circuit import later
         return [(r, later.line(r)) for r in later.live()]
@@ -168,10 +167,10 @@ def text(now: float | None = None) -> str:
     lines += [t for _r, t in timed][:max(0, MAX_LINES - len(lines))]
     numbered = {str(r.get("id") or "") for lane in queue.OWNERS for st in view[lane].values() for r in st}
     numbered |= {str(r.get("id") or "") for r, _t in timed}
-    extra = _other_questions(numbered)
+    extra, observed = _other_questions(numbered)
     if (state := observation.get()) is not None:
         state["revisions"] = {}
-        if not extra and len(targets) == 1 and sum(bool(r.get("ask")) for r in rows) == 1:
+        if not extra and observed == list(targets.values()) and len(targets) == sum(bool(r.get('ask')) for r in rows) == 1:
             key, identity = next(iter(targets.items()))
             state["revisions"][key] = (identity, next(t for r, t in zip(rows, lines) if str(r.get("num")) == key))
     lines += extra[:max(0, MAX_LINES - len(lines))]

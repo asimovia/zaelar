@@ -133,7 +133,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch"])
+@pytest.mark.parametrize("case", ["edit", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -144,9 +144,18 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
     entry = dict(asker.artefact(uid), inline=False)
     monkeypatch.setattr(asker, "artefact", lambda key: entry if key == uid else {})
-    row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?")
+    row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?\nSecond" if case == "multiline" else "First?")
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: row)
-    monkeypatch.setattr(board, "open_processes", lambda: [dict(key=uid, state=board.WAITING, ask_id=aid, gen=entry["gen"])])
+    def processes():
+        if not state.get("rendered") and case == "unread":
+            raise RuntimeError("unavailable")
+        if not state.get("rendered") and case == "empty":
+            return []
+        rows = [dict(key=uid, state=board.WAITING, ask_id=aid, gen=entry["gen"], question=row["ask"])]
+        if case == "inline_open":
+            rows.append(dict(key="other", question="Other?", ask_id="other"))
+        return rows
+    monkeypatch.setattr(board, "open_processes", processes)
     text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
     monkeypatch.setitem(routing._last, "said", text)
     state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
@@ -176,6 +185,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         monkeypatch.setattr(open_block, "_timed", lambda: [])
         monkeypatch.setattr(open_block, "_live", lambda: {})
         shown = open_block.text(clock.t)
+        state["rendered"] = True
         if case == "clipped":
             shown = shown[:10]
         tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
@@ -193,4 +203,4 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         asyncio.run(drive())
     finally:
         before_model.observation.reset(token)
-    assert door == ([(aid, text, None)] if case == "edit" else [])
+    assert door == ([(aid, text, None)] if case in ("edit", "multiline") else [])
