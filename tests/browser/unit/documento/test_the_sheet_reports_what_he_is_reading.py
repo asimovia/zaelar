@@ -78,7 +78,7 @@ def test_the_rendered_sheet_says_the_passage_marked_and_the_one_he_scrolls_to(do
     data.apply_action("goto", {"text": "Masa madre"})
     mount(card_page, "documento", {**data.view_data(), "_rev": state.stamp("documento")}, a)
     sent = posts(card_page)
-    assert sent and sent[0]["full"] and sent[0]["patch"] == {"title": "Receta de prueba", "at": "Masa madre"}, sent
+    assert sent and sent[0]["full"] and sent[0]["patch"] == {"title": "Receta de prueba", "anchor": str(data.view_data()["focus"]["line"]), "at": "Masa madre"}, sent
     deliver("documento", sent)
     card_page.evaluate("""() => { const s = document.querySelector('.hbd-scroll');
         const h = [...s.querySelectorAll('h2')].find(x => x.textContent.includes('Amasado'));
@@ -126,3 +126,106 @@ def test_the_marked_passage_is_on_screen_and_the_heading_is_measured_from_the_pa
         s.scrollTop = h.offsetTop - 8; }""")                                          # «Amasado» just below the top
     settle(card_page, "documento")
     assert state_render.clause("documento", dev=a).endswith(', at="Amasado"'), state_render.clause("documento", dev=a)
+
+
+@pytest.mark.parametrize("a,b", [PAIRS[0], PAIRS[0][::-1]])
+def test_a_wrapped_list_item_is_confirmed_only_in_view(doc, card_page, a, b):
+    from nucleo.circuit import spec, verify
+    data, on = doc
+    on(a, b)
+    screens.begin_turn(a)
+    body = BODY + "\n\n- First choice\n- Second choice\n  with evidence\n- Last choice"
+    data.apply_action("show", {"body": body, "title": "Choices"})
+    payload = {"text": "with evidence"}
+    goal = spec.render("documento", "goto", payload)
+    assert data.apply_action("goto", payload)["ok"]
+    assert verify.check(goal) is not True
+    assert _say(b, 1, title="Choices", anchor=str(data.view_data()["focus"]["line"]), at="Second choice with evidence") == 200
+    assert verify.check(goal) is not True
+    mount(card_page, "documento", {**data.view_data(), "_rev": state.stamp("documento")}, a)
+    settle(card_page, "documento")
+    assert card_page.locator(".hbd-focus").all_text_contents() == ["Second choice with evidence"]
+    assert verify.check(goal) is True, goal
+    data.apply_action("show", {"body": "# Other", "title": "Other"})
+    assert verify.check(goal) is not True
+
+
+@pytest.mark.parametrize("body,query,tag", [
+    ("See Circuit breakers below.\n\n- **3. Circuit breakers** — Purpose.\n- More", "Circuit breakers", "LI"),
+    ("## Circuit design\n\nCircuit\nbreakers", "Circuit breakers", "P"),
+    ("First\fpart\n\n|Field|\n|---|\n|Specific evidence|", "Specific evidence", "TR"),
+    ("See Circuit breakers below.\n\n1. **Circuit breakers** — Purpose.", "Circuit breakers", "LI"),
+    ("~~~\nFirst example\nLast example\n~~~", "First example", "PRE"),
+    ("~~~\nFirst example\nLast example\n~~~", "Last example", "PRE"),
+    ("See **Circuit breakers** below.\n\n* **Circuit breakers** — Purpose.", "Circuit breakers", "LI"),
+    ("## Navigation\n\nNavigation appears here too.", "Navigation", "H2"),
+    ("> - First item\n> - Second target", "Second target", "LI"),
+])
+def test_source_identity_survives_repeated_words_and_nested_nodes(doc, card_page, body, query, tag):
+    from nucleo.circuit import spec, verify
+    data, on = doc
+    a, b = PAIRS[0]
+    on(a, b)
+    screens.begin_turn(a)
+    data.apply_action("show", {"body": BODY + "\n\n" + body, "title": "Sections"})
+    goal = spec.render("documento", "goto", {"text": query})
+    assert data.apply_action("goto", {"text": query})["ok"]
+    mount(card_page, "documento", {**data.view_data(), "_rev": state.stamp("documento")}, a)
+    settle(card_page, "documento")
+    assert card_page.locator(".hbd-focus").evaluate_all("nodes => nodes.map(n => n.tagName)") == [tag]
+    assert verify.check(goal) is True
+
+
+def test_delivery_is_independent_of_the_readers_position(doc, card_page):
+    from nucleo.circuit import verify
+    from nucleo.workers.widget_card import card
+    guide = card("documento")["result"]["worker_guide"]
+    assert all(field in guide for field in ("report.title", "report.at", "report.anchor"))
+    data, on = doc
+    a, b = PAIRS[0]
+    on(a, b)
+    screens.begin_turn(a)
+    title = "A" * 60
+    data.apply_action("show", {"body": BODY, "title": title + " additional detail"})
+    goal = {"widget": "documento", "field": "report.title", "is": title, "exact": True}
+    assert verify.check(goal) is not True
+    mount(card_page, "documento", {**data.view_data(), "_rev": state.stamp("documento")}, a)
+    settle(card_page, "documento")
+    assert verify.check(goal) is True
+    assert verify.check({**goal, "is": "Previous title"}) is False
+
+
+@pytest.mark.parametrize("body,line", [("Circuit\nbreakers intro.\n\n## Other\n\n- **Circuit\n  breakers** — Purpose.", 6), ("Circuit\n\nNotes.\n\nCircuit\nbreakers", 5), ("- Intro\n- Circuit\n  breakers", 2)])
+def test_phrase_start_is_the_actual_source_line(doc, body, line):
+    data, _ = doc
+    data.apply_action("show", {"body": body})
+    assert data.apply_action("goto", {"text": "Circuit breakers"})["ok"]
+    assert data.view_data()["focus"]["line"] == line
+
+
+@pytest.mark.parametrize("body,query", [("Footnotes here.\n\nNotes on wiring.", "notes"),
+                                        ("Network planning.\n\nWork plan here.", "work plan"),
+                                        ("前言。\n\n关于电路保护的说明。", "电路保护"),
+                                        ("Intro.\n\n__Notes__", "notes"),
+                                        ("Intro.\n\nsee step 2\nof the plan", "step 2 of the plan"),
+                                        ("Intro.\n\nAPI\n\nMore.", "API")])
+def test_a_short_name_is_not_the_tail_of_another_word(doc, body, query):
+    data, _ = doc
+    data.apply_action("show", {"body": body})
+    assert data.apply_action("goto", {"text": query})["ok"]
+    assert data.view_data()["focus"]["line"] == 3
+
+
+@pytest.mark.parametrize("query", ["Paso 2", "el segundo paso", "Paso 12"])
+def test_a_number_belongs_to_the_target_row(doc, query):
+    data, _ = doc
+    data.apply_action("show", {"body": "- Paso 20\n- Paso 2\n- Paso 120\n- Paso 12"})
+    assert data.apply_action("goto", {"text": query})["ok"]
+    assert data.view_data()["focus"]["line"] == (4 if query == "Paso 12" else 2)
+
+
+def test_fuzzy_match_uses_the_row_with_the_words(doc):
+    data, _ = doc
+    data.apply_action("show", {"body": "- Intro\n- Circuit breakers"})
+    assert data.apply_action("goto", {"text": "the part about circuit breakers"})["ok"]
+    assert data.view_data()["focus"]["line"] == 2

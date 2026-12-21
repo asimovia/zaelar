@@ -17,11 +17,8 @@ def _clean_phases(raw) -> list:
 
 
 def _process(db: dict):
-    """The PROCESS view of the bound errand — derived from the dispatcher's live record on every read (storing it
-    would leave a stale copy); once the errand is over, the history persisted by `finish_task` remains.
-    Fail-soft: without a dispatcher, a bound task shows its stored history and `alive: False`.
-    Always a dict, never None (the golden pins view_data's SHAPE): never an errand's surface =
-    `{alive: False, phases: []}`, rendered as the plain document."""
+    """Read live progress from the dispatcher to avoid stale copies. Otherwise show finish_task history,
+    always a dict with alive=False and empty phases for a plain document."""
     tid = str(db.get("task") or "")
     stored = _clean_phases(db.get("process"))
     if not tid and not stored:
@@ -59,59 +56,73 @@ _STOP = {"the", "and", "that", "with", "this", "from", "show", "section", "part"
          "enséñame", "muéstrame", "llévame"}
 
 
-def _blocks(body: str) -> list:
-    """Headings on their own, paragraphs as one block each — the units the card renders."""
-    out, buf = [], []
-    for line in str(body or "").splitlines():
-        t = line.strip()
-        if t.startswith("#"):
-            if buf:
-                out.append(" ".join(buf)); buf = []
-            out.append(t)
-        elif not t:
-            if buf:
-                out.append(" ".join(buf)); buf = []
-        else:
-            buf.append(t)
-    if buf:
-        out.append(" ".join(buf))
-    return out
+def _lines(body):
+    return [t.strip() for t in (body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+
+
+def _blocks(body: str, *, indexed=False, grouped=False) -> list:
+    """Source lines identify targets. Only the renderer decides what element contains each line."""
+    lines, out = _lines(body), []
+    if indexed:
+        return [(i, t) for i, t in enumerate(lines, 1) if t]
+    for i, t in enumerate(lines):
+        if t and i and lines[i-1] and not t.startswith("#") and not lines[i-1].startswith("#"):
+            out[-1][1] += " " + t
+        elif t:
+            out.append([i + 1, t])
+    return out if grouped else [t for _, t in out]
 
 
 _HYPHENS = "-\u2010\u2011"   # a hyphen joining two letters, never a spaced dash
 
 
 def _flat(text: str) -> str:
-    """Lowercase, a hyphen between two letters read as a space: «proof-of-work» and «proof of work» are one wording."""
-    s = str(text or "").lower()
+    s = str(text or "").lower().replace("_", " ")
     return "".join(" " if c in _HYPHENS and 0 < i < len(s) - 1 and s[i - 1].isalnum() and s[i + 1].isalnum() else c for i, c in enumerate(s))
 
 
-def _best_block(body: str, query: str) -> str:
-    """The block that best matches: an exact phrase wins; else most query words, a heading winning a tie. A NUMBER the query
-    names is the passage's identity — only a block that carries it can match («Paso 2» never lands on «Paso 1», «step 12»
-    never on «step 120»). A word counts where a word of the block BEGINS with its stem («work» is in «proof-of-work», never
-    in «network»), both sides reading a hyphen between letters as a space."""
+def _best_block(body: str, query: str, *, indexed=False):
+    """Require exact numbers. Rank whole phrases, then word prefixes, preferring section labels on ties."""
     from widgets.numbers_said import numbers_in
     q = _flat(str(query or "").strip())
     if not q:
         return ""
+    import regex
+    phrase = regex.compile(r"\b" + regex.escape(q) + r"\b", regex.WORD)
     nums = numbers_in(q)
-    blocks = [b for b in _blocks(body) if nums <= numbers_in(b)]
-    for b in blocks:
-        if len(q) >= 8 and q in _flat(b):
+    # Only an exact phrase can span rows. Fuzzy matches need one row carrying the words and numbers.
+    paragraphs = dict(_blocks(body, grouped=True))
+    blocks = [(i, b) for i, b in (_blocks(body, indexed=True) if indexed else paragraphs.items()) if nums <= numbers_in(b)]
+    def result(i, b):
+        if not indexed:
             return b.lstrip("# ").strip()
+        # Map a soft-wrapped phrase back inside the winning block, never the first match on the page.
+        start = match.start() if (match := phrase.search(_flat(b))) else 0
+        for j, t in enumerate(_lines(body)[i-1:], i):
+            if start < len(_flat(t)):
+                return j, paragraphs.get(j, t)
+            start -= len(_flat(t)) + 1
+        return i, b
+    def heading(b):
+        label = b.lstrip("0123456789.)-+•> ")
+        if label.startswith("* "):
+            label = label[2:].lstrip()
+        return b.startswith("#") or label.startswith(("**", "__")) and bool(phrase.search(_flat(label[2:].split(label[:2])[0])))
+    candidates = list(paragraphs.items()) + blocks if indexed else blocks
+    exact = [(i, b) for i, b in candidates if phrase.search(_flat(b)) and nums <= numbers_in(b)]
+    if exact:
+        return result(*max(exact, key=lambda pair: heading(pair[1])))
     words = {w.strip(".,;:«»\"'()?¿!¡") for w in q.split()}
     words = {w for w in words if len(w) >= 4 and w not in _STOP}
     if not words:
-        return next((b.lstrip("# ").strip() for b in blocks if b.startswith("#")), "") if nums else ""
+        return next((result(i, b) for i, b in blocks if b.startswith("#")), "") if nums else ""
     stems, best, score = [w[:6] for w in words], "", 0.0   # a stem: «colonies» finds «Colonies»
-    for i, b in enumerate(blocks):
+    for i, b in blocks:
         toks = "".join(c if c.isalnum() else " " for c in _flat(b)).split()   # its words, at every non-letter
         n = sum(1 for st in stems if any(t.startswith(st) for t in toks))
-        sc = n + (0.5 if b.startswith("#") else 0) - i * 1e-4
+        sc = n + (0.5 if heading(b) else 0)
         if n and sc > score:
-            best, score = b.lstrip("# ").strip(), sc
+            best, score = result(i, b), sc
     return best
 
 
