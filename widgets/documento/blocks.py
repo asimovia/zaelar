@@ -77,7 +77,7 @@ _HYPHENS = "-\u2010\u2011"   # a hyphen joining two letters, never a spaced dash
 
 
 def _flat(text: str) -> str:
-    s = str(text or "").lower()
+    s = str(text or "").lower().replace("_", " ")
     return "".join(" " if c in _HYPHENS and 0 < i < len(s) - 1 and s[i - 1].isalnum() and s[i + 1].isalnum() else c for i, c in enumerate(s))
 
 
@@ -87,13 +87,12 @@ def _best_block(body: str, query: str, *, indexed=False):
     q = _flat(str(query or "").strip())
     if not q:
         return ""
-    import re
-    phrase = re.compile(r"(?<!\w)" + re.escape(q) + r"(?!\w)")
+    import regex
+    phrase = regex.compile(r"\b" + regex.escape(q) + r"\b", regex.WORD)
     nums = numbers_in(q)
-    # A numbered item cannot borrow its number from the neighbouring row.
-    candidates = [] if indexed and nums else _blocks(body, grouped=True)
-    candidates += _blocks(body, indexed=True) if indexed else []
-    blocks = [(i, b) for i, b in candidates if nums <= numbers_in(b)]
+    # Only an exact phrase can span rows. Fuzzy matches need one row carrying the words and numbers.
+    paragraphs = dict(_blocks(body, grouped=True))
+    blocks = [(i, b) for i, b in (_blocks(body, indexed=True) if indexed else paragraphs.items()) if nums <= numbers_in(b)]
     def result(i, b):
         if not indexed:
             return b.lstrip("# ").strip()
@@ -101,7 +100,7 @@ def _best_block(body: str, query: str, *, indexed=False):
         start = match.start() if (match := phrase.search(_flat(b))) else 0
         for j, t in enumerate(_lines(body)[i-1:], i):
             if start < len(_flat(t)):
-                return j, b if i == j else t
+                return j, paragraphs.get(j, t)
             start -= len(_flat(t)) + 1
         return i, b
     def heading(b):
@@ -109,7 +108,8 @@ def _best_block(body: str, query: str, *, indexed=False):
         if label.startswith("* "):
             label = label[2:].lstrip()
         return b.startswith("#") or label.startswith(("**", "__")) and bool(phrase.search(_flat(label[2:].split(label[:2])[0])))
-    exact = [(i, b) for i, b in blocks if phrase.search(_flat(b))]
+    candidates = list(paragraphs.items()) + blocks if indexed else blocks
+    exact = [(i, b) for i, b in candidates if phrase.search(_flat(b)) and nums <= numbers_in(b)]
     if exact:
         return result(*max(exact, key=lambda pair: heading(pair[1])))
     words = {w.strip(".,;:«»\"'()?¿!¡") for w in q.split()}
