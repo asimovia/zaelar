@@ -189,9 +189,8 @@ def test_the_acknowledgement_noted_before_the_answer_lands_never_loses_the_yes(w
     monkeypatch.setattr(data_ops, "dispatch_and_report", _dispatch)
     monkeypatch.setattr(worker_api, "answer_soon",
                         lambda a, t, c=None, choice=None, **_k: later.append((a, t, c if c is not None else choice)) or wa.refusal(a, t, later[-1][2]) == "")   # runs later
-    assert routing.answered(SAID[lang][0]), "the host did not take his exact yes"
-    import time as _t
-    now = _t.monotonic()
+    assert routing.answered(SAID[lang][0]) == "", "taken silently until there is a start receipt"
+    assert later == [(ask_id, SAID[lang][0], 0)] and not ran
     told("")                                                       # the mouth notes «Sí…» BEFORE the answer lands
     assert not asked_last.last(ask_id), "the race is not forced: the question is still the last said"
     for a, t, c in later:

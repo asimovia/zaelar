@@ -1,8 +1,4 @@
-"""The ONE list of what is open: every process that runs and every row that waits on his answer.
-
-Until now these lived in three worlds (live worker sessions, rows waiting on a question, parked errands) and each
-reader saw one of them. A process here is keyed by its ROW (the durable identity); a live session adds its dispatch id.
-"""
+"""Open work is keyed by durable row. A live worker adds its dispatch ID."""
 from __future__ import annotations
 
 from loguru import logger
@@ -17,9 +13,7 @@ def _note(what: str, e: Exception) -> None:
 
 
 def open_processes(*, ask_id: str = "") -> list[dict]:
-    """`[{key, dispatch, title, state, question, ask_id, since}]`, oldest first. `key` is the row id; `dispatch` the
-    live session's id ("" when the process ended after asking); `state` is `waiting` while a question of it is open.
-    Never raises: an unreadable source is left out."""
+    """Oldest first. Unreadable sources are omitted. An open question takes precedence over a live session."""
     out: dict[str, dict] = {}
     try:
         from nucleo.cli import worker_api
@@ -36,23 +30,28 @@ def open_processes(*, ask_id: str = "") -> list[dict]:
         for s in _d.pending_summaries() or []:
             rec = _d.get_record(s.get("id"))
             key = str(getattr(rec, "uid", "") or "") or f"session:{s.get('id')}"
-            # what it DOES — the errand's own name, else its brief — and never the sentence that commissioned it: his
-            # turn may carry a remark that has nothing to do with it, and the decision then reads that remark as the task
+            # Prefer the task title. The original turn can include unrelated remarks.
             title = str(getattr(rec, "title", "") or s.get("request") or s.get("heard") or "")[:160]
-            if key in out:
-                out[key]["dispatch"] = str(s.get("id") or "")
-                out[key]["title"] = out[key]["title"] or title
-                continue
-            out[key] = {"key": key, "dispatch": str(s.get("id") or ""), "title": title,
-                        "state": HELD if s.get("held") else RUNNING,       # not started: the gate holds it
-                        "question": "", "ask_id": "", "since": 0, "phase": str(s.get("phase") or "")[:120]}
+            item = out.setdefault(key, {"key": key, "title": "", "state": HELD if s.get("held") else RUNNING,
+                                        "question": "", "ask_id": "", "since": 0, "phase": str(s.get("phase") or "")[:120]})
+            item.update(dispatch=str(s.get("id") or ""), title=item["title"] or title)
     except Exception as e:  # noqa: BLE001
         _note("live sessions", e)
     return sorted(out.values(), key=lambda p: (p["since"] or 0, p["key"]))
 
 
+def resolve(key, row, selected=None):
+    """The bounded board may omit a wait or show its live session alone. Retry by durable question ID."""
+    processes = selected if selected is not None else open_processes()
+    current = next((p for p in processes if p["key"] == key), None)
+    if row and row.get("state") == WAITING and row.get("ask_id"):
+        aid = row["ask_id"]
+        if not current or current.get("ask_id") != aid:
+            return next((p for p in open_processes(ask_id=aid) if p["key"] == key and p.get("ask_id") == aid), None)
+    return current
+
+
 def line(n: int, p: dict) -> str:
-    """One process as the decision reads it: its number, what it does, its state and — when it waits — its question."""
     if p["state"] == WAITING:
         state = f"WAITING for his answer to: «{p['question']}»"
     elif p["state"] == HELD:

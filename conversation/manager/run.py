@@ -1,10 +1,7 @@
 """One run: compose → model → tools through the gateway → say → close (§6.3, I9).
 
-The batch's requests were opened when their entries were accepted, keyed by the intervention, so a superseded run
-leaves them OPEN and the next run receives them again. Between two model events and between two tools is a
-CHECKPOINT: an interrupt set by the policy or the sweep (superseded, cancelled, stalled) takes effect there; a tool
-the model asked for and that did not start is skipped. Every tool the model sees is the catalog's — ordered at most,
-never cut (I7). Every port call has its deadline (`conversation.guard`).
+Superseded interventions re-enter the queue. Interrupts apply at checkpoints between events and tools.
+Calls use the gateway and guard deadlines. The first publication seals the batch.
 
 EVERY exit of a run accounts for its batch with what happened: answered → `told`; a deliberate silence →
 `silent`; superseded → back to the queue; anything else — the provider failed or timed out, a tool raised, the
@@ -120,7 +117,8 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     iv = content[0].refs.intervention_id if len(content) == 1 else None
     words = " ".join(str(getattr(e.body, "text", "") or "").strip() for e in content).strip()
     origin = (content[0].onset_ms, content[0].endpoint) if len(content) == 1 else None
-    token = before_model.observation.set({"origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
+    first_ms = min((e.onset_ms or 0 for e in content), default=None)
+    token = before_model.observation.set({"first_ms": first_ms, "origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
                                           "iv": iv, "words": words, "run": run_id, "calls": {}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did

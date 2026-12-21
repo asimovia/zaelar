@@ -1,7 +1,4 @@
-"""Consent belongs to one pending question and its retained act.
-
-Screen and voice share the choices (#0 yes, #1 no). Only the owning row can claim a reply and rerun the act once.
-"""
+"""Screen and voice share one pending question, its choices and a single claim on the held act."""
 from __future__ import annotations
 
 import unicodedata
@@ -12,8 +9,7 @@ from nucleo.request.inline_answer import ACTS
 
 
 def yes_no() -> list[str]:
-    """The two declared answers to a consent question, in the interface's language (`answer_yes`, `answer_no`): the
-    answers the answer door reads (`<ask_id>#0` is the yes) and the screen's two buttons."""
+    """Localized choices in screen and voice order. Index zero grants consent."""
     try:
         from i18n import langs
         spec = langs.current_language()
@@ -50,18 +46,23 @@ def interpreted(p, art, said, declared, reads):
         return ""
     if art.get("ask_id") != aid or art.get("state") != "pending":
         return "retry"
-    if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
-        return ""
-    # A worker can take a side message without spending the question. Inline and start rows have no worker.
-    if (observation.get() is None and not evidence) or (
-            reads == "neither" and not art.get("inline") and (art.get("retained") or {}).get("kind") != "start"):
-        return ""
+    start = (art.get("retained") or {}).get("kind") == "start"
+    if observation.get() is None and not evidence:
+        # Direct worker input has no model invocation. Rewriting a parked start always needs one.
+        return "retry" if start and reads == "changes" else ""
     if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
             or not evidence.gen or evidence.gen != art.get("gen")):
         return "retry"
-    literal = declared_answer(said, art.get("options"))
-    if reads == "changes" and evidence.reading == "changes" and not literal:
+    scoped = reads in ("changes", "neither") or (evidence and evidence.reading == "changes")
+    if not scoped and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
+    literal = declared_answer(said, art.get("options"))
+    if scoped and not literal:
+        if evidence.judge == "separate":
+            return "separate"
+        if reads == "neither" and not art.get("inline") and not start:
+            return "" if evidence.reading == "not_an_answer" and evidence.judge == "aside" else "retry"
+        return "" if reads == evidence.reading == "changes" and evidence.judge == "edit" else "retry"
     if (reads != "answers" or (literal and literal != evidence.reading)
             or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
         return "retry"
@@ -70,11 +71,16 @@ def interpreted(p, art, said, declared, reads):
     return "yes" if evidence.reading == "yes" and declared in ("", "yes") and evidence.judge == "clear" else "retry"
 
 
+def revision_scope(text, result):
+    from nucleo.workers.exit_review import cites_instruction
+    if result == "separate":
+        return result
+    key, _, link = result.partition(":")
+    return key if key in ("edit", "aside") and cites_instruction(text, link.strip()) else "unknown"
+
+
 def unconfirmed(art: dict, said: str) -> bool:
-    """His words to a one-step act of OURS waiting on its consent question (`art`: an inline row holding a card's own
-    act or one of `ACTS`) are not its declared yes: no worker stands behind the row to read them, so they are delivered
-    as not confirmed and the model that drives the act gets it back (INI-042 E1). Structural, never the model's `is`;
-    never an errand's start, a matter or a notice (their readers keep his words) nor an act that leaves (its worker's)."""
+    """Only our inline actions can return unconfirmed. Worker questions and parked starts keep their owner."""
     ret = art.get("retained") or {}
     if not (art.get("inline") and art.get("consent") == "ask_consent" and str(said or "").strip()) \
             or str(ret.get("kind") or "") not in ("", *ACTS) or declared_answer(said, art.get("options") or None) == "yes":
@@ -175,10 +181,7 @@ def _count_of(retained: dict) -> int | None:
 
 
 def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
-    """His yes authorised the count its question said (`retained.n`, the widget's own): counted AGAIN at that yes by
-    BOTH executors (the inline row's `rerun` and the worker's `_run_retained`), before anything runs. No count, or the
-    same → None: it runs. Nothing left → `{"outcome": "already", "done": "met"}`. Another count → nothing runs and the
-    same row asks again with it → `{"outcome": "asked_again", "ask_id", "question"}` (V2-950 P5)."""
+    """Both executors recount at approval. Zero means already done. A changed count requires a new question."""
     retained = entry.get("retained") or {}
     said = retained.get("n")
     now = _count_of(retained) if said is not None else None
@@ -277,11 +280,8 @@ def destination(wid: str, action: str, payload: dict | None) -> str:
 
 def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, op: dict | None = None,
                     at: str | None = None) -> dict | None:
-    """The open consent question an act of card `wid` waits on (its row, ask_id and options), or None — what the
-    card's own Yes/No button answers (`POST /widgets/{id}/confirm`), so the button and the voice answer ONE question.
-    `wid` may be a native surface's reserved id (the Clusters tab). With `action` (and `payload`), only a question
-    held for THAT act (`_same_act`): what a repeated act reuses instead of opening a second row (V2-950 C2). With
-    `at` (a `destination`), the question said for ANY act on that destination (P7a); `at=""` finds none."""
+    """Voice and the widget button share a pending question. Match an action by its declared fields or any
+    presented action at the same destination. An empty destination never matches."""
     if at == "":
         return None
     try:

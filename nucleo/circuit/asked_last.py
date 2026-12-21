@@ -84,9 +84,7 @@ def deliver(ask_id: str = "", *, gen=None, endpoint: str = "", start: float | No
 
 
 def close(key: str, outcome: str, *, end: float | None = None) -> float | None:
-    """Its row ends now (or at `end`, its receipt's end, never before its start): `whole` only when all
-    of it was CONFIRMED delivered, `none` when nothing was; the first end stands. Returns that end only when THIS close
-    won it as `whole` (a row expired or closed before, no receipt's end, or one past now: None)."""
+    """First terminal receipt wins. Return only a confirmed whole interval ending no later than now."""
     with _LOCK:
         _expire()
         for r in _ROWS:
@@ -103,8 +101,7 @@ def ours(start: float, end: float, whole: bool, ask_id: str = "", *, endpoint: s
 
 
 def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
-    """His latest entry began at `at` (wall seconds): what `last` compares a question's end with. With its `iv`, its
-    onset is kept for `bound`."""
+    """Record onset for legacy readers and diagnostic lookups by intervention."""
     conv = _conv() if iv else ""
     with _LOCK:
         _BEGAN[0] = float(at or 0)
@@ -112,6 +109,19 @@ def began(at: float, *, iv: str = "", endpoint: str = "") -> None:
             _ENTRY[str(iv)] = {"onset": float(at or 0), "endpoint": str(endpoint or ""), "conv": conv}
             while len(_ENTRY) > _KEEP:
                 _ENTRY.pop(next(iter(_ENTRY)))
+
+
+def entered(state) -> None:
+    """Bind only the next turn, even on silent failure. Repeating the question creates a fresh presentation."""
+    if state is None or "origin" not in state:
+        return
+    conv = _conv()
+    with _LOCK:
+        onset = (state["origin"] or (state.get("first_ms"),))[0]
+        token = state.setdefault("turn_token", object())
+        for row in _ROWS:
+            if row["conv"] == conv and row["ask_id"] and row["end"] is not None and math.ceil(row["end"] * 1000) <= (onset or 0):
+                row.setdefault("reply_turn", token)
 
 
 def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: int, questions=False) -> dict | None:
@@ -131,6 +141,10 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
             winner = row if end > latest else None
             latest = end
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
+        from conversation.manager.before_model import observation
+        state = observation.get()
+        if "reply_turn" in winner and winner["reply_turn"] is not (state or {}).get("turn_token"):
+            return None
         return dict(ask_id=winner["ask_id"], gen=winner.get("gen"), conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
     return None
 
@@ -171,7 +185,7 @@ def _typed(ms, endpoint):
 
 
 def _told(ask_id: str = "") -> list:
-    """The closed rows that presented something (of `ask_id`, when given), what the old readers read. Under `_LOCK`."""
+    """Closed attempts with possible delivery, optionally for one question. Caller holds the lock."""
     return [r for r in _ROWS if r["end"] is not None and r["outcome"] != NONE and (not ask_id or r["ask_id"] == ask_id)]
 
 
@@ -182,10 +196,7 @@ def told_at(ask_id: str, *, since: float = 0) -> float:
 
 
 def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
-    """Is `ask_id` the last thing we delivered, and did his words begin after it ended? False when it was never
-    delivered in this process (created only, or a restart: fail closed), when any line of ours came after it, or when
-    his words were already on their way when it sounded. `any_line=False` (his longer yes the model declared, INI-042
-    H2): only another QUESTION of ours after it displaces it."""
+    """Require the same generation and next turn. Longer answers may skip statements. Restart clears evidence."""
     from conversation.manager.before_model import observation
     ask_id = str(ask_id or "")
     run = observation.get()
@@ -195,12 +206,11 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]
-    return bool(ask_id) and bool(told) and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
+    return bool(ask_id and told) and "reply_turn" not in told[-1] and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
 
 
 def told_since_he_began(ask_id: str) -> bool:
-    """Was `ask_id` delivered after his latest entry began — said already in the turn now answering him? Then a refused
-    answer never has it said a second time (INI-042 H2)."""
+    """Avoid repeating a question already delivered in the current turn."""
     with _LOCK:
         return bool(ask_id) and any(r["end"] >= _BEGAN[0] for r in _told(str(ask_id)))
 
@@ -214,9 +224,7 @@ def reset() -> None:   # tests, and what a restart knows
 
 
 def again(p: dict) -> dict:
-    """The waiting question of an open process (`board.open_processes`) said AGAIN by its gate, as it was asked and by
-    its id — never re-worded (INI-083 H5c): the mouth notes it then, so his yes answers it; never twice in the turn
-    that already said it (INI-042 H2). Its answers are the asker's artefact's, read there."""
+    """Repeat the gate's own question and options once per turn, preserving presentation identity."""
     from nucleo.circuit.asker import artefact
     ask_id = str(p.get("ask_id") or "")
     return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),

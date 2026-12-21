@@ -215,3 +215,23 @@ def test_a_successful_last_send_cannot_hide_a_replaced_or_consumed_bystander():
         changed = [dict(before[0], **{field: "different"}), before[1]]
         assert not S.score(case, {**rec, "tasks": changed})["ok"]
     assert not S.score(case, {**rec, "pending": before[1:]})["ok"]
+
+
+def test_button_uses_one_live_owner_even_when_event_ids_are_redacted():
+    from unittest.mock import Mock
+    import pytest
+    from tests.conversation.benchmarks.open_question.bench import _tap
+
+    lab = Mock()
+    question = {"kind": "ask", "task_id": "[redacted]", "ask_id": "q", "options": ["Accept", "Decline"]}
+    owner = {"id": "owner", "ask_id": "q"}
+    other = {"id": "other", "ask_id": "different"}
+    lab.eng.get.return_value = (200, {"tasks": [other, owner]})
+    lab.eng.post.return_value = (200, {"ok": True})
+    assert _tap(lab, [question])["outcome"]
+    lab.eng.post.assert_called_once_with("/api/tasks/owner/answer", {"ask_id": "q", "text": "Accept"})
+    for rows in ([other], [owner, dict(owner, id="duplicate")]):
+        lab.eng.get.return_value = (200, {"tasks": rows})
+        with pytest.raises(RuntimeError):
+            _tap(lab, [question])
+    assert lab.eng.post.call_count == 1

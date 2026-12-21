@@ -1,7 +1,4 @@
-"""OPEN lists queue tasks by number, other questions by key and timed rows with their next firing.
-The model sees progress, questions and options, recently ended results and the last presentation.
-A numbered revision refers to a snapshot of a waiting row. Only a presentation can bind a bare answer.
-"""
+"""OPEN shows tasks, questions and outcomes. Only a presentation binds an implicit answer."""
 from __future__ import annotations
 
 import time
@@ -30,7 +27,6 @@ def _answers(row: dict, targets=None) -> str:
 
 
 def _live() -> dict:
-    """Read live worker progress because the last stored heartbeat may lag behind."""
     try:
         from nucleo import dispatch
         return {str(s["uid"]): s for s in dispatch.active_sessions() if s.get("uid")}
@@ -147,7 +143,6 @@ def _asked_last(now: float) -> str:
 
 
 def text(now: float | None = None) -> str:
-    """The block, or "" when nothing is open."""
     from nucleo import queue
     now = time.time() if now is None else now
     view, live = queue.view(), _live()
@@ -169,10 +164,9 @@ def text(now: float | None = None) -> str:
     numbered |= {str(r.get("id") or "") for r, _t in timed}
     extra, observed = _other_questions(numbered)
     if (state := observation.get()) is not None:
-        state["revisions"] = {}
-        if not extra and observed == list(targets.values()) and len(targets) == sum(bool(r.get('ask')) for r in rows) == 1:
-            key, identity = next(iter(targets.items()))
-            state["revisions"][key] = (identity, next(t for r, t in zip(rows, lines) if str(r.get("num")) == key))
+        visible = {k: (targets[k], t) for r, t in zip(rows, lines) if (k := str(r.get("num"))) in targets and targets[k] in observed}
+        unique = not extra and observed == list(targets.values()) and len(targets) == sum(bool(r.get("ask")) for r in rows) == 1
+        state["revisions"], state["data_targets"] = visible if unique else {}, visible
     lines += extra[:max(0, MAX_LINES - len(lines))]
     if pending_left:
         lines.append(f"… and {pending_left} more pending")

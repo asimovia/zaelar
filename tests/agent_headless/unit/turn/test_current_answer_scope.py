@@ -151,3 +151,33 @@ def test_question_lookup_is_independent_of_the_first_page(world):
     assert _entry(hidden)["ask_id"] == hidden
     assert any(p["ask_id"] == hidden for p in board.open_processes(ask_id=hidden))
     assert asked_last.question(hidden)["asked"] == f"Question {hidden.split('-')[1]}?"
+
+
+def test_unanswered_turn_displaces_implicit_consent(store, clock, lang, door):
+    """Even a failed turn with no playback separates an old question from the next reply."""
+    question = _asked(*ASKED[0], told=False)
+    _say(clock, question, endpoint="left")
+    clock.t += 1
+    h = Harness(store, grace=False)
+    h.conv.route = routing.HostRoute()
+    h.typed("Another request", round(clock.t * 1000), ep="left")
+    h.settle(3000)
+    clock.t += 5
+    _reply(store, clock, lang, h)
+    assert not door
+    _say(clock, question, endpoint="left")
+    clock.t += 1
+    _reply(store, clock, lang, h)
+    assert [x[0] for x in door] == [question]
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_turn_already_in_progress_does_not_consume_a_later_question(store, clock, lang, door, batch):
+    question = _asked(*ASKED[0], told=False)
+    onset = round(clock.t * 1000)
+    clock.t += 1
+    _say(clock, question, endpoint="left")
+    asked_last.entered({"origin": None if batch else (onset, "left"), "first_ms": onset})
+    clock.t += 1
+    _reply(store, clock, lang)
+    assert [x[0] for x in door] == [question]

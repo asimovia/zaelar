@@ -1,16 +1,12 @@
-"""The Model port uses the fast client chosen per invocation by the routing table.
-Reply and no_reply are structured commands. Other tools produce ToolCall events.
-TextDelta carries streamed text and Done carries measurements. Transport and HTTP failures
-belong to the provider, programming errors to the engine (provider_failure.is_engine_fault).
-Retry a transport cut only before any text left the stream. Done records each resend.
-
-The invocation reading stays outside the gateway and the replay record.
-"""
+"""Fast model port. Retry transport cuts only before streaming text and record every resend.
+Keep each invocation's assessment out of tool arguments and replay."""
 from __future__ import annotations
 
 import asyncio
 import itertools
 import json
+import logging
+import os
 import time
 from decimal import Decimal
 from typing import Any, AsyncIterator
@@ -23,8 +19,7 @@ from conversation.manager.claims import OPS       # the package's own operations
 from nucleo.conversation_host.declared import declared
 from nucleo.self import presentation as _presentation
 
-#: the shapes of a claim (`declared.json`, data the code reads): a figure that IS in the evidence, and one computed
-#: from it — its operation (the package's own, never a second list) and operands part of the claim, never optional
+#: Computed claims require operands and an operation from the manager's own vocabulary.
 FACT = declared()["fact"]
 DERIVED = {**declared()["derived"],
            "properties": {**declared()["derived"]["properties"], "op": {"type": "string", "enum": sorted(OPS)}}}
@@ -49,8 +44,6 @@ ORDERS = {
 }
 
 
-#: what the client measured that the run's `model_done` carries: which model and provider ANSWERED (after a relay,
-#: the stand-in — `relayed_from` names the one that failed), so latency can be read by provider
 DONE_KEYS = tuple(declared()["done_keys"])
 
 
@@ -86,8 +79,7 @@ def _fn(name: str, schema: dict, about: str = "") -> dict:
 
 
 def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
-    """`reply` with its `opener` right after `lang` and before `text`: the model writes its first words (the opener of
-    its language, the only value allowed) and `text` goes on from them, in one message — never a second greeting."""
+    """Keep opener after lang and before text within the same greeting."""
     props = dict(schema["properties"])
     after = {"opener": {"type": "string", "enum": openers, "description": declared()["presentation"]["field"]}}
     return {**schema, "properties": {"lang": props.pop("lang"), **after, **props}}
@@ -114,9 +106,7 @@ def _result(res: ToolResult) -> str:
 
 
 def messages(p: PromptParts) -> list[dict]:
-    """The prompt's layers in their order (`PromptParts.layers`): a system message per text layer, today's turns as
-    user and assistant messages with a line of what ended or was folded as a system one in its place, his batch as the
-    user's."""
+    """Render prompt layers in order, preserving turn roles, then pair each tool call with its receipt."""
     roles = {"user": "user", "agent": "assistant", "system": "system"}
     out: list[dict] = []
     for layer in p.layers():
@@ -134,21 +124,17 @@ def messages(p: PromptParts) -> list[dict]:
 
 #: a provider cut mid-body with nothing yielded yet is re-sent this many times (the guard's deadline still bounds it)
 RESENDS = 1
-#: a disposable engine only (`sandbox.is_sandbox()`): the titular holds its stream and sends nothing, so the run's
-#: deadline sends the step to the stand-in — the relay driven live
+#: Sandbox only. Hold the primary stream until the deadline triggers the real relay.
 HANG_TITULAR = "ZAELAR_CONVERSATION_HANG_TITULAR"
 
 
 def _hangs() -> bool:
-    import os
-
     from nucleo.conversation_host import sandbox
     return (os.getenv(HANG_TITULAR) or "").strip() == "1" and sandbox.is_sandbox()
 
 
 def max_tokens(channel: str) -> int | None:
-    """A generous ceiling on what the model writes for this channel (genesis `conversation.max_tokens`): never a
-    cutting one — an order carries its claims too. None: the client's own default."""
+    """Use the declared channel ceiling, otherwise the client default."""
     import genome
     got = ((genome.genesis().get("conversation") or {}).get("max_tokens") or {}).get(channel)
     return max(int(got), ORDER_ROOM) if isinstance(got, int) and got > 0 else None
@@ -172,14 +158,20 @@ def _question(ask_id, gen=None):
     return "", None
 
 
-async def _veto(client, spec, question, words, act):
+async def _veto(client, spec, question, words, act, revision=False):
     start = time.monotonic()
-    messages = [{"role": "system", "content": declared()["answer_veto"]},
-                {"role": "user", "content": json.dumps(dict(question=question, words=words, act=act))}]
+    from nucleo.workers.exit_review import instructions
+    data = {"words": words} if revision else dict(question=question, words=words, act=act)
+    if revision and (parts := list(instructions(words))) != [words]:
+        data["evidence"] = parts
+    messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     try:
-        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=8, no_thinking=True), 8)
-        verdict = answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
-    except Exception:  # noqa: BLE001 — no verdict on timeout or provider failure
+        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
+        from nucleo.request.consent_ask import revision_scope
+        verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
+    except Exception as exc:  # noqa: BLE001 — a failed check grants nothing
+        logging.getLogger(__name__).warning("Answer check unavailable: %s", type(exc).__name__)
         verdict = "unknown"
     return verdict, round((time.monotonic() - start) * 1000)
 
@@ -188,23 +180,20 @@ _judges = set()
 
 
 class FastModel:
-    """`client` is the engine's `FastClient` (or a double with its `stream`); `spec()` the routing table's voice
-    model, read per call."""
 
     def __init__(self, client=None, spec=None) -> None:
         self._client, self._spec = client, spec
         self._ids = itertools.count(1)
 
     def _parts(self):
-        client = self._client
-        if client is None:
+        if self._client is None:
             from nucleo.llm.fast_client import FastClient
-            client = self._client = FastClient()
+            self._client = FastClient()
         spec = self._spec() if callable(self._spec) else self._spec
         if spec is None:
             from nucleo.llm.model_spec import spec_from_config
             spec = spec_from_config()
-        return client, spec
+        return self._client, spec
 
     async def stream(self, prompt: PromptParts, tools: list[ToolSpec], *, run_id: str,
                      model_id: str) -> AsyncIterator[Any]:
@@ -264,29 +253,37 @@ class FastModel:
             else:
                 call_id = f"{run_id}:c{next(self._ids)}"
                 args = dict(args) if isinstance(args, dict) else {}
-                if name == "task_say":
-                    value = args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
+                amendment = name == "start_task" and args.get("amends")
+                if name == "task_say" or amendment:
+                    value = "changes" if amendment else args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
                     if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
                         from nucleo.circuit import asked_last
                         seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}
                         gen, bound, judge = seen.get("gen"), seen.get("ask_id") or routing.binding(state), None
-                        if reading == "changes" and args.get("is", "other") == "other":
+                        if not amendment and reading == "changes" and args.get("is", "other") == "other":
                             args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
-                        if not bound and reading == args.get("reads") == "changes":
-                            key = str(args.get("task") or "").removeprefix("#")
-                            candidate = state.get("revisions", {}).get(key)
-                            if candidate and candidate[1] in prompt.state.splitlines():
+                        scope = reading == "changes" or args.get("reads") == "neither"
+                        if (not bound and scope) or (not scope and reading == "gives"):
+                            from nucleo.workers.exit_review import instructions
+                            import regex
+                            key = str(amendment or args.get("task") or "").removeprefix("#")
+                            refs = set() if scope else {n for part in instructions(state["words"])
+                                                        for n in regex.findall(r"(?<!\w)#([0-9]+)(?!\w)", part)}
+                            candidate = state.get("data_targets" if refs else "revisions", {}).get(key)
+                            if refs and refs != {key}:
+                                candidate = bound = gen = None
+                            if candidate and not bound and candidate[1] in prompt.state.splitlines():
                                 bound, gen = candidate[0]
                         try:
-                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound and reading != "changes" else ("", None)
-                        except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
+                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
+                        except Exception:  # noqa: BLE001 — unverified answers and revisions require clarification
                             question, act = "", None
-                        if act and question:
-                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act))
+                        if question and (scope or (act and reading == "yes")):
+                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, scope))
                             _judges.add(judge)
                             judge.add_done_callback(_judges.discard)
                         if gen and bound and state["run"] == run_id and args.get("input_complete", True) is True:
                             state.setdefault("assessments", {})[call_id] = (bound, gen, reading, judge)
-                        state["calls"][call_id] = routing.observe(state, bound, reading, judge)
+                        state["calls"][call_id] = routing.observe(state, bound, reading, judge, name)
                 yield ToolCall(call_id, name, args)

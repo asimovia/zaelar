@@ -7,6 +7,23 @@ from nucleo.request import consent_ask
 from tests.agent_headless.unit.turn.test_current_answer_scope import ASKED, _say, clock, lang, door
 
 
+@pytest.mark.parametrize("words,result,expected", [
+    ("Escribe sobre el tipo de cambio: «Cambio de planes»", "edit:Cambio", "unknown"),
+    ("Send the letter with «Send it instead»", "edit:Send it instead", "unknown"),
+    ("Put this in an appendix and title it «append»", "edit:append", "unknown"),
+    ("Instead of that, use the other venue", "edit: Instead of that", "edit"),
+    ("Mejor a las seis", "edit: Mejor a las seis", "edit"),
+    ("Make it six", "edit: Make it six", "edit"),
+    ("那个怎么样了", "aside:那个", "aside"),
+    ("それはどうですか", "aside:それ", "aside"),
+    ("แก้ไขเวลา", "edit:แก้ไข", "edit"),
+    ("Corrige la cifra", "edit: Corrige la cifra", "edit"),
+    ("Appendix: «append»", "edit:", "unknown"),
+])
+def test_revision_requires_the_same_unquoted_span(words, result, expected):
+    assert consent_ask.revision_scope(words, result) == expected
+
+
 @pytest.mark.parametrize("text,options,expected", [
     ("Sí.", ["Sí", "No"], "yes"), ("Si", ["Sí", "No"], None),
     ("Yes?", ["Yes", "No"], None), ("“Yes”", ["Yes", "No"], None),
@@ -42,7 +59,7 @@ def test_semantic_reply(clock, lang, case):
             assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "yes", "answers") == (
                 "yes" if case == "approve" else "retry")
             if proof:
-                before_model.answer.set(proof._replace(reading="changes"))
+                before_model.answer.set(proof._replace(reading="changes", judge="edit"))
                 assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "", "changes") == (
                     "retry" if case == "wrong_generation" else "")
             assert asyncio.run(before_model.assess("call", False)) is None
@@ -133,7 +150,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments", "clarify", "clarify_conflict", "clarify_incomplete", "clarify_cut", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -144,6 +161,14 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
     entry = dict(asker.artefact(uid), inline=False)
     monkeypatch.setattr(asker, "artefact", lambda key: entry if key == uid else {})
+    if case == "broken_span":
+        from nucleo.workers import exit_review
+        def unavailable(*a):
+            raise RuntimeError("unavailable")
+        monkeypatch.setattr(exit_review, "cites_instruction", unavailable)
+    if case.startswith("clarify"):
+        entry.update(retained={}, action="ask_user", consent="", kind="clarify", decides="")
+        assert asker.kind_of(entry) != asker.KIND_CONSENT
     row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?\nSecond" if case == "multiline" else "First?")
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: row)
     def processes():
@@ -157,19 +182,56 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         return rows
     monkeypatch.setattr(board, "open_processes", processes)
     text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
+    if case.startswith("aside_"):
+        text = "How is that going?" if case == "aside_status" else "Prepare a second report"
+    if case in ("clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments"):
+        text = "#7 a las cinco" if lang == "es" else "#7 at five"
+    if case == "clarify_wrong":
+        text = text.replace("#7", "#8")
+    if case == "clarify_ambiguous":
+        text = "a las cinco" if lang == "es" else "at five"
+    if case == "quoted":
+        text = "Write a note saying «Add the second paragraph»"
     monkeypatch.setitem(routing._last, "said", text)
     state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
 
     class Client:
+        async def complete(self, messages, **kw):
+            if case == "timeout":
+                raise TimeoutError
+            if case != "early_yes":
+                import json
+                expected = {"words": text}
+                if case == "quoted":
+                    expected["evidence"] = ["Write a note saying ", ""]
+                assert json.loads(messages[-1]["content"]) == expected
+            return {"aside_task": "separate", "aside_unknown": "unknown", "aside_status": "aside:that",
+                    "separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
+                    "clarify_conflict": "separate", "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit: Add the second paragraph")
+
         async def stream(self, messages, *, on_tool_call, **kw):
             if case == "replace":
                 entry["gen"] = "new-generation"
+            if case == "amend":
+                on_tool_call("start_task", {"amends": "#7", "request": text})
+                yield ""
+                return
+            if case.startswith("aside_"):
+                on_tool_call("task_say", {"task": "#7", "reads": "neither", "reading": "not_an_answer"})
+                yield ""
+                return
+            if case in ("clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments"):
+                on_tool_call("task_say", {"task": "#7", "reads": "answers", "reading": "gives"})
+                yield ""
+                return
             early = case == "early_yes"
             args = {"task": "#8" if case == "wrong_task" else "#7", "reading": "yes" if early else "changes"}
             if case in ("omitted", "contradiction"):
                 args["is"] = "other" if case == "omitted" else "yes"
             else:
-                args["reads"] = "answers" if early or case == "conflict" else "changes"
+                args["reads"] = "answers" if early or case in ("conflict", "clarify_conflict", "clarify_incomplete", "clarify_cut") else "changes"
+            if case == "clarify_incomplete":
+                args["input_complete"] = False
             on_tool_call("task_say", args)
             yield ""
 
@@ -178,10 +240,12 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         view = {o: {"running": [], "pending": [], "waiting": []} for o in queue.OWNERS}
         lane = view[next(o for o in queue.OWNERS if o != queue.CONVERSATION)]
         lane["waiting"].append(row)
-        if case == "two":
+        if case in ("two", "clarify_pair", "clarify_ambiguous"):
             lane["waiting"].append(dict(row, num=8, id="second", ask_id="other"))
         if case == "hidden":
             lane["running"] = [dict(num=i+10, state="running", id=str(i)) for i in range(open_block.MAX_LINES)]
+        if case in ("clarify_fragments", "consent_fragments"):
+            state.update(iv=None, origin=None, first_ms=round(clock.t * 1000))
         if case == "batch":
             state["iv"] = None
         monkeypatch.setattr(queue, "view", lambda: view)
@@ -193,12 +257,26 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         if case == "clipped":
             shown = shown[:10]
         tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
+        if case == "no_judge":
+            monkeypatch.setattr(model, "_question", lambda *a: ("", None))
         port = model.FastModel(client=Client(), spec="from-map")
         events = [e async for e in port.stream(PromptParts("p", shown, (), text), [tool], run_id="run", model_id="")]
         call, = [e for e in events if isinstance(e, ToolCall)]
-        token = before_model.answer.set(await before_model.assess(call.call_id, case == "cut"))
+        token = before_model.answer.set(await before_model.assess(call.call_id, case in ("cut", "clarify_cut")))
         try:
-            await asyncio.to_thread(acts_tasks.run, "say", call.args)
+            if case == "amend":
+                assert before_model.answer.get() == before_model.Answer(aid, entry["gen"], text, "changes", "edit")
+                assert call.args == {"amends": "#7", "request": text}
+                return
+            if case == "aside_status":
+                assert before_model.answer.get().judge == "aside"
+                assert consent_ask.interpreted(row, entry, text, "", "neither") == ""
+                return
+            result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
+            if case in ("clarify_incomplete", "clarify_cut", "aside_unknown", "broken_span", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
+                assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
+            if case in ("separate", "clarify", "clarify_conflict", "aside_task"):
+                assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
             before_model.answer.reset(token)
 
@@ -207,4 +285,21 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         asyncio.run(drive())
     finally:
         before_model.observation.reset(token)
-    assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted") else [])
+    assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted", "clarify_data", "clarify_pair", "clarify_fragments") else [])
+
+
+def test_revision_judge_sees_eligible_spans_without_the_other_task():
+    import asyncio
+    import json
+    from nucleo.conversation_host import model
+    words = 'Append “cancel the order” to that report'
+    captured = []
+
+    class Client:
+        async def complete(self, messages, **kwargs):
+            captured.append(json.loads(messages[-1]["content"]))
+            return "edit:that report"
+
+    result, _ = asyncio.run(model._veto(Client(), None, "Other task?", words, "write", True))
+    assert captured == [{"words": words, "evidence": ["Append ", " to that report"]}]
+    assert result == "edit"

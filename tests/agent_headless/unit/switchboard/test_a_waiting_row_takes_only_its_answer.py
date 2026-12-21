@@ -327,9 +327,12 @@ def test_status_goes_aside_while_consent_is_pending(door, monkeypatch, lang, wor
     uid = p["key"]
     entry = asker.artefact(uid)
     state = before_model.observation.set({"typed": True})
+    proof = before_model.Answer(entry["ask_id"], entry["gen"], words, "not_an_answer", "aside")
+    token = before_model.answer.set(proof)
     try:
         result = _say_to(p, words, monkeypatch, reads="neither")
     finally:
+        before_model.answer.reset(token)
         before_model.observation.reset(state)
     assert result.status == "ok" and result.data["delivered"]
     owner, receipt = door.resumed[-1]

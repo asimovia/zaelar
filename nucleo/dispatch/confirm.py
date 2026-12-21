@@ -364,19 +364,14 @@ def rerun_start(uid: str, entry: dict, text: str, choice: int | None = None, *, 
 CHANGED = "changed"     # what a change to a parked start leaves on its question (`acts_widget.ran`): his new order
 
 
-def restate(uid: str, context: dict, row: dict | None = None) -> bool | None:
-    """An amendment names a row, not a dispatch key. Never infer absence from the bounded OPEN list.
-    None means no parked start, False means the waiting question could not safely receive this update."""
-    from nucleo.circuit import asker, ledger
-    row = row or ledger.get(uid) or {}
-    if row.get("state") != "waiting" or row.get("waiting_for") != ledger.USER_ANSWER:
-        return None
-    art = asker.artefact(uid)
+def restate(uid: str, context: dict, row: dict, art: dict) -> bool:
+    """Only update the exact snapshot whose revision scope was checked by the caller."""
     if not art.get("ask_id") or art["ask_id"] != row.get("ask_id"):
         return False
-    if (art.get("retained") or {}).get("kind") == START:
-        p = _of(uid, art["ask_id"], art)
-        return _write(dict(p, source=art), context={**(p.get("context") or {}), **(context or {})})
+    if (art.get("retained") or {}).get("kind") != START:
+        return True
+    p = _of(uid, art["ask_id"], art)
+    return _write(dict(p, source=art), context={**(p.get("context") or {}), **(context or {})})
 
 
 def amend_start(uid: str, entry: dict, text: str, *, by: str = "") -> dict | None:
