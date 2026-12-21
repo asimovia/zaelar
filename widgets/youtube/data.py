@@ -356,7 +356,10 @@ ACTIONS = {
 
 
 def spec_call(action, payload):
-    """Use the declared face for both navigation and its screen receipt."""
+    """Normalize once for the action and its postcondition, including pasted results links."""
+    if action == "search":
+        q = str(payload.get("query") or payload.get("q") or "").strip()
+        return action, dict(payload, query=_results_query(q) or q, order="latest" if _wants_latest(payload) else "relevance")
     if action != "show_tab":
         return action, payload
     tab = str(payload.get("tab") or "").strip().lower()
