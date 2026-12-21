@@ -211,6 +211,74 @@ def test_the_release_refuses_a_tag_whose_number_did_not_move():
     assert "fetch-depth: 0" in wf, "the gate compares against the PREVIOUS tag; a shallow checkout has none"
 
 
+@pytest.fixture
+def release_workflow():
+    import yaml
+    return yaml.safe_load((ENGINE / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+
+
+def test_release_syntax_gate_covers_new_packages(release_workflow, tmp_path):
+    from tests.infrastructure import clean_clone
+
+    command = "python -m tests.infrastructure.clean_clone --syntax-only"
+    assert command in [s.get("run") for s in release_workflow["jobs"]["gate-and-notify"]["steps"]]
+    assert command.replace("python ", "$PY ") in (ENGINE / "tests/gate.sh").read_text()
+
+    def run_gate():
+        return subprocess.call(clean_clone.syntax(tmp_path, sys.executable), cwd=tmp_path)
+
+    package = tmp_path / "new_package"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (tmp_path / "version.py").write_text("VERSION = '1'")
+    for path in (package / "module.py", tmp_path / "version.py"):
+        path.write_text("invalid syntax!")
+        assert run_gate() != 0
+        path.write_text("valid = True")
+    assert run_gate() == 0
+
+
+def test_only_non_forks_require_the_release_subscriber(release_workflow):
+    job = release_workflow["jobs"]["gate-and-notify"]
+    step = job["steps"][-1]
+    assert step["if"] == "github.event.repository.fork == false"
+    assert "secrets." not in json.dumps([release_workflow.get("env"), job.get("env"), job["steps"][:-1]])
+    assert step["env"] == {"RELEASE_TARGET_REPO": "${{ secrets.RELEASE_TARGET_REPO }}",
+                           "TOKEN": "${{ secrets.CLOUD_DISPATCH_TOKEN }}"}
+
+
+@pytest.mark.parametrize("target, token, status, code", [
+    ("", "dummy", 0, 204), ("owner/repo", "", 0, 204), ("owner/repo", "dummy", 22, 403),
+    ("owner/repo", "dummy", 0, 301), ("owner/repo", "dummy", 0, 200), ("owner/repo", "dummy", 0, 204),
+])
+def test_release_dispatch_is_private_and_fails_closed(release_workflow, tmp_path, target, token, status, code):
+    script = release_workflow["jobs"]["gate-and-notify"]["steps"][-1]["run"]
+    # No inherited environment or binaries. Record the request and simulate a sensitive response body.
+    stub = """curl() {
+        printf '%s\\n' "$@" >> request
+        [[ " $* " == *" -o /dev/null "* ]] || echo private-response
+        if [[ " $* " == *" -w %{http_code} "* ]]; then printf '%s' "$CODE"; fi
+        return "$STATUS"
+    }
+    """
+    env = {"PATH": str(tmp_path), "GITHUB_REF_NAME": "v1.23", "STATUS": str(status),
+           "RELEASE_TARGET_REPO": target, "TOKEN": token, "CODE": str(code)}
+    run = subprocess.run(["/bin/bash", "-e", "-c", stub + script], cwd=tmp_path, env=env,
+                         text=True, capture_output=True)
+    assert (run.returncode == 0) == bool(target and token and not status and code == 204)
+    assert all(value not in run.stdout + run.stderr for value in ("owner/repo", "dummy", "private-response"))
+    request = tmp_path / "request"
+    if not (target and token):
+        assert not request.exists()
+        return
+    args = request.read_text().splitlines()
+    assert not any(arg.startswith("--location") or (arg.startswith("-") and "L" in arg) for arg in args)
+    assert args.count("https://api.github.com/repos/owner/repo/dispatches") == 1
+    assert "Authorization: Bearer dummy" in args and "POST" in args and "-sf" in args
+    assert json.loads(args[args.index("-d") + 1]) == {
+        "event_type": "engine-release", "client_payload": {"engine_ref": "v1.23"}}
+
+
 def test_the_module_stays_out_of_the_agent():
     """The operator's constraint on this work: «que no ensucie el código actual del agente… que sea un
     componente de librería o módulo». Two touch points is the budget — the server mounts the router and

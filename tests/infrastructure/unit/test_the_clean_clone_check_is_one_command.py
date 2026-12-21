@@ -25,7 +25,7 @@ def test_every_engine_package_is_compiled_and_the_suite_is_not():
     pkgs = cc.packages(ENGINE)
     assert {"nucleo", "memory", "voice", "server", "widgets", "search", "rules"} <= set(pkgs)
     assert "tests" not in pkgs
-    assert dict(cc.plan(ENGINE, "py"))["compileall"][4:] == pkgs
+    assert dict(cc.plan(ENGINE, "py"))["compileall"][4:] == ["-f", "version.py", *pkgs]
 
 
 def test_the_freezers_are_found_not_listed(tmp_path):
