@@ -1,18 +1,6 @@
-"""nucleo/circuit/continuation.py — a relaunch is judged by its COMMISSION's end state (V2-835 T4).
-
-search-buy-used-car ES (2026-11-02): worker:1 was born with its spec on the task row; the provider relay relaunched onto
-the next tier carrying the `task_uid` but not the `done_when`, the fresh record never read the row, and the circuit
-judged the errand `undeclared` — nothing measured whether it was done. The same hole was open on the blown-context
-handoff, the stall restart and the rate-limit retry.
-
-Carrying `done_when` in each caller's context was the alternative, and it is the bug: a rule every caller must
-remember is not a rule. Every relaunch carries the `task_uid` and is recorded at one door (`ledger.opened`, its
-continuation branch included), which hands it to `spec.born` — and `born` asks THIS module first. The row holds the
-end state AND its `tries`, so the retry budget is neither reset nor burned, and it survives a restart.
-
-The second half is the same lie seen from the other side: a follow-up commission that INHERITED the sheet of an
-errand that just ended was born with `results.empty = false` already true — rows somebody else found — and the pulse
-settled it «met and verified» half a second in. Such an end state is never read as met (`mark_met_at_birth`).
+"""Every relaunch enters through ledger.opened and spec.born with the same task_uid.
+Restore its goal, action identity and retry budget together. An inherited sheet already meeting
+a new task's goal is not evidence that the new task ran (mark_met_at_birth).
 """
 from __future__ import annotations
 
@@ -37,7 +25,7 @@ def _row_entry(rec, uid: str) -> dict | None:
     row = _spec.of_task(uid)
     if not isinstance(row, dict) or not (row.get("done_when") or row.get("unverifiable")):
         return None
-    e = {**row, "id": f"r{int(time.time() * 1000) % 10_000_000}", "task_id": uid, "widget": "", "action": "",
+    e = {**row, "id": f"r{int(time.time() * 1000) % 10_000_000}", "task_id": uid,
          "trace": str(getattr(rec, "trace_id", "") or ""), "born": time.time()}
     if not e.get("unverifiable"):
         e["status"] = "started"                      # the commission goes on: its end state is owed again
@@ -47,13 +35,7 @@ def _row_entry(rec, uid: str) -> dict | None:
 
 
 def takes_over(rec, ctx: dict | None) -> bool:
-    """`spec.born` for a CONTINUATION: True when it is handled here and `born` must do nothing else.
-
-    The row's end state goes onto the fresh record and is told to its worker. A continuation is NEVER re-inferred
-    with a model — a row with no end state yet (inference pending; a quota-parked resume carries no `relay_gen`)
-    stays without one, because a second guess opens a second spec and resets its tries. Only a continuation that
-    brought its own `done_when` and finds none on the row (the harness retry of a spec that never reached it) goes on
-    to `born`'s ordinary open."""
+    """Never re-infer on resume. Only open a goal the caller supplied if the row still has none."""
     if not continues(rec, ctx):
         return False
     from nucleo.circuit import spec as _spec
@@ -73,14 +55,7 @@ def takes_over(rec, ctx: dict | None) -> bool:
 
 
 def mark_met_at_birth(e: dict | None, rec, ctx: dict | None) -> None:
-    """A NEW commission born on a card ANOTHER commission filled, whose end state reads that card and is already
-    true: kept for the record, never attested as met.
-
-    Narrow on purpose. A card's own idempotent order («volume to 50» at 50, «add X» with X there) and a write the
-    card absorbed into a row it already held (`existing`, T-19 R10) stay MET — there the state is the order's own
-    effect. The lie is only a state somebody else produced: the continuity decision (`request/append.py`) hands a
-    follow-up the sheet of an errand that just ended, and a row and its sheet are named by the same composition, so
-    a sheet that is not the commission's own uid was filled by another commission."""
+    """Ignore pre-existing results on a borrowed sheet. Own idempotent writes and absorbed rows still count."""
     if not e or not e.get("task_id") or e.get("existing"):
         return
     sheet = str((ctx or {}).get("sheet") or getattr(rec, "sheet", "") or "").strip()

@@ -607,11 +607,14 @@ def _close(rec, relay_cap: int) -> str:
     # end state unmet, a relaunch would park it again or, worse, do it now (measured on a sandbox: both)
     parked = __import__("nucleo.circuit.later", fromlist=["x"]).parked_by(str(getattr(rec, "uid", "") or ""),
                                                                            float(getattr(rec, "started", 0) or 0))
-    verdict, missing = ("met", "") if parked else verdict_of(rec)
     entry = _entry_for(rec)
-    tries = int((entry or {}).get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
-    # A model-inferred target cannot justify a relaunch: it could repeat a real side effect.
     _src_entry = entry or _spec.of_task(str(getattr(rec, "uid", "") or "")) or {}
+    if _src_entry.get("receipts"):  # the connector can answer before the original session closes
+        rec.done_when = _src_entry["done_when"]
+        from nucleo.circuit import continuation
+        entry = entry or continuation._row_entry(rec, rec.uid)
+    verdict, missing = ("met", "") if parked else verdict_of(rec)
+    tries = int(_src_entry.get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
     if verdict == "unmet" and "inferred" in str(_src_entry.get("source") or ""):
         verdict, missing = "unverifiable", ""
     # V2-840 H2 — the brief's own target is part of the end state: a model judged the shortfall NOT enough.

@@ -231,12 +231,11 @@ def act_identity(wid: str, action: str, payload: dict | None) -> str:
 
 
 def taken(uid: str, wid: str, action: str, payload: dict | None) -> bool:
-    """Did THIS row already take this very act out? Its row's end state carries the act's identity (`record_end_state`,
-    durable: a relaunch after a restart reads it) — the act, never only its clause, which other acts share."""
+    """Match the act's identity across every durable receipt of this task."""
     try:
-        from nucleo.circuit import spec
-        mine = spec.of_task(uid) or {}
-        return bool(uid) and mine.get("source") == "send" and mine.get("act") == act_identity(wid, action, payload)
+        from nucleo.circuit import spec, spec_receipt
+        me = act_identity(wid, action, payload)
+        return bool(uid) and any(r.get("act") == me for r in spec_receipt.followed(spec.of_task(uid) or {}))
     except Exception as e:  # noqa: BLE001 — unread: no prior check
         logger.debug(f"exit_risk: unread ({e!r})")
         return False
@@ -249,14 +248,14 @@ def elsewhere(uid: str, wid: str, action: str, payload: dict | None) -> tuple[st
     `("", "")` otherwise: a task that failed, ended unverifiable or was cancelled blocks nothing. Read off each row."""
     try:
         from nucleo import queue
-        from nucleo.circuit import ledger, spec
+        from nucleo.circuit import ledger
         from nucleo.request.send_receipt import LANDED
         me = act_identity(wid, action, payload)
         rows = [r for lane in queue.view().values() for st in lane.values() for r in st] + queue.recent()
         for r in (r for r in rows if str(r.get("id")) != uid):
             rid, num = str(r.get("id")), f"#{r.get('num')}"
             if r.get("state") == queue.RUNNING and r.get("phase") == queue.FOLLOWING \
-                    and (spec.of_task(rid) or {}).get("act") == me:
+                    and taken(rid, wid, action, payload):
                 return "sent", num
             if r.get("state") == "done" \
                     and any(x.get("act") == me for x in (ledger.store().artifact_get(rid, LANDED) or [])):
