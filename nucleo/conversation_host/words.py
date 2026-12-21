@@ -97,8 +97,8 @@ def _fact(act: dict) -> tuple[str, str, str]:
     try:
         named = (read.resolve(named) or named) if named else ""
         if kind == CONTROL and named:
-            protocol = validator_protocol.block(runtime.get(named.split("::")[0]))
-            if args.get("action") in validator_protocol.handlers_of((protocol.get("acts") or {}).get("stop")):
+            acts = validator_protocol.block(runtime.get(named.split("::")[0].strip().lower()))["acts"]
+            if str(args.get("action") or "").strip() in validator_protocol.handlers_of(acts.get("stop")):
                 kind = "stopped"  # Stopping the activity does not prove its window closed.
     except Exception:  # noqa: BLE001 — preserve the name and restrict an unclassified operation.
         kind = "acted_step" if kind == CONTROL else kind
