@@ -188,7 +188,13 @@ def _wait_asked_of(lab: Lab, name: str, events: list[dict], pull, since: float) 
 def _tap(lab: Lab, events: list[dict]) -> dict:
     ask = (_asks(events) or [{}])[-1]
     opts = ask.get("options") or ["Sí", "No"]
-    code, body = lab.eng.post(f"/api/tasks/{ask.get('task_id')}/answer", {"ask_id": ask.get("ask_id"), "text": opts[0]})
+    # Telemetry can redact a numeric task id. Resolve the same question on the live screen.
+    status, board = lab.eng.get("/api/tasks?scope=live&all=1")
+    aid = ask.get("ask_id")
+    owners = [t.get("id") for t in (board or {}).get("tasks") or [] if t.get("ask_id") == aid]
+    if status != 200 or not aid or len(owners) != 1 or not owners[0]:
+        raise RuntimeError("The presented question has no unique live owner")
+    code, body = lab.eng.post(f"/api/tasks/{owners[0]}/answer", {"ask_id": aid, "text": opts[0]})
     return {"route": "button", "actual": ask.get("ask_id"), "requested": "yes", "http": code,
             "outcome": body.get("ok") if isinstance(body, dict) else None, "reading": "n/a", "judge": "n/a"}
 
