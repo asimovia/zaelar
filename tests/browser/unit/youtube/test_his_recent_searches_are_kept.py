@@ -64,3 +64,38 @@ def test_a_pasted_wall_of_text_is_kept_as_a_short_question():
     db = {"recent_queries": ["lofi"]}
     actions._remember_query(db, "x" * 500)
     assert len(db["recent_queries"][0]) <= 120 and db["recent_queries"][1] == "lofi"
+
+
+def test_a_reused_band_meets_the_same_goal_without_refetching(sandbox, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from nucleo import truth
+    monkeypatch.setattr(truth, "widget_view", lambda wid: _db())
+    assert yt.apply_action("search", {"query": "Moon"})["ok"]
+    first = _db()
+    def no_fetch(*args, **kwargs):
+        pytest.fail("the same band must keep its numbers")
+    monkeypatch.setattr(yt, "_search_door", no_fetch)
+    for payload in ({"query": " moon "}, {"q": "https://www.youtube.com/results?search_query=Moon"}):
+        goal = spec.render("youtube", "search", payload)
+        assert yt.apply_action("search", payload)["unchanged"]
+        assert verify.check(goal) is True
+        assert _db()["searched_at"] == first["searched_at"] and _db()["search_results"] == first["search_results"]
+    assert verify.check(spec.render("youtube", "search", {"query": "Sun"})) is False
+    monkeypatch.setattr(truth, "widget_view", lambda wid: dict(first, search_results=[]))
+    assert verify.check(goal) is False
+
+
+def test_a_new_script_or_order_is_a_different_request(sandbox):
+    for query, order in [("東京", "relevance"), ("京都", "relevance"), ("京都", "latest")]:
+        result = yt.apply_action("search", {"query": query, "order": order})
+        assert result["ok"] and not result.get("unchanged")
+    assert _db()["recent_queries"] == ["京都", "東京"]
+
+
+def test_a_blocked_result_cannot_return_from_the_same_band(sandbox, monkeypatch):
+    assert yt.apply_action("search", {"query": "Moon"})["ok"]
+    first = _db()["search_results"][0]["videoId"]
+    monkeypatch.setattr(yt, "_blocked_ids", lambda db: {first})
+    result = yt.apply_action("search", {"query": "Moon"})
+    assert result["ok"] and not result.get("unchanged")
+    assert first not in {row["videoId"] for row in _db()["search_results"]}

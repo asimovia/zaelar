@@ -88,7 +88,7 @@ _SEED = {
     # receives what he explicitly sends in. `source` travels per row because the widget is provider-agnostic
     # by design — today every row says "youtube", and a second source is a value, not a schema change.
     "search_results": [],    # [{videoId, title, channel, published, duration, url, source}]
-    "search_query": "",
+    "search_query": "", "search_order": "",
     "searched_at": 0,
     "recent_queries": [],    # his last searches, newest first, one per question (the bar's empty field lists them)
 }

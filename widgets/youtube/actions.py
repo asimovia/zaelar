@@ -8,6 +8,7 @@ from . import data as _d
 from . import embed_check as _ec
 from widgets import result_refs as _rr
 from widgets.say import say
+from widgets.rows import _fold as _query_key
 
 
 # V2-638 — the player is where a film is WATCHED, so the two non-YouTube sources belong on this surface
@@ -203,10 +204,10 @@ _RECENT_MAX, _RECENT_CHARS = 8, 120
 
 def _remember_query(db, q: str) -> None:
     """His recent searches, newest first (2026-11-17): what the bar's search field lists while it is empty. One entry
-    per question however it was spelled, the same normalisation `search` uses to tell a repeat (`_norm`)."""
+    per question however it was spelled, the same normalisation `search` uses to tell a repeat (`_query_key`)."""
     q = q[:_RECENT_CHARS].strip()                   # a pasted page of text is not a question to list back
-    key = _d._norm(q)
-    rest = [x for x in (db.get("recent_queries") or []) if isinstance(x, str) and _d._norm(x) != key]
+    key = _query_key(q)
+    rest = [x for x in (db.get("recent_queries") or []) if isinstance(x, str) and _query_key(x) != key]
     db["recent_queries"] = [q] + rest[:_RECENT_MAX - 1]
 
 
@@ -216,8 +217,8 @@ def _a_search(action, p, db) -> dict:
     # queue: results are something to CHOOSE FROM, the queue is what he chose. A new search REPLACES the
     # previous one (results are a view of the last question, not an archive). NOTHING starts playing
     # (V2-366's rule holds), and player state is untouched: a search must not interrupt playback.
-    q = str(p.get("query") or p.get("q") or "").strip()
-    q = _d._results_query(q) or q                       # a pasted results link is the query, decoded
+    _, request = _d.spec_call(action, p)
+    q, order = request["query"], request["order"]
     if not q:
         return {"ok": False, "error": "no_query", "message": say("youtube", "say_which_videos", "Tell me which videos to look for.")}
     _remember_query(db, q)
@@ -233,10 +234,9 @@ def _a_search(action, p, db) -> dict:
     # …but NOT when the band now holds something the operator has since refused: V2-634's rule is that
     # the refused never come back, and a video that failed to play (`player_error`) is blocklisted
     # between one search and the next. Re-asking then is not the same question.
-    _stale = bool(prev) and (
-        any(r.get("videoId") in _d._blocked_ids(db) for r in prev)
-        or bool(_d._drop_blocked(list(prev), db.get("blocked_channels") or [])[1]))
-    if prev and not _stale and _d._norm(q) == _d._norm(str(db.get("search_query") or "")):
+    blocked, bids = db.get("blocked_channels") or [], _d._blocked_ids(db)
+    _stale = prev and (any(r.get("videoId") in bids for r in prev) or _d._drop_blocked(list(prev), blocked)[1])
+    if prev and not _stale and order == db.get("search_order") and _query_key(q) == _query_key(db.get("search_query")):
         db["adding"] = ""
         _d._goto(db, "inicio")          # V2-757: nothing is re-run, but he still gets to SEE the answer
         _d.store.save(_d.WID, db)
@@ -250,8 +250,6 @@ def _a_search(action, p, db) -> dict:
     n = max(1, min(n, 10))
     db["adding"] = q                                # visible state while the network search runs (as `add`)
     _d.store.save(_d.WID, db)
-    blocked = db.get("blocked_channels") or []
-    bids = _d._blocked_ids(db)
     # Fetch a few extra when a filter exists, so blocking a channel does not shrink every search.
     hits, rec = _d._search_door(q, n + (4 if blocked else 0) + (4 if bids else 0), latest=_d._wants_latest(p))
     hits, n_blocked = _d._drop_blocked(hits, blocked)
@@ -277,8 +275,7 @@ def _a_search(action, p, db) -> dict:
                              "published_on": h.get("published_on") or "", "duration_s": h.get("duration_s"),
                              "url": "https://www.youtube.com/watch?v=" + h["videoId"],
                              "source": "youtube"} for h in hits]
-    db["search_query"] = q
-    db["searched_at"] = int(_d.time.time())
+    db.update(search_query=q, search_order=order, searched_at=int(_d.time.time()))
     # V2-757 — A BAND HE CANNOT SEE IS NOT AN ANSWER. Live session f84f91ef (2026-09-23): with
     # Ronaldinho playing, he asked for videos of the moon landing. The search ran, six numbered
     # results landed on the dashboard — and the card stayed on the PLAYER, so all he had in front of
@@ -368,7 +365,7 @@ def _a_show_tab(action, p, db) -> dict:
 
 
 def _a_clear_search(action, p, db) -> dict:
-    db["search_results"], db["search_query"], db["searched_at"] = [], "", 0
+    db.update(search_results=[], search_query="", search_order="", searched_at=0)
     _d.store.save(_d.WID, db)
     return {"ok": True}
 
