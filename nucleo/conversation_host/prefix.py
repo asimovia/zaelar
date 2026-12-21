@@ -36,9 +36,9 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                     f"only for an entry with no words of any language (a name, a number, «ok»)",
         "STYLE": style or "none declared",
         "INPUT": "the entries to answer now, each on its own whatever TIMELINE holds, with its id, channel and "
-                 "time. Separate context from each requested outcome. Remembering facts does not carry out instructions. "
-                 "Before replying, call the appropriate tool for each clear request under its rules. Ask only for missing input. "
-                 "Possible cut: judge completeness; TIMELINE: today's timed dialogue and outcomes; HIM: the person; STATE: open now",
+                 "time; possible cut: judge completeness; TIMELINE: today, folded, then said (ours as heard) and what ended, "
+                 "timed; HIM: the person; STATE: now, what is open; notes maybe in another language than the "
+                 "conversation's",
         "READS": reads or "none",
         "ACTS": ("held now, refused: never done, promised or said as done — the reply says so: "
                  + ", ".join(held)) if held

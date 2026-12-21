@@ -28,10 +28,10 @@ class _Words:
         return "w_lost" if key == "mute_lines" else ""
 
 
-def test_a_promise_is_repaired_once_into_what_was_done(store):
+def test_a_promise_is_repaired_once_into_a_question_for_missing_input(store):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
-    rounds = [[reply("w8 later", later=True), Done()], [reply("w9"), Done()]]
+    rounds = [[reply("w8 later", later=True), Done()], [reply("w9", needs_input=True), Done()]]
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
     h.typed("w1", 10)
     h.settle(2000)
@@ -468,7 +468,7 @@ def test_a_verified_view_does_not_replace_a_write_receipt(store):
     assert [o.text for o in h.mouth.orders] == ["w8 view:met agenda_add:met"]
 
 
-@pytest.mark.parametrize("work", ["action", "mixed"])
+@pytest.mark.parametrize("work", ["action", "mixed", "conversation"])
 @pytest.mark.parametrize("missing", [False, True, "true"])
 def test_an_action_repair_requires_a_typed_prerequisite_to_ask(store, work, missing):
     h = Harness(store, grace=False)
@@ -483,7 +483,7 @@ def test_an_action_repair_requires_a_typed_prerequisite_to_ask(store, work, miss
     assert ("answered" in [lab for lab, _ in h.closes()]) == (missing is True)
 
 
-@pytest.mark.parametrize("kind", ["read", "landed", "refused", "offer", "report", "stop", "late_stop"])
+@pytest.mark.parametrize("kind", ["read", "prior_read", "failed_read", "landed", "refused", "offer", "report", "stop", "late_stop"])
 def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     from conversation.ports import Command
     from tests.conversation.unit.test_his_stop_ends_what_runs_and_one_that_ends_nothing_goes_back import _Stops
@@ -492,9 +492,11 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     h.conv.stops = _Stops(1)
     h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
     h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
-    rounds = [[reply("w8", later=True, work="mixed" if kind == "read" else "action"), Done()]]
-    if kind == "read":
-        rounds.append([ToolCall("a", "search", {"q": "w1"})])
+    rounds = [[reply("w8", later=True, work="mixed" if "read" in kind else "action"), Done()]]
+    if "read" in kind:
+        if kind == "failed_read":
+            h.tools.answers["search"] = ToolResult("failed")
+        rounds.insert(0 if kind == "prior_read" else 1, [ToolCall("a", "search", {"q": "w1"})])
     if kind == "landed":
         rounds.append([ToolCall("a", "agenda_add", {"what": "w1"})])
     if kind == "refused":
@@ -512,8 +514,8 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     if kind == "stop":  # A first stop with nothing else ends the run before the promise.
         assert len(h.model.calls) == 1 and not h.mouth.orders
     else:
-        assert [o.text for o in h.mouth.orders] == [expected.get(kind, "w9")]
-    assert len(h.tools.calls) == int(kind in ("read", "landed"))
+        assert [o.text for o in h.mouth.orders] == [expected.get(kind, "w_lost" if "read" in kind else "w9")]
+    assert len(h.tools.calls) == int("read" in kind or kind == "landed")
     assert h.conv.stops.calls == (["media"] if kind == "stop" else [])
     if kind in ("report", "late_stop"):
         assert any(p.get("reason") == ("unverified_action" if kind == "report" else "promise_unstarted")

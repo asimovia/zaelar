@@ -171,8 +171,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         unsaid = ("missing_work", "The view returned data. Answer the question from those data as mixed. No more calls.")
     if not last_try and not later and not r.facts and getattr(cmd, "work", None) == "mixed":
         unsaid = ("missing_work", "No change landed. Reply only with the read result or clarification.")
-    if later:
-        r.promise_pending = r.promise_pending or cmd.work or "unknown"
+    r.promise_pending |= later
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -190,9 +189,9 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
     # Repair can change the wording, never discharge declared work just by reclassifying the reply.
-    owed = r.promise_pending in ("action", "mixed") and not r.acts_refused and not (
+    owed = r.promise_pending and not r.acts_refused and not (
         isinstance(cmd, commands.Reply) and cmd.work == "conversation" and cmd.needs_input and not cmd.offers)
-    if later or report or (owed and not r.stopped and not (r.promise_pending == "mixed" and _reads(steps, conv))):
+    if later or report or owed:
         await _fail(conv, r, "unverified_action" if report and not later else "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
