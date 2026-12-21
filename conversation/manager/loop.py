@@ -79,7 +79,7 @@ class Running:
     door_gen: str = ""
     door_asks: str = ""                   # …when that line is a question of his yes: its row's `ask_id`, said with it
     effects: dict = field(default_factory=dict)   # call_id → the reservation of the act it claimed (`Claimed.effect_id`)
-    promise_pending: bool = False        # keep receipt wording scoped through repair, waits and failure
+    promise_pending: int = 0             # first repair step after the promise check, zero when none
     relieved: set[str] = field(default_factory=set)  # superseded effects stay superseded through repair and publication
     facts: list = field(default_factory=list)     # what its reply asserts: the acts that landed, each with its reservation
     inherited: list = field(default_factory=list)   # (call, result) run before the model — a shortcut's act: it reads it

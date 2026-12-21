@@ -51,17 +51,6 @@ def _unsayable(cmd) -> tuple[str, str] | None:
     return ("order_as_text", AS_TEXT) if cmd.text.strip().casefold().startswith(ORDER_TEXT) else None
 
 
-def _owes_an_answer(conv, r, cmd, steps) -> bool:
-    """A `no_reply` on a batch that carries an entry whose reply died for these words is asked once for the reply."""
-    from conversation.manager import hold
-    if not isinstance(cmd, commands.NoReply) or r.asked_after_reads or not hold.order_of(conv, r):
-        return False
-    r.asked_after_reads = True
-    _emit(conv, "command", r, command="no_reply_on_requeued")
-    steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OWES_AN_ANSWER})))
-    return True
-
-
 async def _question_open(conv, r, steps) -> bool:
     """Use host task identity, never his words. Hand back an open consent once before acting. Reads are not acts."""
     from conversation.manager.act import PSEUDO, _is_read
@@ -171,7 +160,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         unsaid = ("missing_work", "The view returned data. Answer the question from those data as mixed. No more calls.")
     if not last_try and not later and not r.facts and getattr(cmd, "work", None) == "mixed":
         unsaid = ("missing_work", "No change landed. Reply only with the read result or clarification.")
-    r.promise_pending |= later
+    if later and not r.promise_pending:
+        r.promise_pending = len(steps) + 1
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -189,10 +179,15 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
     # Repair can change the wording, never discharge declared work just by reclassifying the reply.
-    owed = r.promise_pending and not r.acts_refused and not (
-        isinstance(cmd, commands.Reply) and cmd.work == "conversation" and cmd.needs_input and not cmd.offers)
-    if later or report or owed:
-        await _fail(conv, r, "unverified_action" if report and not later else "promise_unstarted")
+    repair = steps[r.promise_pending:] if r.promise_pending else []
+    refused = any(c.name in r.acts_refused and res.status != "ok" for c, res in repair)
+    question = isinstance(cmd, commands.Reply) and cmd.work == "conversation" and cmd.needs_input and not cmd.offers
+    owed = r.promise_pending and not (refused or question)
+    # A successful read can answer the factual part, never attest the missing action.
+    read = owed and _reads([(c, res) for c, res in repair if res.status == "ok"], conv)
+    partial = _line(conv, "acted_not_done", r) if read else ""
+    if later or report or (owed and not partial):
+        await _fail(conv, r, "unverified_action" if report and not cmd.later else "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):
@@ -259,7 +254,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             _emit(conv, "command", r, command="act_refused_then_reply", tools=list(r.acts_refused))
         if cmd.offers and (suggest := getattr(conv.route, "suggest", None)):
             suggest(conv.account, r.run_id)
-        text = cmd.text
+        text = f"{cmd.text} {partial}" if partial else cmd.text
         if cmd.work == "mixed" and not view and r.facts and (receipt := await _acted(conv, r, r.facts, rest="")):
             text = f"{text} {receipt}"
         if not _park(conv, r, batch, cmd, text, _real(steps), now):
@@ -287,7 +282,11 @@ async def _without_reply(conv, r, batch, cmd, steps, now, last_try):
             return False
         await _fail(conv, r, "no_order")
         return True
-    if _owes_an_answer(conv, r, cmd, steps):
+    from conversation.manager import hold
+    if isinstance(cmd, commands.NoReply) and not r.asked_after_reads and hold.order_of(conv, r):
+        r.asked_after_reads = True
+        _emit(conv, "command", r, command="no_reply_on_requeued")
+        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": OWES_AN_ANSWER})))
         return False
     typed = _typed_only(r)
     if _asked_on_his_turn(conv, r, cmd, steps, _reads(steps, conv), typed):
