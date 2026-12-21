@@ -73,4 +73,19 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   held = false; await ob.drain();
   assert.deepEqual(sent, ["while connecting"]); assert.equal(ob.size(), 0);
 }
+// A pending view goes first. A stalled reporter cannot lose or indefinitely hold a typed line.
+{
+  const sent = [];
+  let release;
+  const ob = createOutbox({storage: store(), beforeSend: () => new Promise(resolve => { release = resolve; }),
+    maxWait: 40, send: async (text, cid) => { sent.push([text, cid]); return {ok: true}; }});
+  ob.add("first", "c1"); await flush();
+  assert.equal(sent.length, 0);
+  release(); await flush();
+  assert.deepEqual(sent, [["first", "c1"]]);
+  ob.add("next", "c2");
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.deepEqual(sent, [["first", "c1"], ["next", "c2"]]);
+  assert.equal(ob.size(), 0);
+}
 console.log("ok");

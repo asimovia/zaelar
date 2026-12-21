@@ -136,6 +136,29 @@ check("a disposed host reports nothing more", posts.length === p0 + 2);
   lost.dispose();
 }
 
+// A manual focus change must reach the transport before the next input, even behind a POST.
+for (const layout of ["windows", "deck"]) {
+  let front = "agenda", release;
+  const sent = [];
+  const screen = screenReporter({ layout, list: () => ["agenda", "musica"],
+    vis: id => id === front ? "front" : "behind" }, { device: "mobile:bbb",
+    fetch: async (_, init) => {
+      sent.push(JSON.parse(init.body).doc.front);
+      await new Promise(resolve => { release = resolve; });
+      return {status: 200};
+    } });
+  await sleep(15);
+  front = "musica"; screen.changed();
+  let ready = false;
+  const pending = screen.flush().then(() => { ready = true; });
+  release(); await sleep(10);
+  check("a turn waits for its own focus on " + layout, !ready && sent.join() === "agenda,musica");
+  release(); await pending;
+  front = "agenda"; screen.changed(); await sleep(15);
+  check("focus travels without the layout debounce on " + layout, sent.at(-1) === "agenda");
+  release(); screen.dispose();
+}
+
 // a deck: the home in view, nothing in front
 const deck = screenReporter({ layout: "deck", list: () => ["musica"], vis: () => "behind",
   home: () => ({ shown: true, holds: ["greeting", "now_playing"] }), panel: () => "" }, { fetch: fakeFetch, device: async () => "mobile:bbb" });
@@ -144,6 +167,10 @@ const dk = posts[posts.length - 1].b;
 check("a deck on its home: front \"\", home shown with what it holds, the device read once",
   dk.dev === "mobile:bbb" && dk.doc.front === "" && dk.doc.home.shown === true && dk.doc.home.holds.join() === "greeting,now_playing",
   JSON.stringify(dk));
+const idle = posts.length;
+for (let i=0; i<10; i++) deck.changed();
+await sleep(DEBOUNCE_MS + 20);
+check("an unchanged home emits no duplicate posts", posts.length === idle);
 deck.dispose();
 
 if (process.env.SCREEN_BODIES) (await import("node:fs")).writeFileSync(process.env.SCREEN_BODIES, JSON.stringify(posts.map((p) => p.b)));

@@ -13,7 +13,16 @@
 export const OUTBOX_KEY = "hb_outbox_v1";
 export const OUTBOX_TTL_MS = 15 * 60 * 1000;
 
-export function createOutbox({ storage, send, onNoSession, hold = () => false, now = () => Date.now(),
+// Give pending UI reports a head start without making delivery depend on a responsive surface.
+async function beforeLine(beforeSend, maxWait) {
+  let timer;
+  try {
+    await Promise.race([beforeSend(), new Promise(resolve => { timer = setTimeout(resolve, maxWait); })]);
+  } catch (error) { console.warn("Screen report unavailable", error?.name); }
+  finally { clearTimeout(timer); }
+}
+
+export function createOutbox({ storage, send, beforeSend, maxWait, onNoSession, hold = () => false, now = () => Date.now(),
                                schedule = (fn, ms) => setTimeout(fn, ms) }) {
   let draining = false, timer = null;
 
@@ -39,6 +48,7 @@ export function createOutbox({ storage, send, onNoSession, hold = () => false, n
       save(xs);                                     // what aged out leaves now
       while (xs.length) {
         const head = xs[0];
+        if (beforeSend) await beforeLine(beforeSend, maxWait);
         let r = null;
         try { r = await send(head.t, head.cid); } catch (_) { r = { ok: false, reason: "network" }; }
         if ((r && r.ok) || (r && r.reason === "empty")) {
