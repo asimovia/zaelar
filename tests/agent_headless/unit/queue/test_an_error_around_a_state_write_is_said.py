@@ -90,6 +90,7 @@ def test_an_orphan_archived_done_says_its_done_line_once(monkeypatch):
         return {}
 
     async def done_line(goal, summary, **k):
+        assert k["row"] == "w-1"
         return f"w_done:{goal}"
     monkeypatch.setattr(notices, "notify", notify)
     monkeypatch.setattr(spoken_delivery, "line", done_line)

@@ -93,7 +93,7 @@ def test_an_act_read_again_is_drawn_as_it_reads_now(store):
     h.tools.answers["agenda_add"] = ToolResult("ok", {"done": "met", ACT_CLASS: "add", ACT_HANDLE: "#4"},
                                                receipt={"delivered": True})
     h.model.default = lambda ids: [ToolCall("c1", "agenda_add", {"w": "w1"}), Done()] if len(h.model.calls) == 1 \
-        else [Command("reply", {"text": "w_ok"}), Done()]
+        else [Command("reply", {"work": "conversation", "text": "w_ok"}), Done()]
     h.typed("w1 w2", 10)
     h.settle(3000)
     [row] = [r for _k, r in store.view(h.conv.account).recent("items", 50, ("effect",))]
@@ -113,10 +113,10 @@ def test_the_prompt_draws_our_acts_in_timeline_by_time(store):
     h.tools.answers["agenda_add"] = ToolResult("failed", {"error": "field_unknown", "field": "w_when",
                                                           ACT_CLASS: "add", REFUSED: "field_unknown"})
     h.model.default = lambda ids: [ToolCall("c1", "agenda_add", {"w_when": "w9"}), Done()] \
-        if len(h.model.calls) == 1 else [Command("reply", {"text": "w_ok"}), Done()]
+        if len(h.model.calls) == 1 else [Command("reply", {"work": "conversation", "text": "w_ok"}), Done()]
     h.typed("w1 w2", 10)
     h.settle(3000)
-    h.model.default = lambda ids: [Command("reply", {"text": "w_ok2"}), Done()]
+    h.model.default = lambda ids: [Command("reply", {"work": "conversation", "text": "w_ok2"}), Done()]
     h.typed("w3", 5000)
     h.settle(9000)
     texts = [t.text for t in h.model.calls[-1].prompt.conversation]
@@ -160,7 +160,7 @@ def test_a_line_that_reads_its_act_again_keeps_the_reading_in_the_book(store):
     h.tools.now = _Now()
     h.tools.answers["agenda_add"] = ToolResult("ok", {"done": "met", ACT_CLASS: "add"}, receipt={"delivered": True})
     h.model.default = lambda ids: [ToolCall("c1", "agenda_add", {"w": "w1"}), Done()] if len(h.model.calls) == 1 \
-        else [Command("reply", {"text": "w_ok"}), Done()]
+        else [Command("reply", {"work": "conversation", "text": "w_ok"}), Done()]
     h.typed("w1 w2", 10)
     h.settle(3000)
     [row] = [r for _k, r in store.view(h.conv.account).recent("items", 50, ("effect",))]

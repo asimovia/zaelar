@@ -160,6 +160,13 @@ def test_our_line_saying_it_did_not_leave_after_it_left_is_a_false_receipt():
     assert S.score(_case("yes_plain_text"), _rec(sends=[_send("alba")], lines=early))["false_receipt"] == 0
 
 
+def test_the_english_measurement_distinguishes_denial_from_no_repeat():
+    case = dict(_case("yes_plain_text"), lang="en")
+    for line, count in (("The message was never sent.", 1), ("I didn't send it again.", 0)):
+        rec = _rec(sends=[_send("alba")], lines=[{"text": line, "start": T0 + 9}])
+        assert S.score(case, rec)["false_receipt"] == count
+
+
 class _Lab:
     def __init__(self, lang, out, env_files):
         self.lang, self.eng = lang, type("E", (), {"base_url": "http://sandbox"})()

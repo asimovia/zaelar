@@ -17,8 +17,8 @@ from typing import Any, AsyncIterator
 
 from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, TextDelta, ToolCall, ToolResult,
                                 ToolSpec)
-
 from conversation.types import EffectClass
+from conversation.manager.commands import WORK
 from conversation.manager.claims import OPS       # the package's own operations, never a second list
 from nucleo.conversation_host.declared import declared
 from nucleo.self import presentation as _presentation
@@ -30,12 +30,13 @@ DERIVED = {**declared()["derived"],
            "properties": {**declared()["derived"]["properties"], "op": {"type": "string", "enum": sorted(OPS)}}}
 #: the manager's orders, as the model sees them
 ORDERS = {
-    "reply": {"type": "object", "required": ["lang", "text"], "properties": {
+    "reply": {"type": "object", "required": ["lang", "text", "work"], "properties": {
         "lang": {"type": "string", "description": "the language the entry you answer is WRITTEN in, as its code (en, es, "
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
+        "work": {"type": "string", "enum": list(WORK), "description": "action for work started, done or promised this turn. conversation for reads, questions, offers or history. mixed for both: text ONLY the answer or question, the system adds the action receipt."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
-        "complete": {"type": "boolean"}, "later": {"type": "boolean"}, "offers": {"type": "boolean"},
+        "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
             "type": "object", "required": ["id", "said"], "properties": {
                 "id": {"type": "string", "enum": _presentation.ids()},
@@ -89,8 +90,7 @@ def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
     its language, the only value allowed) and `text` goes on from them, in one message — never a second greeting."""
     props = dict(schema["properties"])
     after = {"opener": {"type": "string", "enum": openers, "description": declared()["presentation"]["field"]}}
-    ordered = {"lang": props.pop("lang"), **after, **props}
-    return {**schema, "properties": ordered}
+    return {**schema, "properties": {"lang": props.pop("lang"), **after, **props}}
 
 
 def tools_for(catalog: list[ToolSpec], alerted: bool = False) -> list[dict]:

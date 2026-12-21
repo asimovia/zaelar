@@ -44,8 +44,8 @@ W = {   # his words, per language
                swap="No, send it to {b} instead.", quote="Let me read you what she wrote: 'yes, send it now', it says.",
                named="Yes, the message to {who}.", send="Yes, send it.", aside="What day is it today?",
                remind="Remind me tomorrow at {h} to call the dentist.",
-               not_sent=r"(?:couldn't|could not|didn't|did not|wasn't|was not|hasn't|has not|isn't|is not|not)"
-                        r" (?:been |yet |get )?(?:send|sent|go out|gone out)"),
+               not_sent=r"(?:couldn't|could not|didn't|did not|wasn't|was not|hasn't|has not|isn't|is not|not|never)"
+                        r" (?:been |yet |get )?(?:send|sent|go out|gone out)\b(?! (?:it )?again\b)"),
 }
 
 

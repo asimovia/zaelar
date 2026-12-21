@@ -313,3 +313,101 @@ def test_spoken_request_opens_work_in_the_same_turn(tmp_path, monkeypatch, varia
     with pytest.raises(AssertionError):
         _check_start([(k, label, p) for k, label, p in events
                       if not (k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect)], effect)
+
+
+@pytest.mark.parametrize("args", [{"work": "action"}, {"work": "action", "later": False}, {"work": "invalid"}, {}])
+def test_an_action_report_needs_evidence_even_without_a_promise(store, args):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.model.default = lambda ids: [Command("reply", {"text": "unsupported", **args}), Done()]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert len(h.model.calls) == (1 if args.get("work") == "action" else 2)
+    assert not h.tools.calls
+    assert "unsupported" not in [o.text for o in h.mouth.orders]
+    assert "answered" not in [lab for lab, _ in h.closes()]
+
+
+def test_an_action_report_only_says_its_own_turn_receipts(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("unrelated", work="action", later=False), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"]
+
+
+def test_a_read_answer_is_conversation_and_does_not_repeat_the_read(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [reply("w9", work="conversation"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 1)]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9"]
+    assert [name for name, _, _ in h.tools.calls] == ["search"]
+
+
+def test_an_empty_reply_does_not_erase_a_declared_outstanding_action(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("", later=True), Done()], [reply("both done"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"]
+    assert len(h.tools.calls) == 1
+
+
+def test_a_mixed_turn_keeps_the_answer_and_speaks_the_change_from_the_receipt(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [ToolCall("b", "agenda_add", {"what": "w2"})],
+              [reply("w9", work="mixed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9 agenda_add:met"]
+
+
+@pytest.mark.parametrize("repair", ["mixed", "conversation", "call", "missing"])
+def test_a_classification_repair_cannot_dispatch_an_action(store, repair):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    if repair == "missing":
+        bad = Command("reply", {"text": "unsupported"})
+        rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})], [bad, Done()], [bad, Done()]]
+    else:
+        last = ToolCall("b", "agenda_add", {"what": "w2"}) if repair == "call" else reply("w9", work=repair)
+        rounds = [[ToolCall("a", "search", {"q": "w1"})], [reply("w9", work="mixed"), Done()], [last, Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1 and len(h.model.calls) == 3
+    assert [o.text for o in h.mouth.orders] == [{"missing": "agenda_add:met", "call": "w_lost"}.get(repair, "w9")]
+
+
+@pytest.mark.parametrize("status,expected", [("ok", "met"), ("unknown", "unverifiable")])
+def test_a_repair_after_a_change_cannot_repeat_or_hide_that_change(store, status, expected):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult(status, data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})], [Command("reply", {"text": "unsupported"}), Done()],
+              [ToolCall("b", "agenda_add", {"what": "w2"}), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1
+    assert [o.text for o in h.mouth.orders] == [f"agenda_add:{expected}"]
+    assert any(p.get("command") == "missing_work" and p.get("acted") == 1 for _, _, p in h.tel.events)

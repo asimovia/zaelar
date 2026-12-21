@@ -1,23 +1,17 @@
-"""The model's orders (§5.4). The manager's: `reply(text, claims, complete)`, `no_reply(reason, complete)`, and the four
-stops (plan v3.2 §3) — `stop_voice`, `stop_media`, `stop_run`, `stop_all`, no parameters: the system actions that stop
-things, chosen by the model from what he said; no word of his is read to choose one. The task orders
-(`task.start`, `task.continue`, `task.answer`, `task.cancel`) are tools of the catalog like any other — the manager
-does not know the workers. Anything else is refused and said, never guessed.
-
-`complete` is the model's own reading of what it was given (v3.1 §1.6 quater): True — an answerable thought; False —
-something seems to be missing. It only sets how long a spoken batch waits before it is published; anything but a
-boolean is no field at all, and the fixed graces rule.
-
-`later` is its reading of its OWN text (demo sandbox 2026-11-22, INIT): True — the text says something will be done that
-this run neither did nor started («now I'll put the calendar events in»). Work is started only by its call, so
-such a reply is refused once with the reason; a second one is never closed as an answer. `offers` marks a conversational suggestion for the learning filter."""
+"""Parse the manager's orders. Tasks use ordinary tools. Only stop commands select a scope.
+A reply classifies its own speech independently of an unstarted promise (later), an offer
+or the completeness of the user input. An invalid classification cannot attest an effect.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal, get_args
 
 from conversation.manager.claims import Claim
 from conversation.ports import Command
+Work = Literal["conversation", "action", "mixed"]
+WORK = get_args(Work)
 
 
 @dataclass(frozen=True)
@@ -27,6 +21,7 @@ class Reply:
     complete: bool | None = None
     later: bool = False        # the model's reading: the text promises work this run neither did nor started
     offers: bool = False       # …or OFFERS work and asks his yes for it: no work begins
+    work: Work | None = "conversation"  # Action claims are spoken from this turn’s effects only.
 
 
 @dataclass(frozen=True)
@@ -37,7 +32,6 @@ class NoReply:
 
 
 class Scope(str, Enum):
-    """What a stop stops: our voice · what is playing · the run in course (and our voice) · everything, his tasks too."""
     VOICE, MEDIA, RUN, ALL = "voice", "media", "run", "all"
 
 
@@ -59,15 +53,14 @@ class Unknown:
 
 
 def _complete(args: dict) -> bool | None:
-    v = args.get("complete")
-    return v if isinstance(v, bool) else None
+    return v if isinstance(v := args.get("complete"), bool) else None
 
 
 def parse(cmd: Command) -> Reply | NoReply | Stop | Unknown:
     if cmd.name == "reply":
         claims = tuple(Claim.from_args(c) for c in cmd.args.get("claims") or ())
         return Reply(str(cmd.args.get("text", "")), claims, _complete(cmd.args), cmd.args.get("later") is True,
-                     cmd.args.get("offers") is True)
+                     cmd.args.get("offers") is True, cmd.args.get("work") if cmd.args.get("work") in WORK else None)
     if cmd.name == "no_reply":
         return NoReply(str(cmd.args.get("reason", "")), _complete(cmd.args), cmd.args.get("not_his") is True)
     if cmd.name in STOPS:

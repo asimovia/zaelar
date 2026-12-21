@@ -231,7 +231,7 @@ async def _prompt(conv: "Conversation", r: "Running", batch: Batch) -> tuple:
 async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     prompt, tools = await _prompt(conv, r, batch)
     steps: list = list(r.inherited)                 # an act run before it (a shortcut's): its receipt, never redone
-    repaired = False
+    repaired = reply_only = False
     model_id = conv.cfg.model_id
     channel = "voice" if any(e.kind is EnvelopeKind.USER_UTTERANCE for e in batch.envelopes) else "text"
     t0 = conv.clock.mono_ms()
@@ -258,6 +258,10 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     r.stages[stage] = r.stages.get(stage, 0) + conv.clock.mono_ms() - t_step
                 if prompt.alerted and isinstance(ev, (ToolCall, Command)):
                     ev = before_model.review(conv, r, ev)
+                if reply_only and (isinstance(ev, ToolCall) or isinstance(ev, Command) and ev.name in commands.STOPS):
+                    if r.facts and await _say_lost(conv, r, batch, steps, "missing_work"):
+                        return
+                    return await _fail(conv, r, "missing_work")
                 if isinstance(ev, TextDelta):
                     text += ev.text
                 elif isinstance(ev, ToolCall):
@@ -278,7 +282,9 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     order = commands.parse(ev)
                     r.reading = getattr(order, "complete", r.reading)     # its last reading of his thought
                     _emit(conv, "command", r, command=ev.name, complete=getattr(order, "complete", None),
-                          later=getattr(order, "later", None), offers=getattr(order, "offers", None), not_his=getattr(order, "not_his", None),
+                          work=getattr(order, "work", None),
+                          later=ev.args.get("later") if isinstance(ev.args.get("later"), bool) else None,
+                          offers=getattr(order, "offers", None), not_his=getattr(order, "not_his", None),
                           derived=sum(c.derived for c in getattr(order, "claims", ())),
                           unclaimed=ev.args.get(UNCLAIMED))
                     r.unclaimed = int(ev.args.get(UNCLAIMED) or 0)
@@ -297,6 +303,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                         return await cover.handed(conv, r, batch, steps)
                     if await _command(conv, r, batch, order, steps, last_try=repaired):
                         return
+                    reply_only |= bool(steps and steps[-1][0].name == "orders_check" and steps[-1][1].data.get("reply_only"))
                     repaired, called = True, True        # one repair round, with the reason as a step
                     break
                 elif isinstance(ev, Failed):
