@@ -27,7 +27,9 @@ class HostRoute:
         self._suggestion = (account, run)
 
     def remember(self, account: str, text: str) -> None:
+        from nucleo.circuit import asked_last
         from nucleo.conversation_host import look_now, route
+        asked_last.entered(observation.get())
         ref, self._suggestion = self._suggestion, None
         _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "")
         look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)

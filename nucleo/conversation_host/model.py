@@ -1,11 +1,11 @@
 """Fast model port. Retry transport cuts only before streaming text and record every resend.
-Keep each invocation's assessment out of tool arguments and replay.
-"""
+Keep each invocation's assessment out of tool arguments and replay."""
 from __future__ import annotations
 
 import asyncio
 import itertools
 import json
+import logging
 import os
 import time
 from decimal import Decimal
@@ -44,7 +44,6 @@ ORDERS = {
 }
 
 
-#: Report the provider that answered. A relay preserves the failed provider in relayed_from.
 DONE_KEYS = tuple(declared()["done_keys"])
 
 
@@ -171,7 +170,8 @@ async def _veto(client, spec, question, words, act, revision=False):
         answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
         from nucleo.request.consent_ask import revision_scope
         verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
-    except Exception:  # noqa: BLE001 — observation records an unknown verdict on provider or validation failure
+    except Exception as exc:  # noqa: BLE001 — a failed check grants nothing
+        logging.getLogger(__name__).warning("Answer check unavailable: %s", type(exc).__name__)
         verdict = "unknown"
     return verdict, round((time.monotonic() - start) * 1000)
 

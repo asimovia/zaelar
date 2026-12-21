@@ -46,9 +46,6 @@ def interpreted(p, art, said, declared, reads):
         return ""
     if art.get("ask_id") != aid or art.get("state") != "pending":
         return "retry"
-    scoped = reads in ("changes", "neither") or (evidence and evidence.reading == "changes")
-    if not scoped and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
-        return ""
     start = (art.get("retained") or {}).get("kind") == "start"
     if observation.get() is None and not evidence:
         # Direct worker input has no model invocation. Rewriting a parked start always needs one.
@@ -56,6 +53,9 @@ def interpreted(p, art, said, declared, reads):
     if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
             or not evidence.gen or evidence.gen != art.get("gen")):
         return "retry"
+    scoped = reads in ("changes", "neither") or (evidence and evidence.reading == "changes")
+    if not scoped and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+        return ""
     literal = declared_answer(said, art.get("options"))
     if scoped and not literal:
         if evidence.judge == "separate":

@@ -150,7 +150,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify", "clarify_conflict", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify", "clarify_conflict", "clarify_incomplete", "clarify_cut", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -166,7 +166,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         def unavailable(*a):
             raise RuntimeError("unavailable")
         monkeypatch.setattr(exit_review, "cites_instruction", unavailable)
-    if case in ("clarify", "clarify_conflict"):
+    if case.startswith("clarify"):
         entry.update(retained={}, action="ask_user", consent="", kind="clarify", decides="")
         assert asker.kind_of(entry) != asker.KIND_CONSENT
     row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?\nSecond" if case == "multiline" else "First?")
@@ -216,7 +216,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             if case in ("omitted", "contradiction"):
                 args["is"] = "other" if case == "omitted" else "yes"
             else:
-                args["reads"] = "answers" if early or case in ("conflict", "clarify_conflict") else "changes"
+                args["reads"] = "answers" if early or case in ("conflict", "clarify_conflict", "clarify_incomplete", "clarify_cut") else "changes"
+            if case == "clarify_incomplete":
+                args["input_complete"] = False
             on_tool_call("task_say", args)
             yield ""
 
@@ -245,7 +247,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         port = model.FastModel(client=Client(), spec="from-map")
         events = [e async for e in port.stream(PromptParts("p", shown, (), text), [tool], run_id="run", model_id="")]
         call, = [e for e in events if isinstance(e, ToolCall)]
-        token = before_model.answer.set(await before_model.assess(call.call_id, case == "cut"))
+        token = before_model.answer.set(await before_model.assess(call.call_id, case in ("cut", "clarify_cut")))
         try:
             if case == "amend":
                 assert before_model.answer.get() == before_model.Answer(aid, entry["gen"], text, "changes", "edit")
@@ -256,7 +258,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 assert consent_ask.interpreted(row, entry, text, "", "neither") == ""
                 return
             result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
-            if case in ("aside_unknown", "broken_span", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
+            if case in ("clarify_incomplete", "clarify_cut", "aside_unknown", "broken_span", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
                 assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
             if case in ("separate", "clarify", "clarify_conflict", "aside_task"):
                 assert result.status == "refused" and result.data["reason"] == "independent_request"
