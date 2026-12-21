@@ -382,6 +382,11 @@ def _unsaid(got: ToolResult) -> ToolResult:
 class HostTools:
     """The switched session's `Tools`: the reads (`tools_read.ReadTools`) and the local acts, ONE catalogue."""
 
+    @staticmethod
+    def expiry_class(name: str, args: dict) -> str:
+        """A transient request may still return a lasting result that belongs in history."""
+        return ACTS.get(name, {}).get("expiry_class") or act_class(name, args)
+
     def __init__(self, reads: tools_read.ReadTools | None = None) -> None:
         self._reads = reads or tools_read.ReadTools()
 

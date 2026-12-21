@@ -157,3 +157,38 @@ def test_an_unresolved_act_is_pruned_once_old_like_every_ended_row():
     clock's turn would scan it (with its door's receipt) for ever. Past the horizon no receipt is awaited any more."""
     from memory import conversation_store as cs
     assert "unresolved" in cs.FINAL["items"]
+
+
+def test_expiry_uses_the_action_owner_at_reservation_even_after_the_catalog_changes(store, monkeypatch):
+    from conversation.testing.fakes import RecordingTools
+    from nucleo.conversation_host.acts import HostTools, catalog
+    monkeypatch.setattr(RecordingTools, "expiry_class", staticmethod(HostTools.expiry_class), raising=False)
+    h = Harness(store, grace=False)
+    h.tools.specs.extend(catalog())
+    h.tools.raises = {"widget_action": TimeoutError(), "show_images": TimeoutError()}
+    calls = [("widget_action", {"widget": "agenda", "action": action, "payload": {}})
+             for action in ("show_day", "find_free", "add_meeting")]
+    calls.append(("show_images", {"query": "w_query"}))
+    for n, (tool, args) in enumerate(calls):
+        h.model.script = _Any([[ToolCall("t" + str(n), tool, args)], [reply("w_done"), Done()]])
+        h.typed(f"w{n}", n * 7000 + 1)
+        h.settle()
+    effects = _effects(h)
+    assert len(effects) == len(calls)
+    h.tools.specs.clear()
+    h.conv.gw.act_class = lambda *a: ""
+    h.conv.sweep(max(e["updated_ms"] for e in effects) + h.conv.cfg.effect_unknown_ms + 1)
+    assert all(e["state"] == "unresolved" for e in _effects(h))
+    write = next(e for e in effects if e["data"]["args"].get("action") == "add_meeting")
+    assert [k for k in h.owed.rows if k.startswith("conv:unknown:")] == ["conv:unknown:" + write["id"]]
+
+
+def test_expiry_does_not_remove_the_completed_search_from_history(monkeypatch):
+    from conversation.composer import acts
+    from conversation.ports import ToolResult
+    from nucleo.conversation_host import acts as host
+    monkeypatch.setattr(host.circuit, "receipt_waits", lambda: True)
+    args = {"query": "w_query"}
+    receipt = host._classed("show_images", args, ToolResult("ok", data={"done": "met"}))
+    assert acts.line({"state": "provider_accepted", "data": {"tool": "show_images", "args": args,
+                                                            "kept": receipt.data}})
