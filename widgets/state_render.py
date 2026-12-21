@@ -220,7 +220,9 @@ def _bits(spec: dict, s: dict) -> list[list]:
         v = s["fields"][f] if mine else s["ordered"][f]
         if isinstance(sp, dict) and "rest" in sp and v == sp["rest"]:
             continue
-        if kind == "bool":
+        if kind == "ids":
+            bits.append([f, f"{f}={len(v)} rows", None, not mine])
+        elif kind == "bool":
             bits.append([f, f if v else f"!{f}", None, not mine])
         else:
             bits.append([f, f"{f}={_quote(v) if kind == 'text' else v}", decl.clean(v) if kind == "text" else None,

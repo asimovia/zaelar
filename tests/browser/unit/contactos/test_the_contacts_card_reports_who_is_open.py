@@ -86,9 +86,9 @@ def test_the_rendered_card_says_who_is_open_through_the_door(ct, card_page):
     data = {**d.view_data(), "_rev": state.stamp("contactos")}
     mount(card_page, "contactos", data, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": "", "screen": "list", "selected_id": ""}
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == data["_rev"] and sent[0]["patch"] == {"selected": "", "screen": "list", "selected_id": "", "visible_ids": [_id(d,LUCIA), _id(d,TOMAS)]}
     deliver("contactos", sent)
-    assert state_render.clause("contactos", dev=a).endswith(": at rest")
+    assert state_render.clause("contactos", dev=a).endswith(": visible_ids=2 rows")
 
     card_page.evaluate("(n) => [...document.querySelectorAll('.ctrow')].find(r => r.textContent.includes(n)).click()",
                        LUCIA)
@@ -161,3 +161,57 @@ def test_an_unnamed_row_keeps_its_label_and_is_distinct_from_no_selection(ct, ca
     assert d.apply_action("show_contact", {"contactId": "none"})["ok"]
     mount(card_page, "contactos", {**d.view_data(), "_rev": state.stamp("contactos")}, dev)
     assert posts(card_page)[-1]["patch"] == {"screen": "contact", "selected": "none", "selected_id": "none"}
+
+
+def test_a_filtered_directory_uses_the_printed_order_of_this_screen(ct, card_page, monkeypatch):
+    from widgets import refs
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    first, second = _id(d, LUCIA), _id(d, TOMAS)
+    mount(card_page, "contactos", {**d.view_data(), "_rev": state.stamp("contactos")}, dev)
+    deliver("contactos", posts(card_page))
+    card_page.locator(".ctsearch input").fill("Ibarra")
+    card_page.wait_for_timeout(180)
+    sent = posts(card_page)
+    assert sent[-1]["patch"]["visible_ids"] == [second] and "Ibarra" not in json.dumps(sent)
+    deliver("contactos", sent)
+    assert _say(other, 1, visible_ids=[first, second]) == 200
+    for screen, expected in ((dev, second), (other, first)):
+        monkeypatch.setattr(screens, "current", lambda: screen)
+        got = refs.resolve_ids("contactos", "show_contact", {}, pos=1)
+        assert got.ok and got.payload["contactId"] == expected
+    monkeypatch.setattr(screens, "current", lambda: dev)
+    assert not refs.resolve_ids("contactos", "show_contact", {}, pos=2).ok
+    card_page.locator(".ctsearch input").fill("w_nothing")
+    card_page.wait_for_timeout(180)
+    deliver("contactos", posts(card_page))
+    assert not refs.resolve_ids("contactos", "show_contact", {}, pos=1).ok
+
+
+def test_invalid_or_duplicate_positions_do_not_reuse_the_previous_order(ct, monkeypatch):
+    from widgets import refs
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    monkeypatch.setattr(screens, "current", lambda: dev)
+    row = _id(d, TOMAS)
+    assert _say(dev, 1, visible_ids=[row]) == 200
+    assert refs.resolve_ids("contactos", "show_contact", {}, pos=1).ok
+    for n, ids in enumerate(([row, row], [row, " "], list(map(str, range(121)))), 2):
+        assert _say(dev, n, visible_ids=ids) == 200
+        assert not refs.resolve_ids("contactos", "show_contact", {}, pos=1).ok
+
+
+def test_a_removed_contact_does_not_transfer_its_position(ct, monkeypatch):
+    from widgets import refs
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    monkeypatch.setattr(screens, "current", lambda: dev)
+    rows = [_id(d, LUCIA), _id(d, TOMAS)]
+    assert _say(dev, 1, visible_ids=rows) == 200
+    db = d.load_db()
+    db["contacts"] = [c for c in db["contacts"] if c["id"] != rows[1]]
+    store.save("contactos", db)
+    assert not refs.resolve_ids("contactos", "show_contact", {}, pos=2).ok

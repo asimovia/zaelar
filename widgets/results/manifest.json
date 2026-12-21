@@ -7,6 +7,7 @@
     "order": {"tab": "tab", "view": "view", "focus": "focus"},
     "report": {
       "tab": {"type": "enum:results|summary|sources|criteria", "follows": "tab", "rest": "results"},
+      "selected_id": {"type": "text:32", "follows": ["view", "focus"], "rest": ""},
       "selected": {"type": "text:60", "follows": ["view", "focus"], "rest": ""}
     }
   },
@@ -194,6 +195,12 @@
             "field": "focus",
             "is": "{url}",
             "absent_is": ""
+          },
+          {
+            "widget": "results",
+            "field": "report.selected_id",
+            "is": "{screenId}",
+            "exact": true
           }
         ]
       }

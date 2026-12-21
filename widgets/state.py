@@ -180,6 +180,8 @@ def report(app, body: dict) -> tuple[int, dict]:
             clean[name] = v              # None = the surface can no longer vouch for it: forgotten
         else:
             refused.append(str(name)[:40])
+            if name in fields and name not in host_only and decl.type_of(fields[name])[0] == "ids":
+                clean[name] = None  # An invalid order must not leave the old positions addressable.
     # fields the surface can no longer vouch for (a rebuilt player): said APART from the patch, applied before it, so a
     # first value of the new player in the same report never hides the forgetting (V2-884 1b audit)
     forgot = [f for f in (body.get("forget") or []) if isinstance(f, str) and f in fields and f not in host_only]
@@ -273,7 +275,7 @@ def _event(app: str, dev: str, moved: dict) -> None:
         _EVENTS[(app, dev)] = (now, {})
     try:
         from voice.observer import emit
-        emit("widget", "state", extra={"id": app, "dev": dev, "changed": {k: str(v)[:60] for k, v in held.items()}})
+        emit("widget", "state", extra={"id": app, "dev": dev, "changed": {k: len(v) if isinstance(v, tuple) else str(v)[:60] for k, v in held.items()}})
     except Exception as e:  # noqa: BLE001 — the report is kept either way; only the record is lost
         logger.debug(f"state: event not recorded ({e!r})")
 
