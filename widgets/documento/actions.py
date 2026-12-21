@@ -9,7 +9,7 @@ import time
 
 from .. import store
 from . import data as _d
-from .blocks import _best_block, _blocks, _flat, lead
+from .blocks import _best_block, _blocks, _flat, _lines, lead
 
 
 def _full(db: dict) -> dict:
@@ -109,8 +109,13 @@ def _target(body, p):
     paragraph = _best_block(body, q)
     line, text = _best_block(body, q, indexed=True) or (0, "")
     if q and _flat(q) in _flat(paragraph) and _flat(q) not in _flat(text):
-        line = next((i for i, t in _blocks(body, indexed=True) if paragraph.startswith(t)), 0)
-        return line, paragraph
+        # Trace the phrase start through soft wraps, without searching by a repeated prefix.
+        rows = _lines(body)
+        start = _flat(" ".join(rows)).find(_flat(q))
+        for i, t in enumerate(rows, 1):
+            if 0 <= start < len(t):
+                return i, t
+            start -= len(t) + 1
     return line, paragraph if text and paragraph.startswith(text) else text
 
 

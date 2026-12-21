@@ -56,19 +56,21 @@ _STOP = {"the", "and", "that", "with", "this", "from", "show", "section", "part"
          "enséñame", "muéstrame", "llévame"}
 
 
+def _lines(body):
+    return [t.strip() for t in (body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+
+
 def _blocks(body: str, *, indexed=False) -> list:
     """Source lines identify targets. Only the renderer decides what element contains each line."""
-    out, lines = [], []
-    for i, line in enumerate(str(body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
-        if not (t := line.strip()):
-            continue
-        if not indexed and out and lines[-1] == i-1 and not t.startswith("#") and not out[-1].startswith("#"):
+    lines, out = _lines(body), []
+    if indexed:
+        return [(i, t) for i, t in enumerate(lines, 1) if t]
+    for i, t in enumerate(lines):
+        if t and i and lines[i-1] and not t.startswith("#") and not lines[i-1].startswith("#"):
             out[-1] += " " + t
-            lines[-1] = i
-        else:
+        elif t:
             out.append(t)
-            lines.append(i)
-    return list(zip(lines, out)) if indexed else out
+    return out
 
 
 _HYPHENS = "-\u2010\u2011"   # a hyphen joining two letters, never a spaced dash
@@ -93,7 +95,10 @@ def _best_block(body: str, query: str, *, indexed=False):
         return (i, b) if indexed else b.lstrip("# ").strip()
     # A named section outranks an earlier mention in the introduction.
     def heading(b):
-        return b.startswith("#") or any(q in _flat(b.split(mark, 2)[1]) for mark in ("**", "__") if mark in b)
+        label = b.lstrip("0123456789.)-+•> ")
+        if label.startswith("* "):
+            label = label[2:].lstrip()
+        return b.startswith("#") or label.startswith(("**", "__")) and q in _flat(label[2:].split(label[:2])[0])
     exact = [(i, b) for i, b in blocks if len(q) >= 8 and q in _flat(b)]
     if exact:
         return result(*max(exact, key=lambda pair: heading(pair[1])))

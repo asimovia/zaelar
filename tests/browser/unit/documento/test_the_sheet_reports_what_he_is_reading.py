@@ -155,6 +155,9 @@ def test_a_wrapped_list_item_is_confirmed_only_in_view(doc, card_page, a, b):
     ("## Circuit design\n\nCircuit\nbreakers", "Circuit breakers", "P"),
     ("First\fpart\n\n|Field|\n|---|\n|Specific evidence|", "Specific evidence", "TR"),
     ("See Circuit breakers below.\n\n1. **Circuit breakers** — Purpose.", "Circuit breakers", "LI"),
+    ("~~~\nFirst example\nLast example\n~~~", "First example", "PRE"),
+    ("~~~\nFirst example\nLast example\n~~~", "Last example", "PRE"),
+    ("See **Circuit breakers** below.\n\n* **Circuit breakers** — Purpose.", "Circuit breakers", "LI"),
     ("## Navigation\n\nNavigation appears here too.", "Navigation", "H2"),
     ("> - First item\n> - Second target", "Second target", "LI"),
 ])
@@ -190,3 +193,11 @@ def test_delivery_is_independent_of_the_readers_position(doc, card_page):
     settle(card_page, "documento")
     assert verify.check(goal) is True
     assert verify.check({**goal, "is": "Previous title"}) is False
+
+
+@pytest.mark.parametrize("body,line", [("Circuit\n\nNotes.\n\nCircuit\nbreakers", 5), ("- Intro\n- Circuit\n  breakers", 2)])
+def test_phrase_start_is_the_actual_source_line(doc, body, line):
+    data, _ = doc
+    data.apply_action("show", {"body": body})
+    assert data.apply_action("goto", {"text": "Circuit breakers"})["ok"]
+    assert data.view_data()["focus"]["line"] == line

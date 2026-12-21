@@ -145,14 +145,9 @@ def finish_task(task_id: str, phases: list) -> None:
 
 
 def keep_task(task_id: str) -> dict:
-    """The bound errand is ending: KEEP what it wrote, finished or not (V2-862). Call before `finish_task`.
-
-    Two copies, for two readers. The text goes to his library's documents shelf (`library.index.save_text`, the
-    same door `save_to_library` uses, owning its file so a second keep updates it), because that is where his files
-    live and Archivos shows them. The sheet's own fields are returned for the task to keep as an artifact, because
-    this card holds ONE document and the next report overwrites it: the reference on his chat wall reopens the
-    report it names, not whichever one came last. A PDF was never ours to copy; a sheet with nothing written
-    keeps nothing. Never raises — `{}` when there is nothing to keep."""
+    """Before finish_task, keep the bound document even when unfinished. The library owns the saved text
+    (updates reuse the file, PDFs remain references). The returned task artifact reopens this exact document
+    after the next job overwrites the sheet. Return {} if empty, unrelated or unavailable."""
     try:
         db = _load()
         if str(db.get("task") or "") != str(task_id or "") or not str(task_id or ""):
