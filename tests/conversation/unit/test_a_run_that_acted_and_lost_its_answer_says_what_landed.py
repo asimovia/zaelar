@@ -153,3 +153,12 @@ def test_a_view_and_a_write_do_not_promise_to_undo_both(h):
             for kind in ("go", "add")]
     pack = langs.LANGUAGES["en"]
     assert h.conv.words.acted(acts, EN, "") == f"{pack.acted_navigation} {pack.acted_step}".replace("{card}", "Probe")
+
+
+def test_a_verified_alias_keeps_the_canonical_name_and_the_verified_fact(h, monkeypatch):
+    from nucleo import wording
+    from widgets import read
+    monkeypatch.setattr(read, "resolve", lambda alias: "Probe::sheet")
+    monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
+    facts = h.conv.words.acted([{"args": {"widget": "alias"}, "data": {"done": "met"}}], EN, "")
+    assert "«Probe»: met" in facts
