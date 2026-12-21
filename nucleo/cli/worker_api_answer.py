@@ -19,7 +19,6 @@ def decision(question: str, text: str, choice: int | None = None, options=None, 
 
 
 def says_yes(question: str, text: str, options=None) -> bool:
-    """The public reader of a declared approval."""
     return decision(question, text, options=options) == "yes"
 
 
@@ -56,7 +55,8 @@ def _refusal(e, corr_id, text, choice, changes, addressed, reading=None):
         from nucleo.circuit import asker, ledger
         from nucleo.request import consent_ask as _consent
         row = ledger.store().task_get(str(e.get("uid") or "")) or {}
-        if row.get("waiting_for") == ledger.USER_ANSWER and row.get("deadline") and time.time() > float(row["deadline"]):
+        now = time.time()
+        if row.get("waiting_for") == ledger.USER_ANSWER and now >= (waits.answer_until(row, e, now) or float("inf")):
             return EXPIRED
         if row and (row.get("ask_id") != corr_id or row.get("state") != "waiting"):
             return CLOSED

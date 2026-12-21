@@ -123,6 +123,7 @@ def queue_patch(task_id: str, **fields) -> bool | None:
 def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     tid = str(task_id or "").strip()
     receipt = fields.pop("_receipt", None)
+    expiry = fields.pop("_expiry", None)
     swap = fields.pop("_artifact", None)
     opening = fields.pop("_opening", None)
     sets, args = [], []
@@ -140,10 +141,18 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     try:
         with _db_mod.get_db().cursor() as cur:
             guard, values = "", []
+            if expiry:
+                prior, slot, generation, revision = expiry
+                guard = (" AND state='waiting' AND waiting_for='user_answer' AND ask_id IS ? AND waiting_since IS ?"
+                         " AND deadline IS ? AND lives_until IS ? AND (SELECT json_extract(payload,'$.gen')"
+                         " FROM task_artifacts WHERE task_id=tasks.id AND slot=?) IS ? AND (SELECT json_extract(payload,'$.rev')"
+                         " FROM task_artifacts WHERE task_id=tasks.id AND slot=?) IS ?")
+                values.extend((prior.get("ask_id"), prior["waiting_since"], prior.get("deadline"), prior.get("lives_until"),
+                               slot, generation, slot, revision))
             if receipt:
                 slot, ask_id, gen, rev = receipt
                 if ask_id:
-                    guard = " AND state='waiting' AND waiting_for='user_answer' AND ask_id=?"
+                    guard += " AND state='waiting' AND waiting_for='user_answer' AND ask_id=?"
                     values.append(ask_id)
                 guard += (" AND EXISTS (SELECT 1 FROM task_artifacts WHERE task_id=tasks.id AND slot=? "
                           "AND json_extract(payload,'$.gen')=? AND json_extract(payload,'$.rev')=?)")
@@ -183,7 +192,7 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
                              json.dumps(previous, ensure_ascii=False)))
                 if cur.rowcount != 1:
                     raise ValueError("artifact changed")
-            if receipt:
+            if receipt or expiry:
                 return changed == 1
     except Exception:  # noqa: BLE001
         return
@@ -193,7 +202,7 @@ def _patch(task_id: str, fields: dict, *, queued: bool) -> bool | None:
     if "title" in fields or "goal" in fields:
         cur = task_get(tid) or {}
         _reindex(tid, str(cur.get("title") or ""), str(cur.get("goal") or ""))
-    if swap:
+    if swap or queued:
         return changed == 1
 
 
@@ -365,18 +374,11 @@ def numbered_at_birth(tid: str) -> int:
         return 0
 
 
-def queue_archive(task_id: str, state: str, outcome: str = "") -> None:
-    """A task of the queue is ARCHIVED: its row stays, in the state it ended in (`done` · `failed` · `cancelled`) with
-    its outcome and when — out of the queue's view, readable by its id and found by a search; its artifacts stay too.
-    The REM prunes it later (`tasks_prune`). Never raises."""
-    tid = str(task_id or "").strip()
-    if not tid or state not in DONE_STATES:
-        return
-    try:
-        _db_mod.get_db().execute("UPDATE tasks SET state=?, outcome=?, finished_at=? WHERE id=?",
-                                 (state, str(outcome or ""), int(time.time()), tid))
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"tasks_store: queue row {tid} not archived ({e!r})")
+def queue_archive(task_id: str, state: str, outcome: str = "", *, expiry=None) -> bool:
+    """Archive through the queue writer. A superseded wait cannot archive the new generation."""
+    if state not in DONE_STATES:
+        return False
+    return bool(queue_patch(task_id, state=state, outcome=str(outcome or ""), finished_at=int(time.time()), _expiry=expiry))
 
 
 def queue_rows(owner: str = "") -> list[dict]:
@@ -670,9 +672,9 @@ def _move_artifact(cur, tid, sl, body, now, expect, waits_on, archive):
         where, args = _expected(expect)
         if waits_on is not None:
             where += (" AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=task_artifacts.task_id AND t.state='waiting'"
-                      " AND t.ask_id=? AND t.waiting_for='user_answer' AND (t.deadline IS NULL"
-                      " OR t.deadline=0 OR t.deadline >= (julianday('now')-2440587.5)*86400))")
-            args += [str(waits_on[0])]
+                      " AND t.ask_id=? AND t.waiting_for='user_answer' AND t.waiting_since IS ? AND t.deadline IS ?"
+                      " AND t.lives_until IS ? AND (? IS NULL OR ? > CAST(strftime('%s','now') AS INTEGER)))")
+            args += [*waits_on, waits_on[-1]]
         cur.execute("UPDATE task_artifacts SET payload=?, created_at=? WHERE task_id=? AND slot=? AND " + where,
                     (body, now, tid, sl, *args))
     moved = cur.rowcount == 1
@@ -689,12 +691,9 @@ def _move_artifact(cur, tid, sl, body, now, expect, waits_on, archive):
 
 def artifact_move(task_id: str, slot: str, payload, *, expect: dict | None = None, waits_on: tuple | None = None,
                   archive: tuple | None = None) -> bool | None:
-    """Write slot `slot` ATOMICALLY, as ONE compare-and-set: with no `expect`, only while there is no slot yet; with
-    `expect` ({json path: value; None = absent}), only while the stored payload still is what the
-    caller observed. `waits_on` (ask_id, now): and only while the task row, in the SAME statement, still waits on that
-    question within its deadline. `archive` (slot, key, value): in the same transaction, once moved, `value` is filed
-    under `key` of that other slot (None replaces the slot). True for the one caller that moved it, False for every other — and None when the
-    store failed: a failure is not a lost race."""
+    """Compare and set one artifact, optionally archiving evidence in the same transaction.
+    Missing expect requires an empty slot. waits_on binds the question, both clocks and effective policy deadline.
+    True commits, False loses the race, None signals a storage failure."""
     tid, sl = str(task_id or "").strip(), str(slot or "").strip()
     if not tid or not sl:
         return None

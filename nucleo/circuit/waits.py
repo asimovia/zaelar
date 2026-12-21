@@ -12,14 +12,12 @@ def _store():   # the task table through the ledger (one importer of `memory.tas
     return __import__("nucleo.circuit.ledger", fromlist=["x"]).store()
 
 
-def _settle(**kw) -> None:
-    """A wait that ends is written by `circuit.settle`, the one writer of `done|failed|cancelled` (V2-851 §3b)."""
+def _settle(**kw) -> bool:
     from nucleo import circuit
-    circuit.settle(**kw)
+    return bool(circuit.settle(**kw))
 
 
-#: What a task can wait for (V2-851 §3): `user_answer` (his answer), `reply`, `worker`, `send_echo`, `time` or `event:<topic>`.
-#: The engine is the only writer of this field, so it is named by its writers, not filtered through a list here.
+# Only the engine names a wait.
 USER_ANSWER = "user_answer"
 REPLY = "reply"   # a message really went out and the OTHER PARTY has the next word (an errand, INI-042 #26)
 
@@ -42,6 +40,7 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
     until = int(deadline) if deadline is not None else until
     guard = {"_receipt": source} if source else {}
     if opening:
+        opening[1]["wait_seconds"] = until - since if deadline is None else None
         guard["_opening"] = (row, *opening)
     if row.get("owner"):                 # a task of the queue (INI-078): it steps aside, and the next of its lane starts
         if same and not opening:
@@ -60,9 +59,7 @@ def waiting(task_id: str, waiting_for: str, ask_id: str = "", ask: str = "", *, 
 
 
 def resumed(task_id: str, *, followed: bool = False, receipt: dict | None = None) -> bool:
-    """The wait is over and the task works again: `running`, nothing to wait for. The question and its id stay on the
-    row as the record of what was last asked. `followed`: his yes ran the act and the engine follows its receipt — the
-    row runs now (no worker is started for it) and the receipt ends it."""
+    """Keep the question as history. A followed act runs only its receipt watcher."""
     uid = str(task_id or "").strip()
     row = _store().task_get(uid) if uid else None
     if not row or row.get("state") != "waiting":
@@ -86,16 +83,14 @@ def resumed(task_id: str, *, followed: bool = False, receipt: dict | None = None
 
 
 def following() -> dict:
-    """What a row whose act went says while its receipt is followed — ONE writing, read by `queue.expired` and the boot:
-    its phase, and a life as long as the receipt is waited for."""
+    """The receipt watcher owns this phase and its bounded life across restarts."""
     from nucleo import queue
     from nucleo.request.send_receipt import LATE_S
     return {"lives_until": time.time() + LATE_S + 60, "phase": queue.FOLLOWING}
 
 
 def follows(task_id: str) -> None:
-    """A RUNNING row whose act went with no question (his yes came with the order): it follows its receipt the same way
-    — the same writing as `resumed(followed=True)`."""
+    """An act authorized at request time follows the same receipt path."""
     from nucleo import queue
     uid = str(task_id or "").strip()
     if uid and (_store().task_get(uid) or {}).get("state") == queue.RUNNING:
@@ -104,7 +99,7 @@ def follows(task_id: str) -> None:
 
 def _queue_wait(uid: str, row: dict, wf: str, since: int, until: int | None, ask_id: str, ask: str, quiet: bool, guard: dict) -> bool:
     from nucleo import queue
-    ok = queue.signal(uid, "wait", by="owner", **guard, waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
+    ok = queue.signal(uid, "wait", by="owner", **guard, _since=since, waiting_for=wf, ask_id=ask_id or str(row.get("ask_id") or ""),
                       ask=(ask or str(row.get("ask") or ""))[:600],
                       deadline=until if until is not None else row.get("deadline"))
     if ok and not quiet:
@@ -130,10 +125,7 @@ WORKER_RESUME_AFTER_S = 60.0
 
 
 def worker_died(rec, *, now: float | None = None) -> bool:
-    """A worker process that ended WITHOUT finishing (no result) and has a resumable session id is not failed: its row
-    WAITS for the worker (`waiting_for=worker`), keeping its phase and progress, with `deadline` = when the pulse
-    resumes it. Bounded by `attempts`: out of the row's relaunches it returns False and the ending fails it.
-    True when the row now waits."""
+    """Park a resumable session with its progress until the pulse retries it within the shared budget."""
     uid = str(getattr(rec, "uid", "") or "")
     row = _store().task_get(uid) if uid else None
     if not row or not str(row.get("session_id") or getattr(rec, "native_sid", "") or ""):
@@ -166,15 +158,12 @@ def worker_resumes_due(now: float | None = None) -> list[dict]:
     return out
 
 
-#: How long a task waits for his answer before the pulse closes it — a RULE (key below) with readers, not a constant:
-#: genesis `tasks` gives the default and what refines it by the act the question holds (a scope of the rules table: a
-#: message's question goes stale in minutes), and a row of his own at the same scope and key wins (V2-851 §11.1).
+# Genesis supplies the default. Operator rules also apply to questions already open.
 ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS = "answer_wait_days", 7.0
 
 
 def answer_wait_s(now: float | None = None, cls: str = "") -> float:
-    """The wait, in seconds, read over the path of the act the question holds (`cls`, its event type: its domain, its
-    channel, the act); with none, the global one."""
+    """Read the current rule along the held action path, falling back to the global preference."""
     try:
         import rules
         days = float(rules.value(rules.path(cls=cls), ANSWER_WAIT_KEY, ANSWER_WAIT_DAYS, now=now))
@@ -184,11 +173,20 @@ def answer_wait_s(now: float | None = None, cls: str = "") -> float:
     return max(0.0, days) * 86400.0
 
 
+def answer_until(row, art, now):
+    """Re-evaluate policy for a live question. An independent deadline can shorten it, never grant permission."""
+    since, saved = row.get("waiting_since"), row.get("deadline")
+    policy = since + round(answer_wait_s(now, art.get("event") or "")) if since else None
+    explicit = saved if saved and (not since or saved - since != art.get("wait_seconds")) else None
+    return min((v for v in (policy, explicit, row.get("lives_until") or None) if v is not None), default=None)
+
+
+def answer_guard(row, art):
+    return (art.get("ask_id"), row.get("waiting_since"), row.get("deadline"), row.get("lives_until"), answer_until(row, art, time.time()))
+
+
 def expired_waits(now: float | None = None) -> list[dict]:
-    """Close every task that waited for his answer past `waiting_since + answer_wait_s()` — `cancelled`, through
-    `settle` — and return the rows it closed, so the pulse says each ONE line (V2-851 §11.1: «7 days, then cancel»,
-    never silently). The period is read NOW, for the act each question holds: a rule he changes applies to the waits
-    already open."""
+    """Only a committed expiry earns a notice. A replacement or reserved act wins over this sweep."""
     from nucleo.circuit import asker
     now = time.time() if now is None else now
     out = []
@@ -196,20 +194,24 @@ def expired_waits(now: float | None = None) -> list[dict]:
         since = int(row.get("waiting_since") or 0)
         if row.get("waiting_for") != USER_ANSWER or not since:
             continue
-        period = answer_wait_s(now, str(asker.artefact(row["id"]).get("event") or ""))
+        art = asker.artefact(row["id"])
+        if row.get("ask_id") and art.get("ask_id") == row["ask_id"] and (art.get("claim") or {}).get("state") in ("started", "unknown", "done"):
+            continue
+        if row.get("lives_until") and now >= row["lives_until"]:
+            continue  # the lifetime sweep owns this ending
+        period = answer_until(row, art, now) - since
         if now < since + period:
             continue
         waited = f"{period / 86400:g} days" if period >= 86400 else f"{round(period / 60)} minutes"
         paused = __import__("nucleo.workers.ended", fromlist=["x"]).paused(row)    # his pause asked nothing
-        _settle(row=row["id"], state="cancelled", now=now, by="pulse", why="paused_closed" if paused else "no_answer",
-                outcome=waited)
+        if not _settle(row=row["id"], state="cancelled", now=now, by="pulse", why="paused_closed" if paused else "no_answer",
+                       outcome=waited, extra={"_expiry": (row, asker.ASK_SLOT, art.get("gen"), art.get("rev"))}):
+            continue
         out.append({**row, "days": round(period / 86400.0, 1), "minutes": round(period / 60.0)})
     return out
 
 
-# ── his yes, written before its act runs (V2-950 E1) ─────────────────────────────────────────────────────────────
-#: His answer was taken and the act it holds may be running: written BEFORE it runs, `answered` after. A cut in between
-#: leaves a spent question (a second answer runs nothing), and the boot asks it again — never runs it by deduction.
+# Before dispatch the answer is spent. A missing result never implies permission to replay.
 APPROVED = "approved"
 
 
@@ -221,8 +223,7 @@ _LOCK = __import__("threading").Lock()
 
 
 def said_under_way(question: tuple[str, str], owed) -> bool:
-    """The turn is about to say the act of `question` is under way: True — its end is owed (`owed`, an async callable that
-    leaves the receipt); False — it has already ended, and the turn reads its result instead."""
+    """Register the delivery unless the receipt already arrived."""
     with _LOCK:
         if question in _ENDED:
             return False
@@ -246,8 +247,7 @@ def _cut(art: dict, born: float | None) -> bool:
 
 
 def cut_while_running(born: float) -> list[dict]:
-    """Rows approved before the boot whose act never said it ran: an inline row moves on to `running` as its act starts,
-    so the open questions alone never show it."""
+    """Include running inline actions approved before boot that lack a result."""
     from nucleo.circuit import asker
     try:
         rows = _store().tasks_where(states=("running",), visible_only=False, limit=50)

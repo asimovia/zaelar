@@ -536,3 +536,37 @@ def test_an_unreadable_gate_never_grants_a_slot():
             await asyncio.gather(waiter, return_exceptions=True)
 
     asyncio.run(go())
+
+
+def test_two_waits_free_the_lane_but_the_third_still_needs_memory(monkeypatch):
+    from nucleo.circuit import asker
+    from nucleo.workers import envelope
+
+    total = 8 * 2**30
+    available = total
+    monkeypatch.setattr(lanes, "width", lambda lane: 2)
+    monkeypatch.setattr(envelope, "measured", lambda: (total, available))
+    monkeypatch.setattr(envelope, "host_stalled", lambda: False)
+    monkeypatch.setattr(envelope, "settled", lambda: True)
+    monkeypatch.setattr(envelope, "_hold", lambda: "")
+    results = {}
+
+    async def go():
+        nonlocal available
+        a, b, c = ids = [queue.add("worker", title) for title in ("research", "compare", "summarize")]
+        turns = _lane(results, ids)
+        lanes.gate("worker", envelope.reason)
+        await asyncio.wait_for(asyncio.gather(*turns[:2]), 2)
+        assert set(results) == {a, b}
+        available = 0
+        for uid in (a, b):
+            assert asker.ask(uid, {"uid": uid, "ask_id": "ask-" + uid, "question": "Which option?"})
+        assert envelope.reason() == "waiting_room"
+        assert not lanes.tick() and ts.task_get(c)["state"] == "pending"
+        available = total
+        assert lanes.tick() == [c] and not lanes.tick()
+        await asyncio.wait_for(turns[2], 2)
+        assert results[c] == "running"
+        assert all(ts.task_get(uid)["state"] == "waiting" for uid in (a, b))
+
+    asyncio.run(go())

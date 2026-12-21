@@ -1,10 +1,4 @@
-"""nucleo/circuit/reopen.py — a task that ended comes back by HIS words, on its own row (INI-078 #5).
-
-`on_words` is the one way back: his words to a task archived a moment ago relaunch the SAME task as a continuation of
-its row (`task_uid`) — its sheet, its rows, its sources and its brief are where it left them, his words its feedback.
-A change of criteria on a finished task's sheet starts nothing (INI-083 A21): the sheet writes it and says its task
-has ended (`ended_task`); whether a row meets the change is judged by a worker, and a worker starts by his word.
-"""
+"""Only explicit words reopen an archived task. Its saved progress is data, never fresh authority."""
 from __future__ import annotations
 
 import time
@@ -105,6 +99,11 @@ def on_words(row: dict, words: str) -> int:
                 "on what it already has — its sheet, its rows, its sources: what is done stays done."
                 + (" The act it was about to do, held for his confirmation and never decided — that call, as it was: "
                    + __import__("json").dumps(held.get("payload") or {}, ensure_ascii=False)[:1200] + "." if held else ""))
+        from nucleo.queue import handoff
+        prior = asker.artefact(str(row["id"]))
+        if prior.get("outcome") == "expired" and (point := handoff._read(row)) and point.get("gen") and all(
+                prior.get(k) == point.get(k) for k in ("ask_id", "gen")):
+            note += handoff.brief(point)
         if renewed_at:
             from nucleo.cli.worker_api_resume import declined_act
             last = asker.artefact(str(row["id"]))

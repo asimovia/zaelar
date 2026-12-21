@@ -166,3 +166,92 @@ def test_the_line_is_in_both_languages_and_names_the_task(lang):
     pack = json.loads((ENGINE / f"i18n/genesis/{lang}/voice.json").read_text(encoding="utf-8"))
     line = pack["task_wait_expired"]
     assert "{goal}" in line and "{days}" in line
+
+
+@pytest.mark.parametrize("minutes, days, valid", [(11, 1, True), (2, 1 / 1440, False)])
+def test_a_changed_rule_governs_the_door_and_the_atomic_claim(fresh_db, minutes, days, valid):
+    from nucleo.circuit import answer_claim, asker
+    from nucleo.cli import worker_api_answer as door
+    uid = "clock-1"
+    _asks(uid, minutes, SEND)
+    rules.add("messaging", "pref", T.ANSWER_WAIT_KEY, days, text="new question lifetime")
+    entry = dict(asker.artefact(uid), uid=uid)
+    reason = door._refusal(entry, entry["ask_id"], None, 0, False, True)
+    won, _ = answer_claim.claim(uid, entry["ask_id"], channel="screen")
+    assert (reason, won) == (("", True) if valid else (door.EXPIRED, None))
+
+
+def test_a_question_that_started_an_act_is_not_expired_by_the_pulse(fresh_db):
+    from nucleo.circuit import answer_claim
+    uid = "clock-2"
+    _asks(uid, 0, SEND)
+    won, claim = answer_claim.claim(uid, f"q-{uid}", channel="screen")
+    assert won
+    assert not answer_claim.start(uid, f"q-{uid}", SEND, by=answer_claim.holder(claim))
+    assert T.expired_waits(time.time() + DAY) == []
+    assert ts.task_get(uid)["state"] == "waiting"
+
+
+def test_a_replacement_between_sweep_and_settle_keeps_its_own_wait(fresh_db, states, monkeypatch):
+    from nucleo.circuit import asker, waits
+    uid = "clock-3"
+    _asks(uid, 12, SEND)
+    settle = waits._settle
+
+    def replace(**kwargs):
+        assert asker.ask(uid, {"ask_id": "replacement", "question": "Which one?"})
+        return settle(**kwargs)
+
+    monkeypatch.setattr(waits, "_settle", replace)
+    assert T.expired_waits() == []
+    row = ts.task_get(uid)
+    assert row["ask_id"] == "replacement" and row["state"] == "waiting"
+    assert asker.artefact(uid)["state"] == "pending"
+
+
+def test_an_expired_task_cannot_take_a_younger_question(fresh_db):
+    from nucleo.circuit import answer_claim
+    uid = "clock-4"
+    _asks(uid, 1, SEND)
+    ts.task_patch(uid, lives_until=int(time.time()) - 1)
+    assert answer_claim.claim(uid, f"q-{uid}", channel="screen")[0] is None
+
+
+def test_the_atomic_claim_rechecks_the_clock_and_a_changed_wait(fresh_db, monkeypatch):
+    from nucleo.circuit import answer_claim, waits
+    uid = "clock-5"
+    _asks(uid, 0, SEND)
+    row = ts.task_get(uid)
+    assert waits.answer_until(row, {"event": "messaging.send_new"}, row["deadline"]) == row["deadline"]
+    move = ts.artifact_move
+
+    def change(*args, **kwargs):
+        ts.task_patch(uid, deadline=row["deadline"] - 1)
+        return move(*args, **kwargs)
+
+    monkeypatch.setattr(ts, "artifact_move", change)
+    assert answer_claim.claim(uid, f"q-{uid}", channel="screen")[0] is None
+    monkeypatch.setattr(ts, "artifact_move", move)
+    ts.task_patch(uid, deadline=int(time.time()))
+    assert answer_claim.claim(uid, f"q-{uid}", channel="screen")[0] is None
+
+
+def test_an_explicit_deadline_is_not_a_snapshot_of_policy(fresh_db):
+    from nucleo.circuit import answer_claim, asker, waits
+    uid = "clock-6"
+    now = int(time.time())
+    ts.task_put({"id": uid, "title": "summary", "state": "running"})
+    entry = {"ask_id": "short", "gen": "first", "question": "Which option?", "state": "pending"}
+    opening = answer_claim.opening(uid, {}, entry, None, None)
+    assert waits.waiting(uid, waits.USER_ANSWER, "short", now=now, deadline=now+120, opening=opening)
+    row = ts.task_get(uid)
+    assert waits.answer_until(row, asker.artefact(uid), now) == now + 120
+    assert not T.expired_waits(now + 119)
+    assert [r["id"] for r in T.expired_waits(now + 120)] == [uid]
+
+
+def test_an_orphan_wait_without_an_artifact_also_expires(fresh_db):
+    uid = "clock-7"
+    ts.task_put({"id": uid, "title": "summary", "state": "running"})
+    assert T.waiting(uid, T.USER_ANSWER, "lost", now=time.time()-8*DAY)
+    assert [r["id"] for r in T.expired_waits()] == [uid]
