@@ -270,10 +270,16 @@ class FastModel:
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
                         from nucleo.circuit import asked_last
                         seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}
-                        gen = seen.get("gen")
-                        bound, judge = seen.get("ask_id") or routing.binding(state), None
+                        gen, bound, judge = seen.get("gen"), seen.get("ask_id") or routing.binding(state), None
+                        if reading == "changes" and args.get("is", "other") == "other":
+                            args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
+                        if not bound and reading == args.get("reads") == "changes":
+                            key = str(args.get("task") or "").removeprefix("#")
+                            candidate = state.get("revisions", {}).get(key)
+                            if candidate and candidate[1] in prompt.state.splitlines():
+                                bound, gen = candidate[0]
                         try:
-                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
+                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound and reading != "changes" else ("", None)
                         except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
                             question, act = "", None
                         if act and question:

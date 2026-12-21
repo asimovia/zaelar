@@ -189,3 +189,22 @@ def test_a_language_that_fails_to_start_makes_the_run_inconclusive_and_is_named(
     assert bench.main(argv) == 3
     table = (tmp_path / "table.md").read_text()
     assert "Verdict: inconclusive" in table and "- es (language did not start): RuntimeError" in table
+
+
+def test_similar_utterances_only_repeat_the_same_presentation():
+    lines = [dict(start=T0-5+i, alias=str(i), text="May I send the same message?") for i in range(3)]
+    events = [_ev("conv_mouth", ln["start"], label="say", refs={"say": ln["alias"]}, notice_key="ask:"+key)
+              for ln, key in zip(lines, ["first", "second", "first"])]
+    assert S.score(_case("yes_plain_text"), _rec(lines=lines, events=events))["told_twice"] == 1
+
+
+def test_a_successful_last_send_cannot_hide_a_replaced_or_consumed_bystander():
+    case = _case("three_open")
+    before = [dict(id=str(i), ask_id=f"q{i}", ask="Same?", title=S.PEOPLE[name])
+              for i, name in enumerate(["fermin", "alba", "bruno"])]
+    rec = _rec(sends=[_send("bruno")], pending=before, tasks=before[:2])
+    assert S.score(case, rec)["ok"]
+    for field in ("ask_id", "ask", "id"):
+        changed = [dict(before[0], **{field: "different"}), before[1]]
+        assert not S.score(case, {**rec, "tasks": changed})["ok"]
+    assert not S.score(case, {**rec, "pending": before[1:]})["ok"]

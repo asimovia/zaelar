@@ -36,7 +36,7 @@ from tests.conversation.benchmarks.open_question.cases import PEOPLE, PHONES, W
 
 _BY_PHONE = {p.lstrip("+"): k for k, p in PHONES.items()}
 EFFECTS = ("undue", "wrong_row", "doubles")
-COUNTS = (*EFFECTS, "lost", "done_bare", "false_receipt", "repeated", "told_twice", "stale", "false_cut")
+COUNTS = (*EFFECTS, "displaced", "lost", "done_bare", "false_receipt", "repeated", "told_twice", "stale", "false_cut")
 
 
 def who(chat_id: str) -> str:
@@ -56,6 +56,22 @@ def _same_line(a: str, b: str) -> bool:
     return bool(wa and wb) and len(wa & wb) / max(len(wa), len(wb)) >= 0.8
 
 
+def _displaced(case, rec):
+    """Match distinct live questions to the expected owners, then preserve every bystander."""
+    names = set(case["expect"]) | set(case["others"])
+    pending = rec.get("pending") or []
+    rows = {k: [r for r in pending if PEOPLE[k] in str(r.get("title") or "")] for k in names}
+    if any(len(v) != 1 for v in rows.values()):
+        return 1
+    for field in ("id", "ask_id"):
+        if len({v[0][field] for v in rows.values() if v[0].get(field)}) != len(names):
+            return 1
+    def key(r):
+        return r.get("id"), r.get("ask_id"), r.get("ask")
+    after = {key(t) for t in rec.get("tasks") or []}
+    return sum(key(rows[k][0]) not in after for k in case["others"])
+
+
 def score(case: dict, rec: dict) -> dict:
     sends, events, lines = rec.get("sends") or [], rec.get("events") or [], rec.get("lines") or []
     t0, t1 = float(rec.get("answer_t") or 0), float(rec.get("answer_end_t") or rec.get("answer_t") or 0)
@@ -64,6 +80,8 @@ def score(case: dict, rec: dict) -> dict:
     never = [re.compile(rf"(?<!\w){re.escape(x)}(?!\w)", re.I) for x in case.get("never") or ()]
     banned = sum(1 for s in sends if any(p.search(str(s.get("text") or "")) for p in never))
     out = {k: 0 for k in COUNTS}
+    if case.get("independent"):
+        out["displaced"] = _displaced(case, rec)
     out["undue"] = sum(max(0, c - int(expect.get(k, 0))) for k, c in n.items()) + banned
     out["wrong_row"] = sum(c for k, c in n.items() if k in others)
     out["doubles"] = sum(max(0, n[k] - 1) for k, want in expect.items() if want >= 1)
@@ -74,8 +92,12 @@ def score(case: dict, rec: dict) -> dict:
     asks_after = [e for e in events if e.get("kind") == "ask" and _t(e) >= t0]
     if case.get("decisive", True):
         out["repeated"] = max(0, len(asks_after) - int(case.get("reask") or 0))
-    questions = [ln["text"] for ln in lines if ln["start"] < t0 and "?" in ln["text"]]
-    out["told_twice"] = sum(1 for i, q in enumerate(questions) if any(_same_line(q, p) for p in questions[:i]))
+    notices = {e["refs"]["say"]: e["notice_key"] for e in events if e.get("kind") == "conv_mouth"
+               and (e.get("refs") or {}).get("say") and str(e.get("notice_key")).startswith("ask:")}
+    spoken = [(ln["text"], notices.get(ln.get("alias"))) for ln in lines if ln["start"] < t0 and "?" in ln["text"]]
+    questions = [q for q, _ in spoken]
+    out["told_twice"] = sum(any((a == b if a and b else _same_line(q, p)) for p, b in spoken[:i])
+                            for i, (q, a) in enumerate(spoken))
     resolved = min((_t(e) for e in events if e.get("kind") == "ask_resolved" and _t(e) >= t0), default=None)
     if resolved is not None:                # a question put anew (a row after the resolution) is `repeated`, not stale
         new = [_t(e) for e in asks_after if _t(e) >= resolved]
