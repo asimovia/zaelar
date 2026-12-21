@@ -109,3 +109,11 @@ def test_a_stale_receipt_is_not_said_on_a_later_turn(monkeypatch):
     monkeypatch.setattr(bulk_close.time, "time", lambda: later)
     assert bulk_close.take_receipt() == ""
 
+
+
+@pytest.mark.parametrize("lang", ["es", "en"], indirect=True)
+def test_a_sibling_of_a_closed_card_is_still_on_screen(lang):
+    line = bulk_close.receipt(["results::a"], ["results::a", "results::b"], lang=lang)
+    assert lang.receipt_left.split("{")[0].strip() in line and lang.receipt_left_none not in line
+    assert "::" not in line
+    assert bulk_close.receipt(["results::a"], ["results::a"], lang=lang).endswith(lang.receipt_left_none)

@@ -151,12 +151,8 @@ def _open_instances() -> list[str]:
 
 
 def _panel_over() -> str:
-    try:
-        from widgets import screen_doc
-        return screen_doc.panel_over()
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"bulk_close: panel unreadable — {e}")
-        return ""
+    from widgets import screen_doc
+    return screen_doc.panel_over()
 
 
 def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | None = None,
@@ -196,6 +192,20 @@ def _note(*, closed, kept, opened, seqs=()) -> None:
                   "seqs": list(seqs)})   # its orders in the screen ledger: what its receipt reads (`circuit.order_done`)
 
 
+def confirmed(last, proof):
+    """Only credit removals absent from the acknowledging screen, including native panels."""
+    from widgets import screen_doc
+    if proof and proof["done"] != "met":
+        return [], ""
+    kept = screen_doc.open_ids() if proof else last["kept"]
+    if kept is None:
+        return None, ""
+    if proof and (panel := _panel_over()):
+        kept.append(panel)
+    closed = last["closed"]
+    return (None, "") if set(closed).intersection(kept) else (closed, receipt(closed, kept, opened=last["opened"]))
+
+
 def receipt(closed, kept, *, opened=None, lang=None) -> str:
     """One short line in his language: what a bulk close closed, and what is still on screen.
 
@@ -206,9 +216,10 @@ def receipt(closed, kept, *, opened=None, lang=None) -> str:
         if lang is None:
             from i18n import langs as _langs
             lang = _langs.current_language()
-        gone = list(dict.fromkeys(_base(c) for c in closed or [] if _base(c)))
-        left = [_base(c) for c in dict.fromkeys(kept or []) if _base(c) and _base(c) not in gone]
-        left = list(dict.fromkeys(left))
+        # Subtract instances before grouping display names: a sibling may still be open.
+        ids = dict.fromkeys(closed or ())
+        gone = list(dict.fromkeys(_base(c) for c in ids if _base(c)))
+        left = list(dict.fromkeys(_base(c) for c in kept or () if c not in ids and _base(c)))
         if not gone:
             return "" if left else str(lang.receipt_left_none or "")
         line = [lang.receipt_closed.format(cards=_join(lang, gone))]

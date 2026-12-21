@@ -4,7 +4,7 @@ card through the one bulk-close door (node 13.180, C5).
 The class: a close is richer than «hide a card». Closing the browser cancels the tabs it is driving and closing a results
 sheet orphans the errand delivering into it, so a close with live work behind it is `failed: live_work` naming the
 work, and the model says it or asks; an unrelated worker never blocks it. A close of a card the canvas reported as NOT
-on screen is `failed: not_on_screen` (an «all set» over nothing is a false claim); an empty report still means «not
+on screen is `failed: not_on_screen` (an «all set» over nothing is a false claim); only a missing report means «not
 known» and closes. `widget: "all"` is the bulk close (`bulk_close.close_all`, with the scope his words give and its
 receipt said as the door's own line), and with `mode: minimize` every open card goes one step down. «Close all» keeps the
 same guard: a card with live work behind it stays open (the receipt says it is still there), the result is `ok` only
@@ -82,6 +82,9 @@ def his_words(monkeypatch):
     from widgets import screen_doc
     monkeypatch.setattr(routing, "said", lambda: "cierra todo")
     monkeypatch.setattr(bulk_close, "in_use", lambda opened, text="": [])
+    from nucleo import circuit
+    monkeypatch.setattr(circuit, "order_done", lambda seqs: {"done": "met"})
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [c for c in bulk_close._open_instances() if c == "navegador"])
     monkeypatch.setattr(screen_doc, "panel_over", lambda: "")
     monkeypatch.setattr(bulk_close, "receipt", lambda closed, kept, opened=None: f"closed={closed} kept={kept}")
     bulk_close.reset()
@@ -140,3 +143,52 @@ def test_disarm_the_live_work_guard_inside_close_all(doors, his_words, monkeypat
     doors["open"] = ["agenda", "navegador"]
     _close("all")
     assert doors["canvas"] == [("close", "")], "disarmed, «close all» takes the live browser with the rest"
+
+
+def test_an_empty_report_is_not_an_unknown_screen(doors, monkeypatch):
+    from widgets import screen_doc
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [])
+    got = _close("mapa")
+    assert got.status == "ok" and got.data["done"] == "met" and got.data["why"] == "not_open"
+    assert not doors["canvas"]
+
+
+def test_voice_uses_the_screen_after_ack_only(doors, his_words, monkeypatch):
+    from nucleo import circuit
+    from widgets import screen_doc
+    doors["open"] = ["results::a"]
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: ["results::b"])
+    assert _close("all").data["say"] == "closed=['results::a'] kept=['results::b']"
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: ["results::a"])
+    assert _close("all").status == "failed"
+    for state in ("started", "unmet", "unverifiable"):
+        monkeypatch.setattr(circuit, "order_done", lambda seqs: {"done": state})
+        got = _close("all")
+        assert got.status == ("ok" if state == "started" else "failed")
+        data = got.data
+        assert data["done"] == state and "say" not in data and not data["closed"]
+    monkeypatch.setattr(circuit, "order_done", lambda seqs: {})
+    assert _close("all").data["say"] == "closed=['results::a'] kept=[]"
+    monkeypatch.setattr(circuit, "order_done", lambda seqs: {"done": "met"})
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: None)
+    assert _close("all").data["done"] == "unverifiable"
+    from nucleo.acts import bulk_close
+    monkeypatch.setattr(bulk_close, "confirmed", lambda last, proof: (last["closed"], "assumed"))
+    assert _close("all").data["say"] == "assumed"
+
+
+def test_a_panel_is_not_a_bare_screen(doors, monkeypatch):
+    from widgets import screen_doc
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [])
+    monkeypatch.setattr(screen_doc, "panel_over", lambda: "mapa")
+    _close("mapa")
+    assert doors["canvas"] == [("close", "mapa")]
+
+
+def test_close_with_receipt_waits_disabled(doors, monkeypatch):
+    from nucleo import circuit
+    from widgets import screen_doc
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: False)
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [])
+    assert "done" not in _close("mapa").data
+    assert doors["canvas"] == [("close", "mapa")]
