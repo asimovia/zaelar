@@ -3,7 +3,7 @@ paid for — the model resolved his whole utterance into a declared call and a d
 nothing: `shortcut.index` reads the rows, the manager's gateway runs a hit like any other.
 
   · candidate (`listen`, the conversation's telemetry, read by identity — never his words for intent): a run that
-    ANSWERED him with ONE declared act, its receipt met, no read and no refusal before it, that STANDS ALONE — words
+    ANSWERED him and explicitly marked ONE declared act as the whole request, its receipt met, no read and no refusal before it, that STANDS ALONE — words
     that may answer us never learn: not after a reply of ours that offered (its `offers`), nor in a run OPEN showed
     our last line as a question (`route.was_asked`);
   · grounded: the phrase alone reproduces the call (`grounded`) — else it is never a candidate;
@@ -40,10 +40,8 @@ def grounded(phrase: str, tool: str, args: dict) -> str:
     props = ((ACTS.get(tool) or {}).get("schema") or {}).get("properties") or {}
     padded = f" {phrase} "
     for k, v in args.items():
-        if v in ((props.get(k) or {}).get("enum") or ()):
+        if v in ((props.get(k) or {}).get("enum") or ()) or (tool, k) in (("widget_action", "action"), ("agent_controls", "act")):
             continue
-        if (tool, k) in (("widget_action", "action"), ("agent_controls", "act")):   # owed: declared in `declared.json`,
-            continue                                                              # as `problem` names them too
         if k == "widget" and any(f" {normalize(n)} " in padded for n in _names(str(v))):
             continue
         return f"{tool}: {k}={v!r} is not named by the phrase"
@@ -68,11 +66,11 @@ def learn(account: str, code: str, phrase: str, call: dict | None) -> str:
     """One answered resolution of this phrase by the model: `call` when it was ONE met declared act standing alone,
     None otherwise. Returns what it did to the phrase's row."""
     row = learned(account, code).get(phrase)
-    if row is None:
+    if row is None or (row["state"] in (ACTIVE, COUNTING) and row.get("sole") is not True):
         if call is None or not phrase or phrase in index(code) or refused(phrase, pack(code)) \
                 or grounded(phrase, call["tool"], call["args"]):
             return ""
-        row = {**call, "state": COUNTING, "seen": 0}
+        row = {**call, "state": COUNTING, "seen": 0, "sole": True}
     if row["state"] != COUNTING:
         return ""                                    # active: left alone; disqualified or retired: for good
     if call is None or (row["tool"], row["args"]) != (call["tool"], call["args"]):
@@ -106,12 +104,12 @@ def listen(kind: str, label: str, p: dict) -> None:
     elif kind == "conv_effect" and label == "claimed":
         got["acts"].setdefault(str(p["refs"].get("effect")), {"tool": str(p.get("tool") or ""), "args": _own(p.get("args"))})
     elif kind == "conv_effect" and label in ("receipt", "unknown") and (a := got["acts"].get(str(p["refs"].get("effect")))):
-        from conversation.manager import act
-        a["met"] = p.get("state") == "provider_accepted" and act.met(p)
+        a["met"] = p.get("state") == "provider_accepted" and p.get("done") == "met"
     elif kind == "conv_run" and label == "command" and str(p.get("command") or "").startswith(KIND):
         got["command"] = p["command"]
     elif kind == "conv_run" and label == "command" and p.get("command") == "reply":
         got["offers"] = p.get("offers") is True
+        got["spoiled"] |= p.get("sole") is not True or p.get("work") != "action" or bool(p.get("later") or got["offers"])
     elif kind == "conv_run" and label == "ended":
         _runs.pop(run, None)
         _ended(str(p.get("account") or ""), got, p.get("outcome") == "answered")
@@ -146,7 +144,7 @@ def _ended(account: str, got: dict, answered: bool) -> None:
             retire(account, code, phrase, got["command"])               # shortcut_missed · shortcut_unmet
         return
     if answered and (alone or row):
-        one = not got["spoiled"] and len(acts) == 1 and acts[0].get("met")
+        one = got["offers"] is False and not got["spoiled"] and len(acts) == 1 and acts[0].get("met")
         learn(account, code, phrase, {"tool": acts[0]["tool"], "args": acts[0]["args"]} if one and alone else None)
 
 

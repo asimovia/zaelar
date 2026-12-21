@@ -51,7 +51,7 @@ _n = {"run": 0}
 
 
 def _run(text, tool, args, *, done="met", outcome="answered", read=False, refused=False, command=None, acct=ACCT,
-         offers=False, asked=False, more=()):
+         offers=False, asked=False, more=(), sole=True):
     """One run as the manager's telemetry tells it (the shapes the gateway emits: `claimed` args as text, `_shown`)."""
     from nucleo.conversation_host import route
     _n["run"] += 1
@@ -70,7 +70,7 @@ def _run(text, tool, args, *, done="met", outcome="answered", read=False, refuse
         ev.append(("conv_effect", "receipt", {"refs": {"run": run, "effect": eff}, "state": "provider_accepted",
                                               "status": "ok", **({"done": done} if done else {})}))
     if outcome == "answered":
-        ev.append(("conv_run", "command", {"refs": {"run": run}, "command": "reply", "offers": offers}))
+        ev.append(("conv_run", "command", {"refs": {"run": run}, "command": "reply", "offers": offers, "sole": sole, "work": "action"}))
     if asked:
         route._last_said["carrier"] = run              # OPEN showed this run our last line as a question
     ev.append(("conv_run", "ended", {"refs": {"run": run}, "account": acct, "outcome": outcome}))
@@ -99,13 +99,18 @@ def test_a_repeated_phrase_is_learned_and_then_runs_with_no_model_call(world, st
         async def shortcut(self, account, text):
             return shortcut.call(text, ACCT)
 
-    h = Harness(store, grace=False)
+    from conversation.ports import ToolResult
+    from nucleo.conversation_host.words import PackWords
+    from conversation.config import Config
+    h = Harness(store, grace=False, config=Config(verdicts=("met",)))
+    h.conv.words = PackWords()
+    h.tools.answers["show_widget"] = ToolResult("ok", {"done": "met"})
     h.conv.route = Route()
     h.conv.gw.specs = lambda: {t.name: t for t in acts.catalog()}
     emit = h.tel.emit
     h.tel.emit = lambda k, lab, p: (emit(k, lab, p), shortcut_learn.listen(k, lab, {**p, "account": ACCT}))
     h.model.default = lambda ids: ([ToolCall(f"c{len(h.model.calls)}", *SHOW_TIMER), Done()]
-                                   if len(h.model.calls) % 2 else [reply("w8"), Done()])
+                                   if len(h.model.calls) % 2 else [reply("w8", sole=True, work="action"), Done()])
     phrase = "Quiero ver el temporizador ahora"
     h.typed(phrase, 100)
     h.settle(3000)
@@ -138,7 +143,7 @@ def test_a_call_with_a_free_value_is_never_learned(world, tool, args):
 
 def test_only_a_met_lone_act_of_an_answered_run_is_a_candidate(world):
     phrase = "quiero ver el temporizador ahora"
-    for kw in ({"read": True}, {"refused": True}, {"done": "unmet"}, {"outcome": "no_reply"}):
+    for kw in ({"read": True}, {"refused": True}, {"done": "unmet"}, {"done": None}, {"outcome": "no_reply"}):
         for _ in range(3):
             _run(phrase, *SHOW_TIMER, **kw)
     assert shortcut.call(phrase, ACCT) is None
@@ -267,3 +272,38 @@ def test_only_the_same_accounts_next_run_corrects_a_learned_hit(world):
     assert shortcut.call(phrase, ACCT) is not None
     _run("w7", "close_widget", {"widget": "timer"})
     assert shortcut.call(phrase, ACCT) is None and _learned(world["said"], "retire")
+
+
+@pytest.mark.parametrize("sole", [None, False, "true", 1])
+@pytest.mark.parametrize("phrase,call", [
+    ("abre el temporizador y ordena la pantalla", SHOW_TIMER),
+    ("pause the timer and close its window", ("widget_action", {"widget": "timer", "action": "pause"})),
+])
+def test_one_receipt_does_not_cover_a_compound_request(world, phrase, call, sole):
+    for _ in range(3):
+        _run(phrase, *call, sole=sole)
+    assert shortcut.call(phrase, ACCT) is None
+    assert not _learned(world["said"], "learn")
+
+
+@pytest.mark.parametrize("state", [shortcut.ACTIVE, shortcut_learn.COUNTING])
+def test_only_fresh_complete_observations_can_activate_an_old_mapping(world, state):
+    phrase = "quiero ver el temporizador ahora"
+    world["kv"][shortcut.store_key(ACCT, "es")] = {phrase: {
+        "tool": "show_widget", "args": {"widget": "timer"}, "state": state, "seen": 1}}
+    shortcut.forget()
+    assert shortcut.call(phrase, ACCT) is None
+    _run(phrase, *SHOW_TIMER)
+    assert shortcut.call(phrase, ACCT) is None
+    _run(phrase, *SHOW_TIMER)
+    shortcut.forget()
+    assert shortcut.call(phrase, ACCT).name == "show_widget"
+
+
+def test_missing_scope_breaks_the_chain_of_complete_observations(world):
+    phrase = "quiero ver el temporizador ahora"
+    _run(phrase, *SHOW_TIMER)
+    _run(phrase, *SHOW_TIMER, sole=None)
+    _run(phrase, *SHOW_TIMER)
+    assert shortcut.call(phrase, ACCT) is None
+    assert _learned(world["said"], "disqualify")
