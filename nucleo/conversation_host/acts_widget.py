@@ -123,8 +123,8 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     _kept(effect_id, box.get("entry"))
     done = await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown)
     host = {"widget": card, "action": action, **done, "on_screen": await asyncio.to_thread(on_screen, card)}
-    if host["on_screen"]:
-        host["if_window_close_requested"] = "close_widget"
+    if ok and host["on_screen"]:
+        host.update(declared()["visible_window"])
     rows = {"rows": hit} if hit else {}
     got = receipt(card, res, ok, reserved=_HOST | host.keys() | rows.keys()) | rows
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does

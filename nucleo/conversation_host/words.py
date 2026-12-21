@@ -43,7 +43,7 @@ class PackWords:
         said, facts = [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
-        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, CONTROL, "stop") for a, _, v, kind in readings)
+        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, "acted_step", "stopped") for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
             verdict = "unverifiable" if rest == "partial" else verdict
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
@@ -53,7 +53,7 @@ class PackWords:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
                     _PIECES["remove"] if verdict == "met" and kind == REMOVE else _PIECES.get(verdict, "acted_unconfirmed"))
                 if bounded and key == "acted_done":
-                    key = {GO: "acted_navigation", "stop": "stopped"}.get(kind, "acted_step")
+                    key = {GO: "acted_navigation", "stopped": "stopped"}.get(kind, "acted_step")
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 if not bounded and piece not in said:
                     fact = {"acted_removed": "removed", "acted_already": "it already was so"}.get(key, verdict)
@@ -93,13 +93,13 @@ def _fact(act: dict) -> tuple[str, str, str]:
     named = str(args.get("widget") or "").strip()
     kind = _data(act).get(ACT_CLASS) or act_class(act.get("act") or "", args)
     if not kind and named and args.get("action"):
-        kind = act_class("widget_action", args) or CONTROL  # An unknown widget operation proves only a step.
+        kind = act_class("widget_action", args) or "acted_step"  # No class to support a more specific statement.
     try:
         named = (read.resolve(named) or named) if named else ""
         if kind == CONTROL and named:
             protocol = validator_protocol.block(runtime.get(named.split("::")[0]))
             if args.get("action") in validator_protocol.handlers_of((protocol.get("acts") or {}).get("stop")):
-                kind = "stop"  # Stopping the activity does not prove its window closed.
+                kind = "stopped"  # Stopping the activity does not prove its window closed.
     except Exception:  # noqa: BLE001 — preserve the name and restrict an unclassified operation.
-        kind = kind or CONTROL
+        kind = "acted_step" if kind == CONTROL else kind
     return names.card_name(named) if named else "", str(_data(act).get("done") or "unverifiable"), kind

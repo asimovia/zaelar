@@ -190,3 +190,12 @@ def test_a_control_with_an_unreadable_protocol_cannot_claim_a_close(h, monkeypat
     receipt = {"act": "widget_action", "args": {"widget": "alias", "action": "pause"},
                "data": {"act_class": "control", "done": "met", "on_screen": True}}
     assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")
+
+
+def test_other_controls_retain_verified_undo_in_mixed_results(h, monkeypatch):
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
+    facts = [{"act": "widget_action", "args": {"widget": "youtube", "action": "volume"},
+              "data": {"act_class": "control", "done": "met", "undo": True}},
+             {"args": {"widget": "probe"}, "data": {"act_class": "add", "done": "met", "undo": True}}]
+    assert "what was done can be undone" in h.conv.words.acted(facts, EN, "")
