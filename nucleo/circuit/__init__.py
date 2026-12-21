@@ -193,11 +193,8 @@ from nucleo.circuit.ending import ENDING, of as ending_of, relaunch_brief, words
 
 
 def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state: str = "", outcome: str = "",
-           now: float | None = None, extra: dict | None = None, why: str = "", by: str = "owner") -> None:
-    """The ONE writer of an ending (`done|failed|cancelled`) for EVERY row — worker, inline, list, mirror — and of a
-    spec entry's status. `state` defaults to the verdict's `row_state`; `extra` = more columns of the same write. A
-    row that moves into its ending says so ONCE (`task_state`, writer named); a verdict adds its ONE `verdict`
-    event. Six functions wrote endings before (V2-851 F0: >1 writer on 9 % of rows); they call this now."""
+           now: float | None = None, extra: dict | None = None, why: str = "", by: str = "owner") -> bool | None:
+    """Write a single ending for any owner. Only a committed row transition returns True."""
     v = _verdict.of(verdict) if verdict else None
     state = state or (v.row_state if v is not None and v.ending else "")
     if (verdict and (v is None or not v.ending)) or state not in ENDINGS:
@@ -213,7 +210,7 @@ def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state
                 _spec.persist(entry["task_id"], entry)
         uid = str(row or (entry or {}).get("row") or "")
         if uid:
-            _settle_row(uid, state, v, outcome, now, dict(extra or {}), (entry or {}).get("done_when"), why, by)
+            return _settle_row(uid, state, v, outcome, now, dict(extra or {}), (entry or {}).get("done_when"), why, by)
         elif entry is not None and v is not None:
             _verdict.emit(v, text=outcome, trace=str(entry.get("trace") or ""), source=str(entry.get("source") or ""))
     except Exception as e:  # noqa: BLE001 — a record that could not be written never breaks the turn
@@ -221,7 +218,7 @@ def settle(entry: dict | None = None, *, row: str = "", verdict: str = "", state
 
 
 def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, done_when=None, why: str = "",
-                by: str = "owner") -> None:
+                by: str = "owner") -> bool | None:
     from nucleo.circuit import ledger as _ledger      # the row ends with the verdict, and a failed one never improves
     from nucleo.circuit.spec_receipt import end as _receipt_end
     row = (_ts := _ledger.store()).task_get(uid)
@@ -240,11 +237,13 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
     moved = str(row.get("state") or "") != state
     if row.get("owner"):                         # a task of the queue ENDS by leaving it: its archive (INI-078 Q-2)
         from nucleo import queue
-        if not queue.signal(uid, state, by=by, outcome=said):
+        if not queue.signal(uid, state, by=by, outcome=said, _expiry=extra.get("_expiry")):
             return
     else:
-        _ts.task_patch(uid, state=state, outcome=said, **({"finished_at": int(now)} if moved else {}),
+        applied = _ts.task_patch(uid, state=state, outcome=said, **({"finished_at": int(now)} if moved else {}),
                        **({"verdict": v.name} if v is not None else {}), **extra)
+        if "_expiry" in extra and not applied:
+            return
     _ending.keep(uid, state, v or _verdict.of(extra.get("verdict")), done_when, why, by, now)   # a close names it in extra
     trace = str(row.get("trace_id") or "")
     from nucleo.circuit import progress as _progress   # the row's last move, beside its ending's own event
@@ -255,12 +254,11 @@ def _settle_row(uid: str, state: str, v, outcome: str, now: float, extra: dict, 
         _state_event(uid, state, trace)
     if v is not None:
         _verdict.emit(v, text=said, trace=trace, uid=uid, row_kind=str(row.get("kind") or ""))
+    return moved
 
 
 def _state_event(uid: str, state: str, trace: str) -> None:
-    """The ending's own evidence: which row, which state, who wrote it (the battery's C5/C8 read it) — and the bus topic
-    `task.ended` {task_id, state, trace}, the seam whoever owns what a row leaves behind (its card) subscribes to with
-    a sink (V2-852 T11), so the circuit imports none of them. Never raises."""
+    """Publish a committed ending and its writer to the timeline and task.ended subscribers."""
     try:
         import bus
         bus.emit_sync("task.ended", {"task_id": uid, "state": state, **({"trace": trace} if trace else {})})

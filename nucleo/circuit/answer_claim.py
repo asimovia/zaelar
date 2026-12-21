@@ -58,19 +58,19 @@ def _move(uid: str, art: dict, claim: dict, *, waits: bool = False, fields: dict
           archive: tuple | None = None) -> bool | None:
     """ONE compare-and-set of the question: its claim (and `fields`) over exactly the generation and revision read."""
     new = {**art, **(fields or {}), "claim": claim, "rev": int(art.get("rev") or 0) + 1}
-    moved = _store().artifact_move(str(uid), _slot(), new, expect=_expected(art), archive=archive,
-                                   waits_on=(str(art.get("ask_id") or ""), time.time()) if waits else None)
+    from nucleo.circuit.waits import answer_guard
+    guard = answer_guard(_store().task_get(uid) or {}, art) if waits else None
+    moved = _store().artifact_move(str(uid), _slot(), new, expect=_expected(art), archive=archive, waits_on=guard)
     if moved:
         art.clear()
         art.update(new)
     return moved
 
 def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, observed: dict | None = None) -> tuple[bool | None, dict]:
-    """Take the ONE answer of `ask_id`: (True, claim) for the caller that moved it, (False, holder's claim) when the
-    SAME generation was taken, (None, {}) when the store failed or the question is not the row's or no longer waits."""
+    """True takes the generation, False identifies its holder, None grants nothing."""
     from nucleo.runtime_ids import process_token
     art = _read(uid)
-    if str(art.get("ask_id") or "") != str(ask_id):
+    if art.get("state") == "closed" or str(art.get("ask_id") or "") != str(ask_id):
         return None, {}
     if observed is not None and any(art.get(k) != observed.get(k) for k in ("ask_id", "gen", "retained")):
         return None, {}
@@ -83,7 +83,8 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, obse
     mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "process": process_token()},
             "receipts": {ACCEPTED: time.time()}}
     # A pre-generation question gains its identity only if this claim wins on the original row.
-    upgrade = None if gen else {"gen": token(), "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
+    upgrade = None if gen else {"gen": token(), "wait_seconds": art.get("wait_seconds"),
+                                "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
     if moved := _move(uid, art, mine, waits=True, fields=upgrade):
         if upgrade and observed is not None:
             observed["gen"] = art["gen"]  # publish only the winning generation back to the reader
@@ -135,8 +136,7 @@ def _to(uid: str, ask_id: str, frm: tuple, state: str, by: str, *, waits: bool =
 
 
 def start(uid: str, ask_id: str, act: dict | None = None, *, by: str = "") -> str:
-    """Atomically reserve the unchanged act on the generation still waiting for this holder.
-    Return an empty reason on success, otherwise CHANGED, GONE or ERROR."""
+    """Reserve the unchanged act on its waiting generation. Failure returns CHANGED, GONE or ERROR."""
     from nucleo.request import consent_ask
     art = _read(uid)
     c = art.get("claim") or {}

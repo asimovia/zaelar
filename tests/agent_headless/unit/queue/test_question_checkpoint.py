@@ -154,3 +154,21 @@ def test_verify_an_uncertain_dispatch_at_its_checkpoint(monkeypatch, tmp_path, s
     assert "do not send again" in sent[0]["resume"]["rebrief"]
     assert not asyncio.run(worker_api.answer(ask, "Yes", choice=0))
     assert len(calls) == len(sent) == 1
+
+
+def test_expiration_retires_authority_but_explicit_return_recovers_the_step(tmp_path, monkeypatch):
+    from nucleo.circuit import waits, reopen, answer_claim
+    uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
+    assert queue.signal(uid, "start", by="owner")
+    point = dict(at=42, plan=["compare", "check"], done=1, note="compared",
+                 next_step="check", refs=[], playbook="research", session="native", cwd=str(tmp_path))
+    ask = asker.ask(uid, {"uid": uid, "ask_id": "w-expire", "question": "Which option?"}, checkpoint=point)
+    sent = []
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda req, context: sent.append((req, context)) or 42)
+    assert waits.expired_waits(ts.task_get(uid)["deadline"])
+    row = ts.task_get(uid)
+    assert row["state"] == "cancelled" and not sent
+    assert answer_claim.claim(uid, ask, channel="screen")[0] is None
+    assert reopen.on_words(row, "continue the comparison") == 42
+    assert handoff.brief(point) in sent[0][0]
+    assert not sent[0][1].get("resume", {}).get("answer")

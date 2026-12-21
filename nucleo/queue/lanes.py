@@ -150,7 +150,8 @@ def yield_to_first(uid: str) -> bool:
 
 
 def tick() -> list[str]:
-    """CRIT-R19. Admit in lane order, respecting browser capacity and the owner's gate."""
+    """Admit in lane order, respecting browser capacity and the owner's gate.
+    CRIT-R19 🔒 · Admission is a limit, not a delay. — nodes 3.178, 3.194"""
     started = []
     with _lock:
         for lane, rows in _q.view().items():

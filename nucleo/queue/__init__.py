@@ -8,7 +8,6 @@ import time
 from loguru import logger
 ID_PREFIXES = {"tsk": "a queue task (its #n the label)", "q-": "legacy: the queue row"}  # its ids' kinds (runtime_ids)
 
-#: who runs a task of the queue; each one is a lane
 OWNERS = ("worker", "send", "processor", "errand", "manager")
 #: the conversation's own orders: reached only through the conversation (his words go to it), never by a `#n` or OPEN
 CONVERSATION = "manager"
@@ -19,7 +18,6 @@ ARCHIVE = "archive"
 ARCHIVED = ("done", "failed", "cancelled")
 ON_EXPIRY = "on_expiry"   #: the line an owner keeps in its row's `progress` for what running out of time MEANS
 FOLLOWING = "following its receipt"  #: the phase of a row his yes ran (`follow`): nothing beats for it, its life ends it
-#: state → the signals it accepts → the state they lead to; anything else is refused
 JUMPS = {
     PENDING: {"start": RUNNING, "priority": PENDING, "move": PENDING, "progress": PENDING, "cancelled": ARCHIVE,
               "wait": WAITING,       # its start gate asks him first (the confirmation): it waits, never started
@@ -157,10 +155,10 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
         _say("refused", row, by, signal=what, why=f"no jump «{what}» from «{row.get('state')}» by «{by}»")
         return False, None
     if to == ARCHIVE:
+        if not _store().queue_archive(tid, what, str(fields.get("outcome") or what), expiry=fields.get("_expiry")):
+            return False, None
         if _first == tid:
             _first = ""
-        # archived in the state it ended in, with its outcome: once — an archived task takes no more signals
-        _store().queue_archive(tid, what, str(fields.get("outcome") or what))
         _say(what, row, by, outcome=str(fields.get("outcome") or "")[:400])
         from nucleo.queue import lanes
         lanes.left(tid)                      # an owner still waiting for its turn is never left waiting
@@ -173,7 +171,7 @@ def _apply(tid: str, what: str, by: str, fields: dict) -> tuple[bool, tuple | No
     if what == "start":
         put["started_at"] = now
     elif what == "wait":
-        put["waiting_since"] = now
+        put["waiting_since"] = fields.get("_since", now)
     elif what == "reopen" or (what == "back" and "_behind" not in fields):
         put.update(waiting_for="", waiting_since=None, deadline=None, ask="", ask_id="")
         put["priority"], put["position"] = _head(str(row["owner"]), tid)
