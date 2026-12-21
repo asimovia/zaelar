@@ -102,9 +102,9 @@ def test_m7_a_request_is_opened_when_its_entry_is_accepted(store):
     assert [lab for lab, _ in h.closes()] == ["answered"]
 
 
-def test_b3_a_hung_model_is_revived_after_its_silence_and_the_stand_in_answers(store):
-    """No deadline on the model (INI-103-T2): a call that hangs is abandoned by the pulse after `liveness_ms` of
-    silence, its batch runs again on the stand-in, and the abandoned call is never read."""
+def test_b3_a_hung_model_request_ends_at_its_transport_timeout_and_the_stand_in_answers(store):
+    """A model request returns data or an error (INI-103-T2): one that hangs ends at its transport timeout
+    (`guard.model_timeout_ms`) as an error, the stand-in takes the same step, and the request closes once."""
     class Hung:
         def __init__(self):
             self.calls: list = []
@@ -116,7 +116,8 @@ def test_b3_a_hung_model_is_revived_after_its_silence_and_the_stand_in_answers(s
             yield reply("w-recovery")
             yield Done()
 
-    h = Harness(store, config=Config(liveness_ms=5000))
+    h = Harness(store, config=Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens=1,
+                                     model_out_tokens_per_s=10**6))
     h.conv.model = Hung()
     h.live = False
     h.utter([(["w1"], 0)])
@@ -126,8 +127,6 @@ def test_b3_a_hung_model_is_revived_after_its_silence_and_the_stand_in_answers(s
         for _ in range(20):
             await asyncio.sleep(0)
         assert h.conv.model.calls == [""]
-        h.at(h.clock.mono + 5000)
-        h.conv.revive()
         await asyncio.wait_for(pumping, 2)
 
     h.at(h.clock.mono + 6000)

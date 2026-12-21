@@ -8,9 +8,9 @@ from loguru import logger
 class FlowsPulse:
     @staticmethod
     def _revive_turns() -> None:
-        """INI-103-T2 — the pulse is the one piece that revives a conversation's turn: each beat, every live
-        conversation gives back a run whose model went silent too long, or a turn left pending (`Conversation.revive`,
-        in the conversation's own thread). It never closes a request and never touches what waits for him."""
+        """INI-103-T2 — the pulse takes up a conversation's turn left PENDING (titular and stand-in both erred): each
+        beat, every live conversation gives it back to run again, on its own thread (`Conversation.revive`). It never
+        closes a request and never cuts a run in course."""
         try:
             from nucleo.conversation_host import sessions
             for rt in sessions.runtimes():

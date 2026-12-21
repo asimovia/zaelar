@@ -133,7 +133,7 @@ class OrchestratorLoop(workers.WorkersPulse, flows.FlowsPulse, due.DuePulse):
         _t0 = time.monotonic()
         self._note_resume(now, _t0)          # FIRST: every stop decision below reads a resume as a resume
         await self._supervise_workers(now)
-        self._revive_turns()                 # INI-103-T2: a silent or pending turn of the conversation runs again
+        self._revive_turns()                 # INI-103-T2: a pending turn of the conversation runs again
         self._next_of_the_queue()            # INI-078: each lane with nothing running starts its next task
         self._supervise_memory(now)          # V2-831 T-27 — pressure pauses the newest worker, room resumes it
         await self._supervise_harness(now)

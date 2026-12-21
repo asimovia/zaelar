@@ -71,7 +71,7 @@ SPEC = {"intervention_max_ms": 30_000, "resume_hold_max_ms": 8000, "resume_windo
         "complete_grace_ms": 1000, "incomplete_grace_ms": 6000}
 
 
-#: the pulse's revivals a drain waits for (`run.revive_after`: 1, 1 × `liveness_ms`): a turn the scripted model
+#: the pulse's retries a drain waits for (each `liveness_ms` after its mark): a turn the scripted model
 #: fails that often in a row is still pending — tried again, never closed — and the case says so
 REVIVALS = 2
 

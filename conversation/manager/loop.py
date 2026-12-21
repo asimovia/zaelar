@@ -42,7 +42,7 @@ class Running:
     ctx: RunCtx
     batch_seq: int = 0
     claimed: bool = False
-    interrupt: str | None = None          # superseded · cancelled · stalled · revive (the pulse gave its batch back)
+    interrupt: str | None = None          # superseded · cancelled
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
     publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
@@ -74,8 +74,6 @@ class Running:
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
     unstarted: tuple = ()                 # his words of a run that ended with no act, read in its prompt (`hold.earlier`)
-    heard_ms: int = 0                     # when the model last gave it an event (or it started): what the pulse's
-                                          # revival measures — silence, never age (`run.revive`)
     model_id: str = ""                    # who it calls now: the titular, or its stand-in (`ports.RELAY`)
     pended: bool = False                  # it ended with nothing done and its turn is pending (`failed.pend`)
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
@@ -320,7 +318,7 @@ class Conversation:
         r, t = self.current, self._run_task
         if r is None:                       # an event's run has no `current`: it is never cut
             return
-        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed", "revive"):
+        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed"):
             return
         if t is not None and not t.done() and t is not asyncio.current_task() and not t.cancelling():
             t.cancel()                      # once: his words may come as several entries
@@ -399,8 +397,8 @@ class Conversation:
         records.hand_over(self)
 
     def revive(self, now: int | None = None) -> None:
-        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a run silent too long, or a turn left pending, is given back to
-        the queue and runs again (`run.revive`). It never closes a request, and never touches what waits for him."""
+        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a turn left pending is given back to the queue and runs again
+        (`run.revive`). It never closes a request, never cuts a run in course, never touches what waits for him."""
         run.revive(self, self.clock.now_ms() if now is None else now)
 
     def _sweep_effects(self, now: int) -> None:

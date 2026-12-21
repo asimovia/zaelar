@@ -1,7 +1,8 @@
 """Every automatic end of an order says what landed and what did not; a stop names what it let go (V2-941 Q3).
 
-An end nobody ordered — the pulse closing a run that acted and whose model then went silent (`run.revive`), a reply
-whose facts moved and has no words — used to say «I lost that» or nothing, over acts that had landed. Now each owes ONE
+An end nobody ordered — a run that acted and whose next model request then failed (its transport timeout is an error,
+INI-103-T2), a reply whose facts moved and has no words — used to say «I lost that» or nothing, over acts that had
+landed. Now each owes ONE
 line, worded by the host from what the BOOK says went out (`Words.acted`), with what those acts do not cover said as
 not done. An order that waits for him is never ended by the pulse (INI-103-T2). A
 stop is silence, but what it let go is named on the screen, never by voice: what landed and that the rest was let go,
@@ -9,7 +10,7 @@ or — nothing landed — the order he dropped. A plain stop with nothing landed
 """
 from __future__ import annotations
 
-from conversation.ports import Done, ToolCall
+from conversation.ports import Done, Failed, ToolCall
 from conversation.testing.fakes import FakeTasks
 from conversation.types import ControlOp
 from tests.conversation.unit.convkit import Harness
@@ -21,20 +22,17 @@ def _owed(h, prefix: str):
     return {k: r for k, r in h.owed.rows.items() if k.startswith(prefix)}
 
 
-def test_a_run_the_pulse_closes_after_an_act_landed_owes_what_landed_and_the_rest(store):
+def test_a_run_whose_model_fails_after_an_act_landed_owes_what_landed_and_the_rest(store):
+    """Never closed by time: the request past its transport timeout is an error, and what went out is told."""
     h = Harness(store)
-
-    def stalls():                                  # its model goes silent past `liveness_ms`: the pulse beats
-        h.at(h.clock.mono + h.conv.cfg.liveness_ms + 1000)
-        h.conv.revive()
-    h.model.default = lambda ids: [ToolCall("a1", "agenda_add", {"what": "w1"}), stalls,
-                                   ToolCall("a2", "delete_all", {"what": "w2"}), Done()]
+    h.model.default = lambda ids: [ToolCall("a1", "agenda_add", {"what": "w1"}),
+                                   Failed("timeout: no whole answer", "provider")]
     h.utter([(["w1", "w2"], 0)], terminal=True)
     h.settle(4000)
     owed = _owed(h, "conv:failed:")
     assert owed and all("agenda_add" in r["text"] and "rest:not_done" in r["text"] for r in owed.values()), owed
     assert [n for n, _a, eff in h.tools.calls if eff] == ["agenda_add"]
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("stalled", "stalled")]
+    assert [lab for lab, _p in h.closes()] == ["recovered"] and "conv_close/stalled" not in h.tel.labels()
 
 
 def _held_order(h):

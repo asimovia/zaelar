@@ -77,9 +77,8 @@ class Config:
     #: raised) is closed by the sweep with a visible outcome (I6).
     control_bound_ms: int = 5000
     # ── the manager ──
-    #: the silence after which the pulse revives a turn (`run.revive`): a run with no event from the model for this
-    #: long, or a turn left pending, goes back to the queue and runs again. It measures silence, never age, and grows
-    #: with each try of the same request (`revive_after`). The pulse never closes a request.
+    #: how long a turn left pending (titular and stand-in both erred, `failed.pend`) waits before the pulse tries it
+    #: again (`run.revive`), unless his next entry comes first. The pulse never closes a request nor cuts a run.
     liveness_ms: int = 30_000
     #: a port call slower than its budget is an event (`conv_run/port_slow`; the loop-stall lesson of G1): each port its
     #: own — a store transaction is slow at 50 ms, a model's first event at 2 s — and `port_budget_ms` for any other.
@@ -90,8 +89,15 @@ class Config:
     store_budget_ms: int = 50
     mouth_budget_ms: int = 500
     #: deadlines of the ports (wall clock): a tool, the mouth's order, a memory read. Past them the call is abandoned
-    #: and the run recovers visibly (I9). The model's call has none: the stand-in answers only when the titular ERRS
-    #: (`ports.RELAY`), and a call that hangs is the pulse's to revive (`liveness_ms`).
+    #: and the run recovers visibly (I9).
+    #: The transport timeout of each model request (`guard.model_timeout_ms`): a base for the connection and the first
+    #: token, plus what it sends at `model_in_tokens_per_s` and what it may write (`model_out_tokens`, the host sets it
+    #: from its declared ceiling) at `model_out_tokens_per_s`, with headroom. Past it the request is an ERROR: the
+    #: stand-in takes the step (`ports.RELAY`).
+    model_base_ms: int = 10_000
+    model_in_tokens_per_s: int = 5_000
+    model_out_tokens: int = 2_048
+    model_out_tokens_per_s: int = 40
     tool_ms: int = 15_000
     mouth_ms: int = 3_000
     memory_ms: int = 1_500

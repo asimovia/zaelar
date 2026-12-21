@@ -39,26 +39,24 @@ def _h(store):
 
 
 def _silent_once(h):
-    """The titular's first call goes silent past `liveness_ms` and the pulse revives it; the next call answers."""
-    def silence():
-        if len(h.model.calls) == 1:
-            h.at(h.clock.mono + h.conv.cfg.liveness_ms + 100)
-            h.conv.revive()
-    h.model.default = lambda ids: [silence, reply("w9"), Done()]
+    """The titular's first request ends at its transport timeout — an error (INI-103-T2); the stand-in answers."""
+    from conversation.ports import Failed
+    h.model.default = lambda ids: ([Failed("timeout: no whole answer", "provider")] if len(h.model.calls) == 1
+                                   else [reply("w9"), Done()])
 
 
-def test_a_typed_request_whose_model_goes_silent_is_revived_and_answered_once(store):
+def test_a_typed_request_whose_model_request_times_out_is_answered_once(store):
     h = _h(store)
     _silent_once(h)
     h.typed("w1", 10)
     h.settle(2000)
-    assert [c.model_id for c in h.model.calls] == ["", "relay"]             # the abandoned call is never read
+    assert [c.model_id for c in h.model.calls] == ["", "relay"]             # the stand-in takes the same step
     assert [lab for lab, _ in h.closes()] == ["answered"]
     assert [(o.text, tuple(sorted(o.channels))) for o in h.mouth.orders] == [("w9", ("text",))]
     assert h.owed.rows == {}
 
 
-def test_his_voice_whose_model_goes_silent_is_revived_and_answered_once(store):
+def test_his_voice_whose_model_request_times_out_is_answered_once(store):
     h = _h(store)
     _silent_once(h)
     h.utter([(["w1"], 0)])

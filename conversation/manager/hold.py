@@ -193,8 +193,7 @@ def _open_requests(conv, r) -> bool:
 async def publish_waiting(conv) -> None:
     """A reply that waited for his voice goes out when it is due (`hold.due`): his voice closed, everything since was
     not his, or the monologue's ceiling (to the wall)."""
-    from conversation.manager.ending import _Stalled, _Stop, _emit
-    from conversation.manager.failed import lost as _lost
+    from conversation.manager.ending import _Stop, _emit
     from conversation.manager.say import _publish
     from conversation.types import MgrState
     why = due(conv, conv.clock.now_ms())
@@ -207,8 +206,6 @@ async def publish_waiting(conv) -> None:
     _emit(conv, "command", r, command="voice_wait_over", why=why)
     try:
         await _publish(conv, r, batch, text, steps, due=why)
-    except _Stalled:
-        await _lost(conv, r, "stalled")
     except _Stop as stop:
         r.said.append(("stopped", str(stop)))
     finally:
@@ -231,11 +228,10 @@ def _unpark(conv) -> tuple:
 
 
 def drop_parked(conv) -> None:
-    """A reply waiting for its grace meets an interrupt — his voice again, a new entry, a stop, the liveness: it takes
+    """A reply waiting for its grace meets an interrupt — his voice again, a new entry, a stop: it takes
     effect as at any checkpoint, and the reply is never said."""
-    from conversation.manager.ending import _Stalled, _Stop, _emit
+    from conversation.manager.ending import _Stop
     from conversation.manager.run import _checkpoint
-    from conversation.manager.failed import owe as _owe
     r = conv.current
     if r is None or r.parked is None or r.interrupt is None:
         return
@@ -248,19 +244,14 @@ def drop_parked(conv) -> None:
     unsaid(conv, r)                             # its reply is never said
     try:
         _checkpoint(conv, r)
-    except _Stalled:                            # here, off any await: the line is owed, never dropped
-        _owe(conv, r, "stalled")
-        conv.inbox.account(list(r.batch_ids), "failed", conv.clock.now_ms())
-        _emit(conv, "ended", r, outcome="failed", reason="stalled", said=False)
     except _Stop as stop:
         r.said.append(("stopped", str(stop)))   # the checkpoint already accounted the batch and said why
 
 
 async def publish_parked(conv) -> bool:
     """At the end of its grace a waiting reply is published. False while it still waits."""
-    from conversation.manager.ending import _Stalled, _Stop
+    from conversation.manager.ending import _Stop
     from conversation.manager.say import _hold, _listening, _publish, _resumed_voice, _silent
-    from conversation.manager.failed import lost as _lost
     from conversation.types import MgrState
     r = conv.current
     if r is None or r.parked is None or conv.clock.now_ms() < r.publish_at:
@@ -277,8 +268,6 @@ async def publish_parked(conv) -> bool:
                 _silent(conv, r, reason, conv.clock.now_ms())
         else:
             await _publish(conv, r, batch, text, steps)
-    except _Stalled:
-        await _lost(conv, r, "stalled")
     except _Stop as stop:
         r.said.append(("stopped", str(stop)))   # held right before sealing: the hold already said why
     finally:

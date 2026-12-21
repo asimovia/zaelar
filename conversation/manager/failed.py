@@ -56,17 +56,6 @@ def pend(conv: "Conversation", r: "Running", reason: str) -> None:
     ending._emit(conv, "command", r, command="pending", reason=reason, tries=tries)   # not ended: its batch runs again
 
 
-async def lost(conv: "Conversation", r: "Running", reason: str) -> None:
-    """A run that acted and whose model then went silent (`run.revive`): its batch accounted, and what landed said in
-    place or owed — read from the book, never redone."""
-    conv.inbox.account(list(r.batch_ids), "failed", conv.clock.now_ms())
-    screen, acts = say._barge_cut(conv, r), in_book(conv, r.ctx)     # never «I lost that» over what landed
-    said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts)
-    if not said:
-        owe(conv, r, reason, voice=not screen, acts=acts)
-    ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
-
-
 def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True, acts=()) -> None:
     """The line a failed or lost run owes him — what landed and what did not (the host words it from the receipts).
     `voice` False: a batch that cut our voice — its line never goes back to the voice."""

@@ -41,10 +41,7 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                     "test_x10_past_the_hold_cap_the_text_runs_alone_and_the_voice_comes_later"),
     "the collect window of texts": (("collect_ms",), U + "test_the_mailbox_accounts_for_every_envelope::"
                                     "test_two_texts_inside_the_collect_window_are_one_batch"),
-    "a model call that sends nothing": (("liveness_ms",), U + "test_every_request_closes_once::"
-                                        "test_b3_a_hung_model_is_revived_after_its_silence_and_the_stand_in_answers"),
-    "a model silent between its events": (("liveness_ms",),
-                                          HERE + "::test_a_model_silent_between_events_is_revived_by_the_pulse"),
+    "a model request": (("model_base_ms",), HERE + "::test_a_model_request_past_its_transport_timeout_is_an_error"),
     "a tool read": (("tool_ms",), HERE + "::test_a_slow_read_comes_back_to_the_model_as_failed"),
     "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_is_pending_and_the_person_is_told"),
     "a memory read": (("memory_ms",), HERE + "::test_a_slow_memory_read_leaves_the_state_without_memory"),
@@ -135,47 +132,45 @@ def test_every_threshold_of_the_manager_is_a_wait_or_says_why_not():
 
 # ── the waits no other node crosses: one test each, on both sides of the deadline ─────────────────────────────────
 
-class _GoesSilent:
-    """The titular sends one event and then nothing (no deadline cuts it, INI-103-T2); the stand-in answers."""
+class _GoesQuiet:
+    """The titular sends one event and then waits `pause_s` before its answer (for ever: None); the stand-in answers."""
 
-    def __init__(self) -> None:
+    def __init__(self, pause_s) -> None:
         self.calls: list[str] = []
+        self.pause_s = pause_s
 
     async def stream(self, prompt, tools, *, run_id, model_id):
         self.calls.append(model_id)
         if len(self.calls) == 1:
             yield TextDelta("w8")
-            await asyncio.Event().wait()
+            await (asyncio.Event().wait() if self.pause_s is None else asyncio.sleep(self.pause_s))
+            yield reply("w8")
+            yield Done()
+            return
         yield reply("w9")
         yield Done()
 
 
+#: a transport timeout of ~100 ms whatever the prompt (`guard.model_timeout_ms`: HEADROOM × the base)
+QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens=1, model_out_tokens_per_s=10**6)
+
+
 @pytest.mark.parametrize("slow", [False, True])
-def test_a_model_silent_between_events_is_revived_by_the_pulse(store, slow):
-    """Short of `liveness_ms` of silence since its last event the pulse leaves the call alone; past it the call is
-    abandoned and its batch runs again on the stand-in — the request answered once, never closed by a clock."""
-    h = Harness(store, grace=False, config=Config(liveness_ms=5000))
-    h.conv.model = _GoesSilent()
+def test_a_model_request_past_its_transport_timeout_is_an_error(store, slow):
+    """A request returns data or an error (INI-103-T2): one that answers inside its transport timeout is read, however
+    long it paused; past it the request is an ERROR — the stand-in takes the step and the request is answered once."""
+    h = Harness(store, grace=False, config=QUICK)
+    h.conv.model = _GoesQuiet(None if slow else 0.02)
     h.live = False
     h.utter([(["w1"], 0)])
     h.at(h.clock.mono + 1000)
 
     async def scenario():
-        pumping = asyncio.ensure_future(h.conv.pump())
-        for _ in range(20):
-            await asyncio.sleep(0)
-        assert h.conv.model.calls == [""]
-        h.at(h.clock.mono + (5000 if slow else 4999))
-        h.conv.revive()
-        if not slow:
-            assert h.conv.current is not None and h.conv.current.interrupt is None
-            pumping.cancel()
-            return
-        await asyncio.wait_for(pumping, 2)
+        await asyncio.wait_for(h.conv.pump(), 2)
 
     asyncio.run(scenario())
     if not slow:
-        assert h.closes() == [] and h.conv.model.calls == [""]
+        assert h.conv.model.calls == [""] and [o.text for o in h.mouth.orders] == ["w8"]
         return
     assert h.conv.model.calls == ["", "relay"]
     assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
