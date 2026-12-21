@@ -329,8 +329,7 @@ def act_class(name: str, args: dict) -> str:
     (`validator_protocol.class_of`), else the declared act's own `class` (`declared.json`). '' when the owner declares
     none, or more than one."""
     if ACTS.get(name, {}).get("door") == "widget":
-        from widgets import read as widget_read
-        from widgets import runtime, validator_protocol
+        from widgets import read as widget_read, runtime, validator_protocol
         named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
         try:
             base = str(widget_read.resolve(named) or named).split("::", 1)[0].strip().lower()
@@ -339,8 +338,7 @@ def act_class(name: str, args: dict) -> str:
             got = set()
     else:                                   # any other declared act: the class its declaration names
         got = {str(ACTS.get(name, {}).get("class") or "")} - {""}
-    got = got & ({ADD, EDIT, REMOVE} | TRANSIENT)
-    return next(iter(got)) if len(got) == 1 else ""
+    return next(iter(got)) if len(got) == 1 and got <= ({ADD, EDIT, REMOVE} | TRANSIENT) else ""
 
 
 def act_handle(data: dict) -> str:

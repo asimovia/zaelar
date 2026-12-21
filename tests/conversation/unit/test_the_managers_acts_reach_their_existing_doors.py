@@ -116,7 +116,8 @@ def widget_door(doors, monkeypatch):
     from widgets import effects, producers, runtime
     acts_of = {"w_play": {"direct": True, "payload": {"query": "x"}}, "w_wipe": {"direct": True, "confirm": True}, "w_send": {},
                "w_tick": {"internal": True}}
-    monkeypatch.setattr(runtime, "get", lambda wid: {"id": NEW, "actions": acts_of} if str(wid) == NEW else None)
+    manifest = {"id": NEW, "actions": acts_of, "protocol": {"acts": {"play": {"class": "control", "to": "w_play"}}}}
+    monkeypatch.setattr(runtime, "get", lambda wid: manifest if str(wid) == NEW else None)
     monkeypatch.setattr(widget_read, "resolve", lambda named, text="": NEW if named in (NEW, "w_title") else None)
     monkeypatch.setattr(frontend, "action_mode_now", lambda w, a, p=None: "confirm" if a == "w_wipe" else "fast")
     monkeypatch.setattr(effects, "leaves", lambda w, a: a == "w_send")
@@ -300,7 +301,10 @@ def test_a_view_request_cannot_write_widget_data(widget_door, doors, monkeypatch
     reads = []
     monkeypatch.setattr(validator_protocol, "class_of", lambda man: {"w_play": {kind}})
     monkeypatch.setattr(routing, "said", lambda: "w_current_turn")
-    code = kind if verdict == "requested" else "none" if verdict == "not_requested" else verdict
+    from widgets import runtime
+    spec = {"class": kind, "collection": "items", "to": "w_play"}
+    monkeypatch.setattr(runtime, "catalog", lambda: [{"id": NEW, "protocol": {"acts": {"play": spec}}}])
+    code = f"{NEW}.w_play" if verdict == "requested" else "none" if verdict == "not_requested" else verdict
     monkeypatch.setattr(asked, "_ask", lambda system, words: reads.append(words) or code)
     result = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_model_value"}})
     if kind == "go":
@@ -334,10 +338,21 @@ def test_direct_changes_read_the_current_exchange_without_expired_requests(monke
     from nucleo import his_words
     from nucleo.request import asked
     seen = []
-    monkeypatch.setattr(asked, "_ask", lambda system, words: seen.append(words) or "add")
+    monkeypatch.setattr(asked, "_ask", lambda system, words: seen.append(words) or "agenda.add_meeting")
     his_words.note("w_expired", ts=time.time() - asked.BEFORE_S - 5)
     for words in ("w_request", "w_day", "w_time"):
         his_words.note(words)
-    assert asked.read("w_time", "add", target="w_target") == asked.REQUESTED
+    assert asked.read("w_time", "add", target="agenda.add_meeting") == asked.REQUESTED
     assert "w_expired" not in seen[0] and "w_request" in seen[0] and "w_day" in seen[0]
-    assert seen[0].count("w_time") == 1 and "w_target" in seen[0]
+    assert seen[0].count("w_time") == 1 and "agenda.add_meeting" in seen[0]
+
+
+def test_a_failed_classification_is_not_a_read(widget_door, doors, monkeypatch):
+    from widgets import validator_protocol
+
+    def unreadable(man):
+        raise ValueError
+
+    monkeypatch.setattr(validator_protocol, "class_of", unreadable)
+    result = widget_door({"widget": NEW, "action": "w_play"})
+    assert result.status == "failed" and not doors.get("ran")

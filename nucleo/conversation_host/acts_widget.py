@@ -91,7 +91,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if isinstance(target, ToolResult):
         return target
     card, action, payload, hit = *target, target[2].pop("_ref", None)   # `hit`: the row(s) `pos` named (§22)
-    from nucleo.acts import data_ops, frontend
+    from nucleo.acts import frontend, data_ops
     from widgets import actions as wactions, producers
     work = payload.pop("_work", False) or str(args.get("run_at") or "").strip()
     mode = wactions.ESCALATE if work else await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
@@ -100,6 +100,8 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
         return _is_task(card, action)
     kind = act_class("widget_action", args)
+    if not kind:
+        return ToolResult("failed", {"reason": "unclassified_action", "action": action})
     if kind in asked.CHANGES:
         scope = await asyncio.to_thread(asked.read, routing.said(), kind, target=f"{card.split('::')[0]}.{action}",
                                         suggestion=routing.take_suggestion())

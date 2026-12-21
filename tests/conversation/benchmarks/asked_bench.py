@@ -71,6 +71,8 @@ CHANGES = {
 CONTEXT = {
     "es": [
         ("agenda.add_meeting", True, "A las diez", "Apunta una reunión mañana", ""),
+        ("agenda.add_meeting", True, "A las diez", "Apunta una reunión mañana", "¿A qué hora?"),
+        ("contactos.add_contact", True, "Añade un contacto a la libreta de direcciones", "", ""),
         ("agenda.add_meeting", True, "A las diez", "Apunta una reunión\nMañana", ""),
         ("agenda.add_meeting", False, "Añade un contacto a la libreta de direcciones", "", ""),
         ("agenda.add_meeting", True, "Sí, apúntala", "", "¿Apunto una reunión mañana a las diez?"),
@@ -79,6 +81,8 @@ CONTEXT = {
     ],
     "en": [
         ("agenda.add_meeting", True, "At ten", "Schedule a meeting tomorrow", ""),
+        ("agenda.add_meeting", True, "At ten", "Schedule a meeting tomorrow", "What time?"),
+        ("contactos.add_contact", True, "Add a new contact to the address book", "", ""),
         ("agenda.add_meeting", True, "At ten", "Schedule a meeting\nTomorrow", ""),
         ("agenda.add_meeting", False, "Add a new contact to the address book", "", ""),
         ("agenda.add_meeting", True, "Yes, do it", "", "Shall I schedule a meeting at ten tomorrow?"),
@@ -92,7 +96,7 @@ def mutations(langs, reps):
     from nucleo.request import asked
     from nucleo import his_words
     rows = []
-    targets = {"add": "agenda.add_meeting", "edit": "agenda.edit_meeting", "remove": "agenda.remove_task"}
+    targets = {"add": "agenda.add_meeting", "edit": "agenda.move_meeting", "remove": "agenda.delete_task"}
     for lang in langs:
         cases = [(kind, targets[kind], expected, words, "", "") for kind, expected, words in CHANGES[lang]]
         cases.extend(("add", *case) for case in CONTEXT[lang])
