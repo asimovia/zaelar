@@ -106,7 +106,7 @@ def index(code: str | None = None, account: str = "") -> dict[str, dict]:
     if not account:
         return _cache[code]
     mine = {p: {"tool": r["tool"], "args": r["args"], "source": LEARNED} for p, r in learned(account, code).items()
-            if r.get("state") == ACTIVE}                   # refused phrases never become rows (`shortcut_learn.learn`)
+            if r.get("state") == ACTIVE and r.get("sole") is True}                   # refused phrases never become rows (`shortcut_learn.learn`)
     return {**mine, **_cache[code]}
 
 

@@ -30,6 +30,7 @@ ORDERS = {
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
         "work": {"type": "string", "enum": list(WORK), "description": "action for work started, done or promised this turn. conversation for reads, questions, offers or history. mixed for both, including a view returning data. Put ONLY the factual answer or question in text. The system handles receipts."},
+        "sole": {"type": "boolean", "description": "True only if ONE tool call alone fulfills the entire standalone request. Finish missing steps before replying."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
