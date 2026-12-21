@@ -282,7 +282,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     _emit(conv, "command", r, command=ev.name, complete=getattr(order, "complete", None),
                           work=getattr(order, "work", None), sole=ev.args.get("sole") is True,
                           later=ev.args.get("later") if isinstance(ev.args.get("later"), bool) else None,
-                          offers=getattr(order, "offers", None), not_his=getattr(order, "not_his", None),
+                          needs_input=getattr(order, "needs_input", None), offers=getattr(order, "offers", None), not_his=getattr(order, "not_his", None),
                           derived=sum(c.derived for c in getattr(order, "claims", ())),
                           unclaimed=ev.args.get(UNCLAIMED))
                     r.unclaimed = int(ev.args.get(UNCLAIMED) or 0)

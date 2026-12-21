@@ -25,7 +25,8 @@ EMPTY = "a reply is the words he hears: it has none"
 OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
 HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
 LATER = ("work is started only by its call. Match each request to its own receipt. Call only missing work, "
-         "never retry a submission or override a refusal. Check uncertain results or say what remains unconfirmed.")
+         "never retry a submission or override a refusal. Check uncertain results. Explain a refusal or "
+         "ask for a missing prerequisite (needs_input=true).")
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
                  "if they are about something else, answer that and leave {n} open; never say done without the act")
@@ -63,27 +64,22 @@ def _owes_an_answer(conv, r, cmd, steps) -> bool:
 
 async def _question_open(conv, r, steps) -> bool:
     """Use host task identity, never his words. Hand back an open consent once before acting. Reads are not acts."""
-    if not (n := await _heard_open(conv, steps)):
-        return False
-    _emit(conv, "command", r, command="question_open", task=n)
-    steps.append((ToolCall("orders", "orders_check", {}),
-                  ToolResult("refused", data={"reason": QUESTION_OPEN.format(n=n), "question_open": n})))
-    return True
-
-
-async def _heard_open(conv, steps) -> str:
     from conversation.manager.act import PSEUDO, _is_read
     if any(c.call_id not in PSEUDO and res.status != "refused" and not _is_read(conv, c) for c, res in steps) or any(
             isinstance(res.data, dict) and res.data.get("question_open") for _c, res in steps):
-        return ""
-    heard = getattr(getattr(conv, "route", None), "heard_open", None)
-    if heard is None:
-        return ""
+        return False
+    if (heard := getattr(getattr(conv, "route", None), "heard_open", None)) is None:
+        return False
     try:
-        return str(await asyncio.to_thread(heard, conv.account) or "")
+        n = str(await asyncio.to_thread(heard, conv.account) or "")
     except Exception as e:  # noqa: BLE001 — unreadable: the reply goes as written, the question stays on its row
         _emit(conv, "command", None, command="question_open_unread", detail=repr(e)[:200])
-        return ""
+        return False
+    if not n:
+        return False
+    _emit(conv, "command", r, command="question_open", task=n)
+    steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": QUESTION_OPEN.format(n=n), "question_open": n})))
+    return True
 
 
 def _made_for_a_change(steps: list) -> bool:
@@ -145,9 +141,7 @@ async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, report: b
 
 
 def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> bool:
-    """Silence only on «not his» (CRIT-CT6): a no_reply on a turn of his — voice or typed, read for or not — is asked
-    ONCE (True); asked and silent again, it stands, counted apart. A barge that cut our line is his stop; half a thought
-    with no read waits for its rest."""
+    """Ask once on his turn (CRIT-CT6). A barge stops us, an incomplete thought without a read waits."""
     if not isinstance(cmd, commands.NoReply) or r.judged_not_his:
         return False
     if (reads or (cmd.complete is not False and not _barge_cut(conv, r))) and _said_something(r) \
@@ -177,7 +171,8 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         unsaid = ("missing_work", "The view returned data. Answer the question from those data as mixed. No more calls.")
     if not last_try and not later and not r.facts and getattr(cmd, "work", None) == "mixed":
         unsaid = ("missing_work", "No change landed. Reply only with the read result or clarification.")
-    r.promise_pending |= later
+    if later:
+        r.promise_pending = r.promise_pending or cmd.work or "unknown"
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -194,8 +189,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         return False
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
-    if later or report:  # Never request a fresh execution to back a claim about a past effect.
-        await _fail(conv, r, "promise_unstarted" if later else "unverified_action")
+    # Repair can change the wording, never discharge declared work just by reclassifying the reply.
+    owed = r.promise_pending in ("action", "mixed") and not r.acts_refused and not (
+        isinstance(cmd, commands.Reply) and cmd.work == "conversation" and cmd.needs_input and not cmd.offers)
+    if later or report or (owed and not r.stopped and not (r.promise_pending == "mixed" and _reads(steps, conv))):
+        await _fail(conv, r, "unverified_action" if report and not later else "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):
@@ -292,9 +290,8 @@ async def _without_reply(conv, r, batch, cmd, steps, now, last_try):
         return True
     if _owes_an_answer(conv, r, cmd, steps):
         return False
-    reads = _reads(steps, conv)
     typed = _typed_only(r)
-    if _asked_on_his_turn(conv, r, cmd, steps, reads, typed):
+    if _asked_on_his_turn(conv, r, cmd, steps, _reads(steps, conv), typed):
         return False
     if isinstance(cmd, commands.NoReply) and cmd.complete is False and _park(conv, r, batch, cmd, None, _real(steps), now):
         return True                             # «something is missing» and no reply: silent only once he did not go on
