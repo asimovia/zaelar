@@ -122,3 +122,19 @@ def test_select_twice_needs_the_requested_picture_on_this_screen(viewer):
     assert data.apply_action("select", payload)["ok"] and verify.check(again) is True
     store.save("imagenes", {**data._load(), "items": list(reversed(PICS[:2])), "set_seq": 2})
     assert _say(a, 3, shown=2) == 200 and verify.check(again) is not True
+
+
+def test_clear_then_add_never_reuses_a_selection(viewer):
+    from nucleo.circuit import spec, verify
+    data, on = viewer
+    a, b = PAIRS[0]
+    on(a, b)
+    screens.begin_turn(a)
+    old = spec.render("imagenes", "select", {"url": PICS[0]["url"]})
+    assert _say(a, 1, shown=1) == 200 and verify.check(old) is True
+    assert data.apply_action("clear")["ok"]
+    assert data.apply_action("add", {"items": [PICS[1]]})["ok"]
+    new = spec.render("imagenes", "select", {"url": PICS[1]["url"]})
+    assert verify.check(new) is not True
+    assert _say(a, 2, full=True, shown=1) == 200
+    assert verify.check(old) is not True and verify.check(new) is True

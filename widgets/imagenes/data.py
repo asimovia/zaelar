@@ -198,6 +198,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         if not added:
             error = _say.say("imagenes", "refusal_no_new", "No new picture fits in this set.")
             return _refused("no_new", error, len(items))
+        if not items:  # The first append after clearing starts a different set.
+            db["set_seq"] = int(db.get("set_seq") or 0) + 1
         db["items"] = rows
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "added": added, "n": len(rows)}
