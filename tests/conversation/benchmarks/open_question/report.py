@@ -9,7 +9,8 @@ from pathlib import Path
 
 from tests.conversation.benchmarks.open_question import score as S
 
-_PROOF = {"undue": "double /send", "wrong_row": "double /send", "doubles": "double /send", "lost": "no /send",
+_PROOF = {"displaced": "live task and question identities before and after the answer",
+          "undue": "double /send", "wrong_row": "double /send", "doubles": "double /send", "lost": "no /send",
           "done_bare": "tasks + /send", "false_receipt": "voice line «not sent» + double /send", "repeated": "worker/ask", "told_twice": "voice lines before his answer", "stale": "voice line after worker/ask_resolved",
           "false_cut": "conversation/conv_ear incomplete"}
 

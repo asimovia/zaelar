@@ -272,8 +272,13 @@ class FastModel:
                         seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}
                         gen = seen.get("gen")
                         bound, judge = seen.get("ask_id") or routing.binding(state), None
+                        if not bound and reading == args.get("reads") == "changes":
+                            key = str(args.get("task") or "").removeprefix("#")
+                            candidate = state.get("revisions", {}).get(key)
+                            if candidate and candidate[1] in prompt.state.splitlines():
+                                bound, gen = candidate[0]
                         try:
-                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
+                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound and reading != "changes" else ("", None)
                         except Exception:  # noqa: BLE001 — missing evidence cannot block the live route
                             question, act = "", None
                         if act and question:

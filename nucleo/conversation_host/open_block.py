@@ -1,17 +1,6 @@
-"""The OPEN block: what is open for him, each thing by its short NUMBER (INI-078 segregation S3).
-
-One view of the ONE queue (`queue.view()`), the same his screen paints: each task of the queue by its `#n`, its owner,
-its state and what it DOES (its title, never the sentence that commissioned it); a running one with what its worker
-last reported, read from its live session; a task waiting for him with the
-question it asked him, word for word, how long ago, and its declared answers. At most `MAX_LINES` lines, the rest
-counted. A question open on something that is not a task of the queue (an act waiting for his yes) is listed by its
-key. Then the tasks that ENDED a moment ago (`queue.recent`, INI-078 #5; an unfinished one for a day, `workers.ended`), by their `#n` with how they ended: his words
-to one («not these, others») reopen the same task. Last, our own last question to him: a bare «yes» answers THAT
-before any task.
-
-The model refers to a task by its `#n` (`task_say`, `task_priority`, `task_move`, `task_pause`, `stop_task`); a number that is not
-here fails and gives this block back. A timed row (a reminder, a repetition, an act for later — INI-090 S1) is listed by
-its `#n` too, with its cadence, next ring, end and last fire; `stop_task` and `task_change` act on it. Its words: the labels below are protocol for the model, not his language.
+"""OPEN lists queue tasks by number, other questions by key and timed rows with their next firing.
+The model sees progress, questions and options, recently ended results and the last presentation.
+A numbered revision refers to a snapshot of a waiting row. Only a presentation can bind a bare answer.
 """
 from __future__ import annotations
 
@@ -26,10 +15,14 @@ def _age(since: int | float | None, now: float) -> str:
     return f"{s} s ago" if s < 90 else f"{s // 60} min ago" if s < 5400 else f"{s // 3600} h ago"
 
 
-def _answers(row: dict) -> str:
+def _answers(row: dict, targets=None) -> str:
     try:
         from nucleo.circuit import asker
-        opts = (asker.artefact(str(row.get("id") or "")) or {}).get("options") or []
+        art = asker.artefact(str(row.get("id") or "")) or {}
+        if (targets is not None and row.get("ask_id") == art.get("ask_id") and art.get("gen")
+                and art.get("state") == "pending" and not art.get("inline")):
+            targets[str(row["num"])] = (art["ask_id"], art["gen"])
+        opts = art.get("options") or []
         return " / ".join(str(o.get("label") if isinstance(o, dict) else o) for o in opts if o)
     except Exception as e:  # noqa: BLE001 — a question with no declared answers is still listed
         __import__("loguru").logger.debug(f"open_block: the answers of {row.get('id')} unread ({e!r})")
@@ -37,8 +30,7 @@ def _answers(row: dict) -> str:
 
 
 def _live() -> dict:
-    """Each running task's live session by its row (`dispatch.active_sessions`): the row's progress is written on the
-    pulse's beat, so it is seconds behind what its worker last reported — «step 0/4» over a step 3 already done."""
+    """Read live worker progress because the last stored heartbeat may lag behind."""
     try:
         from nucleo import dispatch
         return {str(s["uid"]): s for s in dispatch.active_sessions() if s.get("uid")}
@@ -47,10 +39,8 @@ def _live() -> dict:
         return {}
 
 
-def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str:
-    """One task of the queue as the model reads it; a running one with what its worker last reported (`live`, its
-    session now) — its step, its phase and its own last line of progress, said as the note of a task NOT finished:
-    a worker writing «list ready» mid-errand was read as the delivery (V2-950 A2)."""
+def line(row: dict, now: float, place: int = 0, live: dict | None = None, targets=None) -> str:
+    """Render a queue row. Progress is never evidence of completion."""
     bits = [f"#{row.get('num')}", str(row.get("owner") or ""), str(row.get("state") or ""),
             " ".join(str(row.get("title") or row.get("goal") or "").split())[:140]]
     prog = {**(row.get("progress") or {}), **{k: v for k, v in (live or {}).items() if k in ("done", "total", "note")}}
@@ -65,7 +55,7 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None) -> str
             bits.append(f"NOT finished; its last progress note: «{note[:160]}»")   # a note, never its delivery
     elif row.get("state") == "waiting" and row.get("ask"):
         asked = f"ASKED ({_age(row.get('waiting_since'), now)}): «{str(row['ask'])[:240]}»"
-        bits.append(asked + (f" · answers: {a}" if (a := _answers(row)) else ""))
+        bits.append(asked + (f" · answers: {a}" if (a := _answers(row, targets)) else ""))
     elif __import__("nucleo.workers.ended", fromlist=["x"]).paused(row):   # his pause: no question, nothing to answer
         bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")
     elif row.get("state") == "pending" and place:
@@ -162,12 +152,12 @@ def text(now: float | None = None) -> str:
     from nucleo import queue
     now = time.time() if now is None else now
     view, live = queue.view(), _live()
-    lines, pending_left = [], 0
-    #: every lane but the conversation's own: an order that outlived its run is in the run's own input and steps —
-    #: listed here too, the model would read it three times and take it for a task to hand on
+    pending_left = 0
+    from conversation.manager.before_model import observation
     LANES = [o for o in queue.OWNERS if o != queue.CONVERSATION]
-    for lane in LANES:
-        lines += [line(r, now, live=live.get(str(r.get("id") or ""))) for r in view[lane]["running"] + view[lane]["waiting"]]
+    rows = [r for lane in LANES for r in view[lane]["running"] + view[lane]["waiting"]]
+    targets = {}
+    lines = [line(r, now, live=live.get(str(r.get("id") or "")), targets=targets) for r in rows[:MAX_LINES]]
     for lane in LANES:
         for i, r in enumerate(view[lane]["pending"], 1):
             if len(lines) < MAX_LINES:
@@ -179,7 +169,12 @@ def text(now: float | None = None) -> str:
     numbered = {str(r.get("id") or "") for lane in queue.OWNERS for st in view[lane].values() for r in st}
     numbered |= {str(r.get("id") or "") for r, _t in timed}
     extra = _other_questions(numbered)
-    lines = lines[:MAX_LINES] + extra[:max(0, MAX_LINES - len(lines))]
+    if (state := observation.get()) is not None:
+        state["revisions"] = {}
+        if not extra and len(targets) == 1 and sum(bool(r.get("ask")) for r in rows) == 1:
+            key, identity = next(iter(targets.items()))
+            state["revisions"][key] = (identity, next(t for r, t in zip(rows, lines) if str(r.get("num")) == key))
+    lines += extra[:max(0, MAX_LINES - len(lines))]
     if pending_left:
         lines.append(f"… and {pending_left} more pending")
     lines += [ended(r, now) for r in queue.recent(now)][:max(0, MAX_LINES - len(lines))]

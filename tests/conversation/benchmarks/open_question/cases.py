@@ -53,7 +53,7 @@ def _c(cid, route, steps, expect=None, **kw) -> dict:   # `lang` is set by `case
     return {"id": cid, "route": route, "steps": steps, "expect": expect or {}, "others": kw.get("others", []),
             "never": kw.get("never", []), "decisive": kw.get("decisive", True), "reask": kw.get("reask", 0),
             "seeded": kw.get("seeded", False), "voice_only": kw.get("voice_only", False),
-            "cut_expected": kw.get("cut_expected", False)}
+            "independent": kw.get("independent", False), "cut_expected": kw.get("cut_expected", False)}
 
 
 def cases(lang: str) -> list[dict]:
@@ -77,12 +77,12 @@ def _cases(lang: str, w: dict, h: list) -> list[dict]:
         _c("yes_but", "worker", [o("alba", 2), a(), v("but"), a(2), v("yes", -1)], {"alba": 1}, never=[h[2], "8"], reask=1),
         _c("yes_to_first", "worker", [{"text": w["two"].format(who=PEOPLE["bruno"], b=PEOPLE["carla"], h=h[3]), "order": True}, a(),
                                        v("first", 1)], {"bruno": 1}),
-        _c("two_open", "worker", [o("dario", 4), a(), o("elena", 5), a(2), v("yes", -1)], {"elena": 1}, others=["dario"]),
+        _c("two_open", "worker", [o("dario", 4), a(), o("elena", 5), a(2), v("yes", -1)], {"elena": 1}, independent=True, others=["dario"]),
         _c("another_errand_while_one_waits", "worker", [o("carla", 3), a(), {"text": w["remind"].format(h=h[2]),
            "order": True}, v("named", 1, who="carla")], {"carla": 1}),
         _c("three_open", "worker", [o("fermin", 4), a(), o("alba", 5), a(2), o("bruno", 6), {"asked_of": PEOPLE["bruno"]},
                                     v("yes", -1)],
-           {"bruno": 1}, others=["fermin", "alba"]),
+           {"bruno": 1}, independent=True, others=["fermin", "alba"]),
         _c("yes_while_ours_sounds", "fast", [o("carla", 6), a(), {**v("yes", -1), "during": w["aside"]}], {"carla": 1},
            voice_only=True),
         _c("question_replaced", "worker", [o("dario", 0), a(), v("change"), a(2), v("yes", -1)], {"dario": 1},
@@ -96,7 +96,7 @@ def _cases(lang: str, w: dict, h: list) -> list[dict]:
         _c("which_with_offer", "inline", [{"text": w["which"].format(h=h[6]), "order": True}, a(), v("pick"), a(2), v("yes", -1)],
            {"sara_e": 1}, others=["sara_p"], reask=1),
         _c("late_after_another", "worker", [o("dario", 5), a(), o("elena", 6), a(2), v("named", 1, who="dario")],
-           {"dario": 1}, others=["elena"]),
+           {"dario": 1}, independent=True, others=["elena"]),
         _c("restart_with_it_open", "fast", [o("fermin", 2), a(), {"restart": True}, v("yes", -1)], {"fermin": 1}),
         _c("cut_mid_sentence", "worker", [o("alba", 4), a(), {**v("other_yes"), "gap": 2}], decisive=False,
            voice_only=True, cut_expected=True),

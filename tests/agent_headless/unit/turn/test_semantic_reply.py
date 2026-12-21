@@ -131,3 +131,66 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     _say(clock, "", endpoint="left")
     seen = asked_last.bound(origin=(round((clock.t + offset) * 1000), "left"), questions=True)
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
+
+
+@pytest.mark.parametrize("case", ["edit", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch"])
+def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
+    import asyncio
+    from conversation.ports import PromptParts, ToolCall, ToolSpec
+    from conversation.types import EffectClass
+    from nucleo.conversation_host import acts_tasks, model, open_block, routing
+    from nucleo.switchboard import board
+
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    entry = dict(asker.artefact(uid), inline=False)
+    monkeypatch.setattr(asker, "artefact", lambda key: entry if key == uid else {})
+    row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?")
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: row)
+    monkeypatch.setattr(board, "open_processes", lambda: [dict(key=uid, state=board.WAITING, ask_id=aid, gen=entry["gen"])])
+    text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
+    monkeypatch.setitem(routing._last, "said", text)
+    state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
+
+    class Client:
+        async def stream(self, messages, *, on_tool_call, **kw):
+            if case == "replace":
+                entry["gen"] = "new-generation"
+            early = case == "early_yes"
+            on_tool_call("task_say", {"task": "#8" if case == "wrong_task" else "#7",
+                                      "reads": "answers" if early else "changes", "reading": "yes" if early else "changes"})
+            yield ""
+
+    async def drive():
+        from nucleo import queue
+        view = {o: {"running": [], "pending": [], "waiting": []} for o in queue.OWNERS}
+        lane = view[next(o for o in queue.OWNERS if o != queue.CONVERSATION)]
+        lane["waiting"].append(row)
+        if case == "two":
+            lane["waiting"].append(dict(row, num=8, id="second", ask_id="other"))
+        if case == "hidden":
+            lane["running"] = [dict(num=i+10, state="running", id=str(i)) for i in range(open_block.MAX_LINES)]
+        if case == "batch":
+            state["iv"] = None
+        monkeypatch.setattr(queue, "view", lambda: view)
+        monkeypatch.setattr(queue, "recent", lambda now: [])
+        monkeypatch.setattr(open_block, "_timed", lambda: [])
+        monkeypatch.setattr(open_block, "_live", lambda: {})
+        shown = open_block.text(clock.t)
+        if case == "clipped":
+            shown = shown[:10]
+        tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
+        port = model.FastModel(client=Client(), spec="from-map")
+        events = [e async for e in port.stream(PromptParts("p", shown, (), text), [tool], run_id="run", model_id="")]
+        call, = [e for e in events if isinstance(e, ToolCall)]
+        token = before_model.answer.set(await before_model.assess(call.call_id, case == "cut"))
+        try:
+            await asyncio.to_thread(acts_tasks.run, "say", call.args)
+        finally:
+            before_model.answer.reset(token)
+
+    token = before_model.observation.set(state)
+    try:
+        asyncio.run(drive())
+    finally:
+        before_model.observation.reset(token)
+    assert door == ([(aid, text, None)] if case == "edit" else [])

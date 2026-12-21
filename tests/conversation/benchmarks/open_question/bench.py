@@ -210,6 +210,10 @@ def run_case(lab: Lab, case: dict) -> dict:
         seen_ask, order_t = False, time.time()
         for st in case["steps"]:
             is_answer = seen_ask and not answered and not st.get("order") and not ({"asks", "asked_of", "wait", "restart"} & set(st))
+            if is_answer and case.get("independent"):
+                _, board = lab.eng.get("/api/tasks?scope=live&all=1")
+                rec["pending"] = [{k: t.get(k) for k in ("id", "ask_id", "ask", "title")}
+                                  for t in (board or {}).get("tasks") or [] if t.get("ask_id")]
             t0 = time.time()
             if st.get("order"):
                 order_t = t0
@@ -253,7 +257,7 @@ def run_case(lab: Lab, case: dict) -> dict:
     finally:
         _, tasks = lab.eng.get("/api/tasks?scope=live&all=1")
         rec.update(sends=lab.double.sends_since(sent0), lines=lab.voice.lines[lines0:], events=events,
-                   tasks=[{k: t.get(k) for k in ("id", "state", "title")} for t in (tasks or {}).get("tasks") or []])
+                   tasks=[{k: t.get(k) for k in ("id", "state", "title", "ask_id", "ask")} for t in (tasks or {}).get("tasks") or []])
         _isolate(lab, session)
     return rec
 
