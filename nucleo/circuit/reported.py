@@ -1,19 +1,8 @@
-"""nucleo/circuit/reported.py — an end state read from what the app REPORTS it shows (V2-884 C4, A6).
-
-A clause may name `report.<field>` (`{"widget": "youtube", "field": "report.playing", "is": "true"}`): the value is
-the one the app's live surface reported through the state door (`widgets/state_render.read`), never the order its
-store holds — the order said «play» the moment the op ran, and a «done» read from it was said over a player that
-never moved. Read on the screen the app lives on (a `single` app), or on the clause's `dev`.
-
-Three marks, each deciding one thing in the circuit:
-  · known   — judged like any scalar (agrees → met; contrary → unmet once `INLINE_GRACE_S` is reached);
-  · pending — the order changed and the surface has not acked it yet: the act WAITS (never unverifiable, never unmet);
-  · unknown — no ack within `PENDING_S`, or no surface reports the app: the act settles `unverifiable` with the
-    reason `no_ack` — said as asked, never as done. A late ack still resolves the field, not the act's verdict.
-A `known` value the surface reported BEFORE the act was born is no verdict on it (`unheard`): within the grace a contrary
-reading of it waits as `pending`.
-
-`expect: changed` takes its base from the valid report at the act's birth, and from the order key when there is none.
+"""Read report.<field> from a live surface, never from the order that requested it (V2-884).
+Pin the target screen at birth so later turns cannot move an outstanding check.
+Known values are judged normally. Pending revisions wait for the surface acknowledgement.
+A missing or expired report is unknown, never success. A stale contrary reading waits within grace.
+For changed clauses only, the previous order can supply a missing baseline.
 """
 from __future__ import annotations
 
@@ -31,6 +20,12 @@ def field_of(clause) -> str:
     return f[len(PREFIX):] if f.startswith(PREFIX) else ""
 
 
+def device(clause):
+    """Keep the original screen across delayed verification. Single-screen players have their own route."""
+    from voice import screens
+    return clause.get("dev") or screens.playing_on(clause.get("widget")) or screens.current() or None
+
+
 def read(clause: dict) -> tuple[str, object]:
     """`(mark, value)` of a reported field on the screen the app lives on; the value only when `known`."""
     name = field_of(clause)
@@ -39,7 +34,7 @@ def read(clause: dict) -> tuple[str, object]:
         wid = str(clause.get("widget") or "").strip().lower()
         if name not in state_decl.report_fields(state_decl.of(wid)):
             return UNDECLARED, None
-        got = state_render.read(wid, wid if "::" in wid else None, str(clause.get("dev") or "") or None)
+        got = state_render.read(wid, wid if "::" in wid else None, device(clause))
     except Exception as e:  # noqa: BLE001 — a report that cannot be read is not one the app made
         logger.debug(f"reported: {clause.get('widget')}.{name} unreadable ({e!r})")
         return UNDECLARED, None
@@ -107,19 +102,19 @@ def wait(clauses: list) -> str:
 
 
 def spoke_since(done_when, t: float) -> bool:
-    """The app's surface said anything at or after `t` (the order's birth): it lives, and its ack may still come — a
-    start whose player speaks at 3 s acks at ~4.5 s, close to `PENDING_S` (players audit P2-5)."""
+    """Only a live report from the target can end its grace period."""
     from nucleo.circuit import verify
-    from widgets import state
-    apps = {str(c.get("widget") or "") for c in verify._clauses(done_when)[1] if field_of(c)}
-    return any(float(snap.get("at") or 0) >= float(t or 0) for a in apps for _i, _d, snap in state.snapshots(a))
+    from widgets import state_render
+    for c in verify._clauses(done_when)[1]:
+        if field_of(c) and (wid := c.get("widget")):
+            got = state_render.read(wid, wid if "::" in wid else None, device(c))
+            if any(s["at"] >= float(t or 0) for s in got["surfaces"]):
+                return True
+    return False
 
 
 def unheard(e: dict, now: float | None = None) -> bool:
-    """No surface the end state names has reported since the act was born, and the act is inside `INLINE_GRACE_S`: a
-    contrary reading is then the surface's LAST report, made before the act — «asked», never a verdict. 2026-11-18:
-    «open the chat of …» read 1 s after the order against the card's report from before it, said «It isn't on the
-    widget yet», and the app confirmed the chat at +12 s. Past the grace the circuit's own ending applies."""
+    """A contrary report predating the act leaves it pending within the inline grace period."""
     import time
     from nucleo.circuit import INLINE_GRACE_S, verify
     born, dw = float(e.get("born") or 0), e.get("done_when")

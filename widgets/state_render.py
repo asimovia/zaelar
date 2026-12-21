@@ -1,24 +1,8 @@
-"""widgets/state_render.py — the ONE reader of an app's reported state, and its one clause in the prompt (V2-884 C4).
-
-`read(app)` says, per live screen, what each declared field is NOW: its reported value, `?ordered` (an order moved
-the key it follows and no report has acked that revision yet, for `PENDING_S`), or `?` (unknown: never reported, or
-pending past `PENDING_S`). A screen counts only while it is open (`voice.screens.is_open`) and its document
-(`screen_doc.canvas`) lists the app — read at READ time, never when storing, so a report that came before its document
-counts once the document lands and a dead screen stops counting. A one-screen app is read where it lives.
-`clause(app)` renders it with neutral identifiers, and `screen()` is the state of his screens and widgets every model reads (plan estado-UI N1):
-
-    screen@computer (this turn): open youtube, timer · front youtube · out of view timer · panel config over it
-    youtube@computer(front): playing (stop: pause), playing_id=abc, title="…", volume=80 · facts: audio_blocked
-    timer@computer(min): phase=running (stop: pause), label="pasta" (ordered)
-    musica(no-screen): playing (stop: pause), title="…" (ordered)
-
-The state is the WIDGET's and a screen confirms it: what a screen reports is said as it is, a field an order moved and
-no screen has acked yet is `?ordered`, and what no screen confirms is what was ORDERED (`ordered`: the order a field
-follows, or what the app derives from several), marked `(ordered)` once. The head says how it is seen: front ·
-visible · behind · min · hidden (its tab asleep) · no-screen. `at rest` only where a screen reported it; nothing
-confirmed nor ordered is `?`. Never «unreported»: with no screen nothing vanishes and
-nothing reads unmet. Bounded: one line per app ≤ `CLAUSE_MAX` (at most `MAX_SURFACES` screens, this turn's first;
-fields cut before facts), the whole state ≤ `SCREEN_MAX`, in whole lines.
+"""Read reported state per open device and instance at query time (V2-884).
+Only fields acknowledged at the relevant revision are known. An outstanding order is ?ordered until
+PENDING_S, then unknown. Derived or stored values without a screen are explicitly marked (ordered).
+SCREEN prioritizes the turn and foreground, then other screens and live work. Each app has at most
+MAX_SURFACES groups within CLAUSE_MAX. The whole summary fits SCREEN_MAX in complete lines.
 """
 from __future__ import annotations
 
@@ -36,10 +20,10 @@ TEXT_MIN = 12
 OTHER_MIN = 56
 
 
-def _open_on(app: str, dev: str) -> bool:
+def _open_on(instance: str, dev: str) -> bool:
     from widgets import screen_doc
     c = screen_doc.canvas(dev)                 # an open screen whose document lists the app (unknown: it does not)
-    return bool(c) and app in c.bases()
+    return bool(c) and instance in c.open
 
 
 def _field(spec, held, moved: dict, now: float) -> tuple[str, object]:
@@ -144,7 +128,7 @@ def read(app, instance=None, dev=None) -> dict:
     lives, here = screens.playing_on(app), screens.current()
     now, out = time.time(), []
     for inst, d, snap in state.snapshots(app, instance):
-        if (lives and d != lives) or (dev and d != dev) or not _open_on(app, d):
+        if (lives and d != lives) or (dev and d != dev) or not _open_on(inst, d):
             continue
         moved = state.changed(inst)
         marks = {f: _field(s, snap["fields"].get(f), moved, now) for f, s in spec.items()}
@@ -155,7 +139,6 @@ def read(app, instance=None, dev=None) -> dict:
                     "pending": [f for f, (m, _v) in marks.items() if m == "pending"],
                     "unknown": [f for f, (m, _v) in marks.items() if m == "unknown"],
                     "facts": _facts(app, inst, st, known), "away": away})
-    # this turn's screen first, then what is away from rest (a record open), then the most recent report
     out.sort(key=lambda s: (s["dev"] != here, not s["away"], -s["at"]))
     return {"declared": True, "surfaces": out}
 
@@ -297,7 +280,10 @@ def _surfaces(app: str, dev=None) -> list[dict]:
         s["ordered"] = ordered(app, s["instance"], s["fields"], derived_only=not acts) if s["unknown"] else {}
         s["vis"] = ("no-screen" if not s["dev"] else "hidden" if not s["visible"]
                     else screen_doc.vis(s["instance"], s["dev"]) or "visible")
-    return [s for s in out if s["reported"] or s["ordered"]] or out[:1]   # a bare surface only when it is the line
+    here = screens.current()
+    front = screen_doc.front(here)
+    out.sort(key=lambda s: (s["dev"] != here, s["instance"] != front))
+    return [s for s in out if s["reported"] or s["ordered"] or s["instance"] == front] or out[:1]
 
 
 def _surface_acts(app: str) -> bool:
@@ -385,7 +371,7 @@ def screen(max_chars: int = SCREEN_MAX) -> str:
     apps += [a for w in runtime.catalog() if (a := str(w.get("id") or "")) and a not in apps and stops_now(a)]
     lines += [x for a in apps if (x := clause(a))]
     if turn and (top := turn.bases([turn.full or turn.front])) and len(lines) > len(others) + 1:
-        first = next((k for k, x in enumerate(lines) if x.startswith((f"{top[0]}@", f"{top[0]}("))), None)
+        first = next((k for k, x in enumerate(lines) if x.startswith((f"{top[0]}@", f"{top[0]}(", f"{top[0]}::"))), None)
         if first is not None:                # the app in front rides right after its screen, before the others
             lines.insert(1, lines.pop(first))
     out, used = [], 0

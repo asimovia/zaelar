@@ -76,23 +76,8 @@ def _a_proposal(action, payload, db, _extra) -> dict:
     return _d.answer({"ok": True, "result": res})
 
 
-def _a_show_day(action, payload, db, _extra) -> dict:
-    # V2-540 — CHANGE THE VIEW is an action, because otherwise it is a PROMISE.
-    # Measured in the operator's own session (2026-09-01 15:11, events 873/931/995): he asked three times
-    # for tomorrow, the brain replied «Te abro la agenda con la vista de mañana» — and the only thing that
-    # ever fired was a bare `show:agenda`, which opens on TODAY. It answered right and did nothing, because
-    # the day tabs were pure DOM state (`el._agSel`) with no name in the manifest: there was no wrong tool
-    # to pick, there was NO tool. An undeclared capability is not a capability the model can decline; it is
-    # one it will narrate.
-    #
-    # `n` is a monotonic PUSH COUNTER, and it is what makes this work twice. The canvas re-renders on a
-    # store write only when the data's JSON signature CHANGES, and the widget re-applies the view only when
-    # the token moves — so without `n`, asking for tomorrow, clicking back to today and asking again would
-    # write the identical `sel`, change no signature and move nothing, which is the exact failure being
-    # fixed here wearing a different mask.
-    # V2-639/V2-967 — the model's natural alias must not cost the fact (the V2-341/V2-473 rule), and the manifest is the
-    # one owner of what this act reads: `day` and `anchor`. Its synonyms (`date`, `view`, …) are folded to `day` at the
-    # funnel (`contract._ALIASES`), so the door that checks the call and this handler read the same keys.
+def view_target(payload):
+    """The same calendar lens and anchor drive the push and its screen check."""
     _raw = str(payload.get("day") or "").strip()
     _n = _d._strip_accents(_raw.lower())
     if "seman" in _n or "week" in _n:
@@ -103,14 +88,19 @@ def _a_show_day(action, payload, db, _extra) -> dict:
         _sel = "list"                              # V2-643: the classic Schedule/Agenda view
     else:
         _sel = _d._resolve_date(_raw)                 # spoken relative date -> YYYY-MM-DD (today if unsaid)
-    import time as _tm
-    db["view"] = {"sel": _sel, "n": int((db.get("view") or {}).get("n", 0)) + 1, "at": _tm.time()}
-    if _sel in ("week", "month") and payload.get("anchor"):   # the week or month that holds this day, not today's
-        db["view"]["anchor"] = _d._resolve_date(str(payload["anchor"]))
-    # WHAT the card now shows, as the action's answer (demo pass 31, R2). «when does anna's vacation start?
-    # show me in the calendar» → show_day 2026-12-20, where «Anna vacation» sits; the turn then answered from
-    # the op's return — the generic view, i.e. THIS week — and said «there's nothing in your calendar about
-    # Anna's vacation». A day view answers with that day's rows.
+    if _sel in ("week", "month"):
+        return _sel, _d._resolve_date(str(payload.get("anchor") or ""))
+    return _sel, ""
+
+
+def _a_show_day(action, payload, db, _extra) -> dict:
+    # Each push advances the token, even after a manual move away from the same date.
+    import time
+    _sel, anchor = view_target(payload)
+    db["view"] = {"sel": _sel, "n": int((db.get("view") or {}).get("n", 0)) + 1, "at": time.time()}
+    if anchor:
+        db["view"]["anchor"] = anchor
+    # Rows answer the question. Only the surface can attest the view.
     if _d.re.match(r"^\d{4}-\d{2}-\d{2}$", str(_sel)):
         # V2-967 — the day's WHOLE record (`day.record`): its appointments and its timed tasks, each with its kind and
         # id. Answering with the calendar alone let the model call a day with a 10:00 task on screen empty.

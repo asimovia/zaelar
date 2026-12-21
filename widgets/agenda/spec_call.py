@@ -6,6 +6,16 @@ from .when import _resolve_date, _resolve_time
 
 def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
+    if action == "show_day":
+        import datetime as dt
+        from .meeting_views import view_target
+        lens, anchor = view_target(p)
+        if lens == "week":
+            day = dt.date.fromisoformat(anchor)
+            return action, {"lens": lens, "shown": (day - dt.timedelta(days=day.weekday())).isoformat()}
+        if lens in ("month", "list"):
+            return action, {"lens": lens, "shown": anchor[:7]}
+        return action, {"lens": "day", "shown": lens}
     if action in ("clear_list", "delete_list"):
         return _the_list(action, p)
     if action == "add_meeting":

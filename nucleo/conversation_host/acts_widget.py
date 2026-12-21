@@ -147,8 +147,7 @@ def _begun(got: ToolResult) -> ToolResult:
 
 def on_screen(card: str) -> bool:
     """Closing playback may leave the widget open. Report the actual canvas state."""
-    base = card.split("::", 1)[0]
-    return any(i.split("::", 1)[0] == base for i in _open())
+    return any(i == card or i.partition("::")[0] == card for i in _open())
 
 
 # Bound each level and the complete receipt after ordering by receipt_answer.
