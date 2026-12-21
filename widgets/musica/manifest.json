@@ -785,6 +785,7 @@
       }
     },
     "internal": [
+      "mute_local",
       "ended",
       "enrich_art",
       "played",

@@ -38,7 +38,14 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     card = instances.data_target(wid, _open())
     if not wactions.direct(offered[action], action, offered):  # work: a task with his words, never its fields
         return card, action, {"_work": True}
-    if not (got := refs.resolve_ids(base, action, payload, **({"pos": args["pos"]} if args.get("pos") else {}))).ok:   # not a row by identity: the rows, to the CALLER (H5)
+    pos = args.get("pos")
+    if "pos" in payload and "pos" not in (offered[action].get("payload") or {}) and refs.positional(base, action):
+        payload = dict(payload)
+        nested = payload.pop("pos")
+        if not nested or (pos is not None and pos != nested):
+            return ToolResult("failed", {"reason": "which_one"})
+        pos = nested
+    if not (got := refs.resolve_ids(card, action, payload, **({"pos": pos} if pos is not None else {}))).ok:
         return ToolResult("failed", {"reason": refs.REASON.get(got.needs, "which_one"), "rows": got.rows,
                                      "more": got.more, "key": refs.id_field_for_action(base, action) or "item",
                                      "payload": got.payload or payload, **({"kind": got.kind} if got.kind else {})})
