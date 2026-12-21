@@ -22,7 +22,8 @@ async function beforeLine(beforeSend, maxWait) {
   finally { clearTimeout(timer); }
 }
 
-export function createOutbox({ storage, send, beforeSend, maxWait, onNoSession, hold = () => false, now = () => Date.now(),
+// A pending report may take a network round trip. Idle reporters resolve immediately.
+export function createOutbox({ storage, send, beforeSend, maxWait = 800, onNoSession, hold = () => false, now = () => Date.now(),
                                schedule = (fn, ms) => setTimeout(fn, ms) }) {
   let draining = false, timer = null;
 
