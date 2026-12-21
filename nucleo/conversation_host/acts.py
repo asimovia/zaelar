@@ -228,12 +228,14 @@ def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
     bulk_close.close_all(emit, src=src, text=said, said=said[:160], scope=interrupt_grammar.close_scope(said),
                          keep=list(busy))
     last = bulk_close.take_last()
-    if not last or (open_ids and not last.get("closed")):   # the door refused it, or every close was refused
+    if not last or (open_ids and not last["closed"]):
         return ToolResult("failed", {"reason": "nothing_closed", "widget": "all", "kept": list(busy)})
-    for seq in last.get("seqs") or ():
+    for seq in last["seqs"]:
         _sent(src, seq)
-    proof = circuit.order_done(last.get("seqs") or ())
+    proof = circuit.order_done(last["seqs"])
     closed, line = bulk_close.confirmed(last, proof)
+    if closed is None or proof.get("done") in ("unmet", "unverifiable"):
+        return ToolResult("failed", {"widget": "all", "reason": "close_unverified", "done": "unmet", "closed": []})
     return ToolResult("ok", {"op": "close", "widget": "all", "closed": closed,
                              **({"live_work": busy} if busy else {}), **({"say": line, "says": "door"} if line else {}),
                              **proof})
@@ -274,7 +276,7 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
         return _which(card["ask"])
     if op == "close":
         from widgets import screen_doc
-        if not open_ids and screen_doc.open_ids() == [] and args.get("mode") != "minimize":
+        if not open_ids and screen_doc.open_ids() == [] and not screen_doc.panel_over() and args.get("mode") != "minimize":
             return ToolResult("ok", {"op": op, "widget": card["id"], "done": "met", "why": "not_open"})
         if open_ids and card["id"] not in open_ids:      # the canvas reported, and it is not there: never «done»
             return ToolResult("failed", {"reason": "not_on_screen", "widget": card["id"], "open": open_ids})

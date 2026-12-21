@@ -199,13 +199,13 @@ def _note(*, closed, kept, opened, seqs=()) -> None:
 def confirmed(last, proof):
     """Only credit removals absent from the acknowledging screen, including native panels."""
     from widgets import screen_doc
-    kept = screen_doc.open_ids()
-    if proof.get("done") != "met" or kept is None:
+    if proof.get("done") != "met":
         return [], ""
+    if (kept := screen_doc.open_ids()) is None:
+        return None, ""
     if panel := _panel_over():
         kept.append(panel)
-    closed = [c for c in last["closed"] if c not in kept]
-    return closed, receipt(closed, kept, opened=last.get("opened"))
+    return (None, "") if set(last["closed"]).intersection(kept) else (last["closed"], receipt(last["closed"], kept))
 
 
 def receipt(closed, kept, *, opened=None, lang=None) -> str:

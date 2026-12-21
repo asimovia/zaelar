@@ -159,7 +159,19 @@ def test_voice_uses_the_screen_after_ack_only(doors, his_words, monkeypatch):
     doors["open"] = ["results::a"]
     monkeypatch.setattr(screen_doc, "open_ids", lambda: ["results::b"])
     assert _close("all").data["say"] == "closed=['results::a'] kept=['results::b']"
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: ["results::a"])
+    assert _close("all").status == "failed"
     for state in ("started", "unmet", "unverifiable"):
         monkeypatch.setattr(circuit, "order_done", lambda seqs: {"done": state})
-        data = _close("all").data
+        got = _close("all")
+        assert got.status == ("ok" if state == "started" else "failed")
+        data = got.data
         assert "say" not in data and not data["closed"]
+
+
+def test_a_panel_is_not_a_bare_screen(doors, monkeypatch):
+    from widgets import screen_doc
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [])
+    monkeypatch.setattr(screen_doc, "panel_over", lambda: "mapa")
+    _close("mapa")
+    assert doors["canvas"] == [("close", "mapa")]
