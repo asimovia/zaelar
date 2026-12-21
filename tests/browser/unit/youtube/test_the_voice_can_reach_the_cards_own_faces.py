@@ -331,3 +331,13 @@ def test_the_list_of_videos_is_reached_by_its_english_names_too():
     from widgets.youtube import data as yt
     for w in ("search", "search results", "results", "list of videos", "list", "the list"):
         assert yt._tab_alias(w) == "inicio", w
+
+
+def test_the_compact_catalogue_distinguishes_navigation_from_discard():
+    from widgets.brief import offered_by_screen
+    acts = json.loads((_ENGINE / "widgets/youtube/manifest.json").read_text())["actions"]
+    offered = offered_by_screen(acts, hints=True)["any"]
+    for action in ("show_tab", "clear_search"):
+        hint = acts[action].get("hint")
+        assert hint and f"{action} ({hint})" in offered
+    assert acts["show_tab"]["hint"] != acts["clear_search"]["hint"]

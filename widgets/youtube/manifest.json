@@ -755,6 +755,7 @@
       "types": {"order": ["latest", "relevance"]}
     },
     "clear_search": {
+      "hint": "discard search results and their numbering",
       "worker": false,
       "view": true,
       "done_when": {"widget": "youtube", "field": "search_results", "expect": "absent"},
@@ -762,6 +763,7 @@
       "desc": "BORRA la banda de resultados de búsqueda del inicio (la lista numerada desaparece: «pon el cinco» ya no tiene de dónde). «Vuelve a la lista / a los resultados» NO es esto: eso es show_tab"
     },
     "show_tab": {
+      "hint": "navigate; tab=inicio returns to existing video results",
       "worker": false,
       "done_when": {"widget": "youtube", "field": "report.screen", "is": "{tab}"},
       "direct": true,
