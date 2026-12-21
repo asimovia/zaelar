@@ -1,7 +1,7 @@
 """Localize manager replies and receipt verdicts. Pack lines backstop generated wording."""
 from __future__ import annotations
 
-from conversation.ports import ACT_CLASS, GO, REMOVE
+from conversation.ports import ACT_CLASS, CONTROL, GO, REMOVE
 
 
 #: the pack every language falls back to when its own does not carry a line yet
@@ -10,14 +10,12 @@ FALLBACK = "en"
 
 def _of(spec, key: str) -> str:
     v = getattr(spec, str(key), "")
-    if isinstance(v, (list, tuple)):                     # a family of variants: its first, the pack's own
-        v = v[0] if v else ""
+    v = next(iter(v), "") if isinstance(v, (list, tuple)) else v
     return v.strip() if isinstance(v, str) else ""
 
 
 #: Free wording is reserved for fully verified receipts.
-ACTED = ("Some of what he asked for was acted on. Tell him what landed, exactly as the "
-         "facts say: confirmed is done (a removal said as removed). "
+ACTED = ("Report only these facts. Confirmed means done, removed means removed. "
          "{rest} Never ask him to say it again. The facts: {facts}")
 #: what those facts do not cover (`Words.acted` `rest`): an automatic end — not done; his stop — let go
 REST = {"not_done": "Say the rest was not done and he can ask again.",
@@ -46,10 +44,9 @@ class PackWords:
         said, facts = [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
-        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind == GO for a, _, v, kind in readings)
+        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, "stop") for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
-            if rest == "partial":
-                verdict = "unverifiable"
+            verdict = "unverifiable" if rest == "partial" else verdict
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
             if question and _data(act).get("done") != "met":
                 piece = question
@@ -57,19 +54,18 @@ class PackWords:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
                     _PIECES["remove"] if verdict == "met" and kind == REMOVE else _PIECES.get(verdict, "acted_unconfirmed"))
                 if bounded and key == "acted_done":
-                    key = "acted_navigation" if kind == GO else "acted_step"
+                    key = {GO: "acted_navigation", "stop": "stopped"}.get(kind, "acted_step")
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 if not bounded and piece not in said:
                     fact = {"acted_removed": "removed", "acted_already": "it already was so"}.get(key, verdict)
                     facts.append(f"«{card or 'what he asked'}»: {fact}")
-            if piece not in said:
-                said.append(piece)
+            said.append(piece)
         if not bounded and acts and all(_data(a).get("undo") for a in acts):
             facts.append("what was done can be undone")
             said.append(self.line("acted_undo", near))
         if tail := {"let_go": "acted_let_go", "not_done": "acted_not_done"}.get(rest):
             said.append(self.line(tail, near))
-        plain = " ".join(filter(None, said))
+        plain = " ".join(filter(None, dict.fromkeys(said)))
         if bounded:
             return plain  # Preserve incomplete verdicts and open questions verbatim.
         return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
@@ -93,14 +89,17 @@ def _data(act: dict) -> dict:
 def _fact(act: dict) -> tuple[str, str, str]:
     """The receipt owns its class. Reconstruct older records from the same tool declaration."""
     from nucleo.conversation_host.acts import act_class
-    from widgets import names, read
+    from widgets import names, read, runtime, validator_protocol
     args = act.get("args") if isinstance(act.get("args"), dict) else {}
     named = str(args.get("widget") or "").strip()
+    tool = "widget_action" if named and args.get("action") else act.get("act") or ""
+    kind = _data(act).get(ACT_CLASS) or act_class(tool, args)
     try:
-        card = names.card_name(read.resolve(named) or named) if named else ""
-    except Exception:  # noqa: BLE001 — card_name handles a missing catalog and strips the instance suffix.
-        card = names.card_name(named) if named else ""
-    kind = _data(act).get(ACT_CLASS) or act_class(act.get("act") or "", args)
-    if not kind and named and args.get("action"):
-        kind = act_class("widget_action", args)
-    return card, str(_data(act).get("done") or "unverifiable"), kind
+        named = (read.resolve(named) or named) if named else ""
+        if kind == CONTROL and _data(act).get("on_screen") and named:
+            protocol = validator_protocol.block(runtime.get(named.split("::")[0]))
+            if args.get("action") in validator_protocol.handlers_of((protocol.get("acts") or {}).get("stop")):
+                kind = "stop"  # Stopping the activity does not prove its window closed.
+    except Exception:  # noqa: BLE001 — no broader claim when the catalog cannot be read.
+        named = str(args.get("widget") or "").strip()
+    return names.card_name(named) if named else "", str(_data(act).get("done") or "unverifiable"), kind

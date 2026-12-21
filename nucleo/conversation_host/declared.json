@@ -923,7 +923,7 @@
   "COMPLETE",
   "LENGTH"
  ],
- "stop_rule": "stop on request before reads, not handoffs; bare stop: prefer the front activity's (stop: …) in SCREEN via widget_action. If absent, reply asking which activity. Never infer global scope. honor explicit pause, silence or target; handle other requests next; stop or close alone ends it",
+ "stop_rule": "stop on request before reads, not handoffs; bare stop: prefer the front activity's (stop: …) in SCREEN via widget_action. If absent, reply asking which activity. Never infer global scope. honor explicit pause, silence or target; handle other requests next; verify closure separately",
  "stops": {
   "stop_voice": "he asks you to be quiet: your voice stops; reply only if he asked something besides stopping",
   "stop_media": "explicitly stop playback across media, not one front activity",

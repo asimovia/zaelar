@@ -162,3 +162,14 @@ def test_a_verified_alias_keeps_the_canonical_name_and_the_verified_fact(h, monk
     monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
     facts = h.conv.words.acted([{"args": {"widget": "alias"}, "data": {"done": "met"}}], EN, "")
     assert "«Probe»: met" in facts
+
+
+@pytest.mark.parametrize("widget", ["youtube", "cycling", "activity"])
+def test_a_declared_stop_is_not_a_window_close(h, monkeypatch, widget):
+    from nucleo import wording
+    from widgets import validator_protocol
+    action = validator_protocol.block(runtime.get(widget))["acts"]["stop"]["to"]
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "The window is closed.")
+    receipt = {"act": "widget_action", "args": {"widget": widget, "action": action},
+               "data": {"act_class": "control", "done": "met", "on_screen": True}}
+    assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].stopped
