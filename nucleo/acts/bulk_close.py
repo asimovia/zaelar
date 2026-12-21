@@ -151,12 +151,8 @@ def _open_instances() -> list[str]:
 
 
 def _panel_over() -> str:
-    try:
-        from widgets import screen_doc
-        return screen_doc.panel_over()
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"bulk_close: panel unreadable — {e}")
-        return ""
+    from widgets import screen_doc
+    return screen_doc.panel_over()
 
 
 def close_all(emit, *, src: str, text: str = "", said: str = "", extra: dict | None = None,
@@ -199,13 +195,15 @@ def _note(*, closed, kept, opened, seqs=()) -> None:
 def confirmed(last, proof):
     """Only credit removals absent from the acknowledging screen, including native panels."""
     from widgets import screen_doc
-    if proof.get("done") != "met":
+    if proof and proof["done"] != "met":
         return [], ""
-    if (kept := screen_doc.open_ids()) is None:
+    kept = screen_doc.open_ids() if proof else last["kept"]
+    if kept is None:
         return None, ""
-    if panel := _panel_over():
+    if proof and (panel := _panel_over()):
         kept.append(panel)
-    return (None, "") if set(last["closed"]).intersection(kept) else (last["closed"], receipt(last["closed"], kept))
+    closed = last["closed"]
+    return (None, "") if set(closed).intersection(kept) else (closed, receipt(closed, kept, opened=last["opened"]))
 
 
 def receipt(closed, kept, *, opened=None, lang=None) -> str:

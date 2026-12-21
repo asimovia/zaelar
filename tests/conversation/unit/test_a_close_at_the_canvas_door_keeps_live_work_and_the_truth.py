@@ -166,7 +166,15 @@ def test_voice_uses_the_screen_after_ack_only(doors, his_words, monkeypatch):
         got = _close("all")
         assert got.status == ("ok" if state == "started" else "failed")
         data = got.data
-        assert "say" not in data and not data["closed"]
+        assert data["done"] == state and "say" not in data and not data["closed"]
+    monkeypatch.setattr(circuit, "order_done", lambda seqs: {})
+    assert _close("all").data["say"] == "closed=['results::a'] kept=[]"
+    monkeypatch.setattr(circuit, "order_done", lambda seqs: {"done": "met"})
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: None)
+    assert _close("all").data["done"] == "unverifiable"
+    from nucleo.acts import bulk_close
+    monkeypatch.setattr(bulk_close, "confirmed", lambda last, proof: (last["closed"], "assumed"))
+    assert _close("all").data["say"] == "assumed"
 
 
 def test_a_panel_is_not_a_bare_screen(doors, monkeypatch):

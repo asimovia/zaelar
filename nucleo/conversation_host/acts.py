@@ -235,7 +235,8 @@ def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
     proof = circuit.order_done(last["seqs"])
     closed, line = bulk_close.confirmed(last, proof)
     if closed is None or proof.get("done") in ("unmet", "unverifiable"):
-        return ToolResult("failed", {"widget": "all", "reason": "close_unverified", "done": "unmet", "closed": []})
+        done = "unverifiable" if closed is None else proof["done"]
+        return ToolResult("failed", {"widget": "all", "reason": "close_unverified", "done": done, "closed": [], "kept": list(busy)})
     return ToolResult("ok", {"op": "close", "widget": "all", "closed": closed,
                              **({"live_work": busy} if busy else {}), **({"say": line, "says": "door"} if line else {}),
                              **proof})
