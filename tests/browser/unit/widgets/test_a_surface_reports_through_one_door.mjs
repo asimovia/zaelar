@@ -168,5 +168,41 @@ check("a lost report resends the full view without another gesture",
 flaky.dispose();
 }
 
+{
+  const calls = [];
+  let release;
+  const card = stateReporter("agenda", "agenda", {device:"mobile:bbb", fetch: async (_, init) => {
+    calls.push(JSON.parse(init.body).patch.view);
+    await new Promise(resolve => { release = resolve; });
+    return { status: 200, json: async () => ({ facts: [] }) };
+  }});
+  card.report({ view: "day" }, { applied: true }); await sleep(15);
+  check("a settled view bypasses the background window", calls[0] === "day");
+  card.report({ view: "week" });
+  let ready = false;
+  const pending = card.flush().then(() => { ready = true; });
+  release(); await sleep(15);
+  check("a queued selection waits for its own receipt", !ready && calls.join() === "day,week");
+  release(); await pending; await card.flush();
+  check("a clean surface sends nothing extra", calls.length === 2);
+  card.dispose();
+}
+
+{
+  let attempts = 0;
+  const retry = stateReporter("agenda", "agenda", {device:"mobile:bbb", fetch: async () => {
+    if (++attempts === 1) throw Error("offline");
+    return {status:200, json:async () => ({facts:[]})};
+  }});
+  await retry.report({view:"day"});
+  await retry.flush();
+  check("a pending retry travels before a line", attempts === 2);
+  retry.dispose();
+  const gone = stateReporter("agenda", "agenda", {device:"mobile:bbb", fetch: () => new Promise(() => {})});
+  gone.report({view:"week"});
+  const pending = gone.flush();
+  gone.dispose();
+  check("removing a card frees its turn", await Promise.race([pending.then(() => true), sleep(50).then(() => false)]));
+}
 if (failures) { console.log(`\n${failures} failure(s)`); process.exit(1); }
 console.log("\nall ok");

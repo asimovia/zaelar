@@ -84,6 +84,7 @@ if (typeof document !== "undefined" && !globalThis.__hbStateReporterBound) {
 }
 
 // The event stream reopened (a reconnect, an engine restart): every live mount says everything again.
+export function flushSurfaces() { return Promise.all([..._live].map(r => r.flush())); }
 export function snapshotAll() { for (const r of _live) r._snapshot(false); }
 
 const _newMount = () => Math.random().toString(36).slice(2, 12);
@@ -116,7 +117,7 @@ export function stateReporter(baseId, instance, opts = {}) {
   const settle = (facts, batch = waiters) => batch.splice(0).forEach(resolve => resolve(facts));
 
   const send = (beacon = false) => {
-    clearTimeout(timer); clearTimeout(retryTimer); timer = null;
+    clearTimeout(timer); clearTimeout(retryTimer); timer = retryTimer = null;
     if (dead) return settle(null);
     if (beacon) {
       try { if (typeof navigator !== "undefined" && navigator.sendBeacon) {
@@ -175,7 +176,10 @@ export function stateReporter(baseId, instance, opts = {}) {
       if (!changed && !full && !waiters.length)
         return flying ? new Promise(resolve => sent.push(resolve)) : Promise.resolve(lastFacts);
       const p = new Promise((res) => waiters.push(res));
-      schedule();
+      if (changed && (o.hand || o.applied)) {
+        clearTimeout(timer);
+        timer = setTimeout(() => send(false), 0);
+      } else schedule();
       return p;
     },
     // The host: a data push carried revision `rev` ({epoch, rev}); the card has not applied it yet. `host` = the
@@ -199,6 +203,13 @@ export function stateReporter(baseId, instance, opts = {}) {
         Object.keys(host).forEach((k) => hostKeys.add(k));
         rep.report(host, { host: true });
       }
+    },
+    flush() {
+      if (dead || !(timer || flying || retryTimer)) return Promise.resolve();
+      if (flying && !timer && !again) return new Promise(resolve => sent.push(resolve));
+      const ready = new Promise(resolve => waiters.push(resolve));
+      send(false);
+      return ready;
     },
     _snapshot(beacon, visibleAgain = false) {
       if (dead || !Object.keys(last).length) return;

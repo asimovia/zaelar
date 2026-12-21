@@ -34,6 +34,7 @@ if (typeof document !== "undefined" && document.addEventListener && !globalThis.
 }
 
 // The event stream reopened (a reconnect, an engine restart that forgot every screen): every host says it all again.
+export function flushScreens() { return Promise.all([..._live].map(r => r.flush())); }
 export function reportAll() { for (const r of _live) r.snapshot(false); }
 
 // A POST the engine never answered, or answered as unable to take it now: the same report is tried again (backoff).
@@ -69,6 +70,8 @@ export function screenReporter(adapter, opts = {}) {
   let mount = _newMount(), n = 0, timer = null, flying = false, again = false, force = true, dead = false;
   let last = "", acks = [], by = "", fails = 0;
 
+  let front = "", scheduled = false, waiting = [], sent = [];
+  const settle = batch => batch.splice(0).forEach(resolve => resolve());
   const doc = () => {
     if (adapter.restoring && adapter.restoring()) return { layout: adapter.layout, unknown: true };
     const ids = [...(adapter.list() || [])];
@@ -100,10 +103,10 @@ export function screenReporter(adapter, opts = {}) {
       try { beacon(URL_, JSON.stringify(body(doc()))); } catch (_) {}
       return;
     }
-    flying = true;
+    flying = true; sent = waiting; waiting = [];
     if (!dev) { try { dev = String((await deviceOf()) || ""); } catch (_) { dev = ""; } }
-    const d = doc(), key = JSON.stringify(d);
-    if (dead || (!force && !acks.length && key === last)) { flying = false; return; }   // nothing new to say
+    const d = doc(), key = JSON.stringify(d); front = d.front || "";
+    if (dead || (!force && !acks.length && key === last)) { flying = false; settle(sent); return; }   // nothing new to say
     force = false;
     const b = body(d);
     let status = 0;
@@ -112,7 +115,7 @@ export function screenReporter(adapter, opts = {}) {
                                    body: JSON.stringify(b), keepalive: true });
       status = (r && r.status) || 200;
     } catch (_) { status = 0; }
-    flying = false;
+    flying = false; settle(sent);
     if (status >= 200 && status < 300) { last = key; fails = 0; }
     else {
       acks = b.acks.concat(acks); last = ""; force = true;  // a lost answer is said again, never dropped
@@ -128,7 +131,26 @@ export function screenReporter(adapter, opts = {}) {
   const rep = {
     get mount() { return mount; },
     /** The host changed what it shows (`by` = his hand, the engine, code, a restore): said within DEBOUNCE_MS. */
-    changed(cause = "") { if (cause) by = String(cause); schedule(); },
+    changed(cause = "") {
+      if (dead) return;
+      if (cause) by = String(cause);
+      schedule();
+      // Coalesce one gesture, but do not hold a new foreground behind background layout changes.
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!dead && timer && !adapter.restoring?.() &&
+            ((adapter.list() || []).find(id => adapter.vis(id) === "front") || "") !== front) send(false);
+      });
+    },
+    flush() {
+      if (dead || !(timer || flying)) return Promise.resolve();
+      if (flying && !timer && !again) return new Promise(resolve => sent.push(resolve));
+      const ready = new Promise(resolve => waiting.push(resolve));
+      send(false);
+      return ready;
+    },
     /** The host ran order `seq`: its answer goes out NOW, with the document as it stands after it. */
     ack(seq, ok, why) {
       if (dead || !Number.isInteger(seq) || seq <= 0) return;
@@ -139,7 +161,7 @@ export function screenReporter(adapter, opts = {}) {
     },
     /** Say the whole document now (`beacon` = the page is going away). */
     snapshot(beaconNow = false) { if (dead) return; force = true; send(!!beaconNow); },
-    dispose() { dead = true; clearTimeout(timer); _live.delete(rep); },
+    dispose() { dead = true; clearTimeout(timer); settle(sent); settle(waiting); _live.delete(rep); },
   };
   _live.add(rep);
   timer = setTimeout(() => send(false), 0);                  // the first report of a mount, whole

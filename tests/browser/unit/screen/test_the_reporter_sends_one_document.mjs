@@ -136,6 +136,29 @@ check("a disposed host reports nothing more", posts.length === p0 + 2);
   lost.dispose();
 }
 
+// A manual focus change must reach the transport before the next input, even behind a POST.
+for (const layout of ["windows", "deck"]) {
+  let front = "agenda", release;
+  const sent = [];
+  const screen = screenReporter({ layout, list: () => ["agenda", "musica"],
+    vis: id => id === front ? "front" : "behind" }, { device: "mobile:bbb",
+    fetch: async (_, init) => {
+      sent.push(JSON.parse(init.body).doc.front);
+      await new Promise(resolve => { release = resolve; });
+      return {status: 200};
+    } });
+  await sleep(15);
+  front = "musica"; screen.changed();
+  let ready = false;
+  const pending = screen.flush().then(() => { ready = true; });
+  release(); await sleep(10);
+  check("a turn waits for its own focus on " + layout, !ready && sent.join() === "agenda,musica");
+  release(); await pending;
+  front = "agenda"; screen.changed(); await sleep(15);
+  check("focus travels without the layout debounce on " + layout, sent.at(-1) === "agenda");
+  release(); screen.dispose();
+}
+
 // a deck: the home in view, nothing in front
 const deck = screenReporter({ layout: "deck", list: () => ["musica"], vis: () => "behind",
   home: () => ({ shown: true, holds: ["greeting", "now_playing"] }), panel: () => "" }, { fetch: fakeFetch, device: async () => "mobile:bbb" });
