@@ -31,7 +31,7 @@ const { screenReporter, reportAll, DEBOUNCE_MS } = await import(pathToFileURL(SR
 const host = { layout: "windows", ids: ["youtube", "results::c1", "agenda"],
   vis: { youtube: "front", "results::c1": "visible", agenda: "min" } };
 const adapter = { layout: "windows", list: () => host.ids, vis: (id) => host.vis[id], layer: (id) => host.ids.indexOf(id),
-  flags: (id) => (id === "youtube" ? { max: true } : {}), home: () => ({ shown: false, holds: [] }), panel: () => host.panel || "" };
+  flags: (id) => (id === "youtube" ? { max: true } : {}), home: () => ({ shown: false, holds: host.holds || [] }), panel: () => host.panel || "" };
 const posts = [], beacons = [];
 let status = 200, gate = null;
 const fakeFetch = async (url, init) => { posts.push({ url, b: JSON.parse(init.body) });
@@ -56,6 +56,7 @@ check("the document: layout, front derived from vis, open in layer order with vi
 r.changed("hand"); await sleep(DEBOUNCE_MS + 60);
 check("the same document is not said twice", posts.length === 1, String(posts.length));
 
+host.holds = ["greeting"]; r.changed("hand");
 host.ids = ["youtube", "results::c1"]; r.changed("hand");
 host.vis["results::c1"] = "behind"; r.changed("hand");
 await sleep(DEBOUNCE_MS / 2);
@@ -63,7 +64,7 @@ check("a change waits for the coalescing window", posts.length === 1);
 await sleep(DEBOUNCE_MS);
 check("changes within the window are one POST, n goes forward, the cause rides it",
   posts.length === 2 && posts[1].b.n === 2 && posts[1].b.by === "hand" && posts[1].b.doc.open[1].vis === "behind"
-  && posts[1].b.doc.open.length === 2, JSON.stringify(posts[1] && posts[1].b));
+  && posts[1].b.doc.home.holds[0] === "greeting" && posts[1].b.doc.open.length === 2, JSON.stringify(posts[1] && posts[1].b));
 
 delete host.vis["results::c1"]; host.ids = ["youtube"];
 const t0 = Date.now();

@@ -11,7 +11,7 @@
 //   · a MOUNT is one life of the host (a reload is a new mount); `n` goes forward within it; the first report of a
 //     mount, a reopened event stream (`reportAll`), the tab coming back into view and `pagehide` (by beacon) send
 //     the document whole even if nothing changed;
-//   · a change (`changed(by)`) is coalesced for `DEBOUNCE_MS`; the same document twice is not said again;
+//   · focus changes coalesce within one gesture, other changes for `DEBOUNCE_MS`; the same document twice is not said again;
 //   · an ORDER's answer (`ack(seq, ok, why)`) is flushed AT ONCE, never debounced: the engine waits on it;
 //   · while the host restores (a reload), the document says `unknown: true` — never the empty screen of that instant;
 //   · one POST in flight; a lost or refused POST keeps its answers for the next one; a lost one (no answer, 429,
@@ -71,7 +71,7 @@ export function screenReporter(adapter, opts = {}) {
   let last = "", acks = [], by = "", fails = 0;
 
   // These surfaces change what a reference to "this" means, even with the same front id.
-  const focus = d => JSON.stringify([d.front, d.panel, d.home,
+  const focus = d => JSON.stringify([d.front, d.panel, d.home?.shown,
     d.open?.filter(row => row.fs || row.max).map(row => [row.id, row.fs, row.max])]);
   let foreground = "", scheduled = false, waiting = [], sent = [];
   const settle = batch => batch.splice(0).forEach(resolve => resolve());
