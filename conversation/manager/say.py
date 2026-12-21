@@ -12,7 +12,7 @@ from conversation.inbox import ordering
 from conversation.manager import hold
 from conversation.manager import record as records
 from conversation.mouth import Device, choose
-from conversation.composer.compose import BARGE
+from conversation.composer.compose import BARGE, HANDLED
 from conversation.ports import RELIEVED
 from conversation.types import EnvelopeKind, MgrState
 from conversation.manager.ending import COVER, DOOR, FAILURE, LISTENING, REPLY, RESTATED, _Stop, _emit, _grace, close
@@ -81,12 +81,12 @@ def _park(conv: "Conversation", r: "Running", batch: Batch, cmd, text: str | Non
     return True
 
 
-def _silent(conv: "Conversation", r: "Running", reason: str, now: int) -> None:
+def _silent(conv: "Conversation", r: "Running", reason: str, now: int, *, handled: bool = False) -> None:
     hold.absorb(conv, r)                        # a dead reply of an acted run closes with this one
     for req in r.requests:
         close(conv, req, "silent", "silent", r, reason=reason)
     cut = _barge_cut(conv, r)
-    conv.inbox.account(list(r.batch_ids), "silent", now, reason=BARGE if cut else None)
+    conv.inbox.account(list(r.batch_ids), "silent", now, reason=BARGE if cut else HANDLED if handled else None)
     _emit(conv, "ended", r, outcome="no_reply", reason=reason, after_refused_act=bool(r.acts_refused),
           after_reads=r.asked_after_reads, typed_only=_typed_only(r), barge_cut=cut)
 
