@@ -6,7 +6,7 @@ import re
 
 from conversation.ports import COVER, ToolResult
 from nucleo.circuit import asked_last
-from nucleo.conversation_host import routing
+from nucleo.conversation_host import declared, routing
 from conversation.manager.before_model import observation, receipts
 
 
@@ -39,7 +39,7 @@ def _worker_may(wid: str, act: str) -> bool:
 
 
 def direct_instead(args: dict) -> ToolResult | None:
-    """Return direct actions to widget_action with their fields. Only work starts a task."""
+    """Return a direct action with its fields and the task contract for a composite request."""
     from nucleo.conversation_host.acts_widget import _offered
     from widgets import actions as wactions, brief, read as widget_read
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
@@ -48,6 +48,7 @@ def direct_instead(args: dict) -> ToolResult | None:
     if action not in offered or not wactions.direct(offered[action], action, offered):
         return None
     return ToolResult("ok", {"runs_as": "direct", "no_task": True, "widget": wid.split("::", 1)[0], "action": action,
+                             "scope": declared.declared()["acts"]["start_task"]["schema"]["properties"]["action"]["description"],
                              "call": "widget_action", "fields": brief._payload_keys({action: offered[action]})})
 
 
@@ -290,7 +291,6 @@ DOORS = {f.__name__.lstrip("_"): f for f in (_say, _priority, _move, _pause, _st
 
 
 def run(op: str, args: dict) -> ToolResult:
-    door = DOORS.get(op)
-    if door is None:
+    if (door := DOORS.get(op)) is None:
         return ToolResult("rejected", {"reason": "unknown_door", "op": op})
     return door(args if isinstance(args, dict) else {})
