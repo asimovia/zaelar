@@ -277,7 +277,8 @@ def _canvas(op: str, args: dict, src: str) -> ToolResult:
         return _which(card["ask"])
     if op == "close":
         from widgets import screen_doc
-        if not open_ids and screen_doc.open_ids() == [] and not screen_doc.panel_over() and args.get("mode") != "minimize":
+        if (not open_ids and circuit.receipt_waits() and args.get("mode") != "minimize"
+                and screen_doc.open_ids() == [] and not screen_doc.panel_over()):
             return ToolResult("ok", {"op": op, "widget": card["id"], "done": "met", "why": "not_open"})
         if open_ids and card["id"] not in open_ids:      # the canvas reported, and it is not there: never «done»
             return ToolResult("failed", {"reason": "not_on_screen", "widget": card["id"], "open": open_ids})

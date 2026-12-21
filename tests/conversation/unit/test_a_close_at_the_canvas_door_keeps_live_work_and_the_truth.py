@@ -183,3 +183,12 @@ def test_a_panel_is_not_a_bare_screen(doors, monkeypatch):
     monkeypatch.setattr(screen_doc, "panel_over", lambda: "mapa")
     _close("mapa")
     assert doors["canvas"] == [("close", "mapa")]
+
+
+def test_close_with_receipt_waits_disabled(doors, monkeypatch):
+    from nucleo import circuit
+    from widgets import screen_doc
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: False)
+    monkeypatch.setattr(screen_doc, "open_ids", lambda: [])
+    assert "done" not in _close("mapa").data
+    assert doors["canvas"] == [("close", "mapa")]
