@@ -45,7 +45,9 @@ def sweep_liveness(conv: "Conversation", now: int) -> None:
     next checkpoint. The budget counts from when its batch is eligible (v3.1 §1.6): from the close of the LAST entry
     of his still in course with it — waiting for him to finish a thought said in pieces is not stalling, and each piece
     starts the budget of the batch again. A batch held for a resumed voice waits at most `resume_hold_max_ms`, well
-    inside the budget, so no hold has to suspend it."""
+    inside the budget, so no hold has to suspend it. A run whose life runs out before ANY act (nothing claimed, nothing
+    reserved) is not closed the first time: its requests are marked (`RETRY`, their budget starts again) and its batch
+    goes back to the queue to run once more (`retry`); a second time, it closes `stalled` as any other."""
     running = set(conv.current.requests) if conv.current else set()
     w = conv.waiting                            # a reply waiting while his voice is open is no stall (R3)
     waiting = set(w.requests) if w is not None and hold.open_on(conv, *hold.devices_of(w)) is not None else set()
@@ -61,16 +63,63 @@ def sweep_liveness(conv: "Conversation", now: int) -> None:
             continue
         if chains and row["data"].get("iv") in carried:         # …and that is no stall: its ceiling is the monologue's
             continue
-        start = row["data"].get("sealed_ms", row["created_ms"])
-        if row["data"].get("iv") in carried and last is not None:
-            start = max(start, last)
-        if now - start >= conv.cfg.liveness_ms:
+        if now - _start(row, carried, last) >= conv.cfg.liveness_ms:
             mine = conv.current if row["id"] in running else None
+            if mine is not None and (mine.interrupt == "retry" or _retry(conv, mine, row, now)):
+                continue                                   # its batch runs once more, with a budget of its own
             if close(conv, row["id"], "failed", "stalled", mine, reason="stalled"):
                 if mine is not None:
                     conv.current.interrupt = "stalled"     # its run says the line, or owes it, when it stops
                 elif conv.owed is not None:                # no run in course: he is owed the line — what landed and
                     _owe_stalled(conv, row, told)          # what did not, when an act of it went out
+
+
+#: the mark a request carries once its run ran out of life before any act and its batch went back to run once more:
+#: the time of that retry after it — its budget counts from there, and a second run out of life closes it
+RETRY = "retry:"
+
+
+def _start(row: dict, carried, last) -> int:
+    """Where a request's budget starts: its close, the close of his last piece still in course with it, or its retry."""
+    start = row["data"].get("sealed_ms", row["created_ms"])
+    if row["data"].get("iv") in carried and last is not None:
+        start = max(start, last)
+    return max([start] + [int(str(a)[len(RETRY):]) for a in row.get("attached") or () if str(a).startswith(RETRY)])
+
+
+def _retry(conv: "Conversation", r: "Running", row: dict, now: int) -> bool:
+    """A run out of life with no act — nothing claimed, reserved or in flight — and no answer in hand (no reply ordered,
+    none waiting for its grace), never retried: its requests are marked, it stops at its next checkpoint or where it
+    waits, and its batch goes back to the queue (`_checkpoint`)."""
+    if r.claimed or r.effect_open or r.effects or r.ordered or r.parked is not None or r.interrupt is not None \
+            or any(str(a).startswith(RETRY) for a in row.get("attached") or ()):
+        return False
+    with conv.book.tx() as b:
+        for req in r.requests:
+            if b.get(req) is not None:
+                b.attach(req, f"{RETRY}{now}", decided_by="id")
+    r.interrupt = "retry"
+    conv._cut_wait()
+    return True
+
+
+def _life_left(conv: "Conversation", r: "Running") -> int | None:
+    """What is left of the run's life: the budget of its first request to run out (`sweep_liveness`), or None."""
+    mine = set(r.requests)
+    carried, last = conv.inbox.in_course()
+    starts = [_start(row, carried, last) for _k, row in conv.store.view(conv.account).scan("items", ("open",))
+              if row["id"] in mine]
+    return min(starts) + conv.cfg.liveness_ms - conv.clock.now_ms() if starts else None
+
+
+def _first_ms(conv: "Conversation", r: "Running", relayed: bool) -> int | None:
+    """The deadline of a step's first event, derived from the run's life: the titular is given at most half of what is
+    left, so the stand-in (`RELAY`) still has the other half; the stand-in, at most what is left. Never past
+    `model_first_ms`."""
+    left = _life_left(conv, r)
+    if left is None:
+        return None
+    return max(1, min(conv.cfg.model_first_ms, left if relayed else left // 2))
 
 
 def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> None:
@@ -172,6 +221,13 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
         conv.inbox.requeue(list(r.batch_ids))
         _emit(conv, "superseded", r, reason=r.interrupt)
         raise _Stop()
+    if r.interrupt == "retry":                     # its life ran out before any act: its batch runs once more —
+        if r.claimed:                              # …unless an act went out meanwhile: it goes on, with a new budget
+            r.interrupt = None
+            return
+        conv.inbox.requeue(list(r.batch_ids))
+        _emit(conv, "command", r, command="retry", reason="stalled")
+        raise _Stop()
     if r.interrupt == "stalled":
         raise _Stalled()                           # its requests are closed already; what he is owed is said after
     now = conv.clock.now_ms()
@@ -245,7 +301,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         t_step = conv.clock.mono_ms()
         events = conv.model.stream(dataclasses.replace(prompt, steps=tuple(steps), channel=channel), tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
-        stream = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs))
+        stream = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs,
+                                                first_ms=_first_ms(conv, r, relayed=model_id == RELAY)))
         try:
             async for ev in stream:
                 _checkpoint(conv, r)

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from conversation.manager import act, commands, ending, say
+from conversation.manager import act, commands, ending, hold, say
 from conversation.mouth import Device, choose
 from conversation.ports import StaleEpoch
 from conversation.types import EnvelopeKind
@@ -31,6 +31,7 @@ async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
         closed = [req for req in r.requests if ending.close(conv, req, "recovered", "recovered", r, reason=reason)]
     if not said:                            # never silence: unsaid, it is owed — on the screen only when it cut us
         owe(conv, r, reason, closed, voice=not screen, acts=acts)
+    hold.fell(conv, r, acts)                # nothing of it went out: the next run starts what he asked
     ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
@@ -41,6 +42,7 @@ async def lost(conv: "Conversation", r: "Running", reason: str) -> None:
     said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts)
     if not said:
         owe(conv, r, reason, voice=not screen, acts=acts)
+    hold.fell(conv, r, acts)
     ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
@@ -147,6 +149,7 @@ async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list
     if not line:
         return False
     ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
+    hold.fell(conv, r, acts)
     r.origin, r.lost = ending.FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
     if not say._park(conv, r, batch, held, line, act._real(steps), conv.clock.now_ms()):

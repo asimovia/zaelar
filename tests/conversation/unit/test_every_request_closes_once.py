@@ -170,12 +170,15 @@ def test_a_model_that_stays_down_still_tells_the_person_and_the_line_is_owed_not
 
 def test_minor1_keep_time_sweeps_on_its_own_timer_and_a_hung_run_cannot_stop_it(store):
     """`keep_time` is the sweep beside the loop: a run it started that hangs does not stop it — the request past its
-    liveness is closed `stalled` by the timer alone (and the fake clock's sleep yields, so it never starves the loop)."""
+    liveness is closed `stalled` by the timer alone (and the fake clock's sleep yields, so it never starves the loop).
+    The provider hangs AFTER its first event (the first one's deadline derives from the run's life): the first time
+    the batch runs once more, the second time it closes."""
     import asyncio as aio
+    from conversation.ports import TextDelta
     from tests.conversation.unit.convkit import Harness
-    h = Harness(store, config=Config(model_first_ms=10 ** 9))
+    h = Harness(store, config=Config(model_first_ms=10 ** 9, model_gap_ms=10 ** 9))
     h.live = False
-    h.model.script["iv_000001"] = [[aio.sleep(10 ** 6), reply("w9"), Done()]]     # a provider that never answers
+    h.model.default = lambda ids: [TextDelta("w"), aio.sleep(10 ** 6), reply("w9"), Done()]   # it never answers
     h.utter([(["w1"], 0)])                                    # accepted, never pumped: keep_time starts its run
 
     async def tick_for_a_while():
@@ -190,7 +193,7 @@ def test_minor1_keep_time_sweeps_on_its_own_timer_and_a_hung_run_cannot_stop_it(
         return h.clock.mono
 
     assert aio.run(tick_for_a_while()) >= 40_000
-    assert [lab for lab, _ in h.closes()] == ["stalled"] and h.model.calls
+    assert [lab for lab, _ in h.closes()] == ["stalled"] and len(h.model.calls) == 2      # retried once, then closed
 
 
 def test_keep_time_pumps_what_became_ready_with_nobody_speaking(store):

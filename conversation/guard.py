@@ -45,12 +45,15 @@ async def call(em: Emitter, cfg: Config, port: str, aw: Awaitable[T], timeout_ms
         _slow(em, cfg, port, (time.monotonic() - t0) * 1000, refs, timed_out)
 
 
-async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None) -> AsyncIterator:
-    """The model's events, each under its deadline (the first is allowed longer than the gaps)."""
+async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None,
+                 first_ms: int | None = None) -> AsyncIterator:
+    """The model's events, each under its deadline (the first is allowed longer than the gaps; `first_ms`, when the
+    run derives it from what is left of its life, replaces `model_first_ms`)."""
     it, first, end = agen.__aiter__(), True, object()
     try:
         while True:
-            ev = await call(em, cfg, "model", anext(it, end), cfg.model_first_ms if first else cfg.model_gap_ms, refs)
+            ev = await call(em, cfg, "model", anext(it, end),
+                            (first_ms or cfg.model_first_ms) if first else cfg.model_gap_ms, refs)
             if ev is end:
                 return
             first = False

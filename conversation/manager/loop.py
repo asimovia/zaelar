@@ -42,7 +42,7 @@ class Running:
     ctx: RunCtx
     batch_seq: int = 0
     claimed: bool = False
-    interrupt: str | None = None          # superseded · cancelled · stalled
+    interrupt: str | None = None          # superseded · cancelled · stalled · retry (its life ran out with no act)
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
     publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
@@ -73,6 +73,7 @@ class Running:
     voice_parked_at: int = 0              # when that reply was ready
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
+    unstarted: tuple = ()                 # his words of a run lost before any act, read in its prompt (`hold.earlier`)
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
@@ -112,6 +113,7 @@ class Conversation:
         self.model, self.tools, self.memory, self.clock, self.owed, self.tasks = model, tools, memory, clock, owed, tasks
         self.stops = stops                  # the host's hands for a stop the model ordered (`Stops`); None: voice only
         self.waiting: Running | None = None  # the run whose ready reply waits for his voice to close (R3)
+        self.unstarted: tuple = ()           # his words of the last run lost before any act: the next run starts them
         self.focus: dict = {}               # FOCUS read while he speaks, per device: {iv, query, task} (`focus.early`)
         self.focus_late = None              # …and a whole read that came after its turn: the next turn's (`focus.take`)
         #: the host's reading of an open voice, `(device, onset_ms) -> bool`: True when it judged that voice another
@@ -311,7 +313,7 @@ class Conversation:
         r, t = self.current, self._run_task
         if r is None:                       # an event's run has no `current`: it is never cut
             return
-        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed"):
+        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed", "retry"):
             return
         if t is not None and not t.done() and t is not asyncio.current_task() and not t.cancelling():
             t.cancel()                      # once: his words may come as several entries
