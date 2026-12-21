@@ -44,10 +44,15 @@ def freezers(tree: pathlib.Path) -> list[str]:
     return sorted(str(p.relative_to(tree)) for p in (tree / "tests").rglob("test_*event*surviv*.py"))
 
 
+def syntax(tree: pathlib.Path, python: str) -> list[str]:
+    """Compile fresh sources even after same-size changes within one clock tick."""
+    return [python, "-m", "compileall", "-q", "-f", "version.py", *packages(tree)]
+
+
 def plan(tree: pathlib.Path, python: str) -> list[tuple[str, list[str]]]:
     """The steps, in order, as (name, argv), run with `tree` as the working directory."""
     return [("ruff", [python, "-m", "ruff", "check", "."]),
-            ("compileall", [python, "-m", "compileall", "-q", *packages(tree)]),
+            ("compileall", syntax(tree, python)),
             ("freezers", [python, "tests/watchdog.py", *freezers(tree)]),
             ("infrastructure", [python, "tests/watchdog.py", "tests/infrastructure"])]
 
@@ -84,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep", action="store_true", help="leave the clone on disk and print where")
     ap.add_argument("--dest-root", default=str(DEST_ROOT), help="where clones are made (never under the system temp)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan against THIS tree and run nothing")
+    ap.add_argument("--syntax-only", action="store_true", help="check this checkout without cloning")
     a = ap.parse_args(argv)
+    if a.syntax_only and not a.dry_run:
+        return subprocess.call(syntax(ROOT, sys.executable), cwd=ROOT)
     if a.dry_run:
         for name, cmd in plan(ROOT, sys.executable):
             print(f"{name:15} {' '.join(cmd)}")
