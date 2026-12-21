@@ -69,13 +69,12 @@ def test_a_pasted_wall_of_text_is_kept_as_a_short_question():
 def test_a_reused_band_meets_the_same_goal_without_refetching(sandbox, monkeypatch):
     from nucleo.circuit import spec, verify
     from nucleo import truth
-    monkeypatch.setattr(truth, "widget_view", lambda wid: _db())
     assert yt.apply_action("search", {"query": "Moon"})["ok"]
     first = _db()
     def no_fetch(*args, **kwargs):
         pytest.fail("the same band must keep its numbers")
     monkeypatch.setattr(yt, "_search_door", no_fetch)
-    for payload in ({"query": " moon "}, {"q": "https://www.youtube.com/results?search_query=Moon"}):
+    for payload in ({"query": "  Móon "}, {"q": "https://www.youtube.com/results?search_query=Moon"}):
         goal = spec.render("youtube", "search", payload)
         assert yt.apply_action("search", payload)["unchanged"]
         assert verify.check(goal) is True
@@ -99,3 +98,13 @@ def test_a_blocked_result_cannot_return_from_the_same_band(sandbox, monkeypatch)
     result = yt.apply_action("search", {"query": "Moon"})
     assert result["ok"] and not result.get("unchanged")
     assert first not in {row["videoId"] for row in _db()["search_results"]}
+
+
+def test_a_failed_refresh_cannot_attest_a_blocked_band(sandbox, monkeypatch):
+    from nucleo.circuit import spec, verify
+    payload = {"query": "moon"}
+    assert yt.apply_action("search", payload)["ok"]
+    goal = spec.render("youtube", "search", payload)
+    monkeypatch.setattr(yt, "_blocked_ids", lambda db: {"AAAAAAAAAA1", "BBBBBBBBBB2"})
+    assert not yt.apply_action("search", payload)["ok"]
+    assert verify.check(goal) is not True

@@ -218,7 +218,7 @@ def _a_search(action, p, db) -> dict:
     # previous one (results are a view of the last question, not an archive). NOTHING starts playing
     # (V2-366's rule holds), and player state is untouched: a search must not interrupt playback.
     _, request = _d.spec_call(action, p)
-    q, order = request["query"], request["order"]
+    q = request["query"]
     if not q:
         return {"ok": False, "error": "no_query", "message": say("youtube", "say_which_videos", "Tell me which videos to look for.")}
     _remember_query(db, q)
@@ -236,7 +236,9 @@ def _a_search(action, p, db) -> dict:
     # between one search and the next. Re-asking then is not the same question.
     blocked, bids = db.get("blocked_channels") or [], _d._blocked_ids(db)
     _stale = prev and (any(r.get("videoId") in bids for r in prev) or _d._drop_blocked(list(prev), blocked)[1])
-    if prev and not _stale and order == db.get("search_order") and _query_key(q) == _query_key(db.get("search_query")):
+    if _stale:  # Even a failed refresh must not leave a blocked band as evidence.
+        db.update(search_results=[], search_query="", search_order="", searched_at=0)
+    elif prev and request["order"] == db.get("search_order") and _query_key(q) == _query_key(db.get("search_query")):
         db["adding"] = ""
         _d._goto(db, "inicio")          # V2-757: nothing is re-run, but he still gets to SEE the answer
         _d.store.save(_d.WID, db)
@@ -248,15 +250,14 @@ def _a_search(action, p, db) -> dict:
     except Exception:
         n = 6
     n = max(1, min(n, 10))
-    db["adding"] = q                                # visible state while the network search runs (as `add`)
+    db["adding"] = q
     _d.store.save(_d.WID, db)
     # Fetch a few extra when a filter exists, so blocking a channel does not shrink every search.
     hits, rec = _d._search_door(q, n + (4 if blocked else 0) + (4 if bids else 0), latest=_d._wants_latest(p))
     hits, n_blocked = _d._drop_blocked(hits, blocked)
     hits = [h for h in hits if h["videoId"] not in bids]      # V2-634: the refused never come back
     hits = _ec.keep_playable(db, hits)[:n]          # V2-877 #6: nor is one offered that the player would refuse
-    db["last_query"] = q
-    db["adding"] = ""
+    db.update(last_query=q, adding="")
     if not hits:
         _d.store.save(_d.WID, db)                          # turn the state off even when nothing was found
         if rec.get("nothing_matched"):               # results exist, none meets his condition (INI-090 S5)
@@ -275,7 +276,7 @@ def _a_search(action, p, db) -> dict:
                              "published_on": h.get("published_on") or "", "duration_s": h.get("duration_s"),
                              "url": "https://www.youtube.com/watch?v=" + h["videoId"],
                              "source": "youtube"} for h in hits]
-    db.update(search_query=q, search_order=order, searched_at=int(_d.time.time()))
+    db.update(search_query=q, search_order=request["order"], searched_at=int(_d.time.time()))
     # V2-757 — A BAND HE CANNOT SEE IS NOT AN ANSWER. Live session f84f91ef (2026-09-23): with
     # Ronaldinho playing, he asked for videos of the moon landing. The search ran, six numbered
     # results landed on the dashboard — and the card stayed on the PLAYER, so all he had in front of
