@@ -201,3 +201,21 @@ def test_phrase_start_is_the_actual_source_line(doc, body, line):
     data.apply_action("show", {"body": body})
     assert data.apply_action("goto", {"text": "Circuit breakers"})["ok"]
     assert data.view_data()["focus"]["line"] == line
+
+
+@pytest.mark.parametrize("body,query", [("Footnotes here.\n\nNotes on wiring.", "notes"),
+                                        ("Network planning.\n\nWork plan here.", "work plan"),
+                                        ("Intro.\n\nAPI\n\nMore.", "API")])
+def test_a_short_name_is_not_the_tail_of_another_word(doc, body, query):
+    data, _ = doc
+    data.apply_action("show", {"body": body})
+    assert data.apply_action("goto", {"text": query})["ok"]
+    assert data.view_data()["focus"]["line"] == 3
+
+
+@pytest.mark.parametrize("query", ["Paso 2", "el segundo paso", "Paso 12"])
+def test_a_number_belongs_to_the_target_row(doc, query):
+    data, _ = doc
+    data.apply_action("show", {"body": "- Paso 20\n- Paso 2\n- Paso 120\n- Paso 12"})
+    assert data.apply_action("goto", {"text": query})["ok"]
+    assert data.view_data()["focus"]["line"] == (4 if query == "Paso 12" else 2)

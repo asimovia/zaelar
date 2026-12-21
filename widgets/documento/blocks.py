@@ -77,40 +77,39 @@ _HYPHENS = "-\u2010\u2011"   # a hyphen joining two letters, never a spaced dash
 
 
 def _flat(text: str) -> str:
-    """Lowercase, a hyphen between two letters read as a space: «proof-of-work» and «proof of work» are one wording."""
     s = str(text or "").lower()
     return "".join(" " if c in _HYPHENS and 0 < i < len(s) - 1 and s[i - 1].isalnum() and s[i + 1].isalnum() else c for i, c in enumerate(s))
 
 
 def _best_block(body: str, query: str, *, indexed=False):
-    """Require the exact numbers. Prefer exact phrases, then word prefixes and headings on ties.
-    Hyphenated words match separately, so work matches proof-of-work but never network."""
+    """Require exact numbers. Rank whole phrases, then word prefixes, preferring section labels on ties."""
     from widgets.numbers_said import numbers_in
     q = _flat(str(query or "").strip())
     if not q:
         return ""
+    import re
+    phrase = re.compile(r"(?<!\w)" + re.escape(q) + r"(?!\w)")
     nums = numbers_in(q)
-    candidates = _blocks(body, grouped=True)
-    if indexed:
-        candidates.extend(_blocks(body, indexed=True))
+    # A numbered item cannot borrow its number from the neighbouring row.
+    candidates = [] if indexed and nums else _blocks(body, grouped=True)
+    candidates += _blocks(body, indexed=True) if indexed else []
     blocks = [(i, b) for i, b in candidates if nums <= numbers_in(b)]
     def result(i, b):
         if not indexed:
             return b.lstrip("# ").strip()
         # Map a soft-wrapped phrase back inside the winning block, never the first match on the page.
-        start = _flat(b).find(q)
+        start = match.start() if (match := phrase.search(_flat(b))) else 0
         for j, t in enumerate(_lines(body)[i-1:], i):
             if start < len(_flat(t)):
                 return j, b if i == j else t
             start -= len(_flat(t)) + 1
         return i, b
-    # A named section outranks an earlier mention in the introduction.
     def heading(b):
         label = b.lstrip("0123456789.)-+•> ")
         if label.startswith("* "):
             label = label[2:].lstrip()
-        return b.startswith("#") or label.startswith(("**", "__")) and q in _flat(label[2:].split(label[:2])[0])
-    exact = [(i, b) for i, b in blocks if (len(q) >= 8 or indexed) and q in _flat(b)]
+        return b.startswith("#") or label.startswith(("**", "__")) and bool(phrase.search(_flat(label[2:].split(label[:2])[0])))
+    exact = [(i, b) for i, b in blocks if phrase.search(_flat(b))]
     if exact:
         return result(*max(exact, key=lambda pair: heading(pair[1])))
     words = {w.strip(".,;:«»\"'()?¿!¡") for w in q.split()}
