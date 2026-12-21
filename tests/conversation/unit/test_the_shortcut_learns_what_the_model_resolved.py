@@ -298,3 +298,12 @@ def test_only_fresh_complete_observations_can_activate_an_old_mapping(world, sta
     _run(phrase, *SHOW_TIMER)
     shortcut.forget()
     assert shortcut.call(phrase, ACCT).name == "show_widget"
+
+
+def test_missing_scope_breaks_the_chain_of_complete_observations(world):
+    phrase = "quiero ver el temporizador ahora"
+    _run(phrase, *SHOW_TIMER)
+    _run(phrase, *SHOW_TIMER, sole=None)
+    _run(phrase, *SHOW_TIMER)
+    assert shortcut.call(phrase, ACCT) is None
+    assert _learned(world["said"], "disqualify")
