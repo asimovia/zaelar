@@ -133,7 +133,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -165,8 +165,12 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             if case == "replace":
                 entry["gen"] = "new-generation"
             early = case == "early_yes"
-            on_tool_call("task_say", {"task": "#8" if case == "wrong_task" else "#7",
-                                      "reads": "answers" if early else "changes", "reading": "yes" if early else "changes"})
+            args = {"task": "#8" if case == "wrong_task" else "#7", "reading": "yes" if early else "changes"}
+            if case in ("omitted", "contradiction"):
+                args["is"] = "other" if case == "omitted" else "yes"
+            else:
+                args["reads"] = "answers" if early or case == "conflict" else "changes"
+            on_tool_call("task_say", args)
             yield ""
 
     async def drive():
@@ -203,4 +207,4 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         asyncio.run(drive())
     finally:
         before_model.observation.reset(token)
-    assert door == ([(aid, text, None)] if case in ("edit", "multiline") else [])
+    assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted") else [])
