@@ -117,15 +117,24 @@ def widget_door(doors, monkeypatch):
     acts_of = {"w_play": {"direct": True, "payload": {"query": "x"}}, "w_wipe": {"direct": True, "confirm": True}, "w_send": {},
                "w_tick": {"internal": True}}
     manifest = {"id": NEW, "actions": acts_of, "protocol": {"acts": {"play": {"class": "control", "to": "w_play"}}}}
-    monkeypatch.setattr(runtime, "get", lambda wid: manifest if str(wid) == NEW else None)
+    other = {"id": "w_other", "protocol": {"acts": {"refresh": {"class": "read", "to": "w_refresh"}}}}
+    monkeypatch.setattr(runtime, "get", lambda wid: {NEW: manifest, "w_other": other}.get(str(wid)))
     monkeypatch.setattr(widget_read, "resolve", lambda named, text="": NEW if named in (NEW, "w_title") else None)
     monkeypatch.setattr(frontend, "action_mode_now", lambda w, a, p=None: "confirm" if a == "w_wipe" else "fast")
     monkeypatch.setattr(effects, "leaves", lambda w, a: a == "w_send")
     monkeypatch.setattr(effects, "carries", lambda w, a, e: a == "w_play" and e == effects.PRESENT_MOUNT)
     monkeypatch.setattr(producers, "starts_production", lambda w, a: False)
     monkeypatch.setattr(confirm_gate, "decide", lambda w, a, p, order="": {"kind": "ask", "question": "w_sure?"})
-    monkeypatch.setattr(consent_ask, "ask_consent", lambda w, a, p, q, **kw: doors.setdefault("asked", []).append(
-        (w, a, q)) or ("row1", "ask1"))
+    from nucleo.cli import worker_api_asks
+    pending = {}
+
+    def ask(w, a, p, q, **kw):
+        doors.setdefault("asked", []).append((w, a, q))
+        pending["ask1"] = {"ask_id": "ask1", "gen": "generation1", "question": q}
+        return "row1", "ask1"
+
+    monkeypatch.setattr(consent_ask, "ask_consent", ask)
+    monkeypatch.setattr(worker_api_asks, "open_asks", lambda ask_id: [pending[ask_id]] if ask_id in pending else [])
 
     async def dispatch(wid, action, payload, **kw):
         doors.setdefault("ran", []).append((wid, action, payload))
@@ -151,7 +160,11 @@ def test_an_act_that_asks_waits_on_its_row_and_one_that_leaves_opens_a_task(widg
     from conversation.ports import ToolResult
     from nucleo.acts import frontend
     from nucleo.conversation_host import acts_tasks
+    from nucleo.circuit import asked_last
+    assert not asked_last.question("ask1")["asked"]
     asked = widget_door({"widget": NEW, "action": "w_wipe"})
+    assert asked.data["ask_gen"] == "generation1" and asked.data["ask_id"] == "ask1"
+    assert not asked_last.question("unrelated")["asked"]
     assert asked.status == "ok" and asked.data["asked"] == "w_sure?" and doors["asked"] == [(NEW, "w_wipe", "w_sure?")]
     monkeypatch.setattr(frontend, "action_mode_now", lambda w, a, p=None: "escalate")     # its manifest: a task
     monkeypatch.setattr(acts_tasks, "_start", lambda args: doors.setdefault("tasks", []).append(args)
@@ -285,11 +298,12 @@ def test_the_resolved_rows_and_the_returned_rows_remain_distinct(widget_door, mo
 
     monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
     monkeypatch.setattr(acts_widget, "_widget_target", lambda args: (NEW, "w_play", dict(args)))
-    got = widget_door({"_ref": [61]})
+    request = {"widget": NEW, "action": "w_play"}
+    got = widget_door({**request, "_ref": [61]})
     assert got.data["rows"] == [61] and got.data["card_rows"] == [79]
     assert got.data["result"] == {"widget": "w_link", "done": 5}
     assert set(got.evidence[0].numbers) == {61, 79, 5}
-    assert widget_door({}).data["rows"] == [79]
+    assert widget_door(request).data["rows"] == [79]
 
 
 @pytest.mark.parametrize("kind", ["add", "edit", "remove", "go"])
