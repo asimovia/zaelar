@@ -178,14 +178,22 @@ flaky.dispose();
   }});
   card.report({ view: "day" }, { applied: true }); await sleep(15);
   check("a settled view bypasses the background window", calls[0] === "day");
+  let firstDone = false;
+  const firstFlush = card.flush().then(() => { firstDone = true; });
+  await Promise.resolve();
+  check("an in-flight report waits even with no later change", !firstDone);
   card.report({ view: "week" });
   let ready = false;
   const pending = card.flush().then(() => { ready = true; });
   release(); await sleep(15);
   check("a queued selection waits for its own receipt", !ready && calls.join() === "day,week");
-  release(); await pending; await card.flush();
+  release(); await pending; await firstFlush; await card.flush();
   check("a clean surface sends nothing extra", calls.length === 2);
-  card.dispose();
+  card.report({ view: "list" }, {hand: true});
+  card.report({ selected: "w_row" });
+  await sleep(15);
+  check("a manual view survives a background change in the same gesture", calls.join() === "day,week,list");
+  release(); card.dispose();
 }
 
 {

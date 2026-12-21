@@ -167,6 +167,10 @@ const dk = posts[posts.length - 1].b;
 check("a deck on its home: front \"\", home shown with what it holds, the device read once",
   dk.dev === "mobile:bbb" && dk.doc.front === "" && dk.doc.home.shown === true && dk.doc.home.holds.join() === "greeting,now_playing",
   JSON.stringify(dk));
+const idle = posts.length;
+for (let i=0; i<10; i++) deck.changed();
+await sleep(DEBOUNCE_MS + 20);
+check("an unchanged home emits no duplicate posts", posts.length === idle);
 deck.dispose();
 
 if (process.env.SCREEN_BODIES) (await import("node:fs")).writeFileSync(process.env.SCREEN_BODIES, JSON.stringify(posts.map((p) => p.b)));
