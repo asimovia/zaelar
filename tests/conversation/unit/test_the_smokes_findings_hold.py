@@ -64,11 +64,11 @@ def test_text_with_no_order_is_never_said(store, text):
     _rounds(h, [[TextDelta(text), Done()]])
     h.utter([(["w1"], 0)])
     assert all(o.text != text for o in h.mouth.orders)                         # its text is never said…
-    assert h.closes() == [] and list(h.conv.pending) == ["r_iv_000001"]     # …and never a silence: pending,
-    assert list(h.owed.rows) == ["conv:pending:r_iv_000001"]                  # ONE line owed (INI-103-T2)
+    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "no_order")]   # …and never a silence:
+    assert "conv:failed:r_iv_000001" in h.owed.rows                           # he is owed that it could not be done
     assert len(h.model.calls) == 2                                            # one round asked for an order
     assert [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"] == \
-        ["text_without_order", "text_without_order", "no_order", "pending"]
+        ["text_without_order", "text_without_order", "no_order"]             # …and the end, counted
 
 
 def test_text_then_an_order_in_the_repair_is_answered(store):

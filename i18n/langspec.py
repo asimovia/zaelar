@@ -305,9 +305,6 @@ class LangSpec:
     day_after_tomorrow: str = ""
     day_in_days: str = ""
     weekdays: tuple = ()
-    # INI-103-T2: a turn that ended with nothing done is PENDING and the pulse tries it again — the line says exactly
-    # that, once; never «say it again» (the order is his, and it is started by its call, not asked in text).
-    retry_lines: tuple = ()
     voice_not_open: str = ""       # the conversation never opened while he spoke: the reason is on his screen
     # V2-950 F: a run that ACTED and lost its answer says what landed, never «say it again» — each act by its card
     # ({card}, else `acted_what`): confirmed, a confirmed removal, or asked and not confirmed; «it can be undone» only

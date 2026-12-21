@@ -1,16 +1,16 @@
 """«Never silence» is structural, not a sentence of the prompt (node 13.88, V2-941, the audit of B4c–B7e).
 
-  · a run whose model goes silent is revived by the pulse (`Conversation.revive`, INI-103-T2) and answered on the
-    stand-in, typed or by voice — never a request closed with nothing heard (TF-1); a run that ends with nothing out
-    leaves its turn pending with ONE line owed, and a mouth that raises while saying it puts the line back in its
-    ledger, never an exception out of the pump;
+  · a model request that ends at its transport timeout is an error: the stand-in takes the step and answers, typed or
+    by voice — never a request closed with nothing heard (TF-1, INI-103-T2); a run that fails is told ONCE that it
+    could not be done (`op_failed`), and a mouth that raises while saying that line is a line owed, never an exception
+    out of the pump, and the batch is accounted first;
   · if the conversation cannot open, the opener tries again with an alert each time; then a typed line takes its old
     way at its door, never left waiting for the next line (TF-2);
   · a derived figure's operands are DISTINCT figures of its evidence: `count` of one figure repeated counts nothing,
     and a value refused in this run cannot come back by counting (TF-3);
   · a figure as a person says it matches: rounded to fewer significant digits, a percent and its fraction — and nothing
     else;
-  · an order written as the reply's words is never said (a repair, then a pending turn), and a no_reply after an act
+  · an order written as the reply's words is never said (a repair, then the failure line), and a no_reply after an act
     the gateway refused is asked once to say it; what is left is counted on `ended`.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ from tests.conversation.unit.convkit import Harness
 
 class _Words:
     def line(self, key, near=""):
-        return {"unverified_fact": "w_honest"}.get(key, "")
+        return {"op_failed": "w_failed", "unverified_fact": "w_honest"}.get(key, "")
 
 
 def _h(store):
@@ -65,24 +65,25 @@ def test_his_voice_whose_model_request_times_out_is_answered_once(store):
     assert h.owed.rows == {}
 
 
-def test_a_mouth_that_raises_on_the_pending_line_keeps_it_owed_and_escapes_nothing(store):
+def test_a_mouth_that_raises_on_the_failure_line_owes_it_and_escapes_nothing(store):
     from conversation.ports import Failed
     h = _h(store)
     h.model.default = lambda ids: [Failed("w_boom", "provider")]
 
     whole = h.conv.speaker.say
 
-    async def broken(**kw):                                                    # the owed line cannot be said
-        if str(kw.get("run_id", "")).startswith("owed:"):
+    async def broken(**kw):                                                    # the failure line cannot be said
+        if kw.get("origin") == "failure":
             raise RuntimeError("w_mouth")
         return await whole(**kw)
     h.conv.speaker.say = broken
-    h.utter([(["w1"], 0)])
+    h.typed("w1", 10)
     h.settle(2000)                                                            # nothing raised out of the pump
-    assert h.owed.rows["conv:pending:r_iv_000001"]["state"] == "owed"         # back to its ledger, for its other ways
-    assert h.closes() == [] and list(h.conv.pending) == ["r_iv_000001"]
-    assert not [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"]
-    assert "pending" in [p.get("command") for k, lab, p in h.tel.events if k == "conv_run"]
+    assert "conv:failed:r_iv_000001" in h.owed.rows
+    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:w_boom")]
+    ended = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"]
+    assert [(p["outcome"], p["said"]) for p in ended] == [("failed", False)]
+    assert "mouth_failed" in [p.get("command") for k, lab, p in h.tel.events if k == "conv_run"]
 
 
 PAGE = Evidence("e", "search", numbers=(18.0, 2026.0, 3.0, 1.234, 1234.0, 186.52))
@@ -132,8 +133,8 @@ def test_an_order_written_as_the_reply_is_never_said(store):
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
     h.typed("w1", 10)
     h.settle(2000)
-    assert h.mouth.orders == [] and _commands(h).count("order_as_text") >= 2   # never said: a pending turn
-    assert [(r["text"], r["voice"]) for r in h.owed.rows.values()] == [("pending", False)]
+    assert [o.text for o in h.mouth.orders] == ["w_failed"] and _commands(h).count("order_as_text") >= 2
+    assert [lab for lab, _ in h.closes()] == ["recovered"]                   # told once, never the order's words
     rounds[1] = [reply("w8"), Done()]
     h2 = _h(MemoryStore())                                                    # a second conversation of its own
     h2.model.default = lambda ids: rounds[min(len(h2.model.calls) - 1, len(rounds) - 1)]

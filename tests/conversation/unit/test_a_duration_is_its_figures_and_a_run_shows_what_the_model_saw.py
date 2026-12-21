@@ -6,7 +6,7 @@ avión?» failing every run; the tester's observability gap).
     packs name as a unit (`duration_units`, every pack: a source is not in his language) — characters, no table here;
   · a derived result is matched as a person says it, rounded too (a mean of 1.3 and 1.4 said «1.4»);
   · when the honest line was our last answer and the figures fail again, the pack's second wording is said
-    (`unverified_fact_alt`) — never «say it again» for a clear question; with no such wording the turn is pending;
+    (`unverified_fact_alt`) — never «say it again» for a clear question; the failure line stays for real failures;
   · `model_done` and every close name the model and the provider that answered: a relay is visible;
   · `input` carries each entry's facts as INPUT writes them (id, channel, time, coverage, «possible cut»); `prompt` carries
     the composed prompt — NOW, STATE, OPEN, the conversation and INPUT in full, the shared prefix by its hash.
@@ -51,7 +51,7 @@ def test_a_derived_result_said_rounded_matches_and_a_wrong_one_does_not():
 
 class _Words:
     def __init__(self, alt=True):
-        self.lines = {"unverified_fact": "w_honest"}
+        self.lines = {"op_failed": "w_lost", "unverified_fact": "w_honest"}
         if alt:
             self.lines["unverified_fact_alt"] = "w_honest_alt"
 
@@ -83,13 +83,9 @@ def test_figures_that_fail_twice_get_the_second_honest_wording_never_say_it_agai
     assert "unverified_fact_alt" in [row.get("origin") for row in rows]
 
 
-def test_a_pack_without_the_second_wording_leaves_the_turn_pending_never_say_it_again(store):
-    """No second wording to say: the second turn ended with nothing of it out, so it is pending (INI-103-T2) — never
-    the honest line twice, never «say it again»; he is owed ONE line on his screen and the pulse tries again."""
+def test_a_pack_without_the_second_wording_keeps_the_failure_line(store):
     h = _twice(store, alt=False)
-    assert [o.text for o in h.mouth.orders] == ["w_honest"] and [lab for lab, _ in h.closes()] == ["answered"]
-    assert [(r["text"], r["voice"]) for r in h.owed.rows.values()] == [("pending", False)]
-    assert len(h.conv.pending) == 1 and h.conv.unstarted == ("w2",)
+    assert [o.text for o in h.mouth.orders] == ["w_honest", "w_lost"]
 
 
 def test_the_model_and_provider_that_answered_are_on_model_done_and_the_close(store):

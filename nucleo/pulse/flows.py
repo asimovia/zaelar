@@ -7,17 +7,17 @@ from loguru import logger
 
 class FlowsPulse:
     @staticmethod
-    def _revive_turns() -> None:
-        """INI-103-T2 — the pulse takes up a conversation's turn left PENDING (titular and stand-in both erred): each
-        beat, every live conversation gives it back to run again, on its own thread (`Conversation.revive`). It never
-        closes a request and never cuts a run in course."""
+    def _cut_hung_requests() -> None:
+        """INI-103-T2 — each beat, every live conversation cuts, on its own thread, a model request technically hung
+        (past its transport timeout and more, neither data nor an error): that request's error (`Conversation.cut_hung`).
+        Nothing else: the pulse never revives or tries a turn again."""
         try:
             from nucleo.conversation_host import sessions
             for rt in sessions.runtimes():
                 if rt.alive() and rt.conv is not None:
-                    rt.submit(lambda conv: conv.revive())
+                    rt.submit(lambda conv: conv.cut_hung())
         except Exception as e:  # noqa: BLE001 — a beat that cannot revive leaves it for the next beat
-            logger.debug(f"pulse: turns not revived ({e!r})")
+            logger.debug(f"pulse: hung requests not checked ({e!r})")
 
     async def _supervise_harness(self, now: float) -> None:
         """V2-660 — re-verify the open errand goals against the product's own state: a goal a worker (or a

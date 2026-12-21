@@ -3,8 +3,7 @@
 The personas' runs found the honest line («I couldn't check that…») said again and again, even right after a read.
 Now a claim the checker refuses asks the model for the answer AGAIN WITHOUT the figures it cannot back — what was
 found, or a question — and the honest line is said only when that fails too. When the honest line was already our last
-line, one more restate is mandatory; if that fails as well the turn is pending (INI-103-T2) — one owed line, tried again —
-counted apart (`figures_withheld_again`). Every
+line, one more restate is mandatory; if that fails as well it is said, counted apart (`figures_withheld_again`). Every
 blocked reply records what each refused claim said and the figures its evidence holds nearest to it, so a refusal can
 be judged afterwards. A text writes a fall as «down 4.98»: against a text, a figure matches whatever its sign. A reply
 after an act the gateway refused is counted (`act_refused_then_reply`) — the reply goes out, flagged for the judge.
@@ -23,7 +22,7 @@ LINE = "w_honest"
 
 class _Words:
     def line(self, key, near=""):
-        return {"unverified_fact": LINE}.get(key, "")
+        return {"unverified_fact": LINE, "op_failed": "w_lost"}.get(key, "")
 
 
 def _bad(value=999.0):
@@ -78,16 +77,15 @@ def test_the_honest_line_is_never_said_twice_in_a_row(store):
     assert "restate_forced" in _commands(h)
 
 
-def test_when_the_forced_restate_fails_as_well_the_turn_is_pending(store):
+def test_when_the_forced_restate_fails_as_well_the_run_fails_with_its_failure_line(store):
     h = _h(store, [READ, [reply("w9 999", _bad()), Done()]])
     h.typed("w1", 0)
     h.settle(2000)
     h.typed("w2", 20_000)
     h.settle(30_000)
-    assert [o.text for o in h.mouth.orders] == [LINE]                       # never the honest line twice in a row
+    assert [o.text for o in h.mouth.orders] == [LINE, "w_lost"]             # never the honest line twice in a row
     assert _commands(h).count("restate_forced") == 1 and "figures_withheld_again" in _commands(h)
-    assert _commands(h)[-1] == "pending" and [lab for lab, _ in h.closes()] == ["answered"]
-    assert [(r["text"], r["voice"]) for r in h.owed.rows.values()] == [("pending", False)]
+    assert [lab for lab, _ in h.closes()] == ["answered", "recovered"]
 
 
 def test_twice_in_a_row_reads_where_the_last_answer_came_from_never_its_text_nor_a_notice(store):

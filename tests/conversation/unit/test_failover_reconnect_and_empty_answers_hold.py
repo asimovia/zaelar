@@ -4,8 +4,8 @@ B8c–B8e + B7i, TI-3 and TI-4; TI-1 and TI-2 are in 13.92).
   · a voice of his that lasted and was cut by a stall or a hole in the line with no word heard is not «nothing»: it
     is an entry with no words, whose model asks what was lost; a short wordless one is still a
     discard;
-  · a `reply` with no text is never published as an answer: one repair round, then the turn is pending (INI-103-T2)
-    with ONE line owed, never «I lost that»;
+  · a `reply` with no text is never published as an answer: one repair round, then he is told once it could not
+    be done (INI-103-T2), never «I lost that»;
   · an answer cut by its token ceiling is a failure, never half an order carried out, and the ceiling of a call is
     never below what an order needs.
 """
@@ -22,7 +22,7 @@ from tests.conversation.unit.convkit import Harness
 
 class _Words:
     def line(self, key, near=""):
-        return ""
+        return "w_failed" if key == "op_failed" else ""
 
 
 def test_a_voice_that_lasted_and_was_cut_by_a_hole_reaches_the_model_without_authority(store):
@@ -65,8 +65,7 @@ def test_an_empty_reply_is_never_published(store):
     h2.model.default = lambda ids: [reply("  "), Done()]
     h2.typed("w1", 10)
     h2.settle(2000)
-    assert h2.mouth.orders == [] and h2.closes() == []                       # twice empty: pending, nothing said
-    assert [(r["text"], r["voice"]) for r in h2.owed.rows.values()] == [("pending", False)] and h2.conv.pending
+    assert [o.text for o in h2.mouth.orders] == ["w_failed"]                   # twice empty: the failure line, once
 
 
 class _Client:

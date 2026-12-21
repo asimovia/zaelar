@@ -2,10 +2,9 @@
 
 An end nobody ordered — a run that acted and whose next model request then failed (its transport timeout is an error,
 INI-103-T2), a reply whose facts moved and has no words — used to say «I lost that» or nothing, over acts that had
-landed. Now each owes ONE
-line, worded by the host from what the BOOK says went out (`Words.acted`), with what those acts do not cover said as
-not done. An order that waits for him is never ended by the pulse (INI-103-T2). A
-stop is silence, but what it let go is named on the screen, never by voice: what landed and that the rest was let go,
+landed. Now each owes ONE line, worded by the host from what the BOOK says went out (`Words.acted`), with what those
+acts do not cover said as not done. The pulse only cuts a model request hung past its timeout: an order that waits for
+him is never ended by it (INI-103-T2). A stop is silence, but what it let go is named on the screen, never by voice: what landed and that the rest was let go,
 or — nothing landed — the order he dropped. A plain stop with nothing landed and no order stays silence.
 """
 from __future__ import annotations
@@ -50,8 +49,8 @@ def _held_order(h):
 
 
 def test_an_order_that_waits_for_him_is_never_ended_by_the_pulse(store):
-    """The liveness close of a waiting order is gone (INI-103-T2): the pulse never touches what waits for him — its
-    requests stay open and nothing is owed for them."""
+    """The liveness close of a waiting order is gone (INI-103-T2): the pulse cuts only a hung model request, never
+    what waits for him — its requests stay open and nothing is owed for them."""
     from conversation.manager import hold
     h = Harness(store, tasks=FakeTasks())
     _held_order(h)
@@ -60,7 +59,7 @@ def test_an_order_that_waits_for_him_is_never_ended_by_the_pulse(store):
     for t in (h.conv.cfg.liveness_ms, 4 * h.conv.cfg.liveness_ms):
         h.at(h.clock.mono + t)
         h.conv.sweep()
-        h.conv.revive()
+        h.conv.cut_hung()
     view = h.conv.store.view(h.conv.account)
     assert all(view.get("items", req)["state"] == "open" for req in marked)
     assert not _owed(h, "conv:failed:") and "conv_close/stalled" not in h.tel.labels()
@@ -108,15 +107,11 @@ def test_a_run_cancelled_after_an_act_landed_names_it_and_lets_the_rest_go(store
 
 
 def test_an_end_of_a_batch_of_two_requests_owes_one_line_not_two(store):
-    """One end, one line: a batch of two of his entries (two requests) the pulse closes after an act landed owes
-    ONE line of what landed — never the same receipts told twice, in two wordings."""
+    """One end, one line: a batch of two of his entries (two requests) whose model request fails after an act landed
+    owes ONE line of what landed — never the same receipts told twice, in two wordings."""
     h = Harness(store)
-
-    def stalls():                                  # its model goes silent past `liveness_ms`: the pulse beats
-        h.at(h.clock.mono + h.conv.cfg.liveness_ms + 1000)
-        h.conv.revive()
-    h.model.default = lambda ids: [ToolCall("a1", "agenda_add", {"what": "w1"}), stalls,
-                                   ToolCall("a2", "delete_all", {"what": "w2"}), Done()]
+    h.model.default = lambda ids: [ToolCall("a1", "agenda_add", {"what": "w1"}),
+                                   Failed("timeout: no whole answer", "provider")]
     h.live = False
     h.typed("w1 w2", 10, ep="d2")
     h.typed("w3 w4", 20, ep="d2")

@@ -73,9 +73,8 @@ class Running:
     voice_parked_at: int = 0              # when that reply was ready
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
-    unstarted: tuple = ()                 # his words of a run that ended with no act, read in its prompt (`hold.earlier`)
     model_id: str = ""                    # who it calls now: the titular, or its stand-in (`ports.RELAY`)
-    pended: bool = False                  # it ended with nothing done and its turn is pending (`failed.pend`)
+    model_until: int = 0                  # the transport timeout of its model request in flight (mono ms), or 0
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
@@ -115,10 +114,6 @@ class Conversation:
         self.model, self.tools, self.memory, self.clock, self.owed, self.tasks = model, tools, memory, clock, owed, tasks
         self.stops = stops                  # the host's hands for a stop the model ordered (`Stops`); None: voice only
         self.waiting: Running | None = None  # the run whose ready reply waits for his voice to close (R3)
-        self.unstarted: tuple = ()           # his words of the last run that ended with no act: the next run starts them
-        #: turns left pending (`failed.pend`): their batch, dequeued and unaccounted, by its first request — `{req: {
-        #: envs, reqs}}`. The pulse (`run.revive`) or his next entry gives it back to the queue; a restart does too
-        self.pending: dict = {}
         self.focus: dict = {}               # FOCUS read while he speaks, per device: {iv, query, task} (`focus.early`)
         self.focus_late = None              # …and a whole read that came after its turn: the next turn's (`focus.take`)
         #: the host's reading of an open voice, `(device, onset_ms) -> bool`: True when it judged that voice another
@@ -396,10 +391,10 @@ class Conversation:
         self._sweep_effects(now)                        # a reservation never stays in OPEN for ever
         records.hand_over(self)
 
-    def revive(self, now: int | None = None) -> None:
-        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a turn left pending is given back to the queue and runs again
-        (`run.revive`). It never closes a request, never cuts a run in course, never touches what waits for him."""
-        run.revive(self, self.clock.now_ms() if now is None else now)
+    def cut_hung(self) -> None:
+        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a model request in flight past its transport timeout and
+        `liveness_ms` more is cut as that request's error (`run.cut_hung`). Nothing else is revived or tried again."""
+        run.cut_hung(self)
 
     def _sweep_effects(self, now: int) -> None:
         """`claimed` with no run alive → withdrawn; an unknown settled by its door's receipt; one past
@@ -445,8 +440,6 @@ class Conversation:
                 return runs
             if self.state is not MgrState.IDLE:
                 return runs
-            if self.pending and self.inbox.pending():   # any entry of his revives a pending turn: they run together
-                run.give_back(self, "entry")
             batch = self.inbox.next_batch(self.clock.now_ms())
             if batch is not None or self.inbox.pending():
                 self._resume = None                     # an entry with words came first: it is answered instead

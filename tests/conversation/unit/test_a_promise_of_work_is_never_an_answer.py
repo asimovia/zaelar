@@ -4,7 +4,7 @@ The INIT order of a fresh sandbox (contacts, agenda, memory) came back as ONE re
 the calendar events in» — with no act and no `start_task`; the request closed `answered` and nothing was ever done (R1,
 Z1 after it). Work is started only by its call (C16). The model reads its own text in the reply's `later` field (the
 same kind of field as `complete`): `later: true` is refused once with the reason. If repeated without any receipt,
-the turn is pending (INI-103-T2): never answered, one owed line, and the pulse tries again.
+the request ends as a failure.
 
 Disarm: drop the `cmd.later` branch in `conversation/manager/order._command` → red.
 
@@ -25,22 +25,7 @@ class _Words:
         return " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
 
     def line(self, key, near=""):
-        return ""
-
-
-#: what a turn that ended with nothing of it out leaves (INI-103-T2): no line in place, never answered, ONE owed line
-#: on his screen (typed), its request open for the pulse to try again
-PENDING = "pending"
-
-
-def _said(h):
-    """The lines said in place, or PENDING when the turn was left pending with its one owed line."""
-    said = [o.text for o in h.mouth.orders]
-    owed = [r["text"] for k, r in h.owed.rows.items() if k.startswith("conv:pending:")]
-    if owed:
-        assert said == [] and owed == ["pending"] and h.conv.pending and "answered" not in [l for l, _ in h.closes()]
-        return [PENDING]
-    return said
+        return "w_lost" if key == "op_failed" else ""
 
 
 def test_a_promise_is_repaired_once_into_a_question_for_missing_input(store):
@@ -61,7 +46,7 @@ def test_a_promise_twice_is_never_closed_answered(store):
     h.model.default = lambda ids: [reply("w8 later", later=True), Done()]
     h.typed("w1", 10)
     h.settle(2000)
-    assert _said(h) == [PENDING]                                      # pending, never the promise, never closed
+    assert [o.text for o in h.mouth.orders] == ["w_lost"]             # the failure line, never the promise
     assert "answered" not in [lab for lab, _p in h.closes()]
 
 
@@ -400,7 +385,7 @@ def test_a_classification_repair_cannot_dispatch_an_action(store, repair):
     h.typed("w1 w2", 10)
     h.settle(2000)
     assert len(h.tools.calls) == 1 and len(h.model.calls) == 3
-    assert _said(h) == [{"missing": "agenda_add:met", "call": PENDING}.get(repair, "w9")]
+    assert [o.text for o in h.mouth.orders] == [{"missing": "agenda_add:met", "call": "w_lost"}.get(repair, "w9")]
 
 
 @pytest.mark.parametrize("status,expected", [("ok", "met"), ("unknown", "unverifiable")])
@@ -485,7 +470,7 @@ def test_an_action_repair_requires_a_typed_prerequisite_to_ask(store, work, miss
     h.typed("w1", 10)
     h.settle(2000)
     assert len(h.model.calls) == 2 and not h.tools.calls
-    assert _said(h) == ["w9" if missing is True else PENDING]
+    assert [o.text for o in h.mouth.orders] == ["w9" if missing is True else "w_lost"]
     assert ("answered" in [lab for lab, _ in h.closes()]) == (missing is True)
 
 
@@ -496,7 +481,7 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     h.conv.stops = _Stops(1)
-    h.conv.words.line = lambda key, near="": {"acted_not_done": "w_partial"}.get(key, "")
+    h.conv.words.line = lambda key, near="": {"acted_not_done": "w_partial", "op_failed": "w_lost"}.get(key, "")
     h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
     h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
     rounds = [[reply("w8", later=True, work="mixed" if "read" in kind else "action"), Done()]]
@@ -519,15 +504,13 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
     h.typed("w1", 10)
     h.settle(2000)
-    expected = {"prior_refused": PENDING, "read": "w9 w_partial", "landed": "agenda_add:met", "offer": PENDING,
-                "report": PENDING, "late_stop": PENDING}
+    expected = {"prior_refused": "w_lost", "read": "w9 w_partial", "landed": "agenda_add:met", "offer": "w_lost", "report": "w_lost", "late_stop": "w_lost"}
     if kind == "stop":  # A first stop with nothing else ends the run before the promise.
         assert len(h.model.calls) == 1 and not h.mouth.orders
     else:
-        assert _said(h) == [expected.get(kind, PENDING if "read" in kind else "w9")]
+        assert [o.text for o in h.mouth.orders] == [expected.get(kind, "w_lost" if "read" in kind else "w9")]
     assert len(h.tools.calls) == int("read" in kind or kind == "landed")
     assert h.conv.stops.calls == (["media"] if kind == "stop" else [])
     if kind in ("report", "late_stop", "read_silent", "read_then_stop"):
-        assert any(p.get("command") == "pending" and p.get("reason") == ("unverified_action" if kind == "report"
-                                                                         else "promise_unstarted")
-                   for k, label, p in h.tel.events if k == "conv_run" and label == "command")
+        assert any(p.get("reason") == ("unverified_action" if kind == "report" else "promise_unstarted")
+                   for k, label, p in h.tel.events if k == "conv_run" and label == "ended")

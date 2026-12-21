@@ -32,7 +32,7 @@ def get(account: str) -> ConversationRuntime | None:
 
 
 def runtimes() -> list[ConversationRuntime]:
-    """Every live conversation's runtime: what the pulse revives (`nucleo/pulse/flows._revive_turns`)."""
+    """Every live conversation's runtime: what the pulse checks for a hung model request (`nucleo/pulse/flows._cut_hung_requests`)."""
     with _lock:
         return [rt for rt, _s in _live.values()]
 

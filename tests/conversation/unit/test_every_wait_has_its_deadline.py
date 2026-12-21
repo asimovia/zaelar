@@ -43,9 +43,14 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                     "test_two_texts_inside_the_collect_window_are_one_batch"),
     "a model request": (("model_base_ms",), HERE + "::test_a_model_request_past_its_transport_timeout_is_an_error"),
     "a tool read": (("tool_ms",), HERE + "::test_a_slow_read_comes_back_to_the_model_as_failed"),
-    "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_is_pending_and_the_person_is_told"),
+    "the cap of a model request": (("model_timeout_max_ms",), U + "test_a_model_request_ends_in_data_or_an_error::"
+                                   "test_the_timeout_is_sized_by_what_is_sent_and_what_that_request_may_write_never_"
+                                   "past_its_cap"),
+    "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_fails_and_the_person_is_told"),
     "a memory read": (("memory_ms",), HERE + "::test_a_slow_memory_read_leaves_the_state_without_memory"),
-    "a turn left pending": (("liveness_ms",), HERE + "::test_a_run_past_its_steps_is_pending_and_the_person_is_told"),
+    "a model request hung past its timeout": (("liveness_ms",), U + "test_a_model_request_ends_in_data_or_an_error::"
+                                              "test_the_pulse_cuts_only_a_request_hung_past_its_timeout_and_the_"
+                                              "stand_in_takes_the_step"),
     "the order to the mouth": (("mouth_ms",), HERE + "::test_an_order_the_mouth_never_answers_ends_the_line_unknown"),
     "the end of a line": (("say_end_ms",), U + "test_the_mouth_knows_what_was_heard::"
                           "test_b2_a_line_nobody_acknowledges_ends_unknown_and_what_comes_next_runs"),
@@ -151,8 +156,8 @@ class _GoesQuiet:
         yield Done()
 
 
-#: a transport timeout of ~100 ms whatever the prompt (`guard.model_timeout_ms`: HEADROOM × the base)
-QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens=1, model_out_tokens_per_s=10**6)
+#: a transport timeout of ~100 ms whatever the prompt (`guard.model_timeout_ms`: HEADROOM of the base)
+QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens_voice=1, model_out_tokens_text=1, model_out_tokens_per_s=10**6)
 
 
 @pytest.mark.parametrize("slow", [False, True])
@@ -188,9 +193,9 @@ def test_a_slow_read_comes_back_to_the_model_as_failed(store, slow):
 
 
 @pytest.mark.parametrize("over", [False, True])
-def test_a_run_past_its_steps_is_pending_and_the_person_is_told(store, over):
-    """Past its steps with nothing out, the turn is pending (INI-103-T2): open, ONE line owed, and the pulse gives it
-    back once `liveness_ms` of its silence is over — not before."""
+def test_a_run_past_its_steps_fails_and_the_person_is_told(store, over):
+    """Past its steps with nothing out, the run fails (INI-103-T2): its request closes `recovered` once, the person is
+    owed ONE line, and nothing tries it again."""
     h = Harness(store, grace=False, config=Config(max_steps=3))
     tools = 3 if over else 2
     h.model.default = lambda ids: ([ToolCall(f"c{len(h.model.calls)}", "search", {"q": "w1"}), Done()]
@@ -200,13 +205,10 @@ def test_a_run_past_its_steps_is_pending_and_the_person_is_told(store, over):
     if not over:
         assert [lab for lab, _ in h.closes()] == ["answered"]
         return
-    assert h.closes() == [] and list(h.conv.pending) == ["r_iv_000001"]
-    assert [o.notice_key for o in h.mouth.orders] == ["conv:pending:r_iv_000001"]
-    since = h.conv.store.view("acct-test").get("items", "r_iv_000001")["data"]["stall"]["since"]
-    h.conv.revive(since + h.conv.cfg.liveness_ms - 1)
-    assert h.conv.pending                                                  # its silence is not over yet
-    h.conv.revive(since + h.conv.cfg.liveness_ms)
-    assert not h.conv.pending and any(lab == "revived" for k, lab, _p in h.tel.events if k == "conv_run")
+    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "max_steps")]
+    assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]
+    h.settle(h.conv.cfg.liveness_ms * 10)
+    assert len(h.model.calls) == 3 and len(h.closes()) == 1                  # never tried again
 
 
 class _SlowMemory:

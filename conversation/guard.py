@@ -47,16 +47,19 @@ async def call(em: Emitter, cfg: Config, port: str, aw: Awaitable[T], timeout_ms
         _slow(em, cfg, port, (time.monotonic() - t0) * 1000, refs, timed_out)
 
 
-#: how much longer than its size says a model request may take before it is an error
-HEADROOM = 2
+#: how much longer than its size says a model request may take before it is an error: × 3/2
+HEADROOM = (3, 2)
 
 
-def model_timeout_ms(cfg: Config, tokens_in: int) -> int:
-    """The transport timeout of ONE request to the model, sized by what it sends (`tokens_in`) and what it may write
-    (`model_out_tokens`), with `HEADROOM`. The one place it is decided: past it the request is an error like any
-    other — the stand-in takes the step (`ports.RELAY`), and both failing leave the turn pending."""
-    return HEADROOM * (cfg.model_base_ms + 1000 * max(0, tokens_in) // cfg.model_in_tokens_per_s
-                       + 1000 * cfg.model_out_tokens // cfg.model_out_tokens_per_s)
+def model_timeout_ms(cfg: Config, tokens_in: int, channel: str) -> int:
+    """The transport timeout of ONE request to the model, sized by what it sends (`tokens_in`) and what THAT request
+    may write — the ceiling of its channel (`model_out_tokens_voice` / `_text`) — with `HEADROOM`, never past
+    `model_timeout_max_ms`. The one place it is decided: past it the request is an error like any other — the
+    stand-in takes the same step once (`ports.RELAY`); both failing, he is told once and the turn ends."""
+    out = cfg.model_out_tokens_voice if channel == "voice" else cfg.model_out_tokens_text
+    ms = (cfg.model_base_ms + 1000 * max(0, tokens_in) // cfg.model_in_tokens_per_s
+          + 1000 * out // cfg.model_out_tokens_per_s)
+    return min(cfg.model_timeout_max_ms, ms * HEADROOM[0] // HEADROOM[1])
 
 
 async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None,

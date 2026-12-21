@@ -77,8 +77,8 @@ class Config:
     #: raised) is closed by the sweep with a visible outcome (I6).
     control_bound_ms: int = 5000
     # ── the manager ──
-    #: how long a turn left pending (titular and stand-in both erred, `failed.pend`) waits before the pulse tries it
-    #: again (`run.revive`), unless his next entry comes first. The pulse never closes a request nor cuts a run.
+    #: how far past its own transport timeout a model request in flight is technically hung: the pulse cuts it there as
+    #: that request's error (`run.cut_hung`). Nothing is tried again later.
     liveness_ms: int = 30_000
     #: a port call slower than its budget is an event (`conv_run/port_slow`; the loop-stall lesson of G1): each port its
     #: own — a store transaction is slow at 50 ms, a model's first event at 2 s — and `port_budget_ms` for any other.
@@ -91,13 +91,17 @@ class Config:
     #: deadlines of the ports (wall clock): a tool, the mouth's order, a memory read. Past them the call is abandoned
     #: and the run recovers visibly (I9).
     #: The transport timeout of each model request (`guard.model_timeout_ms`): a base for the connection and the first
-    #: token, plus what it sends at `model_in_tokens_per_s` and what it may write (`model_out_tokens`, the host sets it
-    #: from its declared ceiling) at `model_out_tokens_per_s`, with headroom. Past it the request is an ERROR: the
-    #: stand-in takes the step (`ports.RELAY`).
-    model_base_ms: int = 10_000
-    model_in_tokens_per_s: int = 5_000
-    model_out_tokens: int = 2_048
-    model_out_tokens_per_s: int = 40
+    #: token, plus what it sends at `model_in_tokens_per_s` and what THAT request may write — its channel's ceiling,
+    #: `model_out_tokens_voice` or `_text` (the host sets them from its declared `conversation.max_tokens`) — at
+    #: `model_out_tokens_per_s`, × 1.5, never past `model_timeout_max_ms`. With ~20k tokens sent: voice (700) ≈ 23 s,
+    #: text (1400) 30 s (the cap). Past it the request is an ERROR: the stand-in takes the same step once, and if it
+    #: errs too he is told once it could not be done and the turn ends.
+    model_base_ms: int = 2_000
+    model_in_tokens_per_s: int = 10_000
+    model_out_tokens_voice: int = 700
+    model_out_tokens_text: int = 1_400
+    model_out_tokens_per_s: int = 60
+    model_timeout_max_ms: int = 30_000
     tool_ms: int = 15_000
     mouth_ms: int = 3_000
     memory_ms: int = 1_500
@@ -109,7 +113,7 @@ class Config:
     say_end_ms: int = 20_000
     #: a run may call the model at most this many times (tool results fed back between calls).
     #: A searched turn takes 2–3 (a read, maybe another, the order) and the repairs one each; its last step is offered
-    #: no call and says what it did and what is still to do; a run that calls past it is a pending turn (`failed.pend`), never silence.
+    #: no call and says what it did and what is still to do; a run that calls past it is told once (`op_failed`), never silence.
     max_steps: int = 6
     #: verify-after-act (V2-968): a reply over an act of its run whose end state was not seen reads it again for at
     #: most this long; still not seen, the host says the act as ordered (`order._by_receipt`) — never as done.

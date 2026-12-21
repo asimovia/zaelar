@@ -1,15 +1,14 @@
-"""A typed run that ends with nothing out leaves its door open until a try answers it, and a provider that hangs is
-revived onto its stand-in (node 13.102, V2-941, the final text suite; INI-103-T2).
+"""A failed run of typed entries answers its door with the line, and a provider that hangs ends at its transport
+timeout and goes once to its stand-in (node 13.102, V2-941, the final text suite; INI-103-T2).
 
 The text channel's door (`entry.typed_and_wait`) returns what was said for the request by the time it CLOSED. A run that
-ends with nothing of it out (a provider that errs twice, figures refused twice) no longer closes its request: the turn
-is pending — the door stays open, ONE line is owed on his screen, and the pulse's revival (`Conversation.revive`)
-runs it again, which answers the door. A request the pulse closes `stalled` (its run acted, then its model went silent)
-waits at the door for that run's end, where its line comes.
+ends with nothing of it out (a provider that errs on the titular and on the stand-in, figures refused twice) closes its
+request `recovered` once, with ONE line said in place before the close: the door reads that line. Nothing is retried
+later.
 
-The model's call has no deadline: a call that hangs — before or after its first event — is abandoned by the pulse after
-`liveness_ms` of silence and the same batch goes to the stand-in (`ports.RELAY`; the host's model port asks the
-routing's relay for a provider other than the titular). The abandoned call is never read.
+Each model request has its own transport timeout (`guard.model_timeout_ms`): a request that hangs — before or after its
+first event — ends there as an error like any other, and the same step goes once to the stand-in (`ports.RELAY`; the
+host's model port asks the routing's relay for a provider other than the titular). The abandoned request is never read.
 """
 from __future__ import annotations
 
@@ -33,7 +32,7 @@ LINE = "w_line"
 
 class _Words:
     def line(self, key, near=""):
-        return {"unverified_fact": "w_honest"}.get(key, "")
+        return {"op_failed": LINE, "unverified_fact": "w_honest"}.get(key, "")
 
 
 @pytest.fixture
@@ -78,15 +77,13 @@ def _figures_twice(h):
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1 - h.n0, 1)]
 
 
-def _pending(h, w) -> str:
-    """The turn is pending: its door still open, its request open, ONE line owed on his screen (typed)."""
-    assert not w["future"].done() and "recovered" not in [lab for lab, _ in h.closes()]
-    (req,) = h.conv.pending
-    assert {k: (r["text"], r["voice"]) for k, r in h.owed.rows.items()} == {f"conv:pending:{req}": ("pending", False)}
-    return req
+def _told_once(h, w, at_close, reason: str) -> None:
+    """Closed `recovered` once, the line said in place before the close, nothing owed and nothing left to retry."""
+    assert [(lab, p.get("reason")) for lab, p in h.closes()][-1:] == [("recovered", reason)]
+    assert w["future"].result() == "recovered" and at_close == [LINE] and h.owed.rows == {}
 
 
-def test_a_typed_run_that_fails_on_its_figures_leaves_its_door_open_and_its_turn_pending(store, door):
+def test_a_typed_run_that_fails_on_its_figures_answers_its_door_with_the_line(store, door):
     w, at_close = door
     h = _h(store)
     h.n0 = 0
@@ -96,36 +93,32 @@ def test_a_typed_run_that_fails_on_its_figures_leaves_its_door_open_and_its_turn
     h.n0 = len(h.model.calls)
     h.typed("w2", 20_000, cid="c1")                      # …so this one, failing again, ends with nothing out
     h.settle(30_000)
-    assert [(lab, p.get("reason")) for lab, p in h.closes()] == [("answered", None)]     # only the first
-    _pending(h, w)
-    assert at_close == []
+    assert [lab for lab, _ in h.closes()] == ["answered", "recovered"]
+    _told_once(h, w, at_close, "figures_unverified_again")
 
 
-def test_a_typed_run_the_provider_fails_is_answered_at_its_door_by_the_pulses_try(store, door):
+def test_a_typed_run_the_provider_fails_twice_answers_its_door_with_the_line_never_retried(store, door):
     w, at_close = door
     h = _h(store)
     h.model.default = lambda ids: [Failed("ReadError: ", "provider")]
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
-    req = _pending(h, w)
-    assert [c.model_id for c in h.model.calls] == ["", RELAY]          # the stand-in once, then pending
+    assert [c.model_id for c in h.model.calls] == ["", RELAY]          # the stand-in once, then the line
+    _told_once(h, w, at_close, "provider:ReadError: ")
     h.model.default = lambda ids: [reply("w9"), Done()]
-    h.at(h.conv.store.view("acct-test").get("items", req)["data"]["stall"]["since"] + h.conv.cfg.liveness_ms)
-    h.conv.revive()
-    h.settle(2000)
-    assert w["future"].result() == "answered" and at_close == ["w9"]
+    h.settle(h.conv.cfg.liveness_ms * 10)                                # nothing tries it again later
+    assert [c.model_id for c in h.model.calls] == ["", RELAY] and at_close == [LINE]
 
 
 def test_a_huge_paste_the_providers_refuse_ends_in_his_line_never_in_silence(store, door):
     """No limit cuts his line (operator), so a paste of 100 000 characters reaches the model whole — and when the
-    provider refuses it for its size, and so does the stand-in, the turn is pending with its line on his screen: never
-    silence, never closed."""
+    provider refuses it for its size, and so does the stand-in, the run fails with the line in place: never silence."""
     w, at_close = door
     h = _h(store)
     h.model.default = lambda ids: [Failed("context_length_exceeded: the prompt is too long", "provider")]
     h.typed("w " * 50_000, 0, cid="c1")
     h.settle(2000)
-    _pending(h, w)
+    assert w["future"].result() == "recovered" and at_close == [LINE]
     assert "w " * 100 in h.model.calls[0].prompt.input
 
 
@@ -149,7 +142,7 @@ class _Titular:
 
 
 #: a transport timeout of ~100 ms whatever the prompt (`guard.model_timeout_ms`): a hung request ends in real time
-QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens=1, model_out_tokens_per_s=10**6)
+QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens_voice=1, model_out_tokens_text=1, model_out_tokens_per_s=10**6)
 
 
 def _times_out(h, model) -> None:
@@ -189,7 +182,7 @@ class _ActsThenHangs:
 
 def test_a_typed_run_that_acted_and_then_timed_out_says_what_went_out_at_its_door(store, door):
     """The run acted, then its next requests ended at their transport timeout (titular, then stand-in): it is never
-    closed by time — what went out, read from the book, is its line at the door, never redone."""
+    redone — what went out, read from the book, is its line at the door, and its request closes `recovered` once."""
     w, at_close = door
     h = _h(store, config=QUICK)
     h.conv.words = FixedWords()                     # the host words what landed (`Words.acted`)
@@ -197,8 +190,9 @@ def test_a_typed_run_that_acted_and_then_timed_out_says_what_went_out_at_its_doo
     _times_out(h, _ActsThenHangs())
     assert h.conv.model.calls == ["", "", RELAY]
     assert [n for n, _a, eff in h.tools.calls if eff] == ["agenda_add"]
-    assert w["future"].done() and "stalled" not in h.tel.labels() and not h.conv.pending
+    assert w["future"].done() and "stalled" not in h.tel.labels()
     assert "agenda_add" in " ".join(w["said"]) and w["future"].result() == "recovered", (w, h.owed.rows)
+    assert [lab for lab, _ in h.closes()] == ["recovered"]
 
 
 def test_the_door_waits_for_the_runs_end_and_never_past_its_deadline():

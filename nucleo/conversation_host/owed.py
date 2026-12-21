@@ -262,10 +262,9 @@ class NoticesOwed:
             elif reason == "stopped":
                 tpl = PackWords().line("order_let_go", what) or "I let «{what}» go."
                 text = tpl.replace("{what}", " ".join(str(what or "").split())[:140] or "it")
-            elif reason == "failed:no_words":                 # none of his words reached us: the one honest ask
-                text = PackWords().line("say_again")
-            else:                                             # a turn with nothing done is pending: tried again
-                text = PackWords().line("retry_lines")
+            else:                                             # a failure with nothing done: told once (`failed.failed_line`)
+                from conversation.manager.failed import failed_line
+                text = PackWords().line(failed_line(reason.removeprefix("failed:")))
             coro = notices.notify("zaelar", text, key=key, speak=voice)
         try:
             asyncio.get_running_loop().create_task(coro)

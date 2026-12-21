@@ -1,14 +1,13 @@
 """A run that failed, and what he is told (§6.3): its batch accounted `failed`, its requests closed `recovered`, and the
 host's own line in his language — said in place for typed entries, else owed (`Owed.owe`); never the failed model's
-words. A run that ends with NOTHING of it out is never closed (INI-103-T2): its turn is pending (`pend`) — its batch
-kept, his words left «not started» to the next run (`hold.UNSTARTED`), one honest line, and the pulse tries it again.
-`say_lost`: what it did when an act landed. Split from `run.py` (modularity §8)."""
+words. Nothing of it out: told ONCE that it could not be done (`failed_line`), and the turn ends — nothing is tried
+again later (INI-103-T2). `say_lost`: what it did when an act landed. Split from `run.py` (modularity §8)."""
 from __future__ import annotations
 
 import asyncio
 from typing import TYPE_CHECKING
 
-from conversation.manager import act, commands, ending, hold, say
+from conversation.manager import act, commands, ending, say
 from conversation.mouth import Device, choose
 from conversation.ports import StaleEpoch
 from conversation.types import EnvelopeKind
@@ -23,15 +22,12 @@ async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
     worded by the host in the person's language, never by the model that just failed. A batch of typed entries is
     answered with that line in place — the mouth's text half, the request's own answer. Otherwise (his voice, or no
     line) the person is owed it — a row of the ledger of what is owed (`Owed.owe`), said when the manager is free, or
-    pushed, or shown. Nothing of it out: its turn is pending instead (`pend`) — but when none of his words reached us
-    (`no_words`): there is no order to start, and the honest line asks for them (`say_again`)."""
+    pushed, or shown. Nothing landed: told once that it could not be done (`failed_line`), and the turn ends."""
     now = conv.clock.now_ms()
-    if reason != "no_words" and r.requests and not in_book(conv, r.ctx):
-        return pend(conv, r, reason)
     conv.inbox.account(list(r.batch_ids), "failed", now)            # accounted first: whatever the mouth does next
     said, screen, acts = False, say._barge_cut(conv, r), in_book(conv, r.ctx)    # what of it landed, from the book
     try:                                    # said BEFORE the close: whoever waits on the close finds the line there
-        said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts)
+        said = await _say_failed_safely(conv, r, screen_only=screen, acts=acts, reason=reason)
     finally:                                # …and closed whatever the mouth did, a cancel included
         closed = [req for req in r.requests if ending.close(conv, req, "recovered", "recovered", r, reason=reason)]
     if not said:                            # never silence: unsaid, it is owed — on the screen only when it cut us
@@ -39,21 +35,10 @@ async def fail(conv: "Conversation", r: "Running", reason: str) -> None:
     ending._emit(conv, "ended", r, outcome="failed", reason=reason, said=said)
 
 
-def pend(conv: "Conversation", r: "Running", reason: str) -> None:
-    """A run that ended with nothing of it out: its turn is PENDING, never closed. Its batch stays out of the queue,
-    unaccounted (a restart gives it back), its requests open with why and since when (`run.STALL`); his words go to the
-    next run as not started (`hold.fell`); he hears ONE honest line on its first try; and the pulse (`run.revive`) —
-    or his next entry — gives the batch back to run again."""
-    from conversation.manager import run
-    tries = run.stall(conv, r.requests, reason, tried=True)
-    conv.pending[r.requests[0]] = {"envs": tuple(r.batch_ids), "reqs": tuple(r.requests)}
-    r.pended = True
-    hold.fell(conv, r)
-    if tries <= 1 and conv.owed is not None:
-        typed = all(e.kind is EnvelopeKind.USER_TEXT for e in r.ctx.batch.values() if e.is_user)
-        conv.owed.owe(conv.account, f"conv:pending:{r.requests[0]}", "pending",
-                      voice=not typed and not say._barge_cut(conv, r))     # typed: on his screen, never by voice
-    ending._emit(conv, "command", r, command="pending", reason=reason, tries=tries)   # not ended: its batch runs again
+def failed_line(reason: str) -> str:
+    """The fixed line of a failure with nothing landed: none of his words reached us asks for them; anything else
+    says it could not be done — never «I lost that»."""
+    return "say_again" if reason == "no_words" else "op_failed"
 
 
 def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice: bool = True, acts=()) -> None:
@@ -116,10 +101,11 @@ def let_go(conv: "Conversation", r: "Running | None", key: str = "", *, requests
     return True
 
 
-async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bool = False, acts=()) -> bool:
+async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bool = False, acts=(),
+                             reason: str = "") -> bool:
     """`_say_failed`, and a mouth that raises is a line not said: it is owed instead, never an escape from the run."""
     try:
-        return await _say_failed(conv, r, screen_only, acts)
+        return await _say_failed(conv, r, screen_only, acts, reason)
     except (StaleEpoch, asyncio.CancelledError):
         raise
     except Exception as e:  # noqa: BLE001 — the mouth's failure is counted; the person is owed the line
@@ -127,13 +113,13 @@ async def _say_failed_safely(conv: "Conversation", r: "Running", screen_only: bo
         return False
 
 
-async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = False, acts=()) -> bool:
+async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = False, acts=(), reason: str = "") -> bool:
     """The failure line as the answer to a batch of typed entries: sealed and said on the text channel. False when the
     batch holds his voice, there is no line, or the publication is fenced. `screen_only`: the batch cut our voice (a
     stop may be what he said): its line goes on the screen, whatever the batch held, and never on the voice."""
     envs = tuple(r.ctx.batch.values())
     users = [e for e in envs if e.is_user]
-    line = await say._acted(conv, r, list(acts)) if acts else ""
+    line = await say._acted(conv, r, list(acts)) if acts else say._line(conv, failed_line(reason), r)
     if not line or not users or (not screen_only and any(e.kind is not EnvelopeKind.USER_TEXT for e in users)):
         return False
     from conversation.manager import hold
@@ -152,17 +138,16 @@ async def _say_failed(conv: "Conversation", r: "Running", screen_only: bool = Fa
 
 async def say_lost(conv: "Conversation", r: "Running", batch: Batch, steps: list, why: str) -> bool:
     """Never silence, counted as `why` — a run that called past its last step (told to say what it did and what is still
-    to do, `STEPS_DONE`) ends here too. Nothing landed: its turn is pending (`pend`), never «say it again». Something
-    landed: the host's line of what its receipts say (`Words.acted`). False with no line."""
+    to do, `STEPS_DONE`) ends here too. Nothing landed: told once that it could not be done, and the turn ends (`fail`).
+    Something landed: the host's line of what its receipts say (`Words.acted`). False with no line."""
     acts = landed(conv, steps)
-    if not acts and r.requests:
-        ending._emit(conv, "command", r, command=why)
-        pend(conv, r, why)
+    ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))    # counted, either way
+    if not acts:
+        await fail(conv, r, why)
         return True
-    line = await say._acted(conv, r, acts, rest="") if acts else ""
+    line = await say._acted(conv, r, acts, rest="")
     if not line:
         return False
-    ending._emit(conv, "command", r, command=why, **({"acted": len(acts)} if acts else {}))
     r.origin, r.lost = ending.FAILURE, why
     held = commands.Reply(line, complete=r.reading)    # it waits the grace the model's last reading gave the thought
     if not say._park(conv, r, batch, held, line, act._real(steps), conv.clock.now_ms()):

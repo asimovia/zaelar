@@ -2,8 +2,7 @@
 
   · every entry of his the inbox accepts, spoken or typed, opens ONE `trace` «turno» (root, initiator user, his words
     as its title); his row and ours carry that turn's id;
-  · a request's close ends its turn (`flow end`, ok unless it failed: a failed run that acted closes `recovered`;
-    one with nothing done is pending and its turn stays open, INI-103-T2);
+  · a request's close ends its turn (`flow end`, ok unless it failed: a failed run closes `recovered`);
   · two entries one run answered together are one turn: the later is folded into the first (`trace merge`), never
     ended twice; an entry attached to an open request is folded into that request's turn;
   · the body's conversation is opened with this listener;
@@ -102,27 +101,15 @@ def test_the_bodys_conversation_is_opened_with_the_turns_listener(monkeypatch):
 
 
 def test_a_failed_run_ends_its_turn_not_ok(store, log):
-    """The review's C16-1: a run that acted and then fails closes its requests `recovered` — through the real manager,
-    never a hand-fed label — and its turn ends not ok."""
-    from conversation.ports import Failed, ToolCall
+    """The review's C16-1: a run that fails closes its requests `recovered` — through the real manager, never a
+    hand-fed label — and its turn ends not ok."""
+    from conversation.ports import Failed
     h = _wired(store)
-    h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"title": "w3"})] if len(h.model.calls) == 1
-                                   else [Failed("w_boom", "provider")])
+    h.model.default = lambda ids: [Failed("timeout", "provider")]
     h.utter([(["w1", "w2"], 0)])
     h.settle(9000)
     ends = [x for k, lab, _t, _r, x in log if k == "flow" and lab == "end"]
     assert [(e["ok"], e["reason"]) for e in ends] == [(False, "recovered")]
-
-
-def test_a_run_that_failed_with_nothing_done_leaves_its_turn_open(store, log):
-    """INI-103-T2: with nothing of it out the turn is pending, never closed — its turn does not end (neither ok nor
-    not ok) until a later try answers it."""
-    from conversation.ports import Failed
-    h = _wired(store)
-    h.model.default = lambda ids: [Failed("w_boom", "provider")]
-    h.utter([(["w1", "w2"], 0)])
-    h.settle(9000)
-    assert not [x for k, lab, _t, _r, x in log if k == "flow" and lab == "end"] and h.conv.pending
 
 
 def test_the_run_folds_its_turns_whatever_the_order_of_its_closes(log, monkeypatch):

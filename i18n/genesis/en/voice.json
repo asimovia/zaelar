@@ -179,9 +179,6 @@
   "Saturday",
   "Sunday"
  ],
- "retry_lines": [
-  "One moment: I couldn't answer you yet. I'm trying again."
- ],
  "voice_not_open": "I couldn't open the conversation; your screen shows why.",
  "acted_navigation": "{card}: Screen action confirmed.",
  "acted_step": "{card}: A step was completed.",

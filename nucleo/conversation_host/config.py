@@ -41,9 +41,8 @@ def build(genesis: dict | None = None) -> tuple[Config, list[str]]:
     from nucleo.input import typed
     from nucleo.circuit import verdict
     from nucleo.conversation_host.model import max_tokens
-    ceilings = [c for c in (max_tokens("voice"), max_tokens("text")) if c]     # what a model request may write
-    cfg = Config(**out, cross_channel_hold_ms=int(typed.CAP_S * 1000),
-                 **({"model_out_tokens": max(ceilings)} if ceilings else {}),     # an act's `done`: the receipt's four (F-A)
+    ceilings = {f"model_out_tokens_{ch}": c for ch in ("voice", "text") if (c := max_tokens(ch))}   # each channel's
+    cfg = Config(**out, cross_channel_hold_ms=int(typed.CAP_S * 1000), **ceilings,                   # own request     # an act's `done`: the receipt's four (F-A)
                  verdicts=tuple(v.name for v in (verdict.MET, verdict.STARTED, verdict.UNMET, verdict.UNVERIFIABLE)),
                  cover_never_before=tuple(__import__("nucleo.conversation_host.declared", fromlist=["x"]).declared()[
                      "cover"].get("never_before") or ()))

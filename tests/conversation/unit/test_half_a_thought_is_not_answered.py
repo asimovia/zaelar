@@ -418,7 +418,7 @@ def test_the_pulse_never_touches_a_reply_still_waiting_and_it_is_said_at_its_gra
     assert _parked(h)
     h.at(closed + 5500)
     h.conv.sweep()                                                         # the sweep, on its own timer
-    h.conv.revive()                                                        # …and the pulse
+    h.conv.cut_hung()                                                        # …and the pulse's beat
     assert _parked(h) and h.conv.current.interrupt is None
     _run_clock(h, closed + 9000)
     assert [lab for lab, _ in h.closes()] == ["answered"]
@@ -540,22 +540,21 @@ def test_a_long_thought_in_pieces_is_answered_once_and_never_stalls(store):
     assert all(f"«w{i}a w{i}b»" in h.model.calls[-1].prompt.input for i in range(10))
 
 
-def test_waiting_for_his_pieces_is_never_revived_by_the_pulse(store):
+def test_waiting_for_his_pieces_is_never_cut_by_the_pulse(store):
     """A silence shorter than the grace, to see that it never fires: the pulse beats through his pieces and the silent
-    close waiting for his rest, and revives nothing — it closes silent at its grace (INI-103-T2)."""
+    close waiting for his rest, and cuts nothing — it closes silent at its grace (INI-103-T2)."""
     h = Harness(store, config=Config(liveness_ms=5000), grace=True)
     _silent_incomplete(h)                                              # the close waits 6 s: longer than the silence
     t = 10
     for i in range(3):
         t = h.utter([([f"w{i}"], 0)], terminal=False, at=t) + 3000
         _run_clock(h, t)
-        h.conv.revive()
+        h.conv.cut_hung()
     last = t - 3000
     for beat in range(last, last + 9000, 1000):
         _run_clock(h, beat)
-        h.conv.revive()
-    assert "conv_close/stalled" not in h.tel.labels() and "conv_run/revived" not in h.tel.labels()
-    assert "revive" not in [p.get("command") for k, lab, p in h.tel.events if k == "conv_run"]
+        h.conv.cut_hung()
+    assert "conv_close/stalled" not in h.tel.labels()
     assert set(lab for lab, _ in h.closes()) == {"silent"} and h.mouth.orders == []
 
 
