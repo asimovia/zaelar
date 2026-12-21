@@ -166,13 +166,13 @@ async def _veto(client, spec, question, words, act, revision=False):
     # Check dependence without the earlier task: similar wording alone can bias a comparison toward replacement.
     data = {"words": words} if revision else dict(question=question, words=words, act=act)
     messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
-                {"role": "user", "content": json.dumps(data)}]
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     try:
         answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
-    except Exception:  # noqa: BLE001 — no verdict on timeout or provider failure
-        answer = ""
-    from nucleo.request.consent_ask import revision_scope
-    verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
+        from nucleo.request.consent_ask import revision_scope
+        verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
+    except Exception:  # noqa: BLE001 — observation records an unknown verdict on provider or validation failure
+        verdict = "unknown"
     return verdict, round((time.monotonic() - start) * 1000)
 
 

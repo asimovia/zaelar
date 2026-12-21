@@ -46,9 +46,9 @@ def interpreted(p, art, said, declared, reads):
         return ""
     if art.get("ask_id") != aid or art.get("state") != "pending":
         return "retry"
-    if reads not in ("changes", "neither") and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+    scoped = reads in ("changes", "neither") or (evidence and evidence.reading == "changes")
+    if not scoped and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
-    # A worker can take a side message without spending the question. Inline and start rows have no worker.
     start = (art.get("retained") or {}).get("kind") == "start"
     if observation.get() is None and not evidence:
         # Direct worker input has no model invocation. Rewriting a parked start always needs one.
@@ -57,7 +57,7 @@ def interpreted(p, art, said, declared, reads):
             or not evidence.gen or evidence.gen != art.get("gen")):
         return "retry"
     literal = declared_answer(said, art.get("options"))
-    if reads in ("changes", "neither") and not literal:
+    if scoped and not literal:
         if evidence.judge == "separate":
             return "separate"
         if reads == "neither" and not art.get("inline") and not start:

@@ -80,9 +80,9 @@ def _instructions(text):
 
 
 def cites_instruction(text, phrase):
-    import re
-    span = re.compile(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)")
-    return bool(re.search(r"\w", phrase)) and any(span.search(part) for part in _instructions(text))
+    import regex
+    span = regex.compile(r"(?w)(?:\b|(?<!\w))" + regex.escape(phrase) + r"(?:\b|(?!\w))")
+    return any(c.isalnum() for c in phrase) and any(span.search(part) for part in _instructions(text))
 
 
 def _source(uid, text, at, decision):

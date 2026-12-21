@@ -14,6 +14,9 @@ from tests.agent_headless.unit.turn.test_current_answer_scope import ASKED, _say
     ("Instead of that, use the other venue", "edit: Instead of that", "edit"),
     ("Mejor a las seis", "edit: Mejor a las seis", "edit"),
     ("Make it six", "edit: Make it six", "edit"),
+    ("那个怎么样了", "aside:那个", "aside"),
+    ("それはどうですか", "aside:それ", "aside"),
+    ("แก้ไขเวลา", "edit:แก้ไข", "edit"),
     ("Corrige la cifra", "edit: Corrige la cifra", "edit"),
     ("Appendix: «append»", "edit:", "unknown"),
 ])
@@ -147,7 +150,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify", "clarify_conflict", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -158,7 +161,12 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
     entry = dict(asker.artefact(uid), inline=False)
     monkeypatch.setattr(asker, "artefact", lambda key: entry if key == uid else {})
-    if case == "clarify":
+    if case == "broken_span":
+        from nucleo.workers import exit_review
+        def unavailable(*a):
+            raise RuntimeError("unavailable")
+        monkeypatch.setattr(exit_review, "cites_instruction", unavailable)
+    if case in ("clarify", "clarify_conflict"):
         entry.update(retained={}, action="ask_user", consent="", kind="clarify", decides="")
         assert asker.kind_of(entry) != asker.KIND_CONSENT
     row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?\nSecond" if case == "multiline" else "First?")
@@ -190,7 +198,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 assert json.loads(messages[-1]["content"]) == {"words": text}
             return {"aside_task": "separate", "aside_unknown": "unknown", "aside_status": "aside:that",
                     "separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
-                    "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit: Add the second paragraph")
+                    "clarify_conflict": "separate", "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit: Add the second paragraph")
 
         async def stream(self, messages, *, on_tool_call, **kw):
             if case == "replace":
@@ -208,7 +216,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             if case in ("omitted", "contradiction"):
                 args["is"] = "other" if case == "omitted" else "yes"
             else:
-                args["reads"] = "answers" if early or case == "conflict" else "changes"
+                args["reads"] = "answers" if early or case in ("conflict", "clarify_conflict") else "changes"
             on_tool_call("task_say", args)
             yield ""
 
@@ -248,9 +256,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 assert consent_ask.interpreted(row, entry, text, "", "neither") == ""
                 return
             result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
-            if case in ("aside_unknown", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
+            if case in ("aside_unknown", "broken_span", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
                 assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
-            if case in ("separate", "clarify", "aside_task"):
+            if case in ("separate", "clarify", "clarify_conflict", "aside_task"):
                 assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
             before_model.answer.reset(token)
