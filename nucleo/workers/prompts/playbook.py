@@ -187,12 +187,10 @@ def block(name: str, end_state: str, *, with_a_party: bool = True, results: bool
     out = tpl.format(name=name, attempts=ATTEMPTS, done_when=end_state, review=f" {review}" if review else "")
     if name in ENGINE_NAMED:  # named and ended by the engine: what its checkpoints mean, no playbook to pick, no goal
         return out + "\n" + str(_words(f"playbook_{name}") or "")
-    cat = catalogue(name, with_a_party=with_a_party)
-    if cat:
+    if cat := catalogue(name, with_a_party=with_a_party):
         out += "\n" + cat
     owes_sheet = results or DELIVERABLE.get(name) != DELIVERABLE[ERRAND]
-    grammar = goal_grammar(name) if owes_sheet else goal_grammar(name, card="")
-    if grammar:
+    if grammar := (goal_grammar(name) if owes_sheet else goal_grammar(name, card="")):
         out += "\n" + grammar
     return out
 

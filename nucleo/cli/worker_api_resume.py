@@ -281,7 +281,9 @@ def worker_state(rec):
     uid = str(getattr(rec, "uid", "") or "")
     result = state_now.snapshot(uid)
     if uid:
-        result["order"] = exit_review.initial(ledger.get(uid) or {})
+        row = ledger.get(uid) or {}
+        result["order"] = exit_review.initial(row)
+        result["order_text"] = row["progress"][ledger.CARD]["heard"] if result["order"] else ""
         if remote := remote_state(uid):
             result["remote"] = remote
     return {"ok": True, "result": result}

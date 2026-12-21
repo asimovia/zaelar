@@ -189,6 +189,8 @@ def review(rec, payload):
     trace(uid, line, "review", reason=reason, authorization_id=grant.get("authorization_id", ""),
           decision=decision, scope="task" if scope == ["task"] else "act",
           act_ref="" if scope == ["task"] else scope[0])
+    if reason == "unverified" and decision == "waive":
+        return {"ok": False, "error": "Recheck bridge act state. Omit confirmed_by if permission is unclear."}
     if reason not in ("duplicate", "accepted"):
         return failed
     for inj in getattr(rec, "injects", ()):

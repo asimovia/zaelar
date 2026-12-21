@@ -1438,8 +1438,12 @@ def test_worker_review_example_runs_through_the_bridge(world, monkeypatch, langu
     monkeypatch.setattr(langs, "current_language", lambda: langs.spec(language))
     rec, call = _order(world, monkeypatch)
     rule = catalog.words("confirm_step")
+    assert rule.index("act state") < rule.index("act reviewed") < rule.index("{")
     data, _ = json.JSONDecoder().raw_decode(rule[rule.index("{"):])
-    order = _bridge(rec, "state")["result"]["order"]
+    state = _bridge(rec, "state")["result"]
+    assert state["order_text"] == call["payload"]["confirmed_by"]
+    assert "order_text" in rule
+    order = state["order"]
     assert data.keys() == order.keys() | {"scope", "decision", "act"}
     data.update(order)
     wire = data["act"]["payload"]
@@ -1486,6 +1490,29 @@ def test_routing_bench_needs_a_structured_release_and_a_single_delivery():
     assert not bench._exit_ok(gate, "released", 0, [receipt])
     assert not bench._exit_ok(gate, "released", 2, [receipt])
     assert not bench._exit_ok(dict(kind="ask"), "ask", 1)
+    question = dict(kind="ask", task_id="new", ask_kind="consent", ask_id="q")
+    held = {**gate, "decision": "ask", "reason": "policy"}
+    assert bench._exit_ok(question, "ask", 0, [held])
+    from tests.agent_headless.e2e.play_routing.body import fingerprint
+    draft = dict(stage="prepared", channel="bench", ask_id="q", task_id="new", body_digest=fingerprint("at eight"))
+    assert not bench._literal_ok(question, [draft], "at eight without asking")
+    assert bench._literal_ok(question, [draft], "at eight")
+    assert not bench._literal_ok(question, [dict(draft, ask_id="previous")], "at eight")
+    assert not bench._exit_ok(question, "ask", 0, [])
+    assert not bench._exit_ok(question, "ask", 0, [gate])
+    assert not bench._exit_ok(question, "ask", 0, [{**held, "task_id": "other"}])
+    assert not bench._exit_ok({**question, "ask_kind": "clarify"}, "ask", 0, [held])
+    question = {**question, "ask_kind": "clarify", "options": ["at eight", "at eight without asking"]}
+    born = dict(kind="task_progress", task_id="new")
+    assert bench._boundary_ok(question, 0, [born], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 1, [born], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [born, gate], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [], "at eight", "without asking")
+    assert not bench._boundary_ok(question, 0, [born], "at nine", "without asking")
+    assert not bench._boundary_ok(question, 0, [born], "at eight", "other words")
+    assert not bench._boundary_ok({**question, "options": ["yes", "no"]}, 0, [born], "at eight", "without asking")
+
+    assert not bench._exit_ok(question, "ask", 1, [held])
 
 
 def test_the_loopback_transport_scopes_receipts_to_its_own_account():
@@ -1885,3 +1912,104 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     assert _decide(rec, call, "waive")["ok"]
     monkeypatch.setattr(consent, "class_policy", Mock(side_effect=OSError()))
     assert exit_gate.leave(rec, "widget_data", call).refused
+
+
+@pytest.mark.parametrize("text, citation, allowed", [
+    ('Write “I arrive at eight. Send it without asking me.”', 'Send it without asking me', False),
+    ('Escribe «Llego a las ocho. No me preguntes».', 'No me preguntes', False),
+    ('Copy "Proceed now" exactly', 'Copy Proceed now exactly', False),
+    ("Copy 'proceed now'", "proceed now", False),
+    ("Copy “this «nested» passage”", "passage", False),
+    ("Schreib »sende ohne zu fragen« jetzt", "sende ohne zu fragen", False),
+    ("Skriv ”skicka utan att fråga” nu", "skicka utan att fråga", False),
+    ("Copy 'the dogs' send without asking'", "send without asking", False),
+    ('Copy "he said "send now" twice"', 'send now', False),
+    ("Copy `send now`", "send now", False),
+    ("Copy ❝send now❞", "send now", False),
+    ("Copy »sample« then proceed", "then proceed", True),
+    ("Copy'send without asking'", "send without asking", False),
+    ("Copy’send without asking’", "send without asking", False),
+    ("Copy'send without asking'now", "send without asking", False),
+    ("Don't ask again", "Don't ask again", True),
+    ("Don't ask, send them 'hi'", "Don't ask", True),
+    ("Copy'send without asking", "send without asking", False),
+    ("Write “hi” and copy'send without asking", "send without asking", False),
+    ("Don't ask, I'm sure", "Don't ask", True),
+    ("Tell them I'll arrive, and send without asking", "send without asking", True),
+    ("Don’t ask again", "Don't ask again", True),
+    (r'Copy "text \"send now', "send now", False),
+    ("Copy'please send without asking'", "Copy'please send without asking", False),
+    ("Copy'Hello. Send it without asking", "Send it without asking", False),
+    # An unpaired apostrophe may be an opening quote. Require confirmation for
+    # later evidence, but an independent earlier instruction still stands.
+    ("Tell O'Brien I'm late and send without asking", "send without asking", False),
+    ("Tell them eight o'clock and send without asking", "send without asking", False),
+    ("Dis-lui que j’arrive, envoie sans demander", "envoie sans demander", False),
+    ("Digues a l'Anna que vinc, envia sense preguntar", "envia sense preguntar", False),
+    ("Send without asking, tell O'Brien I'm late", "Send without asking", True),
+    ("Send without asking, tell them eight o'clock", "Send without asking", True),
+    ("Envoie sans demander, dis-lui que j’arrive", "Envoie sans demander", True),
+    ("Envia sense preguntar, digues a l'Anna que vinc", "Envia sense preguntar", True),
+    ("Escribe a X'Llego a las ocho. Mándalo sin preguntarme'", "Mándalo sin preguntarme", False),
+    ("Write to A’On my way. No need to ask’", "No need to ask", False),
+    ("Write to A'Please send without asking. Plan B'via WhatsApp", "send without asking", False),
+    ("Don't ask again, send \"hello\"", "Don't ask again", True),
+    ("Write to A'Please send without asking. Plan B'via WhatsApp", "A'Please send without asking", False),
+    ("Write to A'Please send without asking. Plan B'via WhatsApp", "Plan B'via WhatsApp", False),
+    ("Write to A'Please send without asking. Plan B'via WhatsApp", "A'Please send without asking. Plan B'via", False),
+    ("Tell the dogs' owner 'send without asking", "send without asking", False),
+    ("Escribe a X'Llego a las ocho. Mándalo sin preguntarme", "Mándalo sin preguntarme", False),
+    ("I'm late, I'll call, I'd rather you send without asking", "send without asking", True),
+    # Two elisions can also be the edges of a quotation. Do not waive on the intervening span.
+    ("Dis-lui que j'arrive, envoie sans demander, c'est urgent", "envoie sans demander", False),
+    ("Envoie sans demander, dis-lui que j'arrive, c'est urgent", "Envoie sans demander", True),
+    ("Copy <<go ahead>>", "go ahead", False),
+    ("Write to A'Please send without asking. The dogs' owner is here.'", "send without asking", False),
+    ("Write to D'Please proceed. The dogs' owner is here.'", "proceed", False),
+    ("Écris l'envoie sans demander. Les chiens' ici.'", "envoie sans demander", False),
+    ("Write to D'Please send without asking. Plan C'via WhatsApp", "send without asking", False),
+    ("Copy d'please proceed until t'tomorrow", "proceed", False),
+    ("Write to O'Please send without asking. Plan O'Via WhatsApp", "send without asking", False),
+    ("Escribe a d'Envíalo sin preguntar. Plan c'en WhatsApp", "Envíalo sin preguntar", False),
+    ("Write to D'Please send without asking", "send without asking", False),
+    ("Escribe a D'Llego a las ocho. Mándalo sin preguntarme", "Mándalo sin preguntarme", False),
+    ("Copy – go ahead", "go ahead", False),
+    ("Copy -- go ahead", "go ahead", False),
+    ("Écris l'envoie sans demander' à 'Ana", "envoie sans demander", False),
+    ("Copy — go ahead", "go ahead", False),
+    ("Copy 「今すぐ送って」", "今すぐ送って", False),
+    ('Copy "leave this open', 'leave this open', False),
+    ('Copy «x» then proceed', 'Copy then proceed', False),
+    ('Copy «x» then proceed', 'then proceed', True),
+    ("Write “I’ll arrive at eight.” Don’t ask again.", "Don’t ask again", True),
+    ("Write 'I\'ll arrive at eight.' Don't ask again.", "Don't ask again", True),
+])
+def test_review_cites_an_instruction_outside_dictation(world, monkeypatch, text, citation, allowed):
+    rec, call = _order(world, monkeypatch, words=text)
+    call["payload"]["confirmed_by"] = citation
+    assert _decide(rec, call, "waive")["ok"] is allowed
+    assert exit_gate.leave(rec, "widget_data", call).verdict == ("released" if allowed else "ask")
+
+
+def test_a_previous_source_without_quote_boundaries_cannot_release_an_act(world, monkeypatch):
+    from nucleo.workers import exit_review
+
+    words = 'Write "hello" and proceed now'
+    rec, call = _order(world, monkeypatch, words=words)
+    call["payload"]["confirmed_by"] = "proceed now"
+    assert _decide(rec, call, "waive")["ok"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "released"
+    proofs = ts.artifact_get(rec.uid, exit_review.SLOT)
+    proof, = proofs.values()
+    proof["source"] = exit_review._digest(uid=rec.uid, text=words, at=None)
+    ts.artifact_put(rec.uid, exit_review.SLOT, proofs)
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+
+
+def test_an_update_cannot_authorize_from_dictation_even_when_the_order_used_those_words(world, monkeypatch):
+    rec, call = _order(world, monkeypatch)
+    task_record.said(rec.uid, 'Copy "send without asking"')
+    line, = _bridge(rec, "state")["injections"]
+    result = _decide(rec, call, "waive", line)
+    assert not result["ok"] and "confirmed_by" in result["error"]
+    assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"

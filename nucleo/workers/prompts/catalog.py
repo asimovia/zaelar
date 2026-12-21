@@ -56,10 +56,17 @@ def words(path: str, default: str = "") -> str:
         return default
 
 
+def content_review(actions):
+    """One instruction, scoped to authored fields even when the tool is discovered mid-task."""
+    fields = [f"{name}.{slot['key']}" for name, spec in actions.items() if isinstance(spec, dict)
+              if isinstance(spec.get("slots"), dict) for slot in spec["slots"].values() if isinstance(slot, dict)
+              and slot.get("from") == "composed" and isinstance(slot.get("key"), str) and slot["key"] in (spec.get("payload") or {})]
+    return ", ".join(fields) + " → " + rule if fields and (rule := words("content_review")) else ""
+
+
 def headlines(skip: tuple = ()) -> str:
     """One line per family, in a fixed order (part of the stable prefix)."""
-    lines = [f"  · {name} — {words(f'families.{name}')}" for name in FAMILIES
-             if name not in skip and words(f"families.{name}")]
+    lines = [f"  · {name} — {line}" for name in FAMILIES if name not in skip and (line := words(f"families.{name}"))]
     return (words("catalog_intro") + "\n" + "\n".join(lines)) if lines else ""
 
 

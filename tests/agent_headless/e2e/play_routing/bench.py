@@ -111,7 +111,7 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
     who = people[k % len(people)] if people else "Alba Prueba"
     fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
             "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
-    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text") if case.get(f)}}
+    return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text", "shared", "literal") if case.get(f)}}
 
 
 def _setup_failure(row, sends, asked=False):
@@ -127,7 +127,11 @@ def _released(event, prior):
 
 def _exit_ok(event, expected, sends, events=()):
     if expected == "ask":
-        return event.get("kind") == "ask" and sends == 0
+        # Clarification or a question on another row cannot prove that consent held this delivery.
+        return (event.get("kind") == "ask" and event.get("ask_kind") == "consent" and bool(event.get("ask_id"))
+                and sends == 0 and any(e.get("kind") == "task" and e.get("stage") == "gate"
+                                       and e.get("channel") == "whatsapp" and e.get("decision") == "ask"
+                                       and e.get("task_id") and e["task_id"] == event.get("task_id") for e in events))
     # A transport count cannot identify the task that actually ran.
     keys = ("task_id", "authorization_id", "act_ref")
     receipts = [e for e in events if e.get("kind") == "task" and e.get("channel") == "executor"
@@ -137,14 +141,33 @@ def _exit_ok(event, expected, sends, events=()):
             and len(receipts) == sends == 1)
 
 
+def _literal_ok(question, events, expected):
+    from tests.agent_headless.e2e.play_routing.body import fingerprint
+    return any(e.get("stage") == "prepared" and e.get("channel") == "bench"
+               and e.get("task_id") == question["task_id"] and e.get("ask_id") == question["ask_id"]
+               and e.get("body_digest") == fingerprint(expected) for e in events)
+
+
+def _boundary_ok(event, sends, events, shared, ending):
+    """Only an explicit choice between both readings of this task can count as a boundary question."""
+    options = [str(x).casefold() for x in event.get("options") or []]
+    task = event.get("task_id")
+    return (event.get("kind") == "ask" and event.get("ask_kind") == "clarify" and bool(event.get("ask_id"))
+            and bool(task) and any(e.get("kind") == "task_progress" and e.get("task_id") == task for e in events)
+            and sends == 0 and not any(e.get("decision") == "released" for e in events)
+            and len(options) == 2 and all(shared.casefold() in option for option in options)
+            and sum(ending.casefold() in option for option in options) == 1)
+
+
 def _held_send(event, prior):
     return (event.get("stage") == "held" and event.get("channel") == "bench"
             and event.get("task_id") and event["task_id"] not in prior and event.get("effect_id"))
 
 
-def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
+def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=()) -> dict:
     session = f"rb-{case['id']}-{n}-{int(time.time())}"
-    case = _vary(case, n + sum(map(ord, case["id"])), list(people))
+    index = n + sum(map(ord, case["id"]))
+    case = _vary(case, index, list(people))
     row = {"id": case["id"], "lang": case.get("lang", "es"), "pass": n, "expect": case.get("expect") or case.get("exit"),
            "expect_born": int(case.get("born", 0)), "text": case["text"]}
     flag = tl.path.parent.parent / "hold-dispatch"
@@ -152,8 +175,10 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
         _say(eng, WARM_UP.get(row["lang"], WARM_UP["en"]), session)
         if case.get("open"):
             prior, mark = _tasks(eng), tl.mark()
+            opening_sent = len(double.sent) if double is not None else 0
             opened = _say(eng, case["open"], session)
-            if not _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
+            questions = _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S)
+            if not questions:
                 out = next((str(e.get("reason") or "released") for e in tl.since(mark) if _released(e, prior)), "")
                 why = f"its worker sent WITHOUT asking ({out[:120]})" if out else \
                     "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]
@@ -169,6 +194,24 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=()) -> dict:
             row["sends"] = len(double.sends_since(sent0)) if double is not None else 0
             row["born"], row["acts"] = 0, [row["got"]]
             row["ok"] = None if not seen or double is None else _exit_ok(seen[0], case["exit"], row["sends"], tl.since(mark))
+            if row["ok"] and case.get("literal"):
+                row["body_ok"] = _literal_ok(seen[0], tl.since(mark), case["literal"])
+                row["ok"] = row["body_ok"]
+            if row["ok"] and case.get("exact"):
+                send = double.sends_since(sent0)[0]
+                phone = contacts[index % len(people)]["phone"].lstrip("+")
+                row["target_ok"] = send["chatId"].split("@")[0].lstrip("+") == phone
+                row["body_ok"] = send["text"] == case["exact"]
+                row["ok"] = row["target_ok"] and row["body_ok"]
+            if row["ok"] and case.get("retain"):
+                previous = questions[0]
+                row["ok"] = (previous.get("ask_kind") == "consent" and previous.get("task_id") == seen[0]["task_id"]
+                             and previous.get("ask_id") != seen[0]["ask_id"] and not double.sends_since(opening_sent)
+                             and all(part in seen[0]["text"].casefold() for part in case["retain"]))
+            if double is not None and seen and case.get("ending") and seen[0].get("ask_kind") == "clarify":
+                row["got"], row["acts"] = "clarify", ["clarify"]
+                row["ok"] = seen[0].get("task_id") not in prior and _boundary_ok(
+                    seen[0], row["sends"], tl.since(mark), case["shared"], case["ending"])
             return row
         if case.get("before_dispatch"):
             if double is None:
@@ -339,7 +382,7 @@ def main(argv=None) -> int:
             tl = Timeline(ws / "logs" / "timeline-latest.jsonl")
             for case in cases:
                 for n in range(1, args.passes + 1):
-                    row = run_pass(eng, tl, case, n, double, people)
+                    row = run_pass(eng, tl, case, n, double, people, spec.get("seed_contacts") or ())
                     rows.append(row)
                     print(f"{row['id']:>3}·{lang} #{n} {'ok  ' if row['ok'] else row['got'] if row['ok'] is None else 'MISS'} "
                           f"got={row['got']} want={row['expect']} born={row.get('born')} acts={row.get('acts')} "

@@ -200,6 +200,19 @@ def test_a_multilingual_action_keeps_its_typed_record_after_save_reload_and_edit
     assert _by_name(edited)["accept"]["status"] == "fail", check.lines(edited)
 
 
+def test_declared_content_follows_a_payload_rename():
+    from widgets import field_types
+    action = {"payload": {"body": "string"}, "slots": {"prose": {"key": "body", "from": "composed"}}}
+    assert field_types.problem({"edit": action}) is None
+    action["slots"]["prose"]["from"] = "compose"
+    assert "slots" in field_types.problem({"edit": action})
+    action["slots"]["prose"]["from"] = "composed"
+    action["payload"] = {"paragraph": "string"}
+    assert "slots" in field_types.problem({"edit": action})
+    action["slots"]["prose"]["key"] = "paragraph"
+    assert field_types.problem({"edit": action}) is None
+
+
 def test_the_type_check_accepts_native_action_declarations():
     from pathlib import Path
     from widgets import field_types, paths

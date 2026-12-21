@@ -237,6 +237,7 @@
       "escalate": true
     },
     "type": {
+      "slots": {"text": {"key": "text", "from": "composed"}},
       "done_when": {"all": [{"widget": "navegador", "field": "rev", "expect": "changed"}, {"widget": "navegador", "field": "failed", "expect": "absent"}]},
       "desc": "escribe texto en el elemento enfocado de la página",
       "payload": {

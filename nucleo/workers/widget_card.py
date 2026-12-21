@@ -10,6 +10,7 @@ generic `rows.*` door needs, no rows). The data stays behind `read`. L7 (2026-11
 from __future__ import annotations
 
 from loguru import logger
+from nucleo.workers.prompts.catalog import content_review
 
 
 def card(wid: str) -> dict:
@@ -28,12 +29,13 @@ def card(wid: str) -> dict:
         for name, spec in (man.get("actions") or {}).items():
             spec = spec if isinstance(spec, dict) else {}
             acts[name] = {"desc": str(spec.get("desc") or ""), "fields": dict(spec.get("payload") or {}),
-                          **({"hint": str(spec["hint"])} if spec.get("hint") else {}),
-                          **({"done_when": spec["done_when"]} if spec.get("done_when") else {}),
+                          **{k: spec[k] for k in ("hint", "done_when", "slots") if spec.get(k)},
                           **({"asks_first": True} if spec.get("confirm") else {}),
                           **({"leaves": True} if effects.leaves(wid, name) else {})}
         out = {"id": wid, "title": str(man.get("title") or wid), "for": str(man.get("whenToUse") or ""),
                "actions": acts, **({"worker_guide": str(man["worker_guide"])} if man.get("worker_guide") else {})}
+        if (rule := content_review(man.get("actions") or {})):
+            out["worker_guide"] = "\n".join(filter(None, (rule, out.get("worker_guide"))))
         if (schema := rows.schema(wid)):
             out["collections"] = schema
         return {"ok": True, "result": out}

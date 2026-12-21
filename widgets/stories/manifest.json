@@ -202,6 +202,7 @@
   },
   "actions": {
     "create": {
+      "slots": {"text": {"key": "brief", "from": "composed"}},
       "desc": "Save a new book and return its ids and writing plan; it does not open it (open_book does)",
       "payload": {
         "title": "Working title",
@@ -253,6 +254,7 @@
       }
     },
     "write_chapter": {
+      "slots": {"text": {"key": "lines", "from": "composed"}},
       "desc": "Save a draft, interview response or revision. Validate the entire manuscript separately with final=true. Saves without opening: the screen stays where the author left it.",
       "payload": {
         "book_id": "Stable book id",

@@ -28,8 +28,33 @@ def hold_dispatch(dispatch, flag: Path):
     return held
 
 
+def fingerprint(value):
+    from hashlib import sha256
+    return sha256(value.encode("utf-8")).hexdigest()
+
+
+def observe_question(ask):
+    """Measure the held synthetic payload, never the redacted rendering or the operator's data."""
+    def measured(uid, entry, **kwargs):
+        from nucleo.circuit import asker
+        from nucleo.request import consent_ask
+        from nucleo.workers import task_record
+
+        token = ask(uid, entry, **kwargs)
+        saved = asker.artefact(uid) if token else {}
+        if token and saved.get("ask_id") == token and saved.get("as_asked"):
+            _, _, fields = consent_ask.act_of(saved["as_asked"])
+            if isinstance(fields.get("text"), str):
+                task_record.trace(uid, {}, "prepared", "bench", ask_id=token, body_digest=fingerprint(fields["text"]))
+        return token
+    return measured
+
+
 if __name__ == "__main__":
     from nucleo.cli import worker_api
 
+    from nucleo.circuit import asker
+
+    asker.ask = observe_question(asker.ask)
     worker_api._dispatch = hold_dispatch(worker_api._dispatch, Path(os.environ["ROUTING_HOLD"]))
     runpy.run_module("server", run_name="__main__", alter_sys=True)

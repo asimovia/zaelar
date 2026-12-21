@@ -186,6 +186,21 @@ WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 _VOCAB: dict[str, frozenset] = {}
 
 
+def quotation_marks(text: str) -> tuple[set[int], list[int]]:
+    """Recognize word-internal clitics independently of the proposed citation."""
+    import unicodedata
+    # A name or elided prefix cannot disprove an opening quote. Only an attached
+    # grammatical ending supplies evidence on the right of the apostrophe.
+    suffixes = {"s", "d", "ll", "re", "ve", "m", "t"}
+    internal = {word.start() + len(left) for word in WORD.finditer(text.replace("’", "'"))
+                for left, mark, right in [word[0].partition("'")]
+                if mark and right.casefold() in suffixes and (len(left) > 1 or left == "I")}
+    marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
+             or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
+             or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
+    return internal, marks
+
+
 def vocabulary(code: str) -> frozenset:
     """Every word a language's files carry — its packs and any other file of its folder (the shortcut grammar's own
     words) — lowercase, `{placeholders}` and `_` keys left out: what tells a short line of THIS language from

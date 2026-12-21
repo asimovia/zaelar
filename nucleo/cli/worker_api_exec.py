@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 
 from loguru import logger
+from nucleo.workers.prompts.catalog import content_review
 
 #: V2-868 D4 — what a WORKER writes to a card that screens its writer (the results sheet: a row says where it was
 #: found), stamped here at the one door every worker write crosses, over whatever the worker put in that key.
@@ -46,12 +47,12 @@ def _without_protocol(man: dict) -> dict:
 
 
 def _what_it_offers(wid: str, man: dict, *, full: bool) -> dict:
-    """Share the manager's state and action digest. Offer declared report paths for verification.
-    Only an explicit full read includes the manifest."""
+    """Offer the action digest, content fields and verification paths. Only a full read includes the manifest."""
     from nucleo.conversation_host.memory_read import widget_facts
     from nucleo.circuit import spec_declares
     f = widget_facts(wid, every_screen=True)
-    return {"widget": wid, "holds": f["holds"], "actions": f["actions"], "fields": f["fields"],
+    return {"widget": wid, **({"content_review": guide} if (guide := content_review(man.get("actions") or {})) else {}),
+            "holds": f["holds"], "actions": f["actions"], "fields": f["fields"],
             "report_fields": spec_declares.report_paths(man), **({"manifest": _without_protocol(man)} if full else {})}
 
 
@@ -273,7 +274,6 @@ def _stranger_text(wid: str, view):
         if leaving_acts(wid):
             untrusted.seen()
     except Exception as e:  # noqa: BLE001 — an unreadable declaration marks: the exit then asks
-        from loguru import logger
         logger.debug(f"worker_api_exec: app {wid} unread for taint ({e!r})")
         from nucleo import untrusted
         untrusted.seen()

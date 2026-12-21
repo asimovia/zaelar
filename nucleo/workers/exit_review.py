@@ -62,6 +62,29 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
+def _instructions(text):
+    """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
+    from i18n.packs import quotation_marks
+    internal, marks = quotation_marks(text or "")
+    paired = False
+    if len(marks) == 2:
+        left, right = marks
+        pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
+        # A possessive followed by a closing quote is not a new opening delimiter.
+        paired = (text[left] + text[right] in pairs and not text[max(0, left-1):left].isalnum()
+                  and not text[left+1].isspace() and not text[right+1:right+2].isalnum() and text[right-1] != '\\')
+    prefix = internal.union(marks) if not paired and any(text[i] in "'’" for i in marks) else marks
+    yield text[:min(prefix)] if prefix else text
+    if paired:
+        yield text[right+1:]
+
+
+def _source(uid, text, at, decision):
+    # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
+    bound = decision == "waive" and list(_instructions(text)) != [text]
+    return _digest(uid=uid, text=text, at=at, **({"outside_quotes": True} if bound else {}))
+
+
 def record(row, slots, rows, line, update, prepared):
     """Called under the task lock. Only a new intervention can change the decision over an identical call."""
     if not prepared or not line or line.get("id") != update.get("id") or line.get("seq") != update["seq"]:
@@ -73,21 +96,19 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not exit_risk.quoted(text, quote):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
         return False
-    current = next((r for r in reversed(rows) if r.get("decision")), {})
-    plan = current.get("plan", 0)
+    plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):
         return False
-    known = slots.get(SLOT, {})
     key = prepared["ref"]
     proof = dict(id=line["id"], seq=line["seq"], plan=plan, decision=prepared["decision"],
                  scope=prepared["scope"], citation=_digest(quote=quote), ref=key)
     if prepared["effective"]:
         proof["effective"] = prepared["effective"]
-    proof["source"] = _digest(uid=row["id"], text=text, at=line.get("at"))
+    proof["source"] = _source(row["id"], text, line.get("at"), proof["decision"])
     proof["authorization_id"] = _digest(proof=proof)
-    old = known.get(key)
+    old = slots.get(SLOT, {}).get(key)
     if old and old["seq"] >= proof["seq"]:
         return old == proof
     slots.setdefault(SLOT, {})[key] = proof
@@ -114,7 +135,7 @@ def verified(proof, row, rows):
         if initial(row).get("id") != proof["id"]:
             return False
         text, at = card.get("heard"), None
-    return proof["source"] == _digest(uid=row["id"], text=text, at=at)
+    return proof["source"] == _source(row["id"], text, at, proof["decision"])
 
 
 def _veto(known, keys):
@@ -130,11 +151,10 @@ def clock_question(uid):
     st = ledger.store()
     clock = st.artifact_get(uid, later.SLOT) or {}
     origin = clock.get("origin_review")
-    if origin:
-        known = (st.artifact_get(clock["from"], SLOT) or {}).get(origin["ref"], {})
-        if known.get("decision") == "ask":
-            return known["authorization_id"]
-    return ""
+    if not origin:
+        return ""
+    known = (st.artifact_get(clock["from"], SLOT) or {}).get(origin["ref"], {})
+    return known["authorization_id"] if known.get("decision") == "ask" else ""
 
 
 def check(claim, row, slots, ref):

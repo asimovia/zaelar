@@ -73,6 +73,7 @@
   "relations": ["partner", "mother", "father", "child", "sibling", "grandparent", "family", "friend", "colleague"],
   "actions": {
     "add_contact": {
+      "slots": {"text": {"key": "notes", "from": "composed"}},
       "direct": true,
       "on_his_behalf": "name",
       "desc": "guarda un contacto nuevo (persona, sitio o empresa: un amigo, un restaurante, un fontanero…) — con el mismo nombre y ciudad ACTUALIZA el existente en vez de duplicar",
@@ -96,6 +97,7 @@
       "done_when": {"widget": "contactos", "collection": "contacts", "where": {"name~": "{name}"}, "expect": "present"}
     },
     "update_contact": {
+      "slots": {"text": {"key": "notes", "from": "composed"}},
       "ref": "contactId",
       "direct": true,
       "desc": "cambia los datos de un contacto existente — solo los campos que mandes; `group` AÑADE una etiqueta, `groups` sustituye la lista entera",
@@ -345,6 +347,7 @@
       "types": {"remove": "bool"}
     },
     "message_group": {
+      "slots": {"text": {"key": "text", "from": "composed"}},
       "desc": "interno: lo dispara el propio widget cuando él pulsa «Mandar mensaje» o «WhatsApp: crear» en uno de sus grupos — escribe su orden en la conversación, nunca envía; nunca una orden de voz, no invocar",
       "instant": "internal: the card's own bookkeeping, never an act he is told is done",
       "internal": true,
