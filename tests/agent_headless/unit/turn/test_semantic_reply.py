@@ -201,7 +201,10 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 raise TimeoutError
             if case != "early_yes":
                 import json
-                assert json.loads(messages[-1]["content"]) == {"words": text}
+                expected = {"words": text}
+                if case == "quoted":
+                    expected["evidence"] = ["Write a note saying ", ""]
+                assert json.loads(messages[-1]["content"]) == expected
             return {"aside_task": "separate", "aside_unknown": "unknown", "aside_status": "aside:that",
                     "separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
                     "clarify_conflict": "separate", "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit: Add the second paragraph")
@@ -283,3 +286,20 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     finally:
         before_model.observation.reset(token)
     assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted", "clarify_data", "clarify_pair", "clarify_fragments") else [])
+
+
+def test_revision_judge_sees_eligible_spans_without_the_other_task():
+    import asyncio
+    import json
+    from nucleo.conversation_host import model
+    words = 'Append “cancel the order” to that report'
+    captured = []
+
+    class Client:
+        async def complete(self, messages, **kwargs):
+            captured.append(json.loads(messages[-1]["content"]))
+            return "edit:that report"
+
+    result, _ = asyncio.run(model._veto(Client(), None, "Other task?", words, "write", True))
+    assert captured == [{"words": words, "evidence": ["Append ", " to that report"]}]
+    assert result == "edit"

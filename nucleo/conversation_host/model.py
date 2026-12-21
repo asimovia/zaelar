@@ -79,8 +79,7 @@ def _fn(name: str, schema: dict, about: str = "") -> dict:
 
 
 def _reply_with_opener(schema: dict, openers: list[str]) -> dict:
-    """`reply` with its `opener` right after `lang` and before `text`: the model writes its first words (the opener of
-    its language, the only value allowed) and `text` goes on from them, in one message — never a second greeting."""
+    """Keep opener after lang and before text within the same greeting."""
     props = dict(schema["properties"])
     after = {"opener": {"type": "string", "enum": openers, "description": declared()["presentation"]["field"]}}
     return {**schema, "properties": {"lang": props.pop("lang"), **after, **props}}
@@ -135,8 +134,7 @@ def _hangs() -> bool:
 
 
 def max_tokens(channel: str) -> int | None:
-    """A generous ceiling on what the model writes for this channel (genesis `conversation.max_tokens`): never a
-    cutting one — an order carries its claims too. None: the client's own default."""
+    """Use the declared channel ceiling, otherwise the client default."""
     import genome
     got = ((genome.genesis().get("conversation") or {}).get("max_tokens") or {}).get(channel)
     return max(int(got), ORDER_ROOM) if isinstance(got, int) and got > 0 else None
@@ -162,8 +160,10 @@ def _question(ask_id, gen=None):
 
 async def _veto(client, spec, question, words, act, revision=False):
     start = time.monotonic()
-    # Check dependence without the earlier task: similar wording alone can bias a comparison toward replacement.
+    from nucleo.workers.exit_review import instructions
     data = {"words": words} if revision else dict(question=question, words=words, act=act)
+    if revision and (parts := list(instructions(words))) != [words]:
+        data["evidence"] = parts
     messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     try:
