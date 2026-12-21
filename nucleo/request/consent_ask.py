@@ -61,7 +61,7 @@ def interpreted(p, art, said, declared, reads):
         return "retry"
     literal = declared_answer(said, art.get("options"))
     if reads == "changes" and evidence.reading == "changes" and not literal:
-        return ""
+        return {"edit": "", "separate": "separate"}.get(evidence.judge, "retry")
     if (reads != "answers" or (literal and literal != evidence.reading)
             or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
         return "retry"

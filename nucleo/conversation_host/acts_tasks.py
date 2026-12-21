@@ -58,7 +58,9 @@ def _start(args: dict) -> ToolResult:
     from nucleo.conversation_host import acts_amend, acts_life
     if not (request := str(args.get("request") or "").strip()):
         return ToolResult("failed", {"reason": "no_request"})
-    if (direct := acts_amend.amended(args, request) or direct_instead(args) or acts_life.name_it(args)) is not None:
+    if which := str(args.get("amends") or "").strip():
+        return acts_amend.amend(which, args, request)
+    if (direct := direct_instead(args) or acts_life.name_it(args)) is not None:
         return direct      # the open row his words are the order of (nothing opens), a direct act, a tie of his
     from nucleo.dispatch import confirm
     ctx = errand_context(args)
@@ -243,10 +245,8 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
     proven = consent_ask.interpreted(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
-    if proven == "retry":
-        if receipts.get() is not None:
-            receipts.get().append((p["ask_id"], "retry"))
-        return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "which"})
+    if proven in ("separate", "retry"):
+        return routing.unresolved(which, p, proven)
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), observed=art, **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
                      **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))

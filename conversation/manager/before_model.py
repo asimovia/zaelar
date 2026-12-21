@@ -48,7 +48,7 @@ async def assess(call_id, cut):
     if not candidate or cut or not state.get("iv") or not state.get("origin"):
         return None
     aid, gen, reading, judge = candidate
-    verdict = (await judge)[0] if reading == "yes" and judge else "n/a"
+    verdict = (await judge)[0] if reading in ("yes", "changes") and judge else "n/a"
     return Answer(aid, gen, state["words"], reading, verdict)
 
 

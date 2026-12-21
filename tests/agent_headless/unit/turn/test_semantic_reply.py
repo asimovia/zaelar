@@ -42,7 +42,7 @@ def test_semantic_reply(clock, lang, case):
             assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "yes", "answers") == (
                 "yes" if case == "approve" else "retry")
             if proof:
-                before_model.answer.set(proof._replace(reading="changes"))
+                before_model.answer.set(proof._replace(reading="changes", judge="edit"))
                 assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, text, "", "changes") == (
                     "retry" if case == "wrong_generation" else "")
             assert asyncio.run(before_model.assess("call", False)) is None
@@ -133,7 +133,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -161,9 +161,18 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
 
     class Client:
+        async def complete(self, messages, **kw):
+            if case == "timeout":
+                raise TimeoutError
+            return {"separate": "separate", "unexpected": "clear", "mixed": "unknown"}.get(case, "edit")
+
         async def stream(self, messages, *, on_tool_call, **kw):
             if case == "replace":
                 entry["gen"] = "new-generation"
+            if case == "amend":
+                on_tool_call("start_task", {"amends": "#7", "request": text})
+                yield ""
+                return
             early = case == "early_yes"
             args = {"task": "#8" if case == "wrong_task" else "#7", "reading": "yes" if early else "changes"}
             if case in ("omitted", "contradiction"):
@@ -193,12 +202,22 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         if case == "clipped":
             shown = shown[:10]
         tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
+        if case == "no_judge":
+            monkeypatch.setattr(model, "_question", lambda *a: ("", None))
         port = model.FastModel(client=Client(), spec="from-map")
         events = [e async for e in port.stream(PromptParts("p", shown, (), text), [tool], run_id="run", model_id="")]
         call, = [e for e in events if isinstance(e, ToolCall)]
         token = before_model.answer.set(await before_model.assess(call.call_id, case == "cut"))
         try:
-            await asyncio.to_thread(acts_tasks.run, "say", call.args)
+            if case == "amend":
+                assert before_model.answer.get() == before_model.Answer(aid, entry["gen"], text, "changes", "edit")
+                assert call.args == {"amends": "#7", "request": text}
+                return
+            result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
+            if case in ("timeout", "unexpected", "mixed", "no_judge"):
+                assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
+            if case == "separate":
+                assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
             before_model.answer.reset(token)
 

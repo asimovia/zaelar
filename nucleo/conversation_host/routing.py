@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from conversation.manager.before_model import observation
+from conversation.manager.before_model import observation, receipts
+from conversation.ports import ToolResult
 
 _last = dict(said="")     # a record of the batch in course, never a table
 
@@ -143,15 +144,23 @@ def binding(state):
         return None
 
 
-def observe(state, bound, reading, judge):
+def unresolved(which, p, verdict):
+    if (log := receipts.get()) is not None:
+        log.append((p["ask_id"], verdict))
+    if verdict == "separate":
+        return ToolResult("refused", {"reason": "independent_request", "delivered": False,
+                                      "note": "Handle independently. For a new task use start_task without amends."})
+    return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "which"})
 
+
+def observe(state, bound, reading, judge, route="task_say"):
     def receipt(status, rows, cut):
         def report(task=None):
             verdict, ms = "n/a", None
             if task:
                 verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
             for actual, outcome in rows or [(None, status)]:
-                trace_answer(state, "task_say", bound, actual, outcome, reading=reading, judge=verdict,
+                trace_answer(state, route, bound, actual, outcome, reading=reading, judge=verdict,
                              judge_ms=ms, cut=cut, presented="artefact", status=status)
         if judge:
             judge.add_done_callback(report)

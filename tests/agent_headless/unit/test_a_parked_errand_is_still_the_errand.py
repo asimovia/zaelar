@@ -220,6 +220,34 @@ def test_a_parked_detail_needs_its_own_wait(fresh_db, monkeypatch, race):
     assert not receipt
 
 
+@pytest.mark.parametrize("verdict", ["separate", "unknown", "missing", "stale"])
+def test_an_unrelated_order_cannot_restate_a_parked_start(fresh_db, monkeypatch, verdict):
+    from conversation.manager import before_model as bm
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import acts_amend, acts_tasks, routing
+    dispatch.remember_confirm("3", HIS_WORDS, _Task(context={"initial": True}))
+    uid = _only()["uid"]
+    old = asker.artefact(uid)
+    aid = old["ask_id"]
+    monkeypatch.setattr(routing, "said", lambda: "w_new")
+    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: pytest.fail("unverified amendment"))
+    proof = bm.Answer(aid, "old" if verdict == "stale" else old["gen"], "w_new", "changes",
+                      "edit" if verdict == "stale" else verdict)
+    token = bm.answer.set(None if verdict == "missing" else proof)
+    scope = bm.observation.set({"words": "w_new"})
+    log = bm.receipts.set([])
+    try:
+        result = acts_amend.amend(uid, {}, "w_new")
+        separate = verdict == "separate"
+        assert result.status == ("refused" if separate else "failed")
+        assert bm.receipts.get() == [(aid, "separate" if separate else "retry")]
+        assert asker.artefact(uid) == old
+    finally:
+        bm.receipts.reset(log)
+        bm.observation.reset(scope)
+        bm.answer.reset(token)
+
+
 def test_failed_context_update_does_not_forward_an_amendment(fresh_db, monkeypatch):
     from nucleo.circuit import ledger
     from nucleo.conversation_host import acts_amend, acts_tasks
