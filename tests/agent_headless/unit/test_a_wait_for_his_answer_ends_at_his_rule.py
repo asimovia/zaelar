@@ -268,3 +268,28 @@ def test_a_pre_upgrade_question_still_uses_the_new_operator_period(fresh_db):
     rules.add("messaging", "pref", T.ANSWER_WAIT_KEY, 1, text="new question lifetime")
     assert T.expired_waits() == []
     assert answer_claim.claim(uid, art["ask_id"], channel="screen")[0] is True
+
+
+def test_assigning_identity_to_an_old_question_preserves_its_deadline(fresh_db):
+    from nucleo.circuit import answer_claim, asker
+    uid = "clock-9"
+    _asks(uid, 0, SEND)
+    art = asker.artefact(uid)
+    del art["gen"], art["wait_seconds"]
+    ts.artifact_put(uid, asker.ASK_SLOT, art)
+    won, claim = answer_claim.claim(uid, art["ask_id"], channel="screen")
+    assert won
+    ts.task_patch(uid, deadline=int(time.time()) - 1)
+    assert answer_claim.start(uid, art["ask_id"], SEND, by=answer_claim.holder(claim)) == answer_claim.GONE
+
+
+def test_a_lane_lifetime_ends_once_without_an_answer_expiry_notice(fresh_db):
+    from nucleo import queue
+    from nucleo.circuit import asker
+    now = int(time.time())
+    uid = queue.add("worker", "research", lives_until=now + 10)
+    assert queue.signal(uid, "start", by="owner")
+    assert asker.ask(uid, {"uid": uid, "ask_id": "until", "question": "Which option?"})
+    assert T.expired_waits(now + 11) == []
+    assert [r["id"] for r in queue.expired(now + 11)] == [uid]
+    assert T.expired_waits(now + 12) == queue.expired(now + 12) == []

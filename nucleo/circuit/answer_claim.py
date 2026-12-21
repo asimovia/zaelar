@@ -83,7 +83,8 @@ def claim(uid: str, ask_id: str, *, channel: str, entry: str | None = None, obse
     mine = {"state": ACCEPTED, "by": {"channel": str(channel), "entry": entry, "id": token(), "process": process_token()},
             "receipts": {ACCEPTED: time.time()}}
     # A pre-generation question gains its identity only if this claim wins on the original row.
-    upgrade = None if gen else {"gen": token(), "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
+    upgrade = None if gen else {"gen": token(), "wait_seconds": art.get("wait_seconds"),
+                                "as_asked": dict(art.get("as_asked", art.get("retained")) or {})}
     if moved := _move(uid, art, mine, waits=True, fields=upgrade):
         if upgrade and observed is not None:
             observed["gen"] = art["gen"]  # publish only the winning generation back to the reader
