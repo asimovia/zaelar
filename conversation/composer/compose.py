@@ -72,7 +72,7 @@ def view_from(snapshot, *, prefix: str, now_ms: int, rows: int = 400, since_ms: 
               for r in inbox if r["kind"] in CONTENT and r["state"] == "accounted"]
     ours = [(r["t_ms"], 1, {"role": "agent", "channel": "+".join(r["channels"]), "text": r["text"],
                             "heard_chars": r["heard_chars"], "ref": r["say_id"], "at": r["t_ms"],
-                            "final": r.get("state") == SAID})
+                            "final": r.get("state") == SAID, "asks": r.get("asks") or ""})
             for _k, r in snapshot.recent(SAYS, rows)]
     turns = tuple(t for _at, _o, t in sorted(theirs + ours, key=lambda x: (x[0], x[1])))
     lost = [(r["updated_ms"], iv, r.get("reason") or "no_words") for iv, r in snapshot.recent(IVS, LOST_ROWS)

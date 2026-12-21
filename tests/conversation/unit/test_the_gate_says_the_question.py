@@ -94,3 +94,29 @@ def test_an_offer_stays_in_conversation(store, lang):
     assert len(h.model.calls) == 1
     assert [o.text for o in h.mouth.orders] == ["w9"]
     assert not h.mouth.orders[0].asks
+
+
+@pytest.mark.parametrize("lang", sorted(TEXT))
+def test_his_next_words_read_the_question_they_answer_by_its_id(store, lang):
+    """INI-103-T2 — a model that reads the question and then his answer knows what it answers: our line that put the
+    question carries its id into TIMELINE (`[question <id>]`, the id OPEN shows ASKED), right before his words, so the
+    binding is read, never guessed. Disarm (seen red): `timeline._asks` returning "" → the id is not in the prompt."""
+    from conversation.composer import timeline, view_from
+    from tests.conversation.unit.convkit import ACCT
+    h = _asks(store, "w_send it to Ana?", TEXT[lang])
+    h.typed("w_go ahead", 5000)
+    h.settle()
+    view = view_from(h.store.snapshot(ACCT), prefix="", now_ms=h.clock.now_ms())
+    turns = timeline.layer([], -1, list(view.turns), [], h.clock.now_ms(), h.conv.cfg, 0)
+    said = [(t.role, t.text) for t in turns]
+    assert ("agent", "w_send it to Ana? [question ask-7]") in said, said
+    asked = said.index(("agent", "w_send it to Ana? [question ask-7]"))
+    assert said[asked + 1] == ("user", said[asked + 1][1]) and "w_go ahead" in said[asked + 1][1], said
+
+
+def test_open_names_the_waiting_question_by_the_id_timeline_carries():
+    """The other half: OPEN shows the waiting task `ASKED as question <id>`, the id our line in TIMELINE ends with.
+    Disarm (seen red): drop `qid` in `open_block.line` → OPEN shows the question with no id."""
+    from nucleo.conversation_host import open_block
+    row = {"num": 1, "owner": "worker", "state": "waiting", "title": "w_send", "ask": "w_send it?", "ask_id": "ask-7"}
+    assert "ASKED as question ask-7 " in open_block.line(row, 0.0)
