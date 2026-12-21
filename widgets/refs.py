@@ -47,7 +47,8 @@ _STOP = set("el la los las un una de del en al a y o que con para por mi tu su l
 def _ref_index(widget_id: str) -> list[dict]:
     try:
         from widgets import hooks
-        idx = hooks.call(widget_id, "ref_index", wait=hooks.PASSING_S)    # NONE: it publishes no rows
+        base, _, sheet = widget_id.partition("::")
+        idx = hooks.call(base, "ref_index", wait=hooks.PASSING_S, **({"sheet": sheet} if sheet else {}))    # NONE: it publishes no rows
         if idx is not hooks.NONE:
             # `label` is required too: a row without one cannot be referenced by voice, cannot be listed, and
             # would make `resolve()` break its own «NEVER raises» promise (KeyError in the exact-title pass and
@@ -513,14 +514,14 @@ def _own_prefix(widget_id: str, field: str) -> str:
     return next((str(c.get("prefix") or "") for c in cols.values() if isinstance(c, dict) and c.get("id") == field), "")
 
 
-def _at_places(widget_id: str, action: str, pos, payload: dict) -> "RefResult":
+def _at_places(widget_id: str, action: str, pos, payload: dict, index) -> "RefResult":
     """`pos`: the place(s) the card prints beside its rows (§22), for the action's PRIMARY id key only — read against
     the number each row publishes as printed now (`no` in `ref_index`, never its place in the list nor its id); a list
     that changed since he looked is that gap. Rows that publish no number, or an action that does not count its rows
     (`positional`), make a place `untyped`; several places go to the plural key the action declares (`<field>s`,
     youtube `remove {videoIds}`) or are `untyped`. The id and label it resolved to ride back in `_ref`, for the receipt."""
     field = id_field_for_action(widget_id, action) or ""
-    idx = [i for i in _ref_index(widget_id) if i.get("field") == field]
+    idx = [i for i in index if i.get("field") == field]
     places = pos if isinstance(pos, list) else [pos]
     spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
     plural = len(places) > 1 and field + "s" in (spec.get("payload") or {})
@@ -537,7 +538,7 @@ def _at_places(widget_id: str, action: str, pos, payload: dict) -> "RefResult":
 
 
 def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
-            order: str = "") -> RefResult:
+            order: str = "", *, index=None) -> RefResult:
     """The row `action` acts on, by IDENTITY only (INI-083 H5). Returns a `RefResult`:
     - ok=True + payload (the row's id in the declared key) when the reference IS a row (`identify`), when the action
       acts on no existing row, when the key is the widget's own to read (it publishes no rows for it), when the key is
@@ -557,7 +558,7 @@ def resolve(widget_id: str, action: str, ref: str, payload: dict | None = None,
         return RefResult(True, payload)                       # nothing to resolve (e.g. add_meeting)
     if not _exposes_ref_index(widget_id):                     # the widget resolves its own items (a passage…)
         return _his_words_go_through(payload, field, ref, order)
-    idx = [i for i in _ref_index(widget_id) if i.get("field") == field]
+    idx = [i for i in (index if index is not None else _ref_index(widget_id)) if i.get("field") == field]
     if through := _unpublished_goes_through(ref, payload, field, idx):
         return through
     given = str(payload.get(field) or "").strip()
@@ -585,13 +586,18 @@ def resolve_ids(widget_id: str, action: str, payload: dict | None = None, pos=No
     (`link_contact` `parentId`) by `match` against the rows published for it (a row names its other keys in `keys`).
     A key with no rows, or EMPTY, goes as given (an empty `item` beside `items` is the handler's to read). `pos`, the
     number the card prints beside the row (§22), names it in place of its id."""
-    if pos not in (None, "", []):
-        payload = dict(payload or {})
-        if not (got := _at_places(widget_id, action, pos, payload)).ok:
-            return got
+    # Resolve all keys from one reading of the target card, including its printed positions.
+    card = widget_id
+    widget_id = card.partition("::")[0]
     first = id_field_for_action(widget_id, action)
-    got = resolve(widget_id, action, "", payload) if not first or str((payload or {}).get(first) or "").strip() else RefResult(True, dict(payload or {}))
-    idx = _ref_index(widget_id) if got.ok and first and _exposes_ref_index(widget_id) else []
+    idx = _ref_index(card) if first and _exposes_ref_index(widget_id) else []
+    payload = dict(payload or {})
+    if pos not in (None, "", []):
+        if not (got := _at_places(widget_id, action, pos, payload, idx)).ok:
+            return got
+    got = resolve(widget_id, action, "", payload, index=idx) if not first or str(payload.get(first) or "").strip() else RefResult(True, payload)
+    if not got.ok:
+        return got
     for k, v in list((got.payload or {}).items()) if idx else []:
         rows = [i for i in idx if k in (i["field"], *(i.get("keys") or ()))]
         if k == first or not rows or not str(v or "").strip() or any(str(i["id"]) == str(v) for i in rows):

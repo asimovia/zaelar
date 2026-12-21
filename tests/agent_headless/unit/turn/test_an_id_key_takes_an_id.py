@@ -31,6 +31,9 @@ _DAY = (_dt.date.today() + _dt.timedelta(days=5)).isoformat()
 @pytest.fixture
 def tools(tmp_path, monkeypatch):
     from nucleo import circuit
+    from nucleo.request import asked
+    # The operator requested the write. This fixture exercises row identity at the real data door.
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
     from nucleo.acts import data_ops, frontend
     from nucleo.conversation_host import acts, acts_widget, route
     from widgets import actions as wactions, store

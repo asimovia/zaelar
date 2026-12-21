@@ -50,3 +50,20 @@ def test_the_maps_reader_of_sheet_rows_still_reads_the_badge():
     assert data._find(ITEMS, "", "Open the best value option.")["title"].startswith("Samsung")
     assert data._find(ITEMS, "", "2")["title"].startswith("LG")
     assert data._find(ITEMS, "", "the one with the red stand") is None
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_the_printed_position_belongs_to_the_target_sheet(nested):
+    from nucleo.conversation_host.acts_widget import _widget_target
+    for sheet, items in (("t1", ITEMS), ("t2", ITEMS[::-1])):
+        assert data.apply_action("present", {"sheet": sheet, "items": items})["ok"]
+    for sheet, expected in (("t1", ITEMS[0]), ("t2", ITEMS[-1])):
+        args = {"widget": "results::" + sheet, "action": "detail", "payload": {}}
+        (args["payload"] if nested else args)["pos"] = 1
+        got = _widget_target(args)
+        assert isinstance(got, tuple), got
+        assert got[0] == args["widget"] and got[2]["url"] == expected["url"] and "pos" not in got[2]
+    assert not isinstance(_widget_target({"widget": "results::t1", "action": "detail", "pos": 1,
+                                          "payload": {"pos": 2}}), tuple)
+    assert not isinstance(_widget_target({"widget": "results::t1", "action": "detail",
+                                          "payload": {"pos": 1, "url": ITEMS[-1]["url"]}}), tuple)
