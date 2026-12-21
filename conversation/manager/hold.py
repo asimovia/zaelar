@@ -97,16 +97,32 @@ def drop(conv, why: str, w=None) -> None:
 #: what the model of the next batch reads about a run of his that ACTED and whose reply died (his words, the act's
 #: receipt is in the conversation): the history it answers from
 EARLIER = "[earlier in this same turn he said {said}; what he asked there already went out — answer all of it together]"
+#: …and about a run of his that ended with NOTHING of it out (a pending turn, `failed.pend`): what it asked is not
+#: started — the model starts it by its call, whose own task asks what it must ask him; never a question of its own in
+#: text in its place (a yes to that would have nothing to answer)
+UNSTARTED = ("[earlier he said {said}; that run ended before it did anything — what he asked there is not started: "
+             "if it asks for an act, start it now by its call; never ask him in text what that call asks]")
 
 
 def earlier(conv, r) -> str:
-    """The line the model of the batch that follows an acted run reads about his words in it, or ""."""
+    """The lines the model of the next batch reads about his words in a run that acted and whose reply died, and in a
+    run that ended with nothing out (`fell`), or ""."""
+    lines = []
+    if conv.unstarted:                          # read once, by the next run; carried on if that one ends so too
+        r.unstarted, conv.unstarted = conv.unstarted, ()
+        lines.append(UNSTARTED.format(said=" ".join(f"«{t}»" for t in r.unstarted)))
     w = conv.waiting
-    if w is None or w is r or not w.claimed:
-        return ""
-    if w.parked is not None:                    # his words were queued behind it when it parked: it dies as they run
-        his(conv)
-    return EARLIER.format(said=" ".join(f"«{t}»" for t in w.before + _his(w)) or "words")
+    if w is not None and w is not r and w.claimed:
+        if w.parked is not None:                # his words were queued behind it when it parked: it dies as they run
+            his(conv)
+        lines.append(EARLIER.format(said=" ".join(f"«{t}»" for t in w.before + _his(w)) or "words"))
+    return "\n".join(lines)
+
+
+def fell(conv, r) -> None:
+    """A run of his words ended with nothing of it out (`failed.pend`): the next run reads them as not started."""
+    if said := tuple(dict.fromkeys(r.unstarted + r.before + _his(r))):
+        conv.unstarted = said
 
 
 def absorb(conv, r) -> None:

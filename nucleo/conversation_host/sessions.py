@@ -31,6 +31,12 @@ def get(account: str) -> ConversationRuntime | None:
         return got[0] if got else None
 
 
+def runtimes() -> list[ConversationRuntime]:
+    """Every live conversation's runtime: what the pulse revives (`nucleo/pulse/flows._revive_turns`)."""
+    with _lock:
+        return [rt for rt, _s in _live.values()]
+
+
 def close(account: str, session: str) -> bool:
     """This session leaves; with the last one the runtime stops. True when it stopped."""
     with _lock:

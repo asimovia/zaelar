@@ -305,10 +305,10 @@ class LangSpec:
     day_after_tomorrow: str = ""
     day_in_days: str = ""
     weekdays: tuple = ()
-    # V2-603: the mute backstop with no background task running had exactly one line, «Perdona, ¿me lo repites?»,
-    # and said it every single time — four times in ninety seconds on the operator's engine (2026-09-06, session
-    # e1acdcca), blaming his SPEECH for a turn the model returned empty. These say the honest thing: the fault was ours.
-    mute_lines: tuple = ()
+    # INI-103-T2: a turn that ended with nothing done is PENDING and the pulse tries it again — the line says exactly
+    # that, once; never «say it again» (the order is his, and it is started by its call, not asked in text).
+    retry_lines: tuple = ()
+    voice_not_open: str = ""       # the conversation never opened while he spoke: the reason is on his screen
     # V2-950 F: a run that ACTED and lost its answer says what landed, never «say it again» — each act by its card
     # ({card}, else `acted_what`): confirmed, a confirmed removal, or asked and not confirmed; «it can be undone» only
     # for a fully verified set with undo on every act. Incomplete receipts retain the exact pack lines (C4w).

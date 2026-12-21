@@ -47,7 +47,7 @@ def test_an_act_whose_result_is_no_door_line_is_answered_by_the_model(store):
 
 
 class _HangsAfterTheAct:
-    """A provider that calls the door's act and then holds its stream past the gap's deadline."""
+    """A provider that calls the door's act and then holds its stream (the model's call has no deadline, INI-103-T2)."""
 
     def __init__(self):
         self.calls = []
@@ -59,9 +59,10 @@ class _HangsAfterTheAct:
         yield ToolCall("c2", "agenda_add", {})
 
 
-def test_a_provider_late_after_the_doors_line_never_fails_the_answered_run(store):
-    from conversation.config import Config
-    h = Harness(store, grace=False, config=Config(model_gap_ms=30))
+def test_a_provider_late_after_the_doors_line_never_fails_the_answered_run(store, monkeypatch):
+    from conversation.manager import before_model
+    monkeypatch.setattr(before_model, "DRAIN_S", 0.05)
+    h = Harness(store, grace=False)
     h.conv.model = _HangsAfterTheAct()
     h.tools.answers["task.start"] = ToolResult("ok", data={"say": LINE, "says": "door"})
     h.typed("w_tell ana goodnight", 0)
@@ -72,15 +73,14 @@ def test_a_provider_late_after_the_doors_line_never_fails_the_answered_run(store
     assert skipped and skipped[0]["tools"] == ["unknown"]
 
 
-def test_the_look_after_a_doors_line_is_short_whatever_the_streams_deadline(store, monkeypatch):
-    """The rest of the stream is read for a short look only (`DRAIN_S`), never the stream's own deadline: past it, what
-    it would have asked is «unknown» and his next sentence is not kept waiting."""
+def test_the_look_after_a_doors_line_is_short_though_the_stream_has_no_deadline(store, monkeypatch):
+    """The rest of the stream is read for a short look only (`DRAIN_S`) — the model's stream itself has no deadline
+    (INI-103-T2): past the look, what it would have asked is «unknown» and his next sentence is not kept waiting."""
     import time
 
-    from conversation.config import Config
     from conversation.manager import before_model
     monkeypatch.setattr(before_model, "DRAIN_S", 0.05)
-    h = Harness(store, grace=False, config=Config(model_gap_ms=5000))   # the stream would wait 5 s for its next event
+    h = Harness(store, grace=False)                    # the stream would hold 10 s for its next event
     h.conv.model = _HangsAfterTheAct()
     h.tools.answers["task.start"] = ToolResult("ok", data={"say": LINE, "says": "door"})
     t0 = time.monotonic()

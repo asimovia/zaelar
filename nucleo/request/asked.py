@@ -1,4 +1,6 @@
-"""A manager call alone is not evidence that the user ordered work.
+"""A manager call alone is not evidence that the user ordered work — where no later question protects it (CRIT-C4:
+building or rewriting a widget of his, `kind.JUDGED`). Elsewhere the model's call decides: the act that changes the
+world asks his yes at its own door (INI-103-T2). A reply to our suggestion is read here everywhere, for its identity.
 
 Only a positive verdict starts work. Doubt stays in conversation. The reader sees only his words and a fixed action
 description, plus the archived identity on recovery. The manager cannot supply its own description. A reply to the suggestion just before is read against THAT suggestion and

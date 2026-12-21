@@ -179,11 +179,10 @@
   "Saturday",
   "Sunday"
  ],
- "mute_lines": [
-  "Sorry, I lost that. Could you say it again?",
-  "Sorry, I didn't follow. What did you want me to do?",
-  "Something went sideways on my end and I didn't answer. Tell me again what you need."
+ "retry_lines": [
+  "One moment: I couldn't answer you yet. I'm trying again."
  ],
+ "voice_not_open": "I couldn't open the conversation; your screen shows why.",
  "acted_navigation": "{card}: Screen action confirmed.",
  "acted_step": "{card}: A step was completed.",
  "acted_done": "{card}: done.",

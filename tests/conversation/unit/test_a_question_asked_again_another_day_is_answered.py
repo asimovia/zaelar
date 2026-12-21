@@ -4,7 +4,8 @@ The tester's live passes: the model closed a question silently as «already answ
 been asked in an EARLIER session of the account — a person asking again on another day would be ignored. The session
 before the last long silence reaches the model folded in TIMELINE, one line per episode with its clock time — history,
 never its turns; the prefix declares INPUT as what is answered now, each entry on its own. And never silence: two rounds of text with no order, or a run that
-reads to its cap, end in the language's own «I lost that» line, said once and counted.
+reads to its cap, leave the turn pending (INI-103-T2): ONE owed line that it is being tried again, counted, its request
+open — never «say it again».
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ HOUR = 3_600_000
 
 class _Words:
     def line(self, key, near=""):
-        return {"mute_lines": "w_lost", "unverified_fact": "w_unverified"}.get(key, "")
+        return {"unverified_fact": "w_unverified"}.get(key, "")
 
 
 def _conversation(h) -> list[str]:
@@ -45,23 +46,33 @@ def test_within_one_session_nothing_is_marked(store):
     assert _conversation(h) and not any("earlier today" in t for t in _conversation(h))
 
 
-def test_two_rounds_of_text_with_no_order_end_in_the_lost_line_once(store):
+def _commands(h):
+    return [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
+
+
+def _the_pending_line_once(h):
+    """Never silence: the owed pending line, said once by voice (his voice); the turn never closed."""
+    assert [(o.text, o.origin) for o in h.mouth.orders] == [("pending", "notice")] and h.closes() == []
+    assert list(h.owed.rows) == ["conv:pending:r_iv_000001"] and list(h.conv.pending) == ["r_iv_000001"]
+
+
+def test_two_rounds_of_text_with_no_order_leave_the_turn_pending_with_one_line(store):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     h.model.default = lambda ids: [TextDelta("w8"), Done()]
     h.utter([(["w1"], 0)])
-    assert [o.text for o in h.mouth.orders] == ["w_lost"] and [lab for lab, _ in h.closes()] == ["recovered"]
-    assert [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"][-1] == "no_order"
+    _the_pending_line_once(h)
+    assert _commands(h)[-2:] == ["no_order", "pending"]
 
 
-def test_a_run_that_reads_to_its_cap_ends_in_the_lost_line(store):
+def test_a_run_that_reads_to_its_cap_leaves_the_turn_pending_with_one_line(store):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     h.model.default = lambda ids: [ToolCall("c", "market_data", {"q": "w1"}), Done()]
     h.utter([(["w1"], 0)])
-    assert [o.text for o in h.mouth.orders] == ["w_lost"]
+    _the_pending_line_once(h)
     assert len(h.model.calls) == h.conv.cfg.max_steps
-    assert any(p.get("command") == "max_steps" for k, lab, p in h.tel.events if k == "conv_run")
+    assert "max_steps" in _commands(h) and _commands(h)[-1] == "pending"
 
 
 def test_the_prefix_declares_input_as_now_and_the_states_language_apart():

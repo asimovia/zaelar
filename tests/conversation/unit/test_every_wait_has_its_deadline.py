@@ -41,14 +41,14 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                     "test_x10_past_the_hold_cap_the_text_runs_alone_and_the_voice_comes_later"),
     "the collect window of texts": (("collect_ms",), U + "test_the_mailbox_accounts_for_every_envelope::"
                                     "test_two_texts_inside_the_collect_window_are_one_batch"),
-    "the model's first event": (("model_first_ms",), U + "test_every_request_closes_once::"
-                                "test_b3_a_hung_model_times_out_and_the_request_recovers_visibly"),
-    "the model's next event": (("model_gap_ms",), HERE + "::test_a_model_silent_between_events_fails_the_run"),
+    "a model call that sends nothing": (("liveness_ms",), U + "test_every_request_closes_once::"
+                                        "test_b3_a_hung_model_is_revived_after_its_silence_and_the_stand_in_answers"),
+    "a model silent between its events": (("liveness_ms",),
+                                          HERE + "::test_a_model_silent_between_events_is_revived_by_the_pulse"),
     "a tool read": (("tool_ms",), HERE + "::test_a_slow_read_comes_back_to_the_model_as_failed"),
-    "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_fails_and_the_person_is_told"),
+    "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_is_pending_and_the_person_is_told"),
     "a memory read": (("memory_ms",), HERE + "::test_a_slow_memory_read_leaves_the_state_without_memory"),
-    "an open request": (("liveness_ms",), U + "test_every_request_closes_once::"
-                        "test_b3_the_sweep_closes_the_request_of_a_run_in_course_and_stops_it"),
+    "a turn left pending": (("liveness_ms",), HERE + "::test_a_run_past_its_steps_is_pending_and_the_person_is_told"),
     "the order to the mouth": (("mouth_ms",), HERE + "::test_an_order_the_mouth_never_answers_ends_the_line_unknown"),
     "the end of a line": (("say_end_ms",), U + "test_the_mouth_knows_what_was_heard::"
                           "test_b2_a_line_nobody_acknowledges_ends_unknown_and_what_comes_next_runs"),
@@ -135,16 +135,50 @@ def test_every_threshold_of_the_manager_is_a_wait_or_says_why_not():
 
 # ── the waits no other node crosses: one test each, on both sides of the deadline ─────────────────────────────────
 
+class _GoesSilent:
+    """The titular sends one event and then nothing (no deadline cuts it, INI-103-T2); the stand-in answers."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    async def stream(self, prompt, tools, *, run_id, model_id):
+        self.calls.append(model_id)
+        if len(self.calls) == 1:
+            yield TextDelta("w8")
+            await asyncio.Event().wait()
+        yield reply("w9")
+        yield Done()
+
+
 @pytest.mark.parametrize("slow", [False, True])
-def test_a_model_silent_between_events_fails_the_run(store, slow):
-    h = Harness(store, grace=False, config=Config(model_gap_ms=150))
-    h.model.script["iv_000001"] = [[TextDelta("w8"), asyncio.sleep(1 if slow else 0.01), reply("w9"), Done()]]
+def test_a_model_silent_between_events_is_revived_by_the_pulse(store, slow):
+    """Short of `liveness_ms` of silence since its last event the pulse leaves the call alone; past it the call is
+    abandoned and its batch runs again on the stand-in — the request answered once, never closed by a clock."""
+    h = Harness(store, grace=False, config=Config(liveness_ms=5000))
+    h.conv.model = _GoesSilent()
+    h.live = False
     h.utter([(["w1"], 0)])
+    h.at(h.clock.mono + 1000)
+
+    async def scenario():
+        pumping = asyncio.ensure_future(h.conv.pump())
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert h.conv.model.calls == [""]
+        h.at(h.clock.mono + (5000 if slow else 4999))
+        h.conv.revive()
+        if not slow:
+            assert h.conv.current is not None and h.conv.current.interrupt is None
+            pumping.cancel()
+            return
+        await asyncio.wait_for(pumping, 2)
+
+    asyncio.run(scenario())
     if not slow:
-        assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
+        assert h.closes() == [] and h.conv.model.calls == [""]
         return
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:timeout")]
-    assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]      # the person is told, not retried
+    assert h.conv.model.calls == ["", "relay"]
+    assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
 
 
 @pytest.mark.parametrize("slow", [False, True])
@@ -159,7 +193,9 @@ def test_a_slow_read_comes_back_to_the_model_as_failed(store, slow):
 
 
 @pytest.mark.parametrize("over", [False, True])
-def test_a_run_past_its_steps_fails_and_the_person_is_told(store, over):
+def test_a_run_past_its_steps_is_pending_and_the_person_is_told(store, over):
+    """Past its steps with nothing out, the turn is pending (INI-103-T2): open, ONE line owed, and the pulse gives it
+    back once `liveness_ms` of its silence is over — not before."""
     h = Harness(store, grace=False, config=Config(max_steps=3))
     tools = 3 if over else 2
     h.model.default = lambda ids: ([ToolCall(f"c{len(h.model.calls)}", "search", {"q": "w1"}), Done()]
@@ -169,8 +205,13 @@ def test_a_run_past_its_steps_fails_and_the_person_is_told(store, over):
     if not over:
         assert [lab for lab, _ in h.closes()] == ["answered"]
         return
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "max_steps")]
-    assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]
+    assert h.closes() == [] and list(h.conv.pending) == ["r_iv_000001"]
+    assert [o.notice_key for o in h.mouth.orders] == ["conv:pending:r_iv_000001"]
+    since = h.conv.store.view("acct-test").get("items", "r_iv_000001")["data"]["stall"]["since"]
+    h.conv.revive(since + h.conv.cfg.liveness_ms - 1)
+    assert h.conv.pending                                                  # its silence is not over yet
+    h.conv.revive(since + h.conv.cfg.liveness_ms)
+    assert not h.conv.pending and any(lab == "revived" for k, lab, _p in h.tel.events if k == "conv_run")
 
 
 class _SlowMemory:

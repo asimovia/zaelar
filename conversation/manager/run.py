@@ -28,7 +28,7 @@ from conversation.manager import before_model, commands, events, hold
 from conversation.manager import cover, focus, stop
 from conversation.telemetry import root
 from conversation.ports import ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta, ToolCall, ToolResult
-from conversation.types import EnvelopeKind, ItemKind, MgrState
+from conversation.types import EnvelopeKind, MgrState
 from conversation.manager.failed import fail as _fail, let_go as _let_go, lost as _lost, say_lost as _say_lost
 from conversation.manager.ending import REQUEST_KINDS, _Stalled, _Stop, _emit, _grace, _open, _requests, _zone, close
 from conversation.manager.act import READS_DONE, STEPS_DONE, STEPS_ID, _is_read, _read_budget, _real, _tool
@@ -36,59 +36,103 @@ from conversation.manager.say import _hold
 from conversation.manager.order import NO_ORDER, UNREAD, _command
 ID_PREFIXES = {"run_": "legacy: a run (a counter)"}  # its ids' kinds (runtime_ids)
 
+
+class _Relay(Exception):
+    """The titular erred before the step did anything: the same step goes to the stand-in (`ports.RELAY`)."""
+
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
 
 
-def sweep_liveness(conv: "Conversation", now: int) -> None:
-    """I9: a request still open past the budget is closed `stalled`, the run in course too: its run is stopped at the
-    next checkpoint. The budget counts from when its batch is eligible (v3.1 §1.6): from the close of the LAST entry
-    of his still in course with it — waiting for him to finish a thought said in pieces is not stalling, and each piece
-    starts the budget of the batch again. A batch held for a resumed voice waits at most `resume_hold_max_ms`, well
-    inside the budget, so no hold has to suspend it."""
-    running = set(conv.current.requests) if conv.current else set()
-    w = conv.waiting                            # a reply waiting while his voice is open is no stall (R3)
-    waiting = set(w.requests) if w is not None and hold.open_on(conv, *hold.devices_of(w)) is not None else set()
-    rows = [r for _k, r in conv.store.view(conv.account).scan("items", ("open",))      # a read, outside any transaction
-            if r["kind"] == str(ItemKind.REQUEST)]
-    told: set = set()                           # an order (or a waiting reply) owes ONE line, however many requests
-    if not rows:
-        return
-    carried, last = conv.inbox.in_course()
-    chains = conv.current is None and conv.inbox.chains()      # his batch waits for the piece he is still saying
-    for row in rows:
-        if row["id"] in waiting or row["data"].get("event"):    # an event closes with its own run, owing him nothing
-            continue
-        if chains and row["data"].get("iv") in carried:         # …and that is no stall: its ceiling is the monologue's
-            continue
-        start = row["data"].get("sealed_ms", row["created_ms"])
-        if row["data"].get("iv") in carried and last is not None:
-            start = max(start, last)
-        if now - start >= conv.cfg.liveness_ms:
-            mine = conv.current if row["id"] in running else None
-            if close(conv, row["id"], "failed", "stalled", mine, reason="stalled"):
-                if mine is not None:
-                    conv.current.interrupt = "stalled"     # its run says the line, or owes it, when it stops
-                elif conv.owed is not None:                # no run in course: he is owed the line — what landed and
-                    _owe_stalled(conv, row, told)          # what did not, when an act of it went out
+#: the mark a request row carries while its turn is stopped, legible by the pulse: `data[STALL] = {why, since, tries,
+#: next}` — why it stands (`model`: waiting on the model; `silent`: revived after the model went silent; a failure's
+#: reason: its turn pending), since when, how many tries ended without an answer, and who answers the next try
+STALL = "stall"
 
 
-def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> None:
-    """The line a request the liveness closed with no run in course owes: what of it landed — the order it belongs to
-    (its mark), or the reply that waited for his voice — and what did not; with nothing landed, «I lost that»."""
-    from conversation.manager.failed import by_key, in_book
-    key = next((str(a)[len(hold.ORDER):] for a in row.get("attached") or () if str(a).startswith(hold.ORDER)), "")
-    w = conv.waiting if conv.waiting is not None and row["id"] in conv.waiting.requests else None
-    acts = by_key(conv, key) if key else in_book(conv, w.ctx) if w is not None else []
-    whose = key or (w.run_id if w is not None else "")
-    if acts and told is not None:
-        if whose in told:
-            return                                 # its line is owed already, under its first request's key
-        told.add(whose)
-    more = {"acts": tuple(acts), "what": " ".join(hold._his(w)) if w is not None else ""} if acts else {}
-    if acts and w and w.promise_pending:
-        more["rest"] = "partial"
-    conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
+def revive_after(conv: "Conversation", tries: int) -> int:
+    """The silence the pulse waits before reviving a turn: `liveness_ms`, doubled with each try past the first."""
+    return conv.cfg.liveness_ms * 2 ** min(max(0, tries - 1), 6)
+
+
+def stall(conv: "Conversation", reqs, why: str, *, tried: bool = False, nxt: str = "") -> int:
+    """Write on each request row why its turn stands and since when (`STALL`); `tried`: one more try ended without an
+    answer. Returns the tries the rows now hold."""
+    now, tries = conv.clock.now_ms(), 0
+    with conv.book.tx() as b:
+        for req in reqs:
+            row = b.get(req)
+            if row is None:
+                continue
+            was = row["data"].get(STALL) or {}
+            tries = max(tries, int(was.get("tries") or 0) + (1 if tried else 0))
+            row["data"][STALL] = {"why": why, "since": now, "tries": int(was.get("tries") or 0) + (1 if tried else 0),
+                                  "next": nxt}
+            row["updated_ms"] = now
+            b.tx.put("items", req, row)
+    return tries
+
+
+def stalled(conv: "Conversation", reqs) -> dict:
+    """The stop mark of a batch's requests as their rows hold it: the most tried one."""
+    view = conv.store.view(conv.account)
+    marks = [((view.get("items", q) or {}).get("data") or {}).get(STALL) or {} for q in reqs]
+    return max(marks, key=lambda m: int(m.get("tries") or 0), default={})
+
+
+def give_back(conv: "Conversation", why: str, keys=None) -> None:
+    """Pending turns go back to the queue — his next entry, or the pulse once their silence is over — and run again."""
+    for key in list(conv.pending if keys is None else keys):
+        got = conv.pending.pop(key, None)
+        if got is None:
+            continue
+        conv.inbox.requeue(list(got["envs"]))
+        conv.em.emit("conv_run", "revived", owner="manager", cause={"kind": "pulse", "ref": why},
+                     refs={"req": key}, trace=key, why=why, requests=list(got["reqs"]))
+        conv.dirty = True
+
+
+def revive(conv: "Conversation", now: int) -> None:
+    """The pulse's revival (INI-103-T2), never a close. A run whose model gave no event for `revive_after` (silence,
+    never age) is abandoned where it waits: its batch goes back to the queue and the next try goes to the other model;
+    its mark (`interrupt='revive'`) makes any late event of the abandoned call stop at the checkpoint, unread. A turn
+    left pending (`failed.pend`) goes back once its own silence is over. What waits for him — a reply held for his
+    voice, a question of a task — is never touched; a run that already acted is left to its own end."""
+    r = conv.current
+    if r is not None and r.parked is None and r.interrupt is None and not r.claimed and not r.effect_open:
+        mark = stalled(conv, r.requests)
+        if now - r.heard_ms >= revive_after(conv, int(mark.get("tries") or 0)):
+            stall(conv, r.requests, "silent", tried=True,
+                  nxt="titular" if r.model_id == RELAY else "relay")
+            r.interrupt = "revive"
+            _emit(conv, "command", r, command="revive", silent_ms=now - r.heard_ms)
+            conv._cut_wait()
+    elif r is not None and r.parked is None and r.interrupt is None and r.claimed and not r.effect_open \
+            and now - r.heard_ms >= revive_after(conv, int(stalled(conv, r.requests).get("tries") or 0)):
+        from conversation.manager.failed import in_book
+        if in_book(conv, r.ctx):                    # it acted and its model went silent: what went out is its answer,
+            for req in r.requests:                  # read from the book and said by its receipts — never redone
+                close(conv, req, "failed", "stalled", r, reason="stalled")
+            r.interrupt = "stalled"
+            _emit(conv, "command", r, command="revive", silent_ms=now - r.heard_ms, acted=True)
+            t = conv._run_task
+            if t is not None and not t.done() and t is not asyncio.current_task():
+                t.cancel()
+    held = {e for x in (conv.current, conv.waiting) if x is not None for e in x.batch_ids}
+    held |= {e for p in conv.pending.values() for e in p["envs"]}
+    from conversation.types import EnvelopeKind
+    lost = [k for k, row in conv.store.view(conv.account).scan("inbox", ("dequeued",))      # a run of a process
+            if k not in held and row["kind"] != str(EnvelopeKind.USER_CONTROL)]            # that is gone: its batch
+    if lost:                                                                                 # runs again
+        conv.inbox.requeue(lost)
+        conv.em.emit("conv_run", "revived", owner="manager", cause={"kind": "pulse", "ref": "orphan"},
+                     trace=f"revive:{lost[0]}", why="orphan", envs=lost)
+        conv.dirty = True
+    due = [k for k, p in conv.pending.items()
+           if now - int(stalled(conv, p["reqs"]).get("since") or 0)
+           >= revive_after(conv, int(stalled(conv, p["reqs"]).get("tries") or 0))]
+    if due:
+        give_back(conv, "pulse", due)
 
 
 async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
@@ -129,18 +173,21 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
             return                              # his words went to what is open: its door answered, no model
         if not content or any(alerted(e) or str(getattr(e.body, "text", "") or "").strip() for e in content):
             await _steps(conv, r, batch)
-            if r.parked is None and not r.requeued and _open(conv, r):
+            if r.parked is None and not r.requeued and not r.pended and _open(conv, r):
                 _emit(conv, "command", r, command="unended")    # a run never ends with his request open
                 await _fail(conv, r, "unended")
         else:                                   # nothing he said reached us whole: no model, never an empty INPUT
             await _fail(conv, r, "no_words")
     except _Stalled:
-        await _lost(conv, r, "stalled")         # closed by the liveness: the line is said in place, or owed
+        await _lost(conv, r, "stalled")         # an act it ran, said by its receipts
     except _Stop as why:
         r.said.append(("stopped", str(why)))   # the checkpoint already accounted the batch and said why
     except StaleEpoch:
         raise                                   # another process owns the account; its recovery takes the batch
     except asyncio.CancelledError:
+        if r.interrupt == "stalled" and asyncio.current_task().uncancel() == 0:
+            await _lost(conv, r, "stalled")     # the pulse cut it where its model hung, after it acted
+            return
         if not stop.cut(conv, r):
             conv.inbox.requeue(list(r.batch_ids))  # the process is stopping: the batch waits for the next one
             raise
@@ -171,6 +218,10 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
     if r.interrupt == "superseded" and not r.claimed:
         conv.inbox.requeue(list(r.batch_ids))
         _emit(conv, "superseded", r, reason=r.interrupt)
+        raise _Stop()
+    if r.interrupt == "revive":                    # the pulse gave its batch back: a late event of it is never read
+        conv.inbox.requeue(list(r.batch_ids))
+        _emit(conv, "superseded", r, reason="revive")
         raise _Stop()
     if r.interrupt == "stalled":
         raise _Stalled()                           # its requests are closed already; what he is owed is said after
@@ -230,7 +281,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     prompt, tools = await _prompt(conv, r, batch)
     steps: list = list(r.inherited)                 # an act run before it (a shortcut's): its receipt, never redone
     repaired = reply_only = False
-    model_id = conv.cfg.model_id
+    model_id = r.model_id = RELAY if stalled(conv, r.requests).get("next") == "relay" else conv.cfg.model_id
+    stall(conv, r.requests, "model")                # waiting on the model since now: what the pulse reads
     channel = "voice" if any(e.kind is EnvelopeKind.USER_UTTERANCE for e in batch.envelopes) else "text"
     t0 = conv.clock.mono_ms()
     refs = {"run": r.run_id}
@@ -242,12 +294,13 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
             steps.append((ToolCall(STEPS_ID, "steps_check", {}), ToolResult("refused", data={"reason": STEPS_DONE})))
         elif not r.read_capped and _read_budget(conv, r, steps):     # told once why it is offered no read
             steps.append((ToolCall("reads", "reads_check", {}), ToolResult("refused", data={"reason": READS_DONE})))
-        t_step = conv.clock.mono_ms()
+        t_step, r.heard_ms = conv.clock.mono_ms(), conv.clock.now_ms()     # its silence counts from each call
         events = conv.model.stream(dataclasses.replace(prompt, steps=tuple(steps), channel=channel), tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
         stream = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs))
         try:
             async for ev in stream:
+                r.heard_ms = conv.clock.now_ms()         # a sign of life: the pulse measures silence from here
                 _checkpoint(conv, r)
                 if first:
                     first = False
@@ -305,6 +358,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     repaired, called = True, True        # one repair round, with the reason as a step
                     break
                 elif isinstance(ev, Failed):
+                    if not called and model_id != RELAY:     # the titular ERRED, nothing of the step done: the same
+                        raise _Relay(f"{ev.whose}:{ev.reason}")    # step goes once to the stand-in
                     await _fail(conv, r, f"{ev.whose}:{ev.reason}")
                     return
                 elif isinstance(ev, Done):
@@ -316,14 +371,11 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     for k in ("prompt_tokens", "prompt_cache_hit_tokens"):
                         r.composed[k] += int(usage.get(k) or 0)
                     dropped = [d.get("name") for d in (ev.usage or {}).get("dropped", ()) if isinstance(d, dict)]
-        except guard.PortTimeout:
-            if first and model_id != RELAY:        # the deadline passed with nothing from the model: the same step
-                model_id = RELAY                    # goes once to the stand-in — nothing said, nothing fired
-                _emit(conv, "command", r, command="relay", reason="provider:timeout")
-                continue
-            await _fail(conv, r, "provider:timeout")
-            return
-        finally:                                    # a stop, a deadline, a command: the provider's stream is closed now
+        except _Relay as why:
+            model_id = r.model_id = RELAY           # nothing said, nothing fired: the stand-in takes the same step
+            _emit(conv, "command", r, command="relay", reason=str(why))
+            continue
+        finally:                                    # a stop, a revival, a command: the provider's stream is closed now
             await stream.aclose()                   # never left to the garbage collector
         _checkpoint(conv, r)
         if r.stopped and called and not r.ordered and _real(steps) <= len(r.inherited):   # a stop, and nothing more:

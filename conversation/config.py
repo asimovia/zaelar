@@ -32,8 +32,7 @@ class Config:
     #: the same person speaking again on a device that contributed to the batch, within this window of the last entry
     #: there, while its run has not published, stops that run and makes its batch wait for that voice (the
     #: continuation travels with it). The hold's bound below rules inside it: past `resume_hold_max_ms` from the batch's
-    #: last close no voice holds anything, whatever this window says. Never shorter than the model's first-event
-    #: deadline. P4 sets both.
+    #: last close no voice holds anything, whatever this window says. P4 sets both.
     resume_window_ms: int = 20_000
     #: a batch waits for such a resumed voice at most this long from the close of its last entry, and words do not
     #: reset it — the same sense and value as `cross_channel_hold_ms`: nobody waits behind a voice longer. Past it the
@@ -78,8 +77,9 @@ class Config:
     #: raised) is closed by the sweep with a visible outcome (I6).
     control_bound_ms: int = 5000
     # ── the manager ──
-    #: every accepted request ends (answered, handed off, silent, recovered) within this budget, or is closed
-    #: `stalled` by the sweep (I9).
+    #: the silence after which the pulse revives a turn (`run.revive`): a run with no event from the model for this
+    #: long, or a turn left pending, goes back to the queue and runs again. It measures silence, never age, and grows
+    #: with each try of the same request (`revive_after`). The pulse never closes a request.
     liveness_ms: int = 30_000
     #: a port call slower than its budget is an event (`conv_run/port_slow`; the loop-stall lesson of G1): each port its
     #: own — a store transaction is slow at 50 ms, a model's first event at 2 s — and `port_budget_ms` for any other.
@@ -89,10 +89,9 @@ class Config:
     memory_budget_ms: int = 300
     store_budget_ms: int = 50
     mouth_budget_ms: int = 500
-    #: deadlines of the ports (wall clock): the model's first event and each next one, a tool, the mouth's order,
-    #: a memory read. Past them the call is abandoned and the run recovers visibly (I9).
-    model_first_ms: int = 20_000
-    model_gap_ms: int = 10_000
+    #: deadlines of the ports (wall clock): a tool, the mouth's order, a memory read. Past them the call is abandoned
+    #: and the run recovers visibly (I9). The model's call has none: the stand-in answers only when the titular ERRS
+    #: (`ports.RELAY`), and a call that hangs is the pulse's to revive (`liveness_ms`).
     tool_ms: int = 15_000
     mouth_ms: int = 3_000
     memory_ms: int = 1_500
@@ -104,7 +103,7 @@ class Config:
     say_end_ms: int = 20_000
     #: a run may call the model at most this many times (tool results fed back between calls).
     #: A searched turn takes 2–3 (a read, maybe another, the order) and the repairs one each; its last step is offered
-    #: no call and says what it did and what is still to do; a run that calls past it ends in `mute_lines`, never silence.
+    #: no call and says what it did and what is still to do; a run that calls past it is a pending turn (`failed.pend`), never silence.
     max_steps: int = 6
     #: verify-after-act (V2-968): a reply over an act of its run whose end state was not seen reads it again for at
     #: most this long; still not seen, the host says the act as ordered (`order._by_receipt`) — never as done.

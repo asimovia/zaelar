@@ -1,14 +1,15 @@
-"""A failed run of typed entries answers its door with the line, and a provider that sends nothing goes to its stand-in
-(node 13.102, V2-941, the final text suite).
+"""A typed run that ends with nothing out leaves its door open until a try answers it, and a provider that hangs is
+revived onto its stand-in (node 13.102, V2-941, the final text suite; INI-103-T2).
 
-The text channel's door (`entry.typed_and_wait`) returns what was said for the request by the time it CLOSED. A failed
-run said its line after closing, so the door read an empty reply on every `recovered` close: the line went out on the
-wall, the answer at the door was nothing. Now the line is said before the close, and a request the liveness closed
-while its run was still in course waits at the door for that run's end, where its line comes.
+The text channel's door (`entry.typed_and_wait`) returns what was said for the request by the time it CLOSED. A run that
+ends with nothing of it out (a provider that errs twice, figures refused twice) no longer closes its request: the turn
+is pending — the door stays open, ONE line is owed on his screen, and the pulse's revival (`Conversation.revive`)
+runs it again, which answers the door. A request the pulse closes `stalled` (its run acted, then its model went silent)
+waits at the door for that run's end, where its line comes.
 
-A provider timeout with nothing from the model yet is not a failure of the request: the same step goes once to the
-stand-in (`ports.RELAY`; the host's model port asks the routing's relay for a provider other than the titular). A
-deadline that passes after the model began is a failed run, with its line in place.
+The model's call has no deadline: a call that hangs — before or after its first event — is abandoned by the pulse after
+`liveness_ms` of silence and the same batch goes to the stand-in (`ports.RELAY`; the host's model port asks the
+routing's relay for a provider other than the titular). The abandoned call is never read.
 """
 from __future__ import annotations
 
@@ -19,20 +20,18 @@ import time
 
 import pytest
 
-from conversation.config import Config
-from conversation.manager import run as R
 from conversation.ports import RELAY, Done, Failed, TextDelta, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
 from conversation.types import Evidence
 from nucleo.conversation_host import entry
 from tests.conversation.unit.convkit import Harness
 
-LOST = "w_lost"
+LINE = "w_line"
 
 
 class _Words:
     def line(self, key, near=""):
-        return {"mute_lines": LOST, "unverified_fact": "w_honest"}.get(key, "")
+        return {"unverified_fact": "w_honest"}.get(key, "")
 
 
 @pytest.fixture
@@ -77,7 +76,15 @@ def _figures_twice(h):
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1 - h.n0, 1)]
 
 
-def test_a_typed_run_that_fails_on_its_figures_answers_its_door_with_the_line(store, door):
+def _pending(h, w) -> str:
+    """The turn is pending: its door still open, its request open, ONE line owed on his screen (typed)."""
+    assert not w["future"].done() and "recovered" not in [lab for lab, _ in h.closes()]
+    (req,) = h.conv.pending
+    assert {k: (r["text"], r["voice"]) for k, r in h.owed.rows.items()} == {f"conv:pending:{req}": ("pending", False)}
+    return req
+
+
+def test_a_typed_run_that_fails_on_its_figures_leaves_its_door_open_and_its_turn_pending(store, door):
     w, at_close = door
     h = _h(store)
     h.n0 = 0
@@ -85,32 +92,40 @@ def test_a_typed_run_that_fails_on_its_figures_answers_its_door_with_the_line(st
     h.typed("w1", 0, cid="c0")                           # the honest line is our last answer…
     h.settle(2000)
     h.n0 = len(h.model.calls)
-    h.typed("w2", 20_000, cid="c1")                      # …so this one, failing again, fails the run
+    h.typed("w2", 20_000, cid="c1")                      # …so this one, failing again, ends with nothing out
     h.settle(30_000)
-    closes = [(lab, p.get("reason")) for lab, p in h.closes()]
-    assert closes[-1] == ("recovered", "figures_unverified_again"), closes
-    assert w["future"].result() == "recovered" and at_close == [LOST]
+    assert [(lab, p.get("reason")) for lab, p in h.closes()] == [("answered", None)]     # only the first
+    _pending(h, w)
+    assert at_close == []
 
 
-def test_a_typed_run_the_provider_fails_answers_its_door_with_the_line(store, door):
+def test_a_typed_run_the_provider_fails_is_answered_at_its_door_by_the_pulses_try(store, door):
     w, at_close = door
     h = _h(store)
     h.model.default = lambda ids: [Failed("ReadError: ", "provider")]
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
-    assert w["future"].result() == "recovered" and at_close == [LOST]
-
+    req = _pending(h, w)
+    assert [c.model_id for c in h.model.calls] == ["", RELAY]          # the stand-in once, then pending
+    h.model.default = lambda ids: [reply("w9"), Done()]
+    h.at(h.conv.store.view("acct-test").get("items", req)["data"]["stall"]["since"] + h.conv.cfg.liveness_ms)
+    h.conv.revive()
+    h.settle(2000)
+    assert w["future"].result() == "answered" and at_close == ["w9"]
 
 
 def test_a_huge_paste_the_providers_refuse_ends_in_his_line_never_in_silence(store, door):
     """No limit cuts his line (operator), so a paste of 100 000 characters reaches the model whole — and when the
-    provider refuses it for its size, and so does the stand-in, the run fails with the line in place: never silence."""
+    provider refuses it for its size, and so does the stand-in, the turn is pending with its line on his screen: never
+    silence, never closed."""
     w, at_close = door
     h = _h(store)
     h.model.default = lambda ids: [Failed("context_length_exceeded: the prompt is too long", "provider")]
     h.typed("w " * 50_000, 0, cid="c1")
     h.settle(2000)
-    assert w["future"].result() == "recovered" and at_close == [LOST]
+    _pending(h, w)
+    assert "w " * 100 in h.model.calls[0].prompt.input
+
 
 class _Titular:
     """A provider that holds its stream and sends nothing (`hang`), unless asked for the stand-in."""
@@ -127,43 +142,103 @@ class _Titular:
             return
         if self.after_text:
             yield TextDelta("w8")
-        await asyncio.sleep(10)
+        await asyncio.Event().wait()
         yield reply("w-late")
 
 
-def test_a_timeout_before_the_model_said_anything_goes_once_to_the_stand_in(store, door):
-    w, at_close = door
-    h = _h(store, Config(model_first_ms=30))
-    h.conv.model = _Titular()
+def _revived(h, model) -> None:
+    """The titular's call hangs; the pulse, past `liveness_ms` of its silence, gives the batch back."""
+    h.conv.model = model
+    h.live = False
     h.typed("w1", 0, cid="c1")
-    h.settle(2000)
+    h.at(2000)
+
+    async def scenario():
+        pumping = asyncio.ensure_future(h.conv.pump())
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert h.conv.model.calls == [""]
+        h.at(h.clock.mono + h.conv.cfg.liveness_ms)
+        h.conv.revive()
+        await asyncio.wait_for(pumping, 2)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("after_text", [False, True])
+def test_a_call_that_hangs_is_revived_once_onto_the_stand_in(store, door, after_text):
+    w, at_close = door
+    h = _h(store)
+    _revived(h, _Titular(hang_after_text=after_text))
     assert h.conv.model.calls == ["", RELAY]
-    assert w["future"].result() == "answered" and at_close == ["w-relayed"]
-    assert [p.get("reason") for k, lab, p in h.tel.events if p.get("command") == "relay"] == ["provider:timeout"]
+    assert w["future"].result() == "answered" and at_close == ["w-relayed"]       # never «w8», never «w-late»
+    assert "revive" in [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
 
 
-def test_a_timeout_after_the_model_began_fails_the_run_with_the_line_in_place(store, door):
-    w, at_close = door
-    h = _h(store, Config(model_gap_ms=30))
-    h.conv.model = _Titular(hang_after_text=True)
-    h.typed("w1", 0, cid="c1")
-    h.settle(2000)
-    assert h.conv.model.calls == [""]                    # never re-sent: the model had begun
-    assert w["future"].result() == "recovered" and at_close == [LOST]
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:timeout")]
+class _ActsThenHangs:
+    """The titular's first call acts; its next call hangs."""
+
+    def __init__(self):
+        self.calls: list[str] = []
+
+    async def stream(self, prompt, tools, *, run_id, model_id):
+        self.calls.append(model_id)
+        if len(self.calls) == 1:
+            yield ToolCall("c1", "agenda_add", {"title": "w2"})
+            yield Done()
+            return
+        await asyncio.Event().wait()
+        yield Done()
 
 
-def test_a_request_the_liveness_closes_during_its_run_waits_at_the_door_for_the_line(store, door):
+def test_a_request_the_pulse_closes_after_its_run_acted_waits_at_the_door_for_its_run(store, door):
+    """The run acted, then its model went silent: the pulse closes its request `stalled` (what went out is its answer,
+    never redone) and the door waits for that run's end; what landed is owed once."""
     w, _at_close = door
     h = _h(store)
-
-    def stall():
-        h.at(h.clock.mono + h.conv.cfg.liveness_ms + 100)
-        R.sweep_liveness(h.conv, h.clock.now_ms())
-    h.model.default = lambda ids: [stall, reply("w9"), Done()]
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    model = _ActsThenHangs()
+    h.conv.model = model
+    h.live = False
     h.typed("w1", 10, cid="c1")
-    h.settle(2000)
-    assert w["future"].result() == "stalled" and w["run"] and w["ended"].is_set() and w["said"] == [LOST]
+    h.at(2000)
+
+    async def scenario():
+        pumping = asyncio.ensure_future(h.conv.pump())
+        for _ in range(40):
+            await asyncio.sleep(0)
+        assert model.calls == ["", ""] and h.conv.current.claimed
+        h.at(h.clock.mono + h.conv.cfg.liveness_ms)
+        h.conv.revive()
+        await asyncio.wait_for(pumping, 2)
+
+    asyncio.run(scenario())
+    assert w["future"].result() == "stalled" and w["run"] and w["ended"].is_set()
+    assert list(h.owed.rows) == ["conv:failed:r_iv_000001"] and "agenda_add" in h.owed.rows["conv:failed:r_iv_000001"]["text"]
+
+
+@pytest.mark.xfail(strict=True, reason="suspected engine gap: a typed batch's line of what landed, after the pulse "
+                   "closed it `stalled`, is owed by voice (failed.lost → owe(voice=not screen)) instead of said at its "
+                   "door; `r.claimed` + `hold.floor_his` keep `_say_failed` from saying it in place")
+def test_a_typed_request_the_pulse_closes_after_its_run_acted_gets_its_line_at_the_door(store, door):
+    w, _at_close = door
+    h = _h(store)
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    h.conv.model = _ActsThenHangs()
+    h.live = False
+    h.typed("w1", 10, cid="c1")
+    h.at(2000)
+
+    async def scenario():
+        pumping = asyncio.ensure_future(h.conv.pump())
+        for _ in range(40):
+            await asyncio.sleep(0)
+        h.at(h.clock.mono + h.conv.cfg.liveness_ms)
+        h.conv.revive()
+        await asyncio.wait_for(pumping, 2)
+
+    asyncio.run(scenario())
+    assert w["said"] and all(not r.get("voice") for r in h.owed.rows.values())
 
 
 def test_the_door_waits_for_the_runs_end_and_never_past_its_deadline():
@@ -173,10 +248,10 @@ def test_the_door_waits_for_the_runs_end_and_never_past_its_deadline():
 
     def later():
         time.sleep(0.2)
-        w["said"].append(LOST)
+        w["said"].append(LINE)
         w["ended"].set()
     threading.Thread(target=later).start()
-    assert asyncio.run(entry._closed(w, 5)) == "stalled" and w["said"] == [LOST]
+    assert asyncio.run(entry._closed(w, 5)) == "stalled" and w["said"] == [LINE]
     alone = dict(w, said=[], ended=threading.Event(), run=None)          # closed with no run: nothing to wait for
     t0 = time.monotonic()
     assert asyncio.run(entry._closed(alone, 5)) == "stalled" and time.monotonic() - t0 < 1

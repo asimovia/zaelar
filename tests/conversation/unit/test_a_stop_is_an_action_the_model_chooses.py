@@ -36,7 +36,7 @@ class _Stops:
 
 class _Words:
     def line(self, key, near=""):
-        return {"stopped": "w_stopped", "mute_lines": "w_lost"}.get(key, "")
+        return {"stopped": "w_stopped"}.get(key, "")
 
 
 def _h(store, rounds):
@@ -149,22 +149,26 @@ def test_a_typed_batch_stopped_gets_the_fixed_line_on_the_text_channel(store):
 
 
 def test_a_batch_that_cut_our_voice_and_fails_says_so_on_the_screen_only(store):
+    """Both models fail with nothing done (INI-103-T2): the turn is pending, and its one line is owed on the screen
+    only — the batch cut our voice, so it never comes back to the voice."""
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     sid = _speaking(h)
     start = next(row for _k, row in h.store.view(h.conv.account).recent("says", 2))["t_ms"]
+    n = len(h.mouth.orders)
     h.model.default = lambda ids: [Failed("timeout", "provider")]
     h.hear(S.VadEdge("d1", "rise", start + 50))
     h.conv.ack(SayEnded(sid, "cut", 4, start + 600, "d1", "agent_estimate"))
     h.utter([(["w1", "w2"], 0)], at=start + 40)
     h.settle(3000)
-    lost = [o for o in h.mouth.orders if o.text == "w_lost"]
-    assert lost and all(sorted(o.channels) == ["text"] for o in lost)
+    pending = [r for k, r in h.owed.rows.items() if k.startswith("conv:pending:")]
+    assert [(r["text"], r["voice"]) for r in pending] == [("pending", False)]
+    assert h.mouth.orders[n:] == [] and h.conv.pending
 
 
 def test_a_line_owed_by_a_batch_that_cut_us_never_goes_back_to_the_voice(store):
-    """The review's P-5: the failing batch cut our voice and its line cannot even be shown (no line of the pack): it is
-    owed, on the screen only — never said by voice later."""
+    """The review's P-5: the failing batch cut our voice; its turn is pending and its line is owed on the screen only —
+    never said by voice later."""
     from conversation.testing.fakes import FakeOwed
     h = Harness(store, grace=False)
     h.conv.owed = h.owed = FakeOwed()
@@ -175,7 +179,7 @@ def test_a_line_owed_by_a_batch_that_cut_us_never_goes_back_to_the_voice(store):
     h.conv.ack(SayEnded(sid, "cut", 4, start + 600, "d1", "agent_estimate"))
     h.utter([(["w1", "w2"], 0)], at=start + 40)
     h.settle(3000)
-    owed = [r for k, r in h.owed.rows.items() if k.startswith("conv:failed:")]
+    owed = [r for k, r in h.owed.rows.items() if k.startswith("conv:pending:")]
     assert owed and all(r.get("voice") is False for r in owed)
     h.settle(5000)
-    assert not any(o.notice_key and o.notice_key.startswith("conv:failed:") for o in h.mouth.orders)
+    assert not any(o.notice_key and o.notice_key.startswith("conv:pending:") for o in h.mouth.orders)

@@ -3212,3 +3212,4 @@ _raise("conversation", 11)  # INI-103-T2: `asks` is a closed vocabulary (which Â
 _raise("nucleo/conversation_host", 3)  # INI-103-T2: an unread answer says its door's own question again (`routing.unresolved`).
 _raise("nucleo/conversation_host", 3)  # INI-102-T20: the reading declares its certainty; the judge runs only for an unsure one, the trace says which.
 _raise("conversation", 1)  # INI-102-T20: an answer's assessment carries the reading's certainty (`before_model.Answer.sure`).
+_raise("conversation", 131)  # INI-103-T2 v3: the pulse revives a silent turn (`run.revive`, threshold grows per try), the stall mark on each request, the pending turn kept for his next entry, relay only on error.

@@ -71,11 +71,16 @@ SPEC = {"intervention_max_ms": 30_000, "resume_hold_max_ms": 8000, "resume_windo
         "complete_grace_ms": 1000, "incomplete_grace_ms": 6000}
 
 
+#: the pulse's revivals a drain waits for (`run.revive_after`: 1, 1 × `liveness_ms`): a turn the scripted model
+#: fails that often in a row is still pending — tried again, never closed — and the case says so
+REVIVALS = 2
+
+
 class Case:
     def __init__(self, seed: int, cfg: Config | None = None, sql_store=None) -> None:
         self.rng = random.Random(seed)
         self.seed = seed
-        self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], model_first_ms=40, model_gap_ms=40, tool_ms=40,
+        self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], tool_ms=40,
                                  say_end_ms=8000)
         self.on_sqlite = sql_store is not None and seed % 10 == 3   # chosen by the seed, not the rng
         self.store = sql_store() if self.on_sqlite else AuditedStore()
@@ -428,13 +433,16 @@ class Case:
 
     def _drain(self) -> None:
         """The signals stop: no new input, not even a tick for the ear — only the manager's own timer, every 5 s (as
-        `keep_time` would); every hold and budget expires and whatever is ready runs."""
+        `keep_time` would) and the pulse's revival (`Conversation.revive`); every hold and budget expires and whatever is
+        ready runs."""
         self.draining = True
         self.drain_from = self._now()
-        span = 2 * max(self.cfg.liveness_ms, self.cfg.cross_channel_hold_ms, self.cfg.intervention_max_ms)
+        span = 2 * max(self.cfg.liveness_ms, self.cfg.cross_channel_hold_ms, self.cfg.intervention_max_ms) \
+            + REVIVALS * self.cfg.liveness_ms        # a pending or silent turn is tried again, never closed (INI-103-T2)
         for _ in range(span // DRAIN_STEP_MS + 1):
             self.clock.advance(DRAIN_STEP_MS)
             self.conv.sweep()
+            self.conv.revive()                              # the pulse's beat: a silent or pending turn runs again
             self.loop.run_until_complete(self.conv.pump())
             self.owed.expire(self.clock.now_ms())          # the ledger's pulse: a claim past its deadline goes back
 
@@ -598,7 +606,7 @@ def _flows_batches_and_bounds(case, inbox_rows) -> list[str]:
         for k, lab, p in case.tel.events:
             if k == "conv_close" and p["t_ms"] > drain_from:
                 start = max(p["t_ms"] - p["total_ms"], drain_from)
-                if p["t_ms"] - start > SPEC["liveness_ms"] + DRAIN_STEP_MS:
+                if p["t_ms"] - start > (2 + REVIVALS) * SPEC["liveness_ms"] + DRAIN_STEP_MS:   # its revivals included
                     out.append(f"I9: {p['refs'].get('req')} ended {p['t_ms'] - start} ms after the signals stopped")
     return out
 
@@ -752,7 +760,21 @@ def check(case: Case) -> list[str]:
                 out.append(f"I9: request {rid} still open")
             if closes.get(rid, 0) != 1:
                 out.append(f"I9: request {rid} closed {closes.get(rid, 0)} times")
-    return out
+    return _pending_is_not_lost(case, items, out)
+
+
+def _pending_is_not_lost(case, items: dict, out: list[str]) -> list[str]:
+    """A turn the scripted model failed through every revival of the drain is PENDING, never closed (INI-103-T2): its
+    entries stay dequeued and its requests open — that is no violation as long as each of its requests says on its row
+    why it stands and since when (`run.STALL`), and his next entry or the pulse's next beat runs it again."""
+    from conversation.manager import run as R
+    pending = [p for c in (case.conv,) for p in c.pending.values()]
+    envs = {e for p in pending for e in p["envs"]}
+    reqs = {q for p in pending for q in p["reqs"]}
+    kept = [v for v in out if not any(v.startswith(f"I6: {e}: still dequeued") for e in envs)
+            and not any(v in (f"I9: request {q} still open", f"I9: request {q} closed 0 times") for q in reqs)]
+    return kept + [f"I9: pending request {q} carries no stall mark" for q in reqs
+                   if not ((items.get(q) or {}).get("data") or {}).get(R.STALL)]
 
 
 def run_case(seed: int, actions: int = 14, sql_store=None) -> list[str]:

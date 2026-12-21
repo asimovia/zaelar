@@ -156,10 +156,6 @@ def delivered(detail):
 
 
 def valid(detail, ask):
-    if "return_asks" in detail:
-        from nucleo.pulse import notice_return
-        refs = detail["return_asks"]
-        return refs == [ref for _, ref in notice_return.waiting()][-len(refs):]
     if "relay_gen" in detail or "reminder_round" in detail:
         return bool(current(detail, time.time()))
     return still_asked(ask)

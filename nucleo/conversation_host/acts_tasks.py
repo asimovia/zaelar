@@ -81,7 +81,9 @@ def _start(args: dict) -> ToolResult:
     suggestion = routing.take_suggestion()   # our line just before: its acceptance starts THAT suggestion, by identity, never other work this call names
     if suggestion and asked.read(routing.said(), "start_task", suggestion=suggestion) == asked.REQUESTED:
         request, ctx = suggestion, {**ctx, "accepted": "suggestion"}
-    elif asked.read(routing.said(), "start_task") != asked.REQUESTED:
+    elif not routing.said() or _kind.judged(ctx) and asked.read(routing.said(), "start_task") != asked.REQUESTED:
+        # no words of his this turn: no order. CRIT-C4 only reads them: elsewhere the act that changes the world asks
+        # his yes at its own door, so the model's call decides (INI-103-T2)
         return ToolResult("refused", {"reason": NOT_ASKED})
     # a class that asks before it starts (money: `errand.asks_first`) is asked HERE, as the line of this turn, tied to
     # its row — never «on it» now and a notice later that he may not hear (his first yes then found no question)

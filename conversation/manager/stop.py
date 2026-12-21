@@ -83,10 +83,11 @@ async def stopped(conv, r) -> None:
 
 
 def cut(conv, r) -> bool:
-    """The run was cancelled where it waited (`Conversation._cut_wait`, V2-943): superseded or held for his voice with nothing
-    claimed. It ends as at a checkpoint — its batch back in the queue, joined by his new words, or held for that voice.
-    False: any other cancel (the process stopping), or another cancel besides this one — that one goes on."""
-    if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed") \
+    """The run was cancelled where it waited (`Conversation._cut_wait`, V2-943): superseded, held for his voice, or revived
+    by the pulse (`revive`), with nothing claimed. It ends as at a checkpoint — its batch back in the queue, joined by his
+    new words, or held for that voice. False: any other cancel (the process stopping), or another cancel besides this
+    one — that one goes on."""
+    if r.claimed or r.effect_open or r.interrupt not in ("superseded", "resumed", "revive") \
             or asyncio.current_task().uncancel() > 0:
         return False
     from conversation.manager.ending import _emit

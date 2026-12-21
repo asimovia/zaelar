@@ -7,12 +7,14 @@ path, which asked for a repair and was then ignored: the run returned with its r
 liveness closed it 30 s later, with no run, so the door read an empty reply. Now:
 
   · a step with no order — text instead, or one the client could not read — is asked for its order once per run,
-    whatever other repair it had; if the next has none either, he hears «I lost that» (never a no_reply);
-  · a run that ends with a request of his still open, and its batch not handed back, fails with its line (`unended`);
+    whatever other repair it had; if the next has none either, the turn is pending (INI-103-T2): never a no_reply,
+    never «I lost that» — ONE line owed on his screen, his request open, and the pulse tries it again;
+  · a run that ends with a request of his still open, and its batch not handed back, is pending too (`unended`);
   · the host's model port says which orders it dropped (`Done.usage["dropped"]`: names and reasons, never their words);
   · a `no_reply` on a turn of his is asked once for the reply, as one after reads is — typed or by voice, one path
     (§9.1, `test_a_disposition_is_read_off_the_receipts`); a second stands, silent and counted;
-  · a disposable engine can hold the titular and shorten the first-event deadline, so the stand-in is driven live.
+  · a disposable engine can hold the titular (the model's call has no deadline: the pulse revives it onto the
+    stand-in), so the stand-in is driven live.
 """
 from __future__ import annotations
 
@@ -30,12 +32,9 @@ from conversation.types import Evidence
 from nucleo.conversation_host import entry
 from tests.conversation.unit.convkit import Harness
 
-LOST = "w_lost"
-
-
 class _Words:
     def line(self, key, near=""):
-        return {"mute_lines": LOST, "unverified_fact": "w_honest"}.get(key, "")
+        return {"unverified_fact": "w_honest"}.get(key, "")
 
 
 @pytest.fixture
@@ -66,6 +65,13 @@ def _h(store, rounds):
     return h
 
 
+def _pending(h, w, at_close) -> None:
+    """His turn is pending: the door open, nothing closed or said, ONE line owed on his screen (typed)."""
+    assert not w["future"].done() and at_close == [] and h.closes() == []
+    assert [(k, r["text"], r["voice"]) for k, r in h.owed.rows.items()] == [("conv:pending:r_iv_000001", "pending", False)]
+    assert list(h.conv.pending) == ["r_iv_000001"]
+
+
 def _commands(h):
     return [p.get("command") for k, lab, p in h.tel.events if k == "conv_run" and lab == "command"]
 
@@ -89,17 +95,16 @@ def test_the_re_runs_stall_an_order_dropped_after_a_restate_is_asked_again_and_a
     assert w["future"].result() == "answered" and at_close == ["w8"]
 
 
-def test_a_second_step_with_no_order_tells_him_never_silence(store, door):
+def test_a_second_step_with_no_order_leaves_the_turn_pending_never_silence(store, door):
     w, at_close = door
     h = _h(store, [READ, BLOCKED, DROPPED])
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
-    assert _commands(h).count("no_order") == 3 and len(h.model.calls) == 4    # two steps, and the line said for it
-    assert at_close == [LOST] and [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "no_order")]
-    assert not [lab for lab, _ in h.closes() if lab == "stalled"]
+    assert _commands(h).count("no_order") >= 2 and "pending" in _commands(h) and len(h.model.calls) == 4
+    _pending(h, w, at_close)
 
 
-def test_a_run_that_ends_with_his_request_open_fails_with_its_line(store, door, monkeypatch):
+def test_a_run_that_ends_with_his_request_open_is_pending(store, door, monkeypatch):
     w, at_close = door
 
     async def forgets(conv, r, batch):           # any path that returns without closing what it ran for
@@ -108,9 +113,8 @@ def test_a_run_that_ends_with_his_request_open_fails_with_its_line(store, door, 
     h = _h(store, [READ])
     h.typed("w1", 0, cid="c1")
     h.settle(2000)
-    assert "unended" in _commands(h)
-    assert w["future"].result() == "recovered" and at_close == [LOST]
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "unended")]
+    assert "unended" in _commands(h) and "pending" in _commands(h)
+    _pending(h, w, at_close)
 
 
 def test_a_no_reply_to_a_typed_line_is_asked_once_for_the_reply(store, door):
@@ -150,11 +154,10 @@ def test_the_model_port_says_which_orders_it_dropped_never_their_words():
     assert "w_secret" not in repr(done.usage)
 
 
-def test_a_disposable_engine_can_hold_the_titular_and_shorten_the_deadline(monkeypatch):
-    from nucleo.conversation_host import config, model, sandbox
-    monkeypatch.setenv(config.FIRST_MS_ENV, "3000")
+def test_a_disposable_engine_can_hold_the_titular(monkeypatch):
+    from nucleo.conversation_host import model, sandbox
     monkeypatch.setenv(model.HANG_TITULAR, "1")
     monkeypatch.setattr(sandbox, "is_sandbox", lambda: False)
-    assert config.build({})[0].model_first_ms == 20_000 and not model._hangs()     # a real account: never
+    assert not model._hangs()                                                      # a real account: never
     monkeypatch.setattr(sandbox, "is_sandbox", lambda: True)
-    assert config.build({})[0].model_first_ms == 3000 and model._hangs()
+    assert model._hangs()

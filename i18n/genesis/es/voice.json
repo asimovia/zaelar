@@ -179,11 +179,10 @@
   "sábado",
   "domingo"
  ],
- "mute_lines": [
-  "Perdona, se me ha ido. ¿Me lo dices otra vez?",
-  "Perdona, no te he seguido bien. ¿Qué querías que hiciera?",
-  "Se me ha cruzado algo por dentro y no te he contestado. Dime otra vez qué necesitas."
+ "retry_lines": [
+  "Un momento: todavía no he podido contestarte. Lo vuelvo a intentar."
  ],
+ "voice_not_open": "No he podido abrir la conversación; en tu pantalla tienes el motivo.",
  "acted_navigation": "{card}: Acción de pantalla confirmada.",
  "acted_step": "{card}: Se completó un paso.",
  "acted_done": "{card}: hecho.",

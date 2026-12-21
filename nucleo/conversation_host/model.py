@@ -125,9 +125,9 @@ def messages(p: PromptParts) -> list[dict]:
     return out
 
 
-#: a provider cut mid-body with nothing yielded yet is re-sent this many times (the guard's deadline still bounds it)
+#: a provider cut mid-body with nothing yielded yet is re-sent this many times (a call that hangs is the pulse's to revive)
 RESENDS = 1
-#: Sandbox only. Hold the primary stream until the deadline triggers the real relay.
+#: Sandbox only. Hold the titular's stream: the pulse revives the turn, and its next try goes to the stand-in.
 HANG_TITULAR = "ZAELAR_CONVERSATION_HANG_TITULAR"
 
 
@@ -212,8 +212,8 @@ class FastModel:
             try:
                 client, spec = self._parts()
                 if model_id != RELAY and _hangs():
-                    await asyncio.sleep(3600)       # cut by the run's own deadline, never by this
-                if model_id == RELAY:               # the run's deadline passed on the titular: its stand-in, or none
+                    await asyncio.sleep(3600)       # cut by the pulse's revival, never by this
+                if model_id == RELAY:               # the titular erred, or a revived turn's next try: its stand-in, or none
                     from nucleo.llm.fast_client import relay_spec_for
                     spec = relay_spec_for(spec, "voice")
                     if spec is None:

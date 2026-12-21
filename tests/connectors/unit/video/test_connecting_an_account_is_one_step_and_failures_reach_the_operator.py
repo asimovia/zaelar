@@ -169,17 +169,16 @@ def test_the_same_failure_is_not_announced_twice_in_a_row(rails):
 
 
 def test_no_mute_line_asks_the_operator_to_repeat_himself_as_if_he_were_unclear():
-    """The wording fault, separate from the repetition one: the model returned empty, which is our fault, and
-    the old line put it on his speech."""
+    """The wording fault, separate from the repetition one: a turn that did nothing is OURS — and since INI-103-T2 it is
+    pending and tried again, so its line says exactly that and never asks him to say it again."""
     from voice.engine.core import langs
 
     for code in ("es", "en"):
         lang = langs.LANGUAGES[code]
-        assert lang.mute_lines, code
-        # every variant must own the failure — it names US, not what he said
-        assert any(m in " ".join(lang.mute_lines).lower()
-                   for m in ("se me ha ido", "no te he seguido", "por dentro",
-                             "i lost that", "didn't follow", "on my end")), code
+        assert lang.retry_lines and not hasattr(lang, "mute_lines"), code
+        said = " ".join(lang.retry_lines).lower()
+        assert any(m in said for m in ("vuelvo a intentar", "trying again")), code
+        assert not any(m in said for m in ("otra vez?", "dices otra vez", "repites", "say it again", "say that again")), code
 
 
 # ── the connector is HIDDEN until its door can actually open (V2-603 F2) ──────────────────────────────────

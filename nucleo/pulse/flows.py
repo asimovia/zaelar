@@ -6,6 +6,19 @@ from loguru import logger
 
 
 class FlowsPulse:
+    @staticmethod
+    def _revive_turns() -> None:
+        """INI-103-T2 — the pulse is the one piece that revives a conversation's turn: each beat, every live
+        conversation gives back a run whose model went silent too long, or a turn left pending (`Conversation.revive`,
+        in the conversation's own thread). It never closes a request and never touches what waits for him."""
+        try:
+            from nucleo.conversation_host import sessions
+            for rt in sessions.runtimes():
+                if rt.alive() and rt.conv is not None:
+                    rt.submit(lambda conv: conv.revive())
+        except Exception as e:  # noqa: BLE001 — a beat that cannot revive leaves it for the next beat
+            logger.debug(f"pulse: turns not revived ({e!r})")
+
     async def _supervise_harness(self, now: float) -> None:
         """V2-660 — re-verify the open errand goals against the product's own state: a goal a worker (or a
         later turn) met is CLOSED here with an event, an expired one is retired. No voice: the delivery

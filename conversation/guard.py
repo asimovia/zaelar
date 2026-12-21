@@ -2,7 +2,8 @@
 
 `call(...)` awaits a port coroutine under `asyncio.wait_for` and emits `conv_run/port_slow` when it took longer
 than `Config.port_budget_ms`; a timeout raises `PortTimeout`, which the run turns into a visible recovery. `stream`
-does the same for the model's events, one deadline for the first and one for each next. `TimedStore` measures every
+reads the model's events WITHOUT a deadline (INI-103-T2): only an error hands the step to the stand-in, and a call
+that hangs is revived by the pulse (`run.revive`), never cut by a clock. `TimedStore` measures every
 transaction of the store (synchronous by contract, local and short — a lock held for seconds is an event, not a
 silence). Deadlines are wall-clock: a port that hangs hangs in real time.
 """
@@ -46,16 +47,17 @@ async def call(em: Emitter, cfg: Config, port: str, aw: Awaitable[T], timeout_ms
 
 
 async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None) -> AsyncIterator:
-    """The model's events, each under its deadline (the first is allowed longer than the gaps)."""
-    it, first, end = agen.__aiter__(), True, object()
+    """The model's events, measured and never under a deadline: the pulse revives a call that hangs."""
+    it, end = agen.__aiter__(), object()
     try:
         while True:
-            ev = await call(em, cfg, "model", anext(it, end), cfg.model_first_ms if first else cfg.model_gap_ms, refs)
+            t0 = time.monotonic()
+            ev = await anext(it, end)
+            _slow(em, cfg, "model", (time.monotonic() - t0) * 1000, refs)
             if ev is end:
                 return
-            first = False
             yield ev
-    finally:                                   # a deadline or a stop: the provider's stream is closed, never left open
+    finally:                                   # a revival or a stop: the provider's stream is closed, never left open
         closer = getattr(it, "aclose", None)
         if closer is not None:
             await closer()

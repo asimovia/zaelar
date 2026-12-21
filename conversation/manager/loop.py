@@ -42,7 +42,7 @@ class Running:
     ctx: RunCtx
     batch_seq: int = 0
     claimed: bool = False
-    interrupt: str | None = None          # superseded · cancelled · stalled
+    interrupt: str | None = None          # superseded · cancelled · stalled · revive (the pulse gave its batch back)
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
     publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
@@ -73,6 +73,11 @@ class Running:
     voice_parked_at: int = 0              # when that reply was ready
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
+    unstarted: tuple = ()                 # his words of a run that ended with no act, read in its prompt (`hold.earlier`)
+    heard_ms: int = 0                     # when the model last gave it an event (or it started): what the pulse's
+                                          # revival measures — silence, never age (`run.revive`)
+    model_id: str = ""                    # who it calls now: the titular, or its stand-in (`ports.RELAY`)
+    pended: bool = False                  # it ended with nothing done and its turn is pending (`failed.pend`)
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
@@ -112,6 +117,10 @@ class Conversation:
         self.model, self.tools, self.memory, self.clock, self.owed, self.tasks = model, tools, memory, clock, owed, tasks
         self.stops = stops                  # the host's hands for a stop the model ordered (`Stops`); None: voice only
         self.waiting: Running | None = None  # the run whose ready reply waits for his voice to close (R3)
+        self.unstarted: tuple = ()           # his words of the last run that ended with no act: the next run starts them
+        #: turns left pending (`failed.pend`): their batch, dequeued and unaccounted, by its first request — `{req: {
+        #: envs, reqs}}`. The pulse (`run.revive`) or his next entry gives it back to the queue; a restart does too
+        self.pending: dict = {}
         self.focus: dict = {}               # FOCUS read while he speaks, per device: {iv, query, task} (`focus.early`)
         self.focus_late = None              # …and a whole read that came after its turn: the next turn's (`focus.take`)
         #: the host's reading of an open voice, `(device, onset_ms) -> bool`: True when it judged that voice another
@@ -311,7 +320,7 @@ class Conversation:
         r, t = self.current, self._run_task
         if r is None:                       # an event's run has no `current`: it is never cut
             return
-        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed"):
+        if r.claimed or r.effect_open or r.parked is not None or r.interrupt not in ("superseded", "resumed", "revive"):
             return
         if t is not None and not t.done() and t is not asyncio.current_task() and not t.cancelling():
             t.cancel()                      # once: his words may come as several entries
@@ -387,8 +396,12 @@ class Conversation:
         for say_id in self.speaker.overdue(now):        # a line nobody acknowledged ended «unknown»
             self.ack(SayEnded(say_id, "unknown", None, now, None, "unknown"))
         self._sweep_effects(now)                        # a reservation never stays in OPEN for ever
-        run.sweep_liveness(self, now)
         records.hand_over(self)
+
+    def revive(self, now: int | None = None) -> None:
+        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a run silent too long, or a turn left pending, is given back to
+        the queue and runs again (`run.revive`). It never closes a request, and never touches what waits for him."""
+        run.revive(self, self.clock.now_ms() if now is None else now)
 
     def _sweep_effects(self, now: int) -> None:
         """`claimed` with no run alive → withdrawn; an unknown settled by its door's receipt; one past
@@ -434,6 +447,8 @@ class Conversation:
                 return runs
             if self.state is not MgrState.IDLE:
                 return runs
+            if self.pending and self.inbox.pending():   # any entry of his revives a pending turn: they run together
+                run.give_back(self, "entry")
             batch = self.inbox.next_batch(self.clock.now_ms())
             if batch is not None or self.inbox.pending():
                 self._resume = None                     # an entry with words came first: it is answered instead
