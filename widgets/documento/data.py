@@ -1,19 +1,5 @@
-"""A blank sheet the agent fills with ONE thing worth READING (V2-549).
-
-## The boundary with `results`
-
-`results` answers «find me the options»: a SET you compare. This one answers «give me the recipe»: ONE piece of
-content, already chosen, that you read. A single document in a comparison surface reads as a list of links; a
-comparison in here loses its columns.
-
-## Three kinds, and no fourth
-
-`markdown` (plain text is markdown with no marks), `html` (an already-formatted fragment) and `pdf` (a file the
-browser displays). Anything else has a better home: photos → `imagenes`, a live page → `navegador`, a set →
-`results`.
-
-Nothing here reaches the network: `show` is handed content somebody else produced; `data.py` is stdlib-only.
-"""
+"""One document for reading. Comparisons belong to results. The sheet accepts plain text or Markdown,
+sanitized HTML and PDFs. Producers supply content; the sheet never fetches it."""
 from __future__ import annotations
 
 import os
@@ -111,9 +97,7 @@ def view_data(q: str = "") -> dict:
         "src": src,
         "source": str(db.get("source") or ""),
         "updated": int(db.get("updated") or 0),
-        # How many times `show` has put a document here — the end state of a `show` is THIS counter moving, never
-        # «a body is present», which any older document already satisfies. Always written, never omitted: a key
-        # missing from the view reads as unverifiable.
+        # Only a new revision proves delivery. An older document already has a body.
         "rev": int(db.get("rev") or 0),
         # When the sheet was last saved to the library (0 = never) and where: `save_to_library`'s end state.
         "saved_at": float(db.get("saved_at") or 0),
@@ -121,8 +105,7 @@ def view_data(q: str = "") -> dict:
         "chars": len(body),
         "empty": not (body or src),
         "process": _process(db),
-        # V2-773 — set by `goto`. Always a VALUE (an empty focus when none is set), never None: `goto`'s end state is
-        # `focus changed`, and a None reads «unverifiable», never met nor unmet.
+        # Focus is the order. The screen reports the visible passage separately.
         "focus": db.get("focus") if isinstance(db.get("focus"), dict) else {"text": "", "at": 0},
         # V2-776 L2 — the headings as rows: «go to the part about proof of work» has a section to be attested.
         "sections": _sections(body),
@@ -254,7 +237,7 @@ def _stamp(db: dict) -> dict:
 
 
 from .actions import (  # noqa: E402 — the handlers read the helpers above back through this module
-    _a_append, _a_clear, _a_goto, _a_read, _a_save_to_library, _a_show, _a_stop_reading)
+    spec_call, _a_append, _a_clear, _a_goto, _a_read, _a_save_to_library, _a_show, _a_stop_reading)
 
 # The table is read off the `_a_<action>` names bound here, so no list of action words is written twice.
 ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}

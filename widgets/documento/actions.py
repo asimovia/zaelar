@@ -101,21 +101,36 @@ def _section_at(body: str, sid) -> "int | None":
     return next((heads[k] for k, r in enumerate(_d._sections(body)) if r["sectionId"] == sid), None)
 
 
+def _target(body, p):
+    if sid := str(p.get("sectionId") or "").strip():
+        heads = ((i, t) for i, t in _blocks(body, indexed=True) if t.startswith("#"))
+        return next((h for h, row in zip(heads, _d._sections(body)) if row["sectionId"] == sid), (0, ""))
+    q = str(p.get("text") or "")
+    line, text = _best_block(body, q, indexed=True) or (0, "")
+    paragraph = _best_block(body, q)
+    return line, paragraph if text and paragraph.startswith(text) else text
+
+
+def spec_call(action, payload):
+    if action != "goto":
+        return action, payload
+    db = _d._load()
+    return action, dict(payload, revision=db.get("rev", 0), passage=str(_target(db.get("body", ""), payload)[0]))
+
+
 def _a_goto(action: str, p: dict) -> dict:
     db = _d._load()
-    # The best-matching heading or passage becomes the FOCUS; the card scrolls to it and marks it.
     body = str(db.get("body") or "")
     if _d._kind(db.get("kind")) == "pdf" or not body.strip():
         return {"ok": False, "error": "no hay texto en la hoja al que ir"}
-    at = _section_at(body, sid) if (sid := str(p.get("sectionId") or "").strip()) else None   # an anchor, or words
-    hit = _blocks(body)[at].lstrip("# ") if at is not None else "" if sid else _best_block(body, str(p.get("text") or ""))
+    line, hit = _target(body, p)
     if not hit:
         heads = [b.lstrip("# ").strip() for b in _blocks(body) if b.startswith("#")][:12]
         return {"ok": False, "say": "widgets.documento.goto_not_found",
                 "error": "no encuentro ese pasaje — pásame un título o una frase suya", "headings": heads}
     # As the reader SEES it: the card matches against rendered text, without markdown marks or wraps (V2-773).
     plain = _spoken(hit)
-    db["focus"] = {"text": plain[:160], "at": time.time()}
+    db["focus"] = {"text": plain[:160], "at": time.time(), "line": line}
     store.save(_d.WIDGET_ID, _d._stamp(db))
     # `title` names where the sheet now stands, so the turn's words follow the act that ran (`turn/reply.object_of`).
     return {"ok": True, "found": plain[:200], "title": lead(hit)}
@@ -124,7 +139,6 @@ def _a_goto(action: str, p: dict) -> dict:
 def _paragraphs(body: str) -> list[str]:
     """The document's blocks as they are said, in order, each one a paragraph of the reading (a heading too)."""
     return [_spoken(b) for b in _blocks(body)]
-
 
 
 def _a_read(action: str, p: dict) -> dict:

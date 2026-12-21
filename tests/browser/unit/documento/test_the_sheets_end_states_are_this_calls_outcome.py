@@ -4,7 +4,7 @@
 read «met». `clear` and `save_to_library` declared nothing. The sheet now writes a `rev` counter (+1 per show, never
 reset by `clear`), `saved_at`/`saved_rel` (the last save to the library) and a `focus` that is always a value, and
 the manifest reads them: `show` = `rev changed` and `empty is false`; `clear` = `empty is true`; `save_to_library` =
-`saved_at changed`; `goto` = `focus changed`. Each is read BEFORE the op (not met) and AFTER it (met).
+`saved_at changed`; `goto` requires the screen to report the passage. Each is read BEFORE the op (not met) and AFTER it (met).
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def test_a_goto_is_readable_before_any_focus_was_set(doc):
     dw = _born("goto", {"text": "proof of work"})
     assert _met(dw) is False
     assert doc.apply_action("goto", {"text": "proof of work"})["ok"] is True
-    assert _met(dw) is True
+    assert _met(dw) is not True, "an order is not a visible passage"
 
 
 def test_every_key_an_end_state_reads_is_always_in_the_view(doc):

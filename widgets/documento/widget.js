@@ -129,12 +129,17 @@ function inlineInto(parent, text){
 const isTableSep = (s) => /^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/.test(s) && s.indexOf("|") >= 0;
 const cells = (s) => s.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(c => c.trim());
 
-function markdownInto(root, src){
+function markdownInto(root, src, offset = 0){
+  // Keep the source range on its rendered node. Wrapped rows share one target.
+  function span(node, start, end = start + 1){
+    node._lines = [offset + start + 1, offset + end];
+    return node;
+  }
   const lines = String(src||"").replace(/\r\n?/g, "\n").split("\n");
   let i = 0, para = [];
   const flushPara = () => {
     if(!para.length) return;
-    inlineInto(root.appendChild(el("p")), para.join(" "));
+    inlineInto(span(root.appendChild(el("p")), i - para.length, i), para.join(" "));
     para = [];
   };
   while(i < lines.length){
@@ -151,7 +156,7 @@ function markdownInto(root, src){
       continue;
     }
     const head = line.match(/^\s{0,3}(#{1,6})\s+(.*)$/);
-    if(head){ flushPara(); inlineInto(root.appendChild(el("h"+head[1].length)), head[2].trim()); i++; continue; }
+    if(head){ flushPara(); inlineInto(span(root.appendChild(el("h"+head[1].length)), i), head[2].trim()); i++; continue; }
 
     if(/^\s{0,3}(?:-{3,}|_{3,}|\*{3,})\s*$/.test(line)){ flushPara(); root.appendChild(el("hr")); i++; continue; }
 
@@ -159,7 +164,7 @@ function markdownInto(root, src){
       flushPara();
       const buf = [];
       while(i < lines.length && /^\s*>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ""));
-      markdownInto(root.appendChild(el("blockquote")), buf.join("\n"));
+      markdownInto(root.appendChild(el("blockquote")), buf.join("\n"), offset + i - buf.length);
       continue;
     }
     // A table needs its separator row to BE a table; without it the pipes are just pipes in a sentence.
@@ -185,7 +190,7 @@ function markdownInto(root, src){
       while(i < lines.length){
         const m = lines[i].match(ordered ? /^\s*\d+[.)]\s+(.*)$/ : /^\s*[-*+•]\s+(.*)$/);
         if(!m) break;
-        const li = list.appendChild(el("li"));
+        const start = i, li = list.appendChild(el("li"));
         inlineInto(li, m[1]);
         i++;
         // A wrapped bullet continues on the next indented, unmarked line rather than starting a paragraph.
@@ -193,6 +198,7 @@ function markdownInto(root, src){
               !/^\s*(?:[-*+•]|\d+[.)])\s+/.test(lines[i])){
           inlineInto(li, " " + lines[i++].trim());
         }
+        span(li, start, i);
       }
       continue;
     }
@@ -309,12 +315,14 @@ function reportShown(root, d, ctx){
     const all = scroll ? [...scroll.querySelectorAll("h1,h2,h3,h4")] : [];
     const above = all.filter(h => h.offsetTop <= top);              // the last heading above the top, else the first one
     const head = above.pop() || all.find(h => scroll && h.offsetTop < scroll.scrollTop + scroll.clientHeight);
-    const at = mark && applied ? mark : head;          // the paint scrolls to the mark it drew; then his scroll speaks
+    const landed = mark && scroll.scrollTop === mark._landing && mark.offsetTop + mark.offsetHeight > scroll.scrollTop &&
+      mark.offsetTop < scroll.scrollTop + scroll.clientHeight;
+    const at = landed ? mark : head, anchor = landed ? String(d.focus.line || "") : "";
     const title = root.querySelector(".hbd-blank, .hbd-making") ? "" : String(d.title || "").trim().slice(0, 60);
     // no layout (minimised, hidden): no passage at the top — it forgets it (V3), never says a heading nobody sees
     const laid = root.offsetParent !== null;
-    try{ Promise.resolve(ctx.state({title, ...(laid ? {at: at ? String(at.textContent || "").trim().slice(0, 40) : ""} : {})},
-      {of: d, ...(laid ? {} : {forget: ["at"]}), ...(applied ? {applied: true} : {})})).catch(()=>{}); }catch(_){}
+    try{ Promise.resolve(ctx.state({title, ...(laid ? {anchor, at: at ? String(at.textContent || "").trim().slice(0, 40) : ""} : {})},
+      {of: d, ...(laid ? {} : {forget: ["at","anchor"]}), ...(applied ? {applied: true} : {})})).catch(()=>{}); }catch(_){}
   };
   say(true);
   const scroll = root.querySelector(".hbd-scroll");
@@ -388,12 +396,15 @@ function paint(root, data, ctx){
   const flat = s => String(s || "").toLowerCase().replace(/[*_`~>#\[\]]+/g, "").replace(/\s+/g, " ").trim();
   const f = d.focus && flat(d.focus.text);
   if(f){
-    const want = f.slice(0, 80);
-    const hit = [...sheet.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote")]
-      .find(n => flat(n.textContent).includes(want));
+    const nodes = [...sheet.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li")];
+    const line = d.focus.line;
+    const hit = line && kind !== "html"
+      ? nodes.find(n => n._lines && n._lines[0] <= line && line <= n._lines[1])
+      : nodes.find(n => flat(n.textContent) === f) || nodes.find(n => flat(n.textContent).includes(f));
     if(hit){
       hit.classList.add("hbd-focus");
-      requestAnimationFrame(() => { try{ scroll.scrollTop = Math.max(0, hit.offsetTop - 12); }catch(_){} });
+      scroll.scrollTop = Math.max(0, hit.offsetTop - 12);
+      hit._landing = scroll.scrollTop;  // manual scroll returns ownership to the heading
     }
   }
 }
