@@ -483,7 +483,7 @@ def test_an_action_repair_requires_a_typed_prerequisite_to_ask(store, work, miss
     assert ("answered" in [lab for lab, _ in h.closes()]) == (missing is True)
 
 
-@pytest.mark.parametrize("kind", ["read", "prior_read", "failed_read", "prior_refused", "landed", "refused", "offer", "report", "stop", "late_stop"])
+@pytest.mark.parametrize("kind", ["read", "read_silent", "read_then_stop", "prior_read", "failed_read", "prior_refused", "landed", "refused", "offer", "report", "stop", "late_stop"])
 def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     from conversation.ports import Command
     from tests.conversation.unit.test_his_stop_ends_what_runs_and_one_that_ends_nothing_goes_back import _Stops
@@ -504,8 +504,10 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
         rounds.insert(0 if kind == "prior_refused" else 1, [ToolCall("a", "unavailable", {})])
     if kind == "stop":
         rounds.insert(0, [Command("stop_media", {}), Done()])
-    if kind == "late_stop":
+    if kind in ("late_stop", "read_then_stop"):
         rounds.append([Command("stop_media", {}), Done()])
+    if kind in ("read_silent", "read_then_stop"):
+        rounds.append([Command("no_reply", {"reason": "w0", "not_his": True}), Done()])
     rounds.append([reply("w9", work="action" if kind == "report" else "conversation",
                          needs_input=kind == "offer", offers=kind == "offer"), Done()])
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
@@ -518,6 +520,6 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
         assert [o.text for o in h.mouth.orders] == [expected.get(kind, "w_lost" if "read" in kind else "w9")]
     assert len(h.tools.calls) == int("read" in kind or kind == "landed")
     assert h.conv.stops.calls == (["media"] if kind == "stop" else [])
-    if kind in ("report", "late_stop"):
+    if kind in ("report", "late_stop", "read_silent", "read_then_stop"):
         assert any(p.get("reason") == ("unverified_action" if kind == "report" else "promise_unstarted")
                    for k, label, p in h.tel.events if k == "conv_run" and label == "ended")
