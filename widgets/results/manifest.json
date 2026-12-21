@@ -174,7 +174,7 @@
     },
     "detail": {
       "direct": true,
-      "hint": "Open one result in full. Pass its printed number as top-level pos.",
+      "hint": "Open the full details of one result.",
       "desc": "OPENS ONE result in full («open the best value option», «open the second one», «show me that one») — Abre el EXPEDIENTE completo de UN item: galería, valoración con su porqué, todos sus `facts`, la ficha a medida y cada pieza con su enlace y horarios. Nombra la fila por su id (`url`, el que dan las filas); «el segundo» o su título son el alias que la hoja publica y se resuelve a ese id.",
       "ref": {"key": "url"},
       "payload": {

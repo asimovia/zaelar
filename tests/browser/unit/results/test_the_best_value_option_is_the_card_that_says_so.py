@@ -70,3 +70,15 @@ def test_the_printed_position_belongs_to_the_target_sheet(nested):
     for conflict in ({"url": ITEMS[-1]["url"]}, {"sheet": "t2"}, {"q": "t2"}):
         assert not isinstance(_widget_target({"widget": "results::t1", "action": "detail",
                                               "pos": 1, "payload": conflict}), tuple)
+
+
+def test_the_real_layout_dispatch_changes_only_the_named_sheet():
+    import asyncio
+    import widgets
+    for sheet in ("t1", "t2"):
+        assert data.apply_action("present", {"sheet": sheet, "layout": "row", "items": ITEMS})["ok"]
+    result = asyncio.run(widgets.dispatch_tag("widget.data", {"id": "results::t2",
+                             "data": {"action": "layout", "payload": {"layout": "compare"}}}))
+    assert result.get("ok"), result
+    assert [data.view_data(s)["layout"] for s in ("t1", "t2")] == ["row", "compare"]
+    assert refs.resolve_ids("results::t2", "detail", {"url": ""}, pos=1).payload["url"] == ITEMS[0]["url"]

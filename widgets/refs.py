@@ -532,8 +532,10 @@ def _at_places(widget_id: str, action: str, pos, payload: dict, index) -> "RefRe
     if not all(len(r) == 1 for r in rows):
         return _asks(NOT_A_ROW, idx, len(idx), payload)
     # A position is an alternative to an identity. Never silently replace a supplied target.
-    if field in payload or field + "s" in payload:
-        return _asks(NOT_A_ROW, idx, len(idx), payload)
+    for key in (field, field + "s"):
+        if payload.get(key) not in (None, "", []):
+            return _asks(NOT_A_ROW, idx, len(idx), payload)
+        payload.pop(key, None)
     payload.update({field + "s": [r[0]["id"] for r in rows]} if plural else {field: rows[0][0]["id"]})
     payload["_ref"] = [{"id": r[0]["id"], "label": r[0]["label"]} for r in rows]
     return RefResult(True, payload)
