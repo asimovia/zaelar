@@ -132,7 +132,7 @@ class Conversation:
         self.inbox = Inbox(self.store, lease, account, self.cfg, self.em, self.ids, handles=handles)
         self.book = Book(self.store, lease, account, self.em, clock)
         self.gw = Gateway(self.book, account, self.cfg, self.em, clock, self.ids,
-                          lambda: {t.name: t for t in tools.catalog()}, getattr(tools, "act_class", None))
+                          lambda: {t.name: t for t in tools.catalog()}, getattr(tools, "expiry_class", None))
         self.speaker = Speaker(self.store, lease, mouth, self.em, clock, self.ids, on_owed=self._owed_ended, on_ended=self._line_ended, config=self.cfg)
         self.devices: dict[str, Device] = {}
         self.state = MgrState.IDLE
