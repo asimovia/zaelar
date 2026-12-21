@@ -4,7 +4,7 @@ Measured on a hosted session: a run cleared a list, then read to its step cap an
 say it again» line — over an act that had already landed, so his repeat would have run it twice. `say_lost` now splits
 the two: nothing landed → `mute_lines`, as before; something landed → the host's line of what the receipts say
 (`Words.acted`), composed from declared data only — the card's name, whether its action is of the `remove` class its
-manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every confirmed act's
+manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every act is confirmed and its
 receipt carries `undo`. The pack's line is the model's example and the last resort (C4w); offline here, it is the line.
 """
 from __future__ import annotations
@@ -88,3 +88,77 @@ def test_each_landed_act_carries_its_own_reservation(h):
     steps = [(act, ToolResult("ok", data={"done": "met"})), (read, ToolResult("ok", data={}))]
     assert [f.get("effect") for f in landed(h.conv, steps, {"c1": "eff_1", "c2": "eff_2"})] == ["eff_1"]
     assert "effect" not in landed(h.conv, steps)[0]
+
+
+@pytest.mark.parametrize("near,lang", [(EN, "en"), (ES, "es")])
+@pytest.mark.parametrize("verdict", ["unmet", "unverifiable", None])
+def test_opening_a_card_cannot_confirm_its_unverified_action(h, monkeypatch, near, lang, verdict):
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    acts = [{"args": {"widget": "probe"}, "data": {"done": "met", "act_class": "go"}},
+            {"args": {"widget": "probe", "action": "note"}, "data": {"done": verdict}}]
+    pack = langs.LANGUAGES[lang]
+    expected = f"{pack.acted_navigation} {pack.acted_unconfirmed}".replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, near, "") == expected
+
+
+def test_a_mixed_result_keeps_the_confirmed_write_without_promising_a_global_undo(h):
+    acts = [{"args": {"widget": "probe", "action": "note"}, "data": {"done": "met", "undo": True}},
+            {"args": {"widget": "probe", "action": "wipe"}, "data": {"done": "unverifiable"}}]
+    pack = langs.LANGUAGES["en"]
+    expected = f"{pack.acted_step} {pack.acted_unconfirmed}".replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, EN, "") == expected
+
+
+@pytest.mark.parametrize("rest", ["", "not_done"])
+@pytest.mark.parametrize("include_miss", [True, False])
+def test_an_opening_never_claims_the_next_act_through_landed(h, monkeypatch, rest, include_miss):
+    from conversation.manager.failed import landed
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    write = h.conv.gw.specs()["agenda_add"]
+    monkeypatch.setattr(h.conv.gw, "specs", lambda: {"show_widget": write, "widget_action": write})
+    steps = [(ToolCall("a", "show_widget", {"widget": "probe"}),
+              ToolResult("ok", data={"done": "met", "act_class": "go", "undo": True}))]
+    if include_miss:
+        steps.append((ToolCall("b", "widget_action", {"widget": "probe", "action": "note"}),
+                      ToolResult("ok", data={"done": "unmet"})))
+    acts = landed(h.conv, steps)
+    assert len(acts) == 1
+    pack = langs.LANGUAGES["en"]
+    expected = pack.acted_navigation.replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, EN, rest) == expected + (" " + pack.acted_not_done if rest else "")
+    del acts[0]["data"]["act_class"]  # An older stored receipt has only the tool and arguments.
+    assert h.conv.words.acted(acts, EN, "") == expected
+
+
+def test_filtering_a_miss_preserves_the_scope_of_a_verified_write(h, monkeypatch):
+    from conversation.manager.failed import by_key, landed, landed_facts
+    from types import SimpleNamespace
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    args = {"widget": "probe", "action": "note"}
+    steps = [(ToolCall(str(i), "agenda_add", args), ToolResult("ok", {"done": done, "undo": True}))
+             for i, done in enumerate(("met", "unmet"))]
+    live = landed(h.conv, steps)
+    monkeypatch.setattr(h.conv.gw, "done_for", lambda key: [
+        {"state": "provider_accepted", "tool": c.name, "args": args, **r.data} for c, r in steps])
+    for facts in (live, by_key(h.conv, "key"), landed_facts(SimpleNamespace(facts=live))):
+        assert len(facts) == 1
+        assert h.conv.words.acted(facts, EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")
+
+
+def test_a_view_and_a_write_do_not_promise_to_undo_both(h):
+    acts = [{"args": {"widget": "probe"}, "data": {"done": "met", "act_class": kind, "undo": kind == "add"}}
+            for kind in ("go", "add")]
+    pack = langs.LANGUAGES["en"]
+    assert h.conv.words.acted(acts, EN, "") == f"{pack.acted_navigation} {pack.acted_step}".replace("{card}", "Probe")
+
+
+def test_a_verified_alias_keeps_the_canonical_name_and_the_verified_fact(h, monkeypatch):
+    from nucleo import wording
+    from widgets import read
+    monkeypatch.setattr(read, "resolve", lambda alias: "Probe::sheet")
+    monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
+    facts = h.conv.words.acted([{"args": {"widget": "alias"}, "data": {"done": "met"}}], EN, "")
+    assert "«Probe»: met" in facts

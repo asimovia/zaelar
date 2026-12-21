@@ -184,6 +184,8 @@
   "Perdona, no te he seguido bien. ¿Qué querías que hiciera?",
   "Se me ha cruzado algo por dentro y no te he contestado. Dime otra vez qué necesitas."
  ],
+ "acted_navigation": "{card}: Acción de pantalla confirmada.",
+ "acted_step": "{card}: Se completó un paso.",
  "acted_done": "{card}: hecho.",
  "acted_removed": "{card}: borrado.",
  "acted_unconfirmed": "{card}: pedido, pero sin confirmar.",

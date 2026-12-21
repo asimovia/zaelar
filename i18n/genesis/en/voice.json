@@ -184,6 +184,8 @@
   "Sorry, I didn't follow. What did you want me to do?",
   "Something went sideways on my end and I didn't answer. Tell me again what you need."
  ],
+ "acted_navigation": "{card}: Screen action confirmed.",
+ "acted_step": "{card}: A step was completed.",
  "acted_done": "{card}: done.",
  "acted_removed": "{card}: removed.",
  "acted_unconfirmed": "{card}: asked for, but not confirmed.",
