@@ -43,11 +43,13 @@ def _order_text(text: str) -> bool:
     return str(text or "").strip().casefold().startswith(ORDER_TEXT)
 
 
-def _unsayable(cmd) -> tuple[str, str] | None:
+def _unsayable(cmd, facts) -> tuple[str, str] | None:
     """A reply that can never be said, with why and what the model is told: no words he would hear (`empty_reply`), or
     an order written as its words (`order_as_text`)."""
     if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
         return "empty_reply", EMPTY
+    if not facts and isinstance(cmd, commands.Reply) and cmd.work not in ("conversation", "action"):
+        return "missing_work", "Classify the reply as work=conversation or work=action. Do not repeat calls."
     if isinstance(cmd, commands.Reply) and _order_text(cmd.text):
         return "order_as_text", AS_TEXT
     return None
@@ -132,17 +134,17 @@ async def _unconfirmed(conv, r) -> bool:
     return bool(unseen)
 
 
-async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, later: bool) -> bool:
+async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, report: bool) -> bool:
     """When receipts own the reply, missing words must never restore the model's claim."""
     made = _made_for_a_change(steps)
     unseen = await _unconfirmed(conv, r)
-    if not r.facts or not (made or unseen or later):
+    if not r.facts or not (made or unseen or r.promise_pending or report):
         return False
     line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
-        await _fail(conv, r, "promise_unstarted" if later else "unworded")
+        await _fail(conv, r, "promise_unstarted" if r.promise_pending else "unworded")
         return True
-    why = "correction" if made else "promise_unstarted" if later else "unconfirmed"
+    why = "correction" if made else "promise_unstarted" if r.promise_pending else "unconfirmed" if unseen else "action"
     _emit(conv, "command", r, command="said_by_receipt", acted=len(r.facts), why=why)
     r.origin = RECEIPT
     if not _park(conv, r, batch, commands.Reply(line, complete=getattr(r, "reading", None)), line, _real(steps), now):
@@ -171,10 +173,10 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Return False to repair the order or True to end the run."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
+    report = isinstance(cmd, commands.Reply) and cmd.work != "conversation"
     later = isinstance(cmd, commands.Reply) and cmd.later
-    unsaid = _unsayable(cmd)
+    unsaid = _unsayable(cmd, r.facts)
     # Receipts prove individual effects, never that a repair covered every promised action.
-    r.promise_pending |= later
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
@@ -184,14 +186,15 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             _silent(conv, r, unsaid[0], now)
         return True
     # A receipt attests only its own call. An outstanding promise needs its own step, even after another landed.
+    r.promise_pending |= later
     if later and not last_try:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
         return False
-    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, later=r.promise_pending):
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
-    if later:
-        await _fail(conv, r, "promise_unstarted")
+    if later or report:  # Never request a fresh execution to back a claim about a past effect.
+        await _fail(conv, r, "promise_unstarted" if later else "unverified_action")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
     if isinstance(cmd, commands.Reply):

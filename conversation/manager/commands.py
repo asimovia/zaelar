@@ -27,6 +27,7 @@ class Reply:
     complete: bool | None = None
     later: bool = False        # the model's reading: the text promises work this run neither did nor started
     offers: bool = False       # …or OFFERS work and asks his yes for it: no work begins
+    work: str | None = "conversation"  # Action claims are spoken from this turn’s effects only.
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ def parse(cmd: Command) -> Reply | NoReply | Stop | Unknown:
     if cmd.name == "reply":
         claims = tuple(Claim.from_args(c) for c in cmd.args.get("claims") or ())
         return Reply(str(cmd.args.get("text", "")), claims, _complete(cmd.args), cmd.args.get("later") is True,
-                     cmd.args.get("offers") is True)
+                     cmd.args.get("offers") is True, cmd.args.get("work"))
     if cmd.name == "no_reply":
         return NoReply(str(cmd.args.get("reason", "")), _complete(cmd.args), cmd.args.get("not_his") is True)
     if cmd.name in STOPS:

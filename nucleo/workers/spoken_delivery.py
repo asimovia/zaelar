@@ -12,13 +12,14 @@ LIVE = True
 _MAX_CHARS = 280
 
 
-def _language() -> str:
+def _language(source: str) -> str:
     try:
         from i18n.langs import current_language
         lang = current_language()
-        return f"{lang.name} ({lang.native})" if lang.native and lang.native != lang.name else lang.name
+        name = f"{lang.name} ({lang.native})" if lang.native and lang.native != lang.name else lang.name
+        return f"Say it in {name}."
     except Exception:  # noqa: BLE001
-        return ""
+        return f"Say it in the language of the {source}."
 
 
 def receipt_of(row: str) -> dict:
@@ -46,24 +47,17 @@ def receipt_of(row: str) -> dict:
 
 
 def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dict | None = None) -> list[dict]:
-    lang = _language()
-    in_lang = f"Say it in {lang}." if lang else "Say it in the language of the request."
-    # V2-776 L3 — the outcome sentence is the CIRCUIT's verdict, never the worker's `ok`: «done» only over met,
-    # «done, unverified» over an end state nobody could read, «what is missing» over a gave-up ending.
+    in_lang = _language("request")
     from nucleo import circuit as _circuit
-    if receipt:          # INI-083 N9: what its door recorded rules the facts AND the tone, with the end it rules
-        verdict = str(receipt.get("verdict") or verdict)
-    outcome = _circuit.outcome_line(verdict, ok)
+    outcome = _circuit.outcome_line((receipt or {}).get("verdict") or verdict, ok)
     facts = {k: v for k, v in ((receipt or {}).get("facts") or {}).items() if k != "say"}   # `say`: its door's sentence
     rules = _circuit.voice_rules_line()
     # An opening address names the assistant, not the operator.
-    names = ""
     try:
         from nucleo.self import presence as _presence
         own = [n for n in _presence.assistant_names() if n]
-        if own:
-            names = (f"\nYOUR own name is {own[0].title()}: when the errand opens with it, he was calling you — never "
-                     "call him by it.")
+        names = (f"\nYOUR own name is {own[0].title()}: when the errand opens with it, he was calling you — never "
+                 "call him by it.") if own else ""
     except Exception:  # noqa: BLE001
         names = ""
     return [
@@ -84,8 +78,7 @@ def _messages(goal: str, summary: str, ok: bool, verdict: str = "", receipt: dic
 
 def _matter_messages(matter: str, verdict: str) -> list[dict]:
     """Pass on a notice in the session language with the verdict of its own task."""
-    lang = _language()
-    in_lang = f"Say it in {lang}." if lang else "Say it in the language of the notice."
+    in_lang = _language("notice")
     from nucleo import circuit as _circuit
     from nucleo.circuit import verdict as _verdict
     rules = _circuit.voice_rules_line()
@@ -152,22 +145,27 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
     """Speak the verdict first. A report alone never proves a declared action succeeded."""
     if not (summary or "").strip():
         return ""
-    if verdict == "unverifiable" and ok:
-        from nucleo.circuit.ending import words
-        return words("circuit.unverifiable")
+    from nucleo.circuit.ending import words
     receipt = receipt_of(row)
-    if verdict == "unmet":
+    outcomes = (verdict, receipt.get("verdict"))
+    if "unmet" in outcomes:
         return failed(receipt)
-    if receipt and (said := sentence(receipt)):   # its door named the sentence: the ONE source of this ending, as the
-        if said not in summary:                    # circuit wrote it on the row (`result`), never recomposed
-            return _told(receipt)
-        rest = summary[len(said):].strip() if summary.startswith(said) else ""   # a met end: the report after it, as
-        return f"{said} {clipped(rest)}" if rest else summary                     # context, bounded (N9-met)
-    # without the model (off, or late) a receipt still rules: its end's outcome sentence, never the clipped report
+    if "unverifiable" in outcomes:
+        return words("circuit.unverifiable")
+    if receipt and (said := sentence(receipt)):
+        return said  # The full report remains on screen. Free text cannot amend a receipt.
+    # Delivery precedes the final row update. The harness verdict owns this notice,
+    # even if the worker report describes failed attempts before the verified end.
+    if ok and "met" in outcomes and row:
+        from nucleo.circuit import ledger
+        try:
+            number = (ledger.store().task_get(row) or {}).get("num")
+        except Exception as exc:  # noqa: BLE001 — identification is optional, the checked outcome is not
+            logger.warning(f"Could not identify verified task: {type(exc).__name__}")
+            number = None
+        return words("circuit.verified_task").format(number=number) if number else words("circuit.verified")
     fallback = (_told(receipt) if receipt else "") or clipped(summary)
-    if not LIVE:
-        return fallback
-    return await _composed(_messages(goal, summary, ok, verdict, receipt), fallback, timeout)
+    return await _composed(_messages(goal, summary, ok, verdict, receipt), fallback, timeout) if LIVE else fallback
 
 
 def told(row: str) -> str:
@@ -219,6 +217,4 @@ async def matter(text: str, *, verdict: str = "", timeout: float = _TIMEOUT_S) -
     """Speak a notice independently of the final outcome."""
     if not (text or "").strip():
         return ""
-    if not LIVE:
-        return clipped(text)
-    return await _composed(_matter_messages(text, verdict), clipped(text), timeout)
+    return await _composed(_matter_messages(text, verdict), clipped(text), timeout) if LIVE else clipped(text)

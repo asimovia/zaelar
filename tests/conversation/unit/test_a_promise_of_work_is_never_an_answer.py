@@ -313,3 +313,40 @@ def test_spoken_request_opens_work_in_the_same_turn(tmp_path, monkeypatch, varia
     with pytest.raises(AssertionError):
         _check_start([(k, label, p) for k, label, p in events
                       if not (k == "conv_effect" and label == "receipt" and p["refs"].get("effect") == effect)], effect)
+
+
+@pytest.mark.parametrize("args", [{"work": "action"}, {"work": "action", "later": False}, {"work": "invalid"}, {}])
+def test_an_action_report_needs_evidence_even_without_a_promise(store, args):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.model.default = lambda ids: [Command("reply", {"text": "unsupported", **args}), Done()]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert len(h.model.calls) == (1 if args.get("work") == "action" else 2)
+    assert not h.tools.calls
+    assert "unsupported" not in [o.text for o in h.mouth.orders]
+    assert "answered" not in [lab for lab, _ in h.closes()]
+
+
+def test_an_action_report_only_says_its_own_turn_receipts(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("unrelated", work="action", later=False), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"]
+
+
+def test_a_read_answer_is_conversation_and_does_not_repeat_the_read(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [reply("w9", work="conversation"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 1)]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9"]
+    assert [name for name, _, _ in h.tools.calls] == ["search"]

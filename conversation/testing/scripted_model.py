@@ -21,7 +21,7 @@ def input_ids(prompt: PromptParts) -> list[str]:
 
 def reply(text: str, claims: list | None = None, **extra) -> Command:
     """`extra`: the optional fields of the order as the model would send them — `complete`, valid or not."""
-    return Command("reply", {"text": text, "claims": claims or [], **extra})
+    return Command("reply", {"text": text, "work": "conversation", "claims": claims or [], **extra})
 
 
 @dataclass

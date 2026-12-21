@@ -90,14 +90,16 @@ def test_its_door_names_its_sentence_and_no_criterion_is_never_0_of_0(row, monke
     assert said and "0" not in said and said == sd._told(sd.receipt_of(f"n9-5{lang}")), said
     uid = row(f"n9-6{lang}", {"counts-ok": "met"})
     got = ledger.store().artifact_get(uid, acceptance.RECEIPT)
-    got["tell"].pop("say")                                       # a door that named no sentence: the report is said
+    got["tell"].pop("say")  # No named sentence. The measured outcome still rules.
     ledger.store().artifact_put(uid, acceptance.RECEIPT, got)
-    assert asyncio.run(sd.line("a widget", "Done, it works.", row=uid)) == sd.clipped("Done, it works.")
+    from i18n.langs import words
+    assert asyncio.run(sd.line("a widget", "It failed.", row=uid)) == words("circuit.verified")
+    assert asyncio.run(sd.line("a report", "A useful answer.", verdict="undeclared", row="report")) == "A useful answer."
 
 
 @pytest.mark.parametrize("lang", ["es", "en"])
 def test_an_unmet_receipt_whose_door_names_no_sentence_is_said_unmet_never_the_report(row, monkeypatch, lang):
-    """R5: the clipped report is said only with no receipt, or a met one with no sentence."""
+    """R5: a failed measurement always wins over a conflicting report."""
     from i18n.langs import words
     _lang(monkeypatch, lang)
     monkeypatch.setattr(sd, "LIVE", False)
@@ -141,7 +143,8 @@ def test_its_sentence_is_the_one_source_of_the_rows_result_its_ending_and_its_li
     monkeypatch.setattr(sd, "LIVE", True)
     monkeypatch.setattr(sd, "_composed", no_model)
     spoken = asyncio.run(sd.line("a widget", rec.result_summary, row=uid))
-    assert spoken == (f"{told} All done, everything works." if verdict == "met" else rec.result_summary), spoken
+    assert spoken == (told if verdict == "met" else rec.result_summary), spoken
+    assert asyncio.run(sd.line("a widget", f"Conflicting report. {told}", row=uid)) == spoken
     assert sd.told(uid) == told, "the row's sentence stays alone: OPEN carries no report (M1)"
     assert told in open_block.did(ledger.store().task_get(uid) or {"id": uid}), "OPEN's ended line says it, whatever its state"
 
@@ -201,3 +204,22 @@ def test_a_failed_goal_is_not_rewritten_by_a_receipt_without_measurements(row, m
     assert asyncio.run(sd.line("a widget", "Success.", row=uid, verdict="unmet", ok=False)) == expected
     assert acts_reopen._ended(uid) == expected
     assert not sd.told(uid) or expected in open_block.did(task)
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_a_measured_widget_end_cannot_be_reversed_by_a_voice_rewrite(monkeypatch, lang):
+    _lang(monkeypatch, lang)
+    from i18n.langs import words
+
+    async def invert(*args):
+        return "It failed."
+
+    monkeypatch.setattr(sd, "LIVE", True)
+    monkeypatch.setattr(sd, "_composed", invert)
+    monkeypatch.setattr(ledger.store(), "task_get", lambda uid: {"num": 42, "state": "running"} if uid == "row" else None)
+    for condition in ({"widget": "inventory", "collection": "items"}, {"widget": "player", "field": "state", "is": "playing"}):
+        monkeypatch.setattr(spec, "of_task", lambda uid: {"status": "met", "done_when": condition})
+        said = asyncio.run(sd.line("a task", "Succeeded after retry.", row="row", verdict="met"))
+        assert asyncio.run(sd.line("a task", "Succeeded.", row="unnumbered", verdict="met")) == words("circuit.verified")
+        assert "42" in said and said == words("circuit.verified_task").format(number=42)
+        assert asyncio.run(sd.line("a task", "Succeeded.", row="row", verdict="unverifiable")) == words("circuit.unverifiable")

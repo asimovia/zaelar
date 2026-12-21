@@ -1,5 +1,5 @@
 {
-  "circuit": {"unverifiable": "No he podido comprobar el resultado.", "gave_up": "No he podido dejarlo terminado.", "stopped_after": "Luego paraste lo que quedaba.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?"},
+  "circuit": {"verified": "Hecho. He comprobado el resultado.", "verified_task": "Tarea {number} terminada. He comprobado el resultado.", "unverifiable": "No he podido comprobar el resultado.", "gave_up": "No he podido dejarlo terminado.", "stopped_after": "Luego paraste lo que quedaba.", "retry_question": "¿Lo intento otra vez, con alguna pista tuya?"},
  "_comment": "What the agent SAYS and the vocabulary its detectors READ, in Spanish. One field of i18n/langspec.py's LangSpec per key (the dataclass documents each one). English is the manifest: a generated language is a translation of en/voice.json.",
  "whisper_prompt": "Conversación natural en español.",
  "reply_directive": "Responde SIEMPRE en español (castellano), en frases habladas cortas y naturales, sin markdown ni emojis.",
