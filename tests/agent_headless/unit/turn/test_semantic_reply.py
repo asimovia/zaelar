@@ -275,6 +275,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
             if case in ("clarify_incomplete", "clarify_cut", "aside_unknown", "broken_span", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
                 assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
+                # an unread answer is never a «which?»: its door says the SAME question again, by its id and gen
+                assert result.data["asks"] == "answer", result.data
+                assert (result.data["asked"], result.data["ask_id"], result.data["ask_gen"]) == (row["ask"], aid, entry["gen"])
             if case in ("separate", "clarify", "clarify_conflict", "aside_task"):
                 assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
@@ -303,3 +306,20 @@ def test_revision_judge_sees_eligible_spans_without_the_other_task():
     result, _ = asyncio.run(model._veto(Client(), None, "Other task?", words, "write", True))
     assert captured == [{"words": words, "evidence": ["Append ", " to that report"]}]
     assert result == "edit"
+
+
+@pytest.mark.parametrize("told", [False, True])
+def test_an_unread_answer_says_its_own_question_once_and_a_bare_row_says_none(monkeypatch, told):
+    """`routing.unresolved` (verdict `retry`): the doubt is HIS ANSWER (`asks: answer`), never which. With the door's
+    question at hand it is said again by its id and gen — once per turn (`already_asked` the second time); a row that
+    carries no question text gives the refusal alone, with no door line."""
+    from nucleo.circuit import asked_last
+    from nucleo.conversation_host import routing
+    monkeypatch.setattr(asked_last, "told_since_he_began", lambda ask_id: told)
+    p = dict(key="w_row", ask_id="w_q", gen="g1", question="w_First?")
+    got = routing.unresolved("#7", p, "retry").data
+    assert (got["reason"], got["asks"], got["asked"], got["ask_id"], got["ask_gen"]) == (
+        "uncertain_answer", "answer", "w_First?", "w_q", "g1"), got
+    assert ("says" not in got and got["already_asked"]) if told else got["says"] == "door", got
+    bare = routing.unresolved("#7", {"id": "w_row", "ask_id": "w_q"}, "retry").data
+    assert bare["asks"] == "answer" and not {"says", "asked", "ask_id"} & set(bare), bare

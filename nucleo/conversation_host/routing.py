@@ -152,7 +152,10 @@ def unresolved(which, p, verdict):
     if verdict == "separate":
         return ToolResult("refused", {"reason": "independent_request", "delivered": False,
                                       "note": "Handle independently. For a new task use start_task without amends."})
-    return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "which"})
+    from nucleo.circuit import asked_last     # his answer is what could not be read — never WHICH: its door's own
+    door = asked_last.again(p) if str(p.get("question") or "").strip() else {}     # question again, same id and gen
+    return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "answer",
+                                 **door})
 
 
 def observe(state, bound, reading, judge, route="task_say"):

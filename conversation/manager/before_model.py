@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from conversation import guard
 from conversation.composer.blocks import alerted
 from conversation.gateway.authority import floor
-from conversation.gateway.outbox import ASKED_WHICH
+from conversation.gateway.outbox import HOLDS
 from conversation.inbox.mailbox import Batch
 from conversation.ports import Command, ToolCall
 from conversation.types import EffectClass
@@ -133,7 +133,7 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
         r.door_line = ""
         if r.acts_refused and r.acts_refused[-1] == call.name:
             r.acts_refused.pop()                # tried before the model: the model's run starts clean
-        if r.actions_held == ASKED_WHICH:
+        if r.actions_held in HOLDS.values():
             r.actions_held = None               # …and its question with it: the model never read it, so it holds nothing
         ending._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
         return False
