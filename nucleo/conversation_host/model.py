@@ -168,8 +168,9 @@ async def _veto(client, spec, question, words, act, revision=False):
     messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
                 {"role": "user", "content": json.dumps(data)}]
     try:
-        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=8, no_thinking=True), 8)
-        verdict = answer.strip() if answer.strip() in (("edit", "separate") if revision else ("clear", "veto")) else "unknown"
+        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
+        from nucleo.request.consent_ask import revision_scope
+        verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
     except Exception:  # noqa: BLE001 — no verdict on timeout or provider failure
         verdict = "unknown"
     return verdict, round((time.monotonic() - start) * 1000)
@@ -272,7 +273,7 @@ class FastModel:
                             question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
                         except Exception:  # noqa: BLE001 — unverified answers and revisions require clarification
                             question, act = "", None
-                        if act and question and reading in ("yes", "changes"):
+                        if question and (reading == "changes" or (act and reading == "yes")):
                             judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, reading == "changes"))
                             _judges.add(judge)
                             judge.add_done_callback(_judges.discard)

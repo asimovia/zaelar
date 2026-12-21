@@ -46,7 +46,7 @@ def interpreted(p, art, said, declared, reads):
         return ""
     if art.get("ask_id") != aid or art.get("state") != "pending":
         return "retry"
-    if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+    if reads != "changes" and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
     # A worker can take a side message without spending the question. Inline and start rows have no worker.
     start = (art.get("retained") or {}).get("kind") == "start"
@@ -69,11 +69,16 @@ def interpreted(p, art, said, declared, reads):
     return "yes" if evidence.reading == "yes" and declared in ("", "yes") and evidence.judge == "clear" else "retry"
 
 
+def revision_scope(text, result):
+    from nucleo.workers.exit_review import cites_instruction
+    if result == "separate":
+        return result
+    key, _, link = result.partition(":")
+    return "edit" if key == "edit" and link.strip() and link.strip() in text and cites_instruction(text, link) else "unknown"
+
+
 def unconfirmed(art: dict, said: str) -> bool:
-    """His words to a one-step act of OURS waiting on its consent question (`art`: an inline row holding a card's own
-    act or one of `ACTS`) are not its declared yes: no worker stands behind the row to read them, so they are delivered
-    as not confirmed and the model that drives the act gets it back (INI-042 E1). Structural, never the model's `is`;
-    never an errand's start, a matter or a notice (their readers keep his words) nor an act that leaves (its worker's)."""
+    """Only our inline actions can return unconfirmed. Worker questions and parked starts keep their owner."""
     ret = art.get("retained") or {}
     if not (art.get("inline") and art.get("consent") == "ask_consent" and str(said or "").strip()) \
             or str(ret.get("kind") or "") not in ("", *ACTS) or declared_answer(said, art.get("options") or None) == "yes":
@@ -174,10 +179,7 @@ def _count_of(retained: dict) -> int | None:
 
 
 def recount(entry: dict, *, row: str = "", rec=None) -> dict | None:
-    """His yes authorised the count its question said (`retained.n`, the widget's own): counted AGAIN at that yes by
-    BOTH executors (the inline row's `rerun` and the worker's `_run_retained`), before anything runs. No count, or the
-    same → None: it runs. Nothing left → `{"outcome": "already", "done": "met"}`. Another count → nothing runs and the
-    same row asks again with it → `{"outcome": "asked_again", "ask_id", "question"}` (V2-950 P5)."""
+    """Both executors recount at approval. Zero means already done. A changed count requires a new question."""
     retained = entry.get("retained") or {}
     said = retained.get("n")
     now = _count_of(retained) if said is not None else None
@@ -276,11 +278,8 @@ def destination(wid: str, action: str, payload: dict | None) -> str:
 
 def open_for_widget(wid: str, action: str = "", payload: dict | None = None, *, op: dict | None = None,
                     at: str | None = None) -> dict | None:
-    """The open consent question an act of card `wid` waits on (its row, ask_id and options), or None — what the
-    card's own Yes/No button answers (`POST /widgets/{id}/confirm`), so the button and the voice answer ONE question.
-    `wid` may be a native surface's reserved id (the Clusters tab). With `action` (and `payload`), only a question
-    held for THAT act (`_same_act`): what a repeated act reuses instead of opening a second row (V2-950 C2). With
-    `at` (a `destination`), the question said for ANY act on that destination (P7a); `at=""` finds none."""
+    """Voice and the widget button share a pending question. Match an action by its declared fields or any
+    presented action at the same destination. An empty destination never matches."""
     if at == "":
         return None
     try:

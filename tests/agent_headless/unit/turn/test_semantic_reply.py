@@ -133,7 +133,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "quoted", "invented", "bare", "clarify", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -144,6 +144,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
     entry = dict(asker.artefact(uid), inline=False)
     monkeypatch.setattr(asker, "artefact", lambda key: entry if key == uid else {})
+    if case == "clarify":
+        entry.update(retained={}, action="ask_user", consent="", kind="clarify", decides="")
+        assert asker.kind_of(entry) != asker.KIND_CONSENT
     row = dict(id=uid, num=7, state="waiting", ask_id=aid, ask="First?\nSecond" if case == "multiline" else "First?")
     monkeypatch.setattr(acts_tasks, "numbered", lambda _: row)
     def processes():
@@ -157,6 +160,8 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         return rows
     monkeypatch.setattr(board, "open_processes", processes)
     text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
+    if case == "quoted":
+        text = "Write a note saying «Add the second paragraph»"
     monkeypatch.setitem(routing._last, "said", text)
     state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
 
@@ -167,7 +172,8 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             if case != "early_yes":
                 import json
                 assert json.loads(messages[-1]["content"]) == {"words": text}
-            return {"separate": "separate", "unexpected": "clear", "mixed": "unknown"}.get(case, "edit")
+            return {"separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
+                    "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit:Add")
 
         async def stream(self, messages, *, on_tool_call, **kw):
             if case == "replace":
@@ -217,9 +223,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 assert call.args == {"amends": "#7", "request": text}
                 return
             result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
-            if case in ("timeout", "unexpected", "mixed", "no_judge"):
+            if case in ("timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
                 assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
-            if case == "separate":
+            if case in ("separate", "clarify"):
                 assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
             before_model.answer.reset(token)

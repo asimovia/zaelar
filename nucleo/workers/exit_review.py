@@ -79,6 +79,11 @@ def _instructions(text):
         yield text[right+1:]
 
 
+def cites_instruction(text, phrase):
+    """Match a cited instruction outside dictated content. Never infer its meaning or grant permission."""
+    return any(exit_risk.quoted(part, phrase) for part in _instructions(text))
+
+
 def _source(uid, text, at, decision):
     # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
     bound = decision == "waive" and list(_instructions(text)) != [text]
@@ -96,7 +101,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
+    if prepared["decision"] == "waive" and not cites_instruction(text, quote):
         return False
     plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):
