@@ -55,6 +55,13 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
     return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
 
 
+def followed(entry):
+    """The complete list, including tasks stored with a single receipt."""
+    if entry.get("receipts"):
+        return list(entry["receipts"])
+    return [entry] if entry.get("source") == "send" and entry.get("done_when") else []
+
+
 def provisional(goal, template):
     """Only one positive witness. An exact count, an upper bound or any extra predicate must still be checked."""
     if isinstance(goal, dict) and set(goal) in ({"all"}, {"any"}):

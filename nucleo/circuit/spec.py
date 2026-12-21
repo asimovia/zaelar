@@ -245,8 +245,7 @@ def _turn() -> str:
 
 def open(done_when, *, text: str = "", source: str = "", widget: str = "", action: str = "",
          task_id: str = "", trace: str = "", now: float | None = None, replaceable: bool = True) -> dict | None:  # noqa: A001
-    """Remember one end state that is now owed. None when there is nothing readable to remember. `replaceable=False`:
-    its writer holds it (the real call's end, a playbook's own): no inferred end nor the worker's goal replaces it."""
+    """Open a readable goal. A held check supersedes later worker and inferred goals."""
     from nucleo.circuit import verify as _verify
     if not _verify._clauses(done_when)[1]:
         return None
@@ -387,7 +386,7 @@ def open_for_action(wid: str, action: str, payload: dict | None, *, text: str = 
 def persist(task_id: str, e: dict) -> None:
     try:
         from nucleo.circuit import ledger
-        fields = "done_when target source text born status last checks tries widget action act call ref receipt_when"
+        fields = "done_when target source text born status last checks tries widget action act call ref receipts"
         ledger.store().artifact_put(task_id, ARTIFACT_SLOT, {**{k: e.get(k) for k in fields.split()},
             "unverifiable": bool(e.get("unverifiable")), "met_at_birth": bool(e.get("met_at_birth")),
             "replaceable": e.get("replaceable", True)})
@@ -407,15 +406,18 @@ def follow(task_id, receipt, **act):
         old = slots.get(ARTIFACT_SLOT) or {}
         goal = old.get("done_when")
         kept = goal and not (old.get("replaceable", True) and spec_receipt.provisional(goal, provisional))
+        receipts = spec_receipt.followed(old)
+        if any(r["widget"] == act["widget"] and (r.get("ref") == act["ref"] if act["ref"]
+               else r.get("act") == act["act"]) for r in receipts):
+            return
+        receipts.append(dict(act, done_when=receipt))
         dw = goal if kept else receipt
-        if kept and old.get("source") == "send" and old.get("ref") and act["ref"] and goal != receipt:
-            clauses = goal.get("all", [goal])
-            if receipt not in clauses:
-                dw = {"all": [*clauses, receipt]}
+        if kept and old.get("source") == "send":
+            dw = {"all": [r["done_when"] for r in receipts]}
         tries = max(int(e.get("tries") or 0) for e in [old, *live])
         base = old if kept else dict(source="send", replaceable=False, born=time.time(), status="started", text=act["text"])
         e = slots[ARTIFACT_SLOT] = {**base, **act, "text": base.get("text"),
-                                "done_when": dw, "receipt_when": receipt, "target": target_of(dw), "tries": tries}
+                                "done_when": dw, "receipts": receipts, "target": target_of(dw), "tries": tries}
     for prior in live:
         if kept and prior.get("done_when") == goal:
             prior.update(e)
@@ -732,13 +734,7 @@ def parse(text) -> dict | None:
 # ── the worker's own end state (V2-707 F2: a task does not end because the worker SAYS it ended) ──────────
 
 def session_goal(tid, done_when: dict) -> str:
-    """HOW SUCCESS IS MEASURED, declared by the worker at the start (`hbnote goal`) — V2-707 F2.
-
-    The model writes the condition (it understood the errand); the ENGINE checks it against the product's truth in
-    `_finish` — a task can no longer end because a worker SAID it ended.
-
-    Only ever SET, never cleared by a later report: a worker that re-declares mid-run may refine its
-    condition, but a `goal` call with nothing in it must not quietly retire the bar it set for itself."""
+    """The worker states a measurable goal. Empty reports cannot clear it or replace a followed action."""
     from nucleo import dispatch            # late on purpose: the cycle, and tests rebind `_SESSIONS` — read the LIVE one
     r = dispatch._SESSIONS.get(str(tid))
     if r is None or not isinstance(done_when, dict) or not done_when or held_by_its_act(str(getattr(r, "uid", "") or "")):
@@ -775,14 +771,13 @@ from nucleo.circuit.spec_receipt import by_receipt, his_no, owed, receipt_owed, 
 
 
 def held_by_its_act(uid: str) -> bool:
-    """Does this row's end state declare itself held (`replaceable: false`: the real call's end its exit door wrote,
-    a playbook's own)? Then it wins: neither an end inferred at birth nor the worker's declared goal replaces it."""
-    return bool(uid) and (of_task(uid) or {}).get("replaceable") is False
+    """Is this goal held by the action or playbook that declared it?"""
+    entry = of_task(uid) if uid else None
+    return bool(entry) and (entry.get("replaceable") is False or bool(entry.get("receipts")))
 
 
 def _record_on_row(rec) -> None:
-    """The end state the worker stated at checkpoint 1 becomes THE ROW's (V2-852 T10): the entry `close` judges once and
-    the `spec` artifact a resume reads, replacing what the commission was born with — its `tries` kept. Never raises."""
+    """Install the worker goal at checkpoint one, preserving the retry budget."""
     uid = str(getattr(rec, "uid", "") or "")
     try:
         rec.done_when = dw = bind_sheet(dict(rec.done_when), getattr(rec, "sheet", ""))

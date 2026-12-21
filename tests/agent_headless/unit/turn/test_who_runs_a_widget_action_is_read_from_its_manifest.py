@@ -740,7 +740,7 @@ def test_a_mandate_covers_only_the_conversation_it_is_bound_to(door, monkeypatch
 
 
 @pytest.mark.parametrize("restart", [False, True])
-@pytest.mark.parametrize("goal", ["same", "wrapped", "any", "many", "compound", "other", "held", "field", "absent"])
+@pytest.mark.parametrize("goal", ["same", "wrapped", "title", "any", "many", "compound", "other", "held", "field", "absent"])
 def test_a_receipt_refines_only_its_own_provisional_goal(outbox, restart, goal):
     from types import SimpleNamespace
     from nucleo import circuit
@@ -754,6 +754,8 @@ def test_a_receipt_refines_only_its_own_provisional_goal(outbox, restart, goal):
     dw = {"all": [provisional, other]} if goal == "compound" else other if goal == "other" else provisional
     if goal in ("wrapped", "many"):
         dw = {"all": [dict(provisional, where={"to~": "ana"}, count={"min": 1 if goal == "wrapped" else 2})]}
+    if goal == "title":
+        dw = dict(provisional, where={"title~": HELLO["contact"]})
     if goal == "any":
         dw = {"any": [provisional]}
     if goal == "field":
@@ -766,16 +768,17 @@ def test_a_receipt_refines_only_its_own_provisional_goal(outbox, restart, goal):
     before = send_receipt.end_state("mensajeria", "send_to", HELLO)
     outbox.landed("receipt-1", HELLO["text"], HELLO["contact"])
     send_receipt.record_end_state(uid, "mensajeria", "send_to", HELLO, done_when=before, result={"ref": "receipt-1"})
-    if goal not in ("same", "wrapped", "any"):
+    if goal not in ("same", "wrapped", "title", "any"):
         assert circuit._entry_for(rec) is entry and entry["text"] == "original"
         assert entry["replaceable"] == (goal != "held")
+        assert spec.held_by_its_act(uid)
     if restart:
         spec.reset()
     resumed = continuation._row_entry(rec, uid)
     assert resumed["tries"] == 2
     assert resumed is circuit._entry_for(rec)
     assert spec.of_task(uid)["done_when"] == resumed["done_when"]
-    if goal in ("same", "wrapped", "any"):
+    if goal in ("same", "wrapped", "title", "any"):
         assert resumed["done_when"]["where"]["ref"] == "receipt-1"
         rec.done_when = resumed["done_when"]
         assert circuit.verdict_of(rec)[0] == "met"
@@ -797,7 +800,10 @@ def test_following_a_second_receipt_does_not_forget_the_first(outbox, monkeypatc
     calls = []
     monkeypatch.setattr(send_receipt.errand_end, "after_restart", lambda uid: None)
     monkeypatch.setattr(send_receipt, "follow_soon", lambda *args: calls.append(args))
-    assert send_receipt.follow_again(uid) and calls[0][-1] == dw["all"][1]
+    assert send_receipt.follow_again(uid)
+    assert [args[-1] for args in calls] == dw["all"]
+    from nucleo.workers.exit_risk import taken
+    assert taken(uid, "mensajeria", "send_to", dict(HELLO, text="early"))
     assert verify.check(dw) is False
     outbox.landed("early", "early", HELLO["contact"])
     assert verify.check(dw) is True
@@ -834,3 +840,58 @@ def test_a_receipt_before_the_session_ends_also_refines_its_live_check(outbox, m
     monkeypatch.setattr("nucleo.workers.relay.relaunch", lambda *a, **k: pytest.fail("stale retry"))
     assert circuit._close(rec, 0) == "met"
     assert rec.done_when["where"]["ref"] == "early"
+
+
+def test_a_reference_and_a_manifest_receipt_both_count_after_restart(outbox, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    for ref, call in (("early", HELLO), ("", dict(HELLO, contact="w_other"))):
+        send_receipt.record_end_state(uid, "mensajeria", "send_to", call, result={"ref": ref})
+    spec.reset()
+    calls = []
+    monkeypatch.setattr(send_receipt.errand_end, "after_restart", lambda uid: None)
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *args: calls.append(args))
+    assert send_receipt.follow_again(uid)
+    assert [args[-2]["ref"] for args in calls] == ["early", ""]
+    dw = spec.of_task(uid)["done_when"]
+    outbox.landed("early", HELLO["text"], HELLO["contact"])
+    assert verify.check(dw) is False
+    outbox.landed("other", HELLO["text"], "w_other")
+    assert verify.check(dw) is True
+
+
+def test_a_restarted_unattended_batch_waits_for_the_slower_receipt(outbox, monkeypatch):
+    import asyncio
+    from nucleo import circuit
+    from nucleo.circuit import spec
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    for ref in ("early", "late"):
+        send_receipt.record_end_state(uid, "mensajeria", "send_to", dict(HELLO, text=ref), result={"ref": ref})
+    spec.reset()
+    outbox.landed("late", "late", HELLO["contact"])
+    endings = []
+
+    async def silent(*args, **kwargs):
+        pass
+
+    monkeypatch.setattr(circuit, "settle", lambda **kw: endings.append(kw["verdict"]))
+    monkeypatch.setattr(send_receipt, "_say", silent)
+    monkeypatch.setattr(send_receipt, "_version", lambda wid: None)
+    monkeypatch.setattr(send_receipt, "POLL_S", 0)
+    monkeypatch.setattr("nucleo.circuit.verify.card_view", lambda wid: {"outbox": outbox._sent.outbox_view(outbox.db)})
+
+    async def recover():
+        assert send_receipt.follow_again(uid)
+        watchers = [t for t in send_receipt._tasks if t.get_loop() is asyncio.get_running_loop()]
+        assert len(watchers) == 2
+        done, pending = await asyncio.wait(watchers, timeout=1, return_when=asyncio.FIRST_COMPLETED)
+        assert not endings and len(done) == len(pending) == 1
+        outbox.landed("early", "early", HELLO["contact"])
+        await asyncio.wait_for(asyncio.gather(*watchers), 2)
+        assert endings == ["met"]
+
+    asyncio.run(recover())

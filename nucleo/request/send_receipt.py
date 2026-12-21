@@ -213,15 +213,14 @@ async def follow(uid: str, wid: str, action: str, payload: dict | None, result, 
 
 
 def follow_again(uid: str) -> bool:
-    """After a restart: a row whose act went is followed to its receipt again, from the end state on the row (its card,
-    its action and its `done_when`, `record_end_state`). False when the row keeps none."""
-    from nucleo.circuit import spec
-    e = spec.of_task(uid) or {}
-    if (e.get("source") != "send" and not e.get("receipt_when")) or not (e.get("widget") and e.get("action") and e.get("done_when")):
+    """Reattach all the task's watchers before the event loop can settle any one receipt."""
+    from nucleo.circuit import spec, spec_receipt
+    receipts = spec_receipt.followed(spec.of_task(uid) or {})
+    if not receipts or not all(e.get("widget") and e.get("action") and e.get("done_when") for e in receipts):
         return False
-    errand_end.after_restart(uid)  # after a restart its session is over: the last receipt hands the errand on
-    follow_soon(uid, str(e["widget"]), str(e["action"]), dict(e.get("call") or {}), {"ref": str(e.get("ref") or "")},
-                e.get("receipt_when") or e["done_when"])
+    errand_end.after_restart(uid)
+    for e in receipts:
+        follow_soon(uid, e["widget"], e["action"], dict(e.get("call") or {}), {"ref": e.get("ref") or ""}, e["done_when"])
     return True
 
 

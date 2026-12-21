@@ -609,9 +609,10 @@ def _close(rec, relay_cap: int) -> str:
                                                                            float(getattr(rec, "started", 0) or 0))
     entry = _entry_for(rec)
     _src_entry = entry or _spec.of_task(str(getattr(rec, "uid", "") or "")) or {}
-    if _src_entry.get("receipt_when"):  # the connector can answer before the original session closes
+    if _src_entry.get("receipts"):  # the connector can answer before the original session closes
         rec.done_when = _src_entry["done_when"]
-        entry = entry or _spec._cont._row_entry(rec, rec.uid)
+        from nucleo.circuit import continuation
+        entry = entry or continuation._row_entry(rec, rec.uid)
     verdict, missing = ("met", "") if parked else verdict_of(rec)
     tries = int(_src_entry.get("tries") or 0) + (1 if getattr(rec, "goal_retried", False) else 0)
     if verdict == "unmet" and "inferred" in str(_src_entry.get("source") or ""):

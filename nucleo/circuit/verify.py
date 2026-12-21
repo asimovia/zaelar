@@ -157,6 +157,8 @@ def _canvas(clause: dict) -> bool | None:
 def check_clause(clause: dict, now: float | None = None) -> bool | None:
     """One clause against the product's own truth. None when it cannot be read — never a guess."""
     try:
+        if set(clause) in ({"any"}, {"all"}):  # one manifest receipt within a batch
+            return check(clause, now)
         k = kind_of(clause)
         if k in ("field", "desktop"):
             return _scalar(clause)
