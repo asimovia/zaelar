@@ -88,17 +88,16 @@ async def execute(query: str, n: int = DEFAULT_N, more: bool = False, *, src: st
         parte["message"] = "no dijiste de qué"
         return parte
     LAST_QUERY["q"] = q
-    # «MORE of those» (demo pass 2026-09-28, I2: «cool, show me a few more of those» re-ran the same search and
-    # REPLACED the viewer with the same twelve): the same query asked deeper, handed to the viewer's own `add`,
-    # whose merge drops what is already there — so only new pictures join.
-    # …and the SAME search asked again over a viewer that already holds it is «more» whatever the model's flag
-    # (live-i2: `show_images` without `more` re-ran it): the viewer's own query is the datum, not his words.
+    # Stored rows can outlive their window. Only an open viewer implies continuation.
+    # An explicit request for more can extend a saved set even after the viewer closed.
+    from nucleo.acts import visibility as _cvis
     shown = 0
     try:
         from widgets import store as _st
         held = _st.load("imagenes") or {}
         shown = len(held.get("items") or [])
-        more = more or (shown > 0 and " ".join(str(held.get("query") or "").lower().split()) == " ".join(q.lower().split()))
+        same = " ".join(str(held.get("query") or "").lower().split()) == " ".join(q.lower().split())
+        more = more or bool(shown and same and _cvis.is_open("imagenes"))
     except Exception:  # noqa: BLE001
         shown = 0
     try:
@@ -160,9 +159,8 @@ async def execute(query: str, n: int = DEFAULT_N, more: bool = False, *, src: st
         # emitted bare, the arbiter filed this mount as a drag three times in one round
         # (`show-real-photo-of-a-new-car__us`, 2026-10-11) — the pictures landing in the viewer is the mount the
         # viewer's own `show` declares (`done_when: items present`), and an already-open viewer is not raised again.
-        if parte["ok"] and parte["count"] and not (more and shown):
+        if parte["ok"] and parte["count"]:
             try:
-                from nucleo.acts import visibility as _cvis
                 from voice import trace as _trace
                 _cvis.present("imagenes", reason="producer-mount", action="show", src=src or f"turn:{_trace.current()}")
             except Exception as e:  # noqa: BLE001

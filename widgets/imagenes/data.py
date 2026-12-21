@@ -304,7 +304,7 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return {"ok": True, "auto": False, "was_running": was, "n": len(items)}
 
     if a == "clear":
-        store.save(WIDGET_ID, {**_seed(), "set_seq": db.get("set_seq", 0)})
+        store.save(WIDGET_ID, {**_seed(), "set_seq": int(db.get("set_seq") or 0) + 1})
         return {"ok": True, "n": 0}
 
     return {"ok": False, "error": f"acción desconocida: {action}"}

@@ -51,7 +51,7 @@ def _run(monkeypatch, query: str, more: bool = False) -> list:
 
     async def _brain_action(wid, action, payload):
         calls.append((wid, action))
-        return {"ok": True, "added": 3, "count": 11}
+        return {"ok": True, "added": 3, "n": 11}
 
     monkeypatch.setattr(browser, "images", _images)
     monkeypatch.setattr(server_api, "brain_action", _brain_action)
@@ -61,6 +61,7 @@ def _run(monkeypatch, query: str, more: bool = False) -> list:
 
 @pytest.mark.parametrize("query", ["red ferrari f40", "Red Ferrari  F40"])
 def test_the_same_search_over_the_viewer_adds(viewer, monkeypatch, query):
+    monkeypatch.setattr("nucleo.acts.visibility.open_ids", lambda: {"imagenes"})
     assert _run(monkeypatch, query) == [("imagenes", "add")], "the viewer was replaced with the search it held"
 
 
@@ -72,3 +73,17 @@ def test_an_empty_viewer_shows(monkeypatch):
     from widgets import store
     monkeypatch.setattr(store, "load", lambda wid, default=None, **k: default or {})
     assert _run(monkeypatch, "red ferrari f40") == [("imagenes", "show")]
+
+
+@pytest.mark.parametrize("opened,mini,more,action", [
+    (True, False, False, "add"), (True, True, False, "add"),
+    (False, False, False, "show"), (False, False, True, "add"),
+])
+def test_saved_rows_do_not_determine_visibility(viewer, monkeypatch, opened, mini, more, action):
+    from nucleo.acts import canvas, visibility
+    mounted = []
+    monkeypatch.setattr(visibility, "open_ids", lambda: {"imagenes"} if opened else set())
+    monkeypatch.setattr(visibility, "is_minimized", lambda wid: mini)
+    monkeypatch.setattr(canvas, "apply", lambda op, card, **kw: mounted.append((op, card)))
+    assert _run(monkeypatch, viewer["imagenes"]["query"], more) == [("imagenes", action)]
+    assert mounted == ([] if opened and not mini else [("show", "imagenes")])

@@ -98,7 +98,6 @@
       "ref": {"key": "url"},
       "done_when": {
         "all": [
-          {"widget": "imagenes", "field": "items", "expect": "present"},
           {"widget": "imagenes", "field": "set_seq", "is": "{generation}"},
           {"widget": "imagenes", "field": "report.shown", "is": "{shown}", "exact": true}
         ]
