@@ -70,7 +70,11 @@ def _rows(raw, limit=_MAX) -> list:
 
 
 def spec_call(action, payload):
-    """An append needs room for at least one new picture. Verify the whole request, even on partial delivery."""
+    """Bind the URL to a position in this set. An append must deliver every new picture."""
+    if action == "select":
+        db = _load()
+        i = _by_url(db.get("items") or [], payload.get("url"))
+        return action, {"generation": int(db.get("set_seq") or 0), "shown": i + 1 if i is not None else -1}
     if action == "add":
         rows = _rows(payload.get("items"), _MAX + 1)
         held = {row["url"] for row in _load().get("items") or []}
@@ -106,11 +110,7 @@ def view_data(q: str = "") -> dict:
 
 
 def _by_url(items: list, url) -> "int | None":
-    """The picture an act names by its stable id (`collections.items.id == "url"`, CRIT-K74) → its index, or None.
-
-    «The third one» or «the one from Wikipedia» is the alias `ref_index` publishes, turned into this id by
-    `widgets/refs.resolve` — the handler never reads a place or matches words, so clicking, speaking and a worker
-    with no screen name one picture the same way."""
+    """Resolve the stable URL from refs.resolve to its index in this set (CRIT-K74)."""
     want = str(url or "").strip()
     return next((k for k, it in enumerate(items) if want and it.get("url") == want), None)
 
@@ -198,6 +198,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         if not added:
             error = _say.say("imagenes", "refusal_no_new", "No new picture fits in this set.")
             return _refused("no_new", error, len(items))
+        if not items:  # The first append after clearing starts a different set.
+            db["set_seq"] = int(db.get("set_seq") or 0) + 1
         db["items"] = rows
         store.save(WIDGET_ID, _clamp(db))
         return {"ok": True, "added": added, "n": len(rows)}

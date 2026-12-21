@@ -355,6 +355,14 @@ ACTIONS = {
 }
 
 
+def spec_call(action, payload):
+    """Use the declared face for both navigation and its screen receipt."""
+    if action != "show_tab":
+        return action, payload
+    tab = str(payload.get("tab") or "").strip().lower()
+    return action, dict(payload, tab=tab if tab in _TABS else _tab_alias(tab) or tab)
+
+
 def apply_action(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()

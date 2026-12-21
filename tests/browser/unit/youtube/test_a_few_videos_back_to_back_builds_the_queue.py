@@ -58,3 +58,10 @@ def test_the_manifest_declares_it_and_it_produces_sound():
     man = json.loads((Path(yt.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
     assert "queue_search" in man["actions"]
     assert "queue_search" in man["runtime"]["produce"]
+
+
+def test_the_closed_cards_mission_distinguishes_browsing_from_sequential_play():
+    from widgets import brief
+    line = next(row for row in brief.index() if row.startswith("youtube — "))
+    mission = line.split(" · actions: ")[0]
+    assert {"search", "queue_search"} <= {word.strip(",.:;") for word in mission.split()}

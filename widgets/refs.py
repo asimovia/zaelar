@@ -723,5 +723,6 @@ def items_line(widget_id: str) -> str:
     bits = []
     for i in idx[:12]:
         h = str(i.get("hint") or "").strip()
-        bits.append(f"«{i['label']}»" + (f" ({h})" if h else ""))
+        place = f"{i['no']} " if isinstance(i.get("no"), int) else ""
+        bits.append(f"{place}«{i['label']}»" + (f" ({h})" if h else ""))
     return "items ahora: " + " · ".join(bits)

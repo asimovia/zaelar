@@ -91,3 +91,15 @@ def test_an_empty_append_speaks_its_own_refusal(viewer, monkeypatch, lang, messa
     reply = viewer.apply_action("add", {"items": PICS})
     assert reply["say"] == "widgets.imagenes.refusal_no_new"
     assert reply["error"] == message
+
+
+def test_a_printed_position_binds_to_one_picture_even_when_the_sites_match(viewer):
+    assert refs.resolve_ids("imagenes", "wallpaper", {}, pos=2).payload["url"] == PICS[1]["url"]
+    hit = refs.resolve_ids("imagenes", "select", {}, pos=2)
+    assert hit.ok and hit.payload["url"] == PICS[1]["url"]
+    assert not refs.resolve_ids("imagenes", "select", {"url": PICS[2]["url"]}, pos=2).ok
+
+
+def test_the_brief_keeps_the_published_numbers_next_to_the_pictures(viewer):
+    line = refs.items_line("imagenes")
+    assert "2 «Harbour by night»" in line and "3 «Empty beach»" in line

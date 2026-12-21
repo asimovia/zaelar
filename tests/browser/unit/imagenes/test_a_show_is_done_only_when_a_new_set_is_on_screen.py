@@ -2,7 +2,7 @@
 
 `show` used to be done when `items` was present — and the OLD set still held satisfied it, so a show that put nothing
 new on screen read as delivered. Each set put on screen bumps `set_seq` (a value in the view, never absent), and
-`show` is done when it changed; `local` and `select` declare the field their act moves (`add` declares none: an add
+`show` is done when it changed; `select` needs the client to report its target in that set (`add` declares none: an add
 that finds nothing new is not a failure). `slideshow` is done on what the screen REPORTS (`report.slideshow`, F-B): its
 receipt is tested over every card in `tests/browser/unit/widgets/test_every_action_receipt_says_what_was_read_back.py`.
 """
@@ -67,9 +67,11 @@ def test_local_is_done_when_the_local_set_is_on_screen():
 
 
 @pytest.mark.parametrize("action,payload", [("select", {"url": "https://e.x/b.jpg"})])
-def test_each_act_is_done_when_its_field_moved(action, payload):
+def test_selection_without_a_screen_is_not_confirmed(action, payload):
+    from nucleo.circuit import spec
     im.apply_action("show", {"items": _OLD, "query": "nebula"})
-    dw = _dw(action)
-    assert verify.check(dw) is False, "before the act"
+    dw = spec.render("imagenes", action, payload)
+    assert verify.check(dw) is not True
     assert im.apply_action(action, payload)["ok"]
-    assert verify.check(dw) is True
+    assert im.view_data()["current"]["url"] == payload["url"]
+    assert verify.check(dw) is not True

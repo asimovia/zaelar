@@ -186,3 +186,16 @@ def test_a_native_start_refusal_is_distinct_from_muted_playback(player):
     assert "start_blocked" in line and "!playing" in line and "audio_blocked" not in line
     _report(2, {"playing": True, "start_blocked": False, "muted": False})
     assert state_render.read("youtube")["surfaces"][0]["fields"]["start_blocked"] is False
+
+
+@pytest.mark.parametrize("name", ["results", "search", "resultados", "inicio"])
+def test_tab_and_its_receipt_share_the_declared_name(player, name):
+    from nucleo.circuit import spec, verify
+    screens.begin_turn(A)
+    payload = {"tab": name}
+    goal = spec.render("youtube", "show_tab", payload)
+    _report(1, {"screen": "player"})
+    assert verify.check(goal) is not True
+    assert yt.apply_action("show_tab", payload)["tab"] == "inicio"
+    _report(2, {"screen": "inicio"})
+    assert verify.check(goal) is True, goal
