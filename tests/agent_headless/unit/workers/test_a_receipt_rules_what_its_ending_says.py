@@ -223,3 +223,10 @@ def test_a_measured_widget_end_cannot_be_reversed_by_a_voice_rewrite(monkeypatch
         assert asyncio.run(sd.line("a task", "Succeeded.", row="unnumbered", verdict="met")) == words("circuit.verified")
         assert "42" in said and said == words("circuit.verified_task").format(number=42)
         assert asyncio.run(sd.line("a task", "Succeeded.", row="row", verdict="unverifiable")) == words("circuit.unverifiable")
+
+
+def test_a_failed_unverifiable_task_stays_failed_and_a_rowless_check_is_still_checked(monkeypatch):
+    from i18n.langs import words
+    monkeypatch.setattr(sd, "LIVE", False)
+    assert asyncio.run(sd.line("work", "Done.", ok=False, verdict="unverifiable")) == words("circuit.gave_up")
+    assert asyncio.run(sd.line("work", "It failed.", verdict="met")) == words("circuit.verified")

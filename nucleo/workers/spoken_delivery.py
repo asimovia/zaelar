@@ -148,7 +148,7 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
     from nucleo.circuit.ending import words
     receipt = receipt_of(row)
     outcomes = (verdict, receipt.get("verdict"))
-    if "unmet" in outcomes:
+    if "unmet" in outcomes or (not ok and "unverifiable" in outcomes):
         return failed(receipt)
     if "unverifiable" in outcomes:
         return words("circuit.unverifiable")
@@ -156,10 +156,10 @@ async def line(goal: str, summary: str, *, ok: bool = True, verdict: str = "", r
         return said  # The full report remains on screen. Free text cannot amend a receipt.
     # Delivery precedes the final row update. The harness verdict owns this notice,
     # even if the worker report describes failed attempts before the verified end.
-    if ok and "met" in outcomes and row:
+    if ok and "met" in outcomes:
         from nucleo.circuit import ledger
         try:
-            number = (ledger.store().task_get(row) or {}).get("num")
+            number = (ledger.store().task_get(row) or {}).get("num") if row else None
         except Exception as exc:  # noqa: BLE001 — identification is optional, the checked outcome is not
             logger.warning(f"Could not identify verified task: {type(exc).__name__}")
             number = None

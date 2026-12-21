@@ -350,3 +350,48 @@ def test_a_read_answer_is_conversation_and_does_not_repeat_the_read(store):
     h.settle(2000)
     assert [o.text for o in h.mouth.orders] == ["w9"]
     assert [name for name, _, _ in h.tools.calls] == ["search"]
+
+
+def test_an_empty_reply_does_not_erase_a_declared_outstanding_action(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})], [reply("", later=True), Done()], [reply("both done"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"]
+    assert len(h.tools.calls) == 1
+
+
+def test_a_mixed_turn_keeps_the_answer_and_speaks_the_change_from_the_receipt(store):
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [ToolCall("b", "agenda_add", {"what": "w2"})],
+              [reply("w9", work="mixed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9 agenda_add:met"]
+
+
+@pytest.mark.parametrize("repair", ["mixed", "conversation", "call", "missing"])
+def test_a_classification_repair_cannot_dispatch_an_action(store, repair):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    if repair == "missing":
+        bad = Command("reply", {"text": "unsupported"})
+        rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})], [bad, Done()], [bad, Done()]]
+    else:
+        last = ToolCall("b", "agenda_add", {"what": "w2"}) if repair == "call" else reply("w9", work=repair)
+        rounds = [[ToolCall("a", "search", {"q": "w1"})], [reply("w9", work="mixed"), Done()], [last, Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1 and len(h.model.calls) == 3
+    assert [o.text for o in h.mouth.orders] == [{"missing": "agenda_add:met", "call": "w_lost"}.get(repair, "w9")]

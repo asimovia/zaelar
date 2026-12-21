@@ -39,20 +39,15 @@ ORDER_NAMES = ("reply", "no_reply", *commands.STOPS)
 ORDER_TEXT = tuple(f"{n}(" for n in ORDER_NAMES) + tuple(f"<{n}" for n in ORDER_NAMES) + ("no_reply ",)
 
 
-def _order_text(text: str) -> bool:
-    return str(text or "").strip().casefold().startswith(ORDER_TEXT)
-
-
-def _unsayable(cmd, facts) -> tuple[str, str] | None:
-    """A reply that can never be said, with why and what the model is told: no words he would hear (`empty_reply`), or
-    an order written as its words (`order_as_text`)."""
-    if isinstance(cmd, commands.Reply) and not str(cmd.text or "").strip():
+def _unsayable(cmd) -> tuple[str, str] | None:
+    """Reject malformed orders before accepting any of their prose."""
+    if not isinstance(cmd, commands.Reply):
+        return None
+    if cmd.work not in commands.WORK:
+        return "missing_work", "Classify the reply's work. Do not repeat calls."
+    if not cmd.text.strip():
         return "empty_reply", EMPTY
-    if not facts and isinstance(cmd, commands.Reply) and cmd.work not in ("conversation", "action"):
-        return "missing_work", "Classify the reply as work=conversation or work=action. Do not repeat calls."
-    if isinstance(cmd, commands.Reply) and _order_text(cmd.text):
-        return "order_as_text", AS_TEXT
-    return None
+    return ("order_as_text", AS_TEXT) if cmd.text.strip().casefold().startswith(ORDER_TEXT) else None
 
 
 def _owes_an_answer(conv, r, cmd, steps) -> bool:
@@ -173,20 +168,22 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Return False to repair the order or True to end the run."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
-    report = isinstance(cmd, commands.Reply) and cmd.work != "conversation"
+    report = isinstance(cmd, commands.Reply) and cmd.work == "action"
     later = isinstance(cmd, commands.Reply) and cmd.later
-    unsaid = _unsayable(cmd, r.facts)
-    # Receipts prove individual effects, never that a repair covered every promised action.
+    unsaid = _unsayable(cmd)
+    if not last_try and not later and not r.facts and getattr(cmd, "work", None) == "mixed":
+        unsaid = ("missing_work", "No change landed. Reply only with the read result or clarification.")
+    r.promise_pending |= later
     if unsaid is not None:      # an answer he would not hear, or our protocol's words: never said
         _emit(conv, "command", r, command=unsaid[0])
         if not last_try:
-            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": unsaid[1]})))
+            steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": unsaid[1], "reply_only": unsaid[0] == "missing_work"})))
             return False
-        if not await _say_lost(conv, r, batch, steps, unsaid[0]):
+        if unsaid[0] == "missing_work" and not r.facts:
+            await _fail(conv, r, unsaid[0])
+        elif not await _say_lost(conv, r, batch, steps, unsaid[0]):
             _silent(conv, r, unsaid[0], now)
         return True
-    # A receipt attests only its own call. An outstanding promise needs its own step, even after another landed.
-    r.promise_pending |= later
     if later and not last_try:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
@@ -261,9 +258,11 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
             _emit(conv, "command", r, command="act_refused_then_reply", tools=list(r.acts_refused))
         if cmd.offers and (suggest := getattr(conv.route, "suggest", None)):
             suggest(conv.account, r.run_id)
-        if _park(conv, r, batch, cmd, cmd.text, _real(steps), now):    # half a thought is not answered: it waits
-            return True
-        await _publish(conv, r, batch, cmd.text, _real(steps))
+        text = cmd.text
+        if cmd.work == "mixed" and r.facts and (receipt := await _acted(conv, r, r.facts, rest="")):
+            text = f"{text} {receipt}"
+        if not _park(conv, r, batch, cmd, text, _real(steps), now):
+            await _publish(conv, r, batch, text, _real(steps))
         return True
     return await _without_reply(conv, r, batch, cmd, steps, now, last_try)
 

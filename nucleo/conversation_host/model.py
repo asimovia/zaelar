@@ -17,8 +17,8 @@ from typing import Any, AsyncIterator
 
 from conversation.ports import (RELAY, UNCLAIMED, Command, Done, Failed, PromptParts, TextDelta, ToolCall, ToolResult,
                                 ToolSpec)
-
 from conversation.types import EffectClass
+from conversation.manager.commands import WORK
 from conversation.manager.claims import OPS       # the package's own operations, never a second list
 from nucleo.conversation_host.declared import declared
 from nucleo.self import presentation as _presentation
@@ -34,7 +34,7 @@ ORDERS = {
         "lang": {"type": "string", "description": "the language the entry you answer is WRITTEN in, as its code (en, es, "
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
-        "work": {"type": "string", "enum": ["conversation", "action"], "description": "action for a claim of starting, doing or promising a change in this turn. Use conversation for read-only answers, questions, offers or history."},
+        "work": {"type": "string", "enum": list(WORK), "description": "action for work started, done or promised this turn. conversation for reads, questions, offers or history. mixed for both: text ONLY the answer or question, the system adds the action receipt."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
