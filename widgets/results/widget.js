@@ -158,5 +158,5 @@ function reportShown(ctx, tab, data){
   if(!ctx || typeof ctx.state !== "function") return;
   const it = tab === "results" && data.view === "detail" ? findFocused(data.items || [], data.focus) : null;
   const selected = it ? String(it.title || "").slice(0, 60) : "";      // the record PAINTED, never the stored focus
-  try{ Promise.resolve(ctx.state({tab, selected}, {applied: true})).catch(()=>{}); }catch(_){}
+  try{ Promise.resolve(ctx.state({tab, selected, selected_id: it?.screenId || ""}, {applied: true})).catch(()=>{}); }catch(_){}
 }

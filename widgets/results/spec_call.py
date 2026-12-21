@@ -15,4 +15,7 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
     if action == "layout" and isinstance(p.get("layout"), str):
         p["layout"] = layout_named(p["layout"]).strip().lower()
+    if action == "detail":
+        from .find import screen_id
+        p["screenId"] = screen_id(str(p.get("url") or "").strip())
     return action, p

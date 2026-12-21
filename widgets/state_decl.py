@@ -83,6 +83,8 @@ def type_of(spec) -> tuple:
             return "int", (int(lo), int(hi))
         if kind == "enum" and arg:
             return "enum", tuple(v for v in arg.split("|") if v)
+        if kind == "ids" and not arg:
+            return "ids", 120
         if kind == "id" and not arg:
             return "id", ID_MAX
         if kind == "text":
@@ -109,6 +111,9 @@ def coerce(spec, value) -> tuple[bool, object]:
         return ok, value
     if kind == "enum":
         return isinstance(value, str) and value in arg, value
+    if kind == "ids":
+        ok = isinstance(value, (list, tuple)) and len(value) <= arg and all(coerce("id", v)[0] for v in value)
+        return (True, tuple(value)) if ok and len(set(value)) == len(value) else (False, None)
     if kind == "id":
         ok = isinstance(value, str) and 0 < len(value) <= arg and set(value) <= _ID_CHARS
         return ok, value
@@ -165,12 +170,16 @@ def problem(man: dict) -> str | None:
     names = list(order) + list(report_fields(st)) + facts_declared(st)
     if (bad := next((n for n in names if not is_name(n)), None)) is not None:
         return f"state: «{str(bad)[:40]}» is not a name ([A-Za-z0-9_], ≤ {ID_MAX})"
+    for action, act in (man.get("actions") or {}).items():
+        if isinstance(act, dict) and (src := act.get("positions_from")):
+            if not isinstance(src, str) or type_of(report_fields(st).get(src))[0] != "ids":
+                return f"actions.{action}.positions_from must name an ids report"
     for name, spec in report_fields(st).items():
         kind, arg = type_of(spec)
         if kind == "enum" and not all(is_name(v) for v in arg):
             return f"state.report.{name}: enum values are names ([A-Za-z0-9_])"
         if not kind:
-            return f"state.report.{name}: type must be bool, int:lo-hi, enum:a|b, id or text:N"
+            return f"state.report.{name}: type must be bool, int:lo-hi, enum:a|b, id, ids or text:N"
         raw, keys = spec.get("follows") if isinstance(spec, dict) else None, follows_all(spec)
         if raw not in (None, "") and len(keys) != (len(raw) if isinstance(raw, list) else 1) or raw == []:
             return f"state.report.{name}: follows names an order key, or a list of them"

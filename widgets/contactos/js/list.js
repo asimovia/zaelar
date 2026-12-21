@@ -26,8 +26,10 @@ export function renderList(el, main, data, ctx){
   if(!rows.length){
     list.appendChild(el2("div","ctempty",tt("no_match", null, "Nada que casar con ese filtro.")));
   }
-  rows.slice(0, shown).forEach(c=>{
+  const painted=rows.slice(0, shown);
+  painted.forEach((c,i)=>{
     const r=el2("div","ctrow");
+    if(i < PAGE) r.appendChild(el2("span","ctpill",String(i+1)));
     if(el._ctPick) r.appendChild(pickBox(el, c));
     r.appendChild(avatar(c,false));
     const tx=el2("div","ctrtx");
@@ -55,4 +57,5 @@ export function renderList(el, main, data, ctx){
     more.onclick=()=>{ el._ctShown=shown+PAGE; hooks.render(el,data,ctx); };
     main.appendChild(more);
   }
+  return painted.slice(0, PAGE).map(c=>String(c.id));
 }

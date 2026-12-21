@@ -94,6 +94,7 @@ export function render(el, data, ctx){
   const cols=el2("div","ctcols");
   cols.appendChild(renderRail(el, data, ctx));
 
+  let visible=[];
   const main=el2("div","ctmain");
   const detail=el._ctDetail
     ? (contacts.find(c=>c.id===el._ctDetail) || (data.hidden_rows||[]).find(c=>c.id===el._ctDetail))
@@ -107,7 +108,7 @@ export function render(el, data, ctx){
   } else if(detail){
     renderDetail(el,main,data,ctx,detail);
   } else {
-    renderList(el, main, data, ctx);
+    visible=renderList(el, main, data, ctx);
   }
 
   cols.appendChild(main);
@@ -119,13 +120,14 @@ export function render(el, data, ctx){
     w.title=String(data.error);
     el.appendChild(w);
   }
-  reportShown(ctx, detail, detail ? "contact" : "list");
+  reportShown(ctx, detail, detail ? "contact" : "list", visible);
 }
 
 // The rendered directory row proves identity. The display name alone cannot distinguish namesakes.
-function reportShown(ctx, detail, screen){
+function reportShown(ctx, detail, screen, visible=[]){
   if(!ctx || typeof ctx.state !== "function") return;
   const selected = detail ? String(detail.name || detail.id || "").slice(0, 40) : "";
   const selected_id = detail?.id?.length <= 40 ? detail.id : "";
-  try{ Promise.resolve(ctx.state({selected, selected_id, screen}, {applied: true})).catch(()=>{}); }catch(_){}
+  try{ Promise.resolve(ctx.state({selected, selected_id, screen, ...(screen==="list" ? {visible_ids: visible} : {})},
+    {applied: true, forget: screen==="list" ? [] : ["visible_ids"]})).catch(()=>{}); }catch(_){}
 }

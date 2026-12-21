@@ -16,6 +16,11 @@ def row_id(it: dict) -> str:
     return str(it.get("rowId") or it.get("url") or it.get("title") or "").strip()
 
 
+def screen_id(rid: str) -> str:
+    """A bounded identity for the painted row. Never put source addresses in a screen report."""
+    return hashlib.sha256(rid.encode()).hexdigest()[:32] if rid else ""
+
+
 def identify(items: list[dict]) -> None:
     """Qualify shared links by the same (title, url) key used to gather rows. Never rewrite a source link."""
     from .pool import key
@@ -27,6 +32,7 @@ def identify(items: list[dict]) -> None:
         rid = row_id(it)
         if len(keys[rid]) > 1:
             it["rowId"] = "offer-" + hashlib.sha256(repr(key(it)).encode()).hexdigest()[:24]
+        it["screenId"] = screen_id(row_id(it))
 
 
 def by_id(items: list[dict], rid) -> dict | None:

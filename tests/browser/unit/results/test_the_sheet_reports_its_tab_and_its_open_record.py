@@ -107,7 +107,7 @@ def test_the_rendered_sheet_says_its_tab_and_record_through_the_door(sheet, card
     mount(card_page, "results", data, a, instance=INST)
     sent = posts(card_page)
     assert len(sent) == 1 and sent[0]["full"] and sent[0]["instance"] == INST and sent[0]["ack"] == data["_rev"]
-    assert sent[0]["patch"] == {"tab": "results", "selected": ""}, sent
+    assert sent[0]["patch"] == {"tab": "results", "selected": "", "selected_id": ""}, sent
     assert deliver("results", sent) == [200]
     assert state_render.clause("results", dev=a).endswith(": at rest"), "the list on its first tab is rest"
 
@@ -120,9 +120,9 @@ def test_the_rendered_sheet_says_its_tab_and_record_through_the_door(sheet, card
     assert "=?ordered" in state_render.clause("results", dev=a)
     push(card_page, _route_data(SHEET))
     sent = posts(card_page)
-    assert sent and sent[-1]["full"] and sent[-1]["patch"] == {"tab": "results", "selected": ROWS[1]["title"]}, sent
+    assert sent and sent[-1]["full"] and sent[-1]["patch"] == {"tab": "results", "selected": ROWS[1]["title"], "selected_id": data["items"][1]["screenId"]}, sent
     deliver("results", sent)
-    assert state_render.clause("results", dev=a).endswith(f': selected="{ROWS[1]["title"]}"'), \
+    assert state_render.clause("results", dev=a).endswith(f', selected="{ROWS[1]["title"]}"'), \
         state_render.clause("results", dev=a)
     after = state_render.clause("results", dev=a)                       # the dust settles (step-5 audit P1-1)
     settle(card_page, "results")
@@ -143,7 +143,7 @@ def test_a_record_whose_row_is_gone_is_reported_as_the_list_it_paints(sheet, car
     assert data.get("view") == "detail" and data.get("focus") == ROWS[1]["title"]
     mount(card_page, "results", data, a, instance=INST)
     sent = posts(card_page)
-    assert sent and sent[-1]["patch"] == {"tab": "results", "selected": ""}, f"the order was reported as painted: {sent}"
+    assert sent and sent[-1]["patch"] == {"tab": "results", "selected": "", "selected_id": ""}, f"the order was reported as painted: {sent}"
 
 
 def test_the_digest_names_each_sheet_by_the_id_its_state_line_says(sheet):
@@ -185,6 +185,17 @@ def test_sibling_listings_keep_their_own_selection_and_record(sheet, card_page):
     assert r.apply_action("detail", pick)["ok"]
     push(card_page, _route_data(SHEET))
     assert card_page.locator(".hr-dprice").inner_text() == "20 EUR"
+    from nucleo.circuit import spec, verify
+    goal = spec.render(INST, "detail", pick)
+    reports = posts(card_page)
+    shown = reports[-1]["patch"]
+    items = r.view_data(SHEET)["items"]
+    assert shown["selected_id"] == items[1]["screenId"] != items[0]["screenId"]
+    assert "https" not in shown["selected_id"]
+    assert goal and shown["selected_id"] in json.dumps(goal)
+    assert verify.check(goal) is not True
+    deliver("results", reports)
+    assert verify.check(goal) is True
 
 
 def test_two_offers_on_one_page_keep_the_second_tap_across_a_repaint(sheet, card_page):

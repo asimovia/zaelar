@@ -144,24 +144,8 @@ def _collection_id_field(widget_id: str, action: str, payload: dict) -> str | No
 
 
 def id_field_for_action(widget_id: str, action: str) -> str | None:
-    """Payload key for this action that identifies an existing item, read from the manifest. None if the action
-    does not operate on a preexisting item (e.g. `add_meeting`, which CREATES one) → there is nothing to resolve.
-
-    THREE ways to say it, each added by an incident:
-
-    1. `"ref": "<payload key>"` DECLARED in the action spec — the only one that works on an empty list.
-    2. Failing that, the V2-026 convention: a payload key whose name ends in 'id' (`taskId`, `projectId`, `chatId`).
-       The suffix alone was a NAMING assumption: `youtube` declares `play_item {item}` and publishes `field: "item"`
-       (V2-465), so this answered None and the widget got an EMPTY payload — «show me the first one, start it» →
-       «I can't find that video in the list» over a list of five (session `abe9942b`).
-    3. Failing both, the `id` a `collections` entry declares for the rows this action mutates in place
-       (`_collection_id_field`, V2-708): five `cancel_meeting {}` for «the Dentist appointment on Thursday the 17th»,
-       while the same manifest already said `collections.meetings.id == "title"`.
-
-    ⚠️ Never read from the widget's OWN `ref_index()` (the first V2-595 fix, caught by its test): that index is DATA,
-    so an empty list would make the action unresolvable exactly when the widget is empty. What identifies an item
-    is a property of the ACTION, so it belongs in the manifest, which is static.
-    """
+    """Read identity from the action even for an empty collection. Prefer its declared reference,
+    then a payload key ending in id, then the collection id. A live row index cannot define the schema."""
     try:
         spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
         payload = spec.get("payload")
@@ -247,27 +231,8 @@ _POS_FILLER = set("video videos clip clips cancion canciones tema temas pista pi
 
 
 def positional(widget_id: str, action: str = "") -> bool:
-    """May a reference to this widget be resolved BY POSITION («la tercera», «3»)? True unless the widget —or
-    the action— declares `"positional": false`.
-
-    This flag exists because V2-643 had no other way to say it (V2-708). The agenda deliberately declared NO
-    `ref` on its meeting actions, and its test says why: position needs a VISIBLE anchor — the youtube list
-    prints 1, 2, 3 beside its rows, no agenda view numbers anything, and «la tercera» over an unnumbered
-    calendar would cancel an appointment nobody named. But the same absence also meant
-    `id_field_for_action` answered None, so `resolve` threw away every reference the model gave and
-    dispatched an empty payload: five `cancel_meeting {}` in one measured session. One declaration was
-    carrying two unrelated decisions — WHICH KEY names a row, and WHETHER counting rows is meaningful — and
-    the widget could not have the first without the second. Now it can.
-
-    ⚠️ THE ACTION DECIDES OVER ITS WIDGET, in both directions (V2-747). This used to read «False anywhere
-    wins», and that made a card that numbers HALF of itself unsayable: the agenda declares
-    `positional: false` for the reason above — no calendar view numbers an appointment — and V2-744 then gave
-    it a TASKS section that prints 1, 2, 3 beside every row and a manifest that documents «su número en la
-    lista («2»)» on five actions. Measured in session 16a39050: «modifica la tarea número tres» over three
-    numbered tasks he was looking at, answered with «No tengo claro a cuál te refieres». One flag was again
-    carrying two decisions, this time for two halves of one card — so the specific declaration wins over the
-    general one, and the widget-level flag stays the DEFAULT it always was for every action that is silent.
-    """
+    """An action can override its widget in either direction. A position requires a printed number,
+    independent of whether the item can also be named by id."""
     try:
         man = runtime.get(widget_id) or {}
         spec = (man.get("actions") or {}).get(action) or {}
@@ -514,7 +479,7 @@ def _own_prefix(widget_id: str, field: str) -> str:
     return next((str(c.get("prefix") or "") for c in cols.values() if isinstance(c, dict) and c.get("id") == field), "")
 
 
-def _at_places(widget_id: str, action: str, pos, payload: dict, index) -> "RefResult":
+def _at_places(widget_id: str, action: str, pos, payload: dict, index, card) -> "RefResult":
     """`pos`: the place(s) the card prints beside its rows (§22), for the action's PRIMARY id key only — read against
     the number each row publishes as printed now (`no` in `ref_index`, never its place in the list nor its id); a list
     that changed since he looked is that gap. Rows that publish no number, or an action that does not count its rows
@@ -524,6 +489,17 @@ def _at_places(widget_id: str, action: str, pos, payload: dict, index) -> "RefRe
     idx = [i for i in index if i.get("field") == field]
     places = pos if isinstance(pos, list) else [pos]
     spec = ((runtime.get(widget_id) or {}).get("actions") or {}).get(action) or {}
+    if source := spec.get("positions_from"):
+        from voice import screens
+        from widgets import screen_doc, state_render
+        dev = screens.current()
+        visible = dev and screen_doc.vis(card, dev) in ("front", "visible")
+        views = state_render.read(widget_id, card, dev)["surfaces"] if visible else []
+        ids = views[0]["fields"].get(source) if views and views[0]["visible"] else ()
+        if not isinstance(ids, tuple):
+            return _asks(UNTYPED, [], 0, payload)
+        positions = {rid: n for n, rid in enumerate(ids or (), 1)}
+        idx = [dict(row, no=positions[row["id"]]) for row in idx if row["id"] in positions]
     plural = len(places) > 1 and field + "s" in (spec.get("payload") or {})
     if not field or not positional(widget_id, action) or (len(places) > 1 and not plural) or not any(
             isinstance(i.get("no"), int) for i in idx) or not all(str(p).strip().isdigit() for p in places):
@@ -599,7 +575,7 @@ def resolve_ids(widget_id: str, action: str, payload: dict | None = None, pos=No
         return _asks(NOT_A_ROW, [], 0, payload)
     idx = _ref_index(card) if first and _exposes_ref_index(widget_id) else []
     if pos not in (None, "", []):
-        if not (got := _at_places(widget_id, action, pos, payload, idx)).ok:
+        if not (got := _at_places(widget_id, action, pos, payload, idx, card)).ok:
             return got
     got = resolve(widget_id, action, "", payload, index=idx) if not first or str(payload.get(first) or "").strip() else RefResult(True, payload)
     if not got.ok:
