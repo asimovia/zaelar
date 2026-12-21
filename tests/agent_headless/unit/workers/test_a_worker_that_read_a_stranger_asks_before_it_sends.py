@@ -22,7 +22,7 @@ from nucleo.workers import taint
 
 
 @pytest.fixture
-def door(monkeypatch):
+def door(monkeypatch, message_task):
     from nucleo.cli import worker_api
     from widgets import server_api
     untrusted.reset()
@@ -33,14 +33,11 @@ def door(monkeypatch):
         sent.append((wid, act, dict(payload)))
         return {"ok": True}
     monkeypatch.setattr(server_api, "brain_action", _brain_action)
-    from widgets.mensajeria import data as _md  # noqa: F401 — the card first (its actions import it back)
-    from widgets.mensajeria.actions import send as _send
-    monkeypatch.setattr(_send, "_sent_to",                              # who and how: resolved (not what this tests)
-                        lambda p: {"ok": True, "name": p.get("contact") or p.get("to"), "platform": p.get("platform") or "whatsapp"})
     monkeypatch.setattr(worker_api, "classify_act", lambda *_a: worker_api.ALLOW)
     monkeypatch.setattr(worker_api, "_piggyback", lambda *_a: [])
     rec = SimpleNamespace(task_id="c9", playbook_chosen="errand", uid="", started=time.time(), depth=0, trace_id="", surface="", sheet="",
                           native_sid="", waiting_on="", ask="", ask_corr="", parked=False, mandate={})
+    message_task(rec)
     monkeypatch.setattr(worker_api, "_verify", lambda *_a: rec)
     from nucleo.pulse import notices
 

@@ -378,7 +378,7 @@ def test_a_reminder_never_makes_a_failed_errand_done_and_its_relaunch_makes_no_s
     monkeypatch.setattr(circuit, "verdict_of", lambda r: ("unmet", "w_research_missing"))
     monkeypatch.setattr(circuit, "declined", lambda uid: {})
     launched = []
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a) or 1)
     assert circuit._close(rec, 3) == "started" and launched, "a reminder is no verdict: the failed research relaunches"
     rec.task_id = "w_session2"
     assert asyncio.run(worker_api_schedule.run("schedule", ask, rec))["ok"]
@@ -407,7 +407,7 @@ def test_a_reminder_is_a_delivery_so_an_errand_that_set_one_is_never_nothing_del
     monkeypatch.setattr(breadth, "another_round", lambda r: "")
     monkeypatch.setattr(breadth, "delivered_nothing", lambda r: breadth.NOTHING_DELIVERED)
     launched = []
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a) or 1)
     got = circuit._close(rec, 3)
     assert (got != "started" and not launched) if reminded else (got == "started" and launched), got
 

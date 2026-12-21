@@ -30,7 +30,7 @@ class _Rec:
 
 
 @pytest.fixture
-def door(monkeypatch):
+def door(monkeypatch, message_task):
     his_words.reset()
     rec = _Rec()
     ran: list = []
@@ -39,23 +39,16 @@ def door(monkeypatch):
         ran.append((action, payload))
         return {"ok": True}
 
+    message_task(rec)
     monkeypatch.setattr(worker_api, "_verify", lambda tid, tok: rec)
     monkeypatch.setattr(worker_api, "_piggyback", lambda tid: [])
     monkeypatch.setattr(worker_api, "_exec_allow", _exec)
-    from widgets.mensajeria import data as _md  # noqa: F401 — the card first (its actions import it back)
-    from widgets.mensajeria.actions import send as _send
-    monkeypatch.setattr(_send, "_sent_to",                              # who and how: resolved (not what this tests)
-                        lambda p: {"ok": True, "name": p.get("contact") or p.get("to"), "platform": p.get("platform") or "whatsapp"})
-    from nucleo import dispatch
-    monkeypatch.setattr(dispatch, "get_record", lambda tid: rec)
-    worker_api._ACTS.clear()
     from nucleo.pulse import notices
 
     async def _notify(*a, **kw):
         return {}
     monkeypatch.setattr(notices, "notify", _notify)
     yield rec, ran
-    worker_api._ACTS.clear()
     his_words.reset()
 
 

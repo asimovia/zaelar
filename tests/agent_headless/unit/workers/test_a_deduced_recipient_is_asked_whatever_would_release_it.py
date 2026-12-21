@@ -46,7 +46,7 @@ ACTS = {"mensajeria": ("send_to", lambda who: {"contact": who, "text": "w_llego 
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(tmp_path, monkeypatch, live_worker_row):
     from memory import db as _db
     from nucleo import consent, his_words, untrusted
     from nucleo.workers.prompts import playbook
@@ -64,9 +64,9 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(exit_gate, "asks_by_itself", lambda *a, **k: False)
     untrusted.reset()
     his_words.reset()
-    yield SimpleNamespace(rec=lambda tid: SimpleNamespace(
+    yield SimpleNamespace(rec=lambda tid: live_worker_row(SimpleNamespace(
         task_id=tid, playbook_chosen="message", uid=tid, started=time.time(), depth=0, trace_id="", surface="",
-        sheet="", mandate={}, reading=None, heard=[], own_words=True))
+        sheet="", mandate={}, reading=None, heard=[], own_words=True)))
     consent._reset_for_tests()
     untrusted.reset()
     his_words.reset()
@@ -144,6 +144,13 @@ def test_the_task_row_is_the_one_copy(world):
     assert ledger.store().artifact_get(rec.uid, send_contact.SLOT) == {cid: {"how": "deduced", "word": "mi hermana",
                                                                          "name": "Marta Ruiz", "of": 1}}
     assert _leave(rec, "mensajeria", "Marta Ruiz").verdict == "ask"
+
+
+def test_missing_task_cannot_release_an_address_under_a_standing_rule(world):
+    _book("Odile Varga")
+    rec = world.rec("row-present")
+    rec.uid = "missing-row"
+    assert _leave(rec, "mensajeria", "Odile Varga").verdict == "refused"
 
 
 def test_his_word_found_later_settles_her(world):

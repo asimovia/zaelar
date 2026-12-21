@@ -20,7 +20,7 @@ from nucleo import his_words, untrusted
 
 
 @pytest.fixture
-def door(monkeypatch):
+def door(monkeypatch, message_task):
     from nucleo.cli import worker_api, worker_api_answer
     from widgets import server_api
     untrusted.reset()
@@ -33,24 +33,19 @@ def door(monkeypatch):
     monkeypatch.setattr(server_api, "brain_action", _brain_action)
     monkeypatch.setattr(worker_api, "classify_act", lambda *_a: worker_api.ALLOW)
     monkeypatch.setattr(worker_api, "_piggyback", lambda *_a: [])
-    from widgets.mensajeria import data as _md  # noqa: F401 — the card first (its actions import it back)
-    from widgets.mensajeria.actions import send as _send
-    monkeypatch.setattr(_send, "_sent_to",                              # who and how: resolved (not what this tests)
-                        lambda p: {"ok": True, "name": p.get("contact") or p.get("to"), "platform": p.get("platform") or "whatsapp"})
     monkeypatch.setattr(worker_api_answer, "_says_yes", lambda *_a: True)
     rec = SimpleNamespace(task_id="xd", playbook_chosen="errand", uid="", started=time.time(), depth=0, trace_id="",
                           surface="", sheet="", native_sid="", waiting_on="", ask="", ask_corr="", parked=False,
                           mandate={})
+    message_task(rec)
     monkeypatch.setattr(worker_api, "_verify", lambda *_a: rec)
     monkeypatch.setattr(worker_api_answer, "_record_for", lambda _e: rec)
-    worker_api._ACTS.clear()
     from nucleo.pulse import notices
 
     async def _notify(*a, **kw):
         return {}
     monkeypatch.setattr(notices, "notify", _notify)
     yield SimpleNamespace(api=worker_api, rec=rec, sent=sent)
-    worker_api._ACTS.clear()
     untrusted.reset()
     his_words.reset()
 
@@ -85,14 +80,24 @@ def test_a_reply_that_answers_nothing_is_refused_at_the_door_before_any_question
     assert door.sent == [] and not _asked(door)
 
 
-def test_disarmed_the_acts_refusal_is_asked_about(door, monkeypatch):
+@pytest.mark.parametrize("resolved", [False, True])
+def test_disarmed_the_acts_refusal_is_asked_about(door, monkeypatch, resolved):
+    from widgets.mensajeria import data
+    # Without the pre-check, review still needs a concrete conversation before it can ask.
+    monkeypatch.setattr(data, "load_db", lambda: {"active_chat": "chat"} if resolved else {})
+    monkeypatch.setattr(data._outbound, "resolve_reply_target",
+                        lambda db: {"platform": "whatsapp", "chatId": "chat", "name": "w_Quinn"})
     from widgets import contract
     monkeypatch.setattr(contract, "would_refuse", lambda *_a: None)
     from nucleo.workers import exit_risk                  # the chat it answers, as the card reads it (P5b)
     monkeypatch.setattr(exit_risk, "_card_values", lambda *a: {"who": "w_Quinn", "channel": "WhatsApp"})
     his_words.note("reply to Raquel that we're waiting")
     got = _act(door, "reply", {"text": "Te esperamos en casa."})
-    assert got.get("status") == "pending" or got.get("ok"), "the disarm did not take"
+    assert door.sent == []
+    if resolved:
+        assert got.get("status") == "pending" and _asked(door), got
+    else:
+        assert got.get("outcome") == "not_run" and not _asked(door), got
 
 
 def test_the_yes_after_the_worker_ended_reads_checkpoint_one_from_the_row(monkeypatch):

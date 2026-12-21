@@ -392,7 +392,7 @@ def test_a_task_that_kept_its_act_for_later_is_met_never_relaunched(door, monkey
     monkeypatch.setattr(circuit, "declined", lambda uid: {})
     launched = []
     from nucleo.acts import errand
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a) or 1)
     rec.started = time.time() - 5
     assert circuit._close(rec, 3) == "met" and launched == [], "its delivery is the park"
     rec.started, rec.goal_retried = time.time() + 60, False      # a later run of the same task: his NEW words
@@ -409,7 +409,7 @@ def test_disarm_a_task_with_no_park_and_its_end_state_unmet_still_relaunches(doo
     monkeypatch.setattr(circuit, "verdict_of", lambda r: ("unmet", "w_missing"))
     monkeypatch.setattr(circuit, "declined", lambda uid: {})
     launched = []
-    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda *a, **k: launched.append(a) or 1)
     assert circuit._close(rec, 3) == "started" and launched
 
 
