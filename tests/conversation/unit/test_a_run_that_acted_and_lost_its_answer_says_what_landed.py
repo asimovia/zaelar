@@ -108,3 +108,25 @@ def test_a_mixed_result_keeps_the_confirmed_write_without_promising_a_global_und
     pack = langs.LANGUAGES["en"]
     expected = f"{pack.acted_step} {pack.acted_unconfirmed}".replace("{card}", "Probe")
     assert h.conv.words.acted(acts, EN, "") == expected
+
+
+@pytest.mark.parametrize("rest", ["", "not_done"])
+@pytest.mark.parametrize("include_miss", [True, False])
+def test_an_opening_never_claims_the_next_act_through_landed(h, monkeypatch, rest, include_miss):
+    from conversation.manager.failed import landed
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    write = h.conv.gw.specs()["agenda_add"]
+    monkeypatch.setattr(h.conv.gw, "specs", lambda: {"show_widget": write, "widget_action": write})
+    steps = [(ToolCall("a", "show_widget", {"widget": "probe"}),
+              ToolResult("ok", data={"done": "met", "act_class": "go", "undo": True}))]
+    if include_miss:
+        steps.append((ToolCall("b", "widget_action", {"widget": "probe", "action": "note"}),
+                      ToolResult("ok", data={"done": "unmet"})))
+    acts = landed(h.conv, steps)
+    assert len(acts) == 1
+    pack = langs.LANGUAGES["en"]
+    expected = pack.acted_navigation.replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, EN, rest) == expected + (" " + pack.acted_not_done if rest else "")
+    del acts[0]["data"]["act_class"]  # An older stored receipt has only the tool and arguments.
+    assert h.conv.words.acted(acts, EN, "") == expected

@@ -1,7 +1,7 @@
 """Localize manager replies and receipt verdicts. Pack lines backstop generated wording."""
 from __future__ import annotations
 
-from conversation.ports import ACT_CLASS, GO
+from conversation.ports import ACT_CLASS, GO, REMOVE
 
 
 #: the pack every language falls back to when its own does not carry a line yet
@@ -46,8 +46,8 @@ class PackWords:
         said, facts, met = [], [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
-        mixed = any(verdict != "met" for _, _, verdict, _ in readings)
-        for act, card, verdict, removal in readings:
+        bounded = any(v != "met" or kind == GO for _, _, v, kind in readings)
+        for act, card, verdict, kind in readings:
             if rest == "partial":
                 verdict = "unverifiable"
             if verdict == "met":
@@ -57,22 +57,22 @@ class PackWords:
                 piece, fact = question, ""
             else:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
-                    _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed"))
-                if mixed and key == "acted_done":
-                    key = "acted_navigation" if _data(act).get(ACT_CLASS) == GO else "acted_step"
+                    _PIECES["remove"] if verdict == "met" and kind == REMOVE else _PIECES.get(verdict, "acted_unconfirmed"))
+                if bounded and key == "acted_done":
+                    key = "acted_navigation" if kind == GO else "acted_step"
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
                                                            "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
                 facts.append(fact)
-        if not mixed and met and all(_data(a).get("undo") for a in met):
+        if not bounded and met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
         if tail := {"let_go": "acted_let_go", "not_done": "acted_not_done"}.get(rest):
             said.append(self.line(tail, near))
         plain = " ".join(filter(None, said))
-        if mixed or rest == "partial":
+        if bounded or rest == "partial":
             return plain  # Preserve incomplete verdicts and open questions verbatim.
         return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
                             fallback=plain)
@@ -92,19 +92,14 @@ def _data(act: dict) -> dict:
     return act.get("data") if isinstance(act.get("data"), dict) else {}
 
 
-def _fact(act: dict) -> tuple[str, str, bool]:
-    """(the card's name in his language, the receipt's verdict, whether the action is of the `remove` class)."""
+def _fact(act: dict) -> tuple[str, str, str]:
+    """The receipt owns its class. Reconstruct older records from the same tool declaration."""
+    from nucleo.conversation_host.acts import act_class
+    from widgets import names, read
     args = act.get("args") if isinstance(act.get("args"), dict) else {}
-    named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
-    verdict = str(_data(act).get("done") or "unverifiable")      # no verdict read back: not confirmed
-    if not named:
-        return "", verdict, False
-    from widgets import names, runtime, validator_protocol
-    from widgets import read as widget_read
-    base = named.split("::", 1)[0].strip().lower()
-    try:
-        base = str(widget_read.resolve(named) or base).split("::", 1)[0].strip().lower()   # the act's own resolver
-        removal = "remove" in validator_protocol.class_of(runtime.get(base) or {}).get(action, set())
-    except Exception:  # noqa: BLE001 — a manifest unread declares no removal
-        removal = False
-    return names.card_name(base), verdict, removal
+    named = str(args.get("widget") or "").strip()
+    card = names.card_name(str(read.resolve(named) or named).split("::", 1)[0].strip().lower()) if named else ""
+    kind = _data(act).get(ACT_CLASS) or act_class(act.get("act") or "", args)
+    if not kind and named and args.get("action"):
+        kind = act_class("widget_action", args)
+    return card, str(_data(act).get("done") or "unverifiable"), kind
