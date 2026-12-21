@@ -119,8 +119,7 @@ def _wake_changed() -> None:
 
 #: What a task waits for when its worker process DIED before finishing: the pulse resumes it by id (V2-851 §3).
 WORKER = "worker"
-#: How long a died worker's row waits before the pulse resumes it — a pause, so a process that dies at birth is not
-#: relaunched in a tight loop. A death spends one of the row's relaunches (`attempts`, capped by `circuit.retries`).
+# A bounded backoff prevents tight restart loops.
 WORKER_RESUME_AFTER_S = 60.0
 
 
@@ -177,7 +176,9 @@ def answer_until(row, art, now):
     """Re-evaluate policy for a live question. An independent deadline can shorten it, never grant permission."""
     since, saved = row.get("waiting_since"), row.get("deadline")
     policy = since + round(answer_wait_s(now, art.get("event") or "")) if since else None
-    explicit = saved if saved and (not since or saved - since != art.get("wait_seconds")) else None
+    # Before wait_seconds, asker.ask always opened a generated question with its policy clock.
+    legacy = "wait_seconds" not in art and art.get("gen") and art.get("ask_id") == row.get("ask_id")
+    explicit = saved if saved and not legacy and (not since or saved - since != art.get("wait_seconds")) else None
     return min((v for v in (policy, explicit, row.get("lives_until") or None) if v is not None), default=None)
 
 
@@ -197,7 +198,7 @@ def expired_waits(now: float | None = None) -> list[dict]:
         art = asker.artefact(row["id"])
         if row.get("ask_id") and art.get("ask_id") == row["ask_id"] and (art.get("claim") or {}).get("state") in ("started", "unknown", "done"):
             continue
-        if row.get("lives_until") and now >= row["lives_until"]:
+        if row.get("owner") and row.get("lives_until") and now >= row["lives_until"]:
             continue  # the lifetime sweep owns this ending
         period = answer_until(row, art, now) - since
         if now < since + period:

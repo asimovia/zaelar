@@ -215,6 +215,7 @@ def test_an_expired_task_cannot_take_a_younger_question(fresh_db):
     _asks(uid, 1, SEND)
     ts.task_patch(uid, lives_until=int(time.time()) - 1)
     assert answer_claim.claim(uid, f"q-{uid}", channel="screen")[0] is None
+    assert [r["id"] for r in T.expired_waits()] == [uid]
 
 
 def test_the_atomic_claim_rechecks_the_clock_and_a_changed_wait(fresh_db, monkeypatch):
@@ -255,3 +256,15 @@ def test_an_orphan_wait_without_an_artifact_also_expires(fresh_db):
     ts.task_put({"id": uid, "title": "summary", "state": "running"})
     assert T.waiting(uid, T.USER_ANSWER, "lost", now=time.time()-8*DAY)
     assert [r["id"] for r in T.expired_waits()] == [uid]
+
+
+def test_a_pre_upgrade_question_still_uses_the_new_operator_period(fresh_db):
+    from nucleo.circuit import asker, answer_claim
+    uid = "clock-8"
+    _asks(uid, 11, SEND)
+    art = asker.artefact(uid)
+    del art["wait_seconds"]
+    ts.artifact_put(uid, asker.ASK_SLOT, art)
+    rules.add("messaging", "pref", T.ANSWER_WAIT_KEY, 1, text="new question lifetime")
+    assert T.expired_waits() == []
+    assert answer_claim.claim(uid, art["ask_id"], channel="screen")[0] is True
