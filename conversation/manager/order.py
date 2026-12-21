@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from conversation.inbox.mailbox import Batch
 from conversation.manager import claims as CL, commands, stop
-from conversation.ports import ACT_CLASS, ADD, EDIT, RELIEVED, ToolCall, ToolResult
+from conversation.ports import ACT_CLASS, ADD, EDIT, GO, READ, RELIEVED, ToolCall, ToolResult
 from conversation.manager.failed import fail as _fail, landed as _landed, say_lost as _say_lost, went as _went
 from conversation.manager.ending import RECEIPT, RESTATED, UNVERIFIED, UNVERIFIED_ALT, _emit, close
 from conversation.manager.act import _reads, _real, _said_something
@@ -62,9 +62,7 @@ def _owes_an_answer(conv, r, cmd, steps) -> bool:
 
 
 async def _question_open(conv, r, steps) -> bool:
-    """The task whose consent question he heard last still waits on it, and this run made no act (a read is none) and
-    was not handed back for it already: the host's reading (`Route.heard_open`), never his words. Handed back with its
-    `#n` (True)."""
+    """Hand back a still-open consent question once, by host task identity and only before acting."""
     if not (n := await _heard_open(conv, steps)):
         return False
     _emit(conv, "command", r, command="question_open", task=n)
@@ -89,8 +87,7 @@ async def _heard_open(conv, steps) -> str:
 
 
 def _made_for_a_change(steps: list) -> bool:
-    """In this run, a change that did not land, NO change that did, and a create that landed after it (by the receipts'
-    `act_class`, never a name): what the run made is not the correction he asked for."""
+    """A creation after a failed edit is not the requested correction. A landed edit takes precedence."""
     failed = made = False
     for _c, res in steps:
         cls = res.data.get(ACT_CLASS) if isinstance(res.data, dict) else None
@@ -170,7 +167,14 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
     report = isinstance(cmd, commands.Reply) and cmd.work == "action"
     later = isinstance(cmd, commands.Reply) and cmd.later
+    # A confirmed view serving data is itself a read answer. Never send that answer
+    # to a second writer after checking its claims, or permit another act during repair.
+    view = bool(r.facts) and all(f["data"].get(ACT_CLASS) in (GO, READ) and f["data"].get("done") == "met"
+                                 and f["data"].get("result") is not None for f in r.facts)
+    view = view and len(r.facts) + len(_reads(steps, conv)) == _real(steps)
     unsaid = _unsayable(cmd)
+    if view and report and not last_try and not later:
+        unsaid = ("missing_work", "The view returned data. Answer the question from those data as mixed. No more calls.")
     if not last_try and not later and not r.facts and getattr(cmd, "work", None) == "mixed":
         unsaid = ("missing_work", "No change landed. Reply only with the read result or clarification.")
     r.promise_pending |= later
@@ -259,7 +263,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         if cmd.offers and (suggest := getattr(conv.route, "suggest", None)):
             suggest(conv.account, r.run_id)
         text = cmd.text
-        if cmd.work == "mixed" and r.facts and (receipt := await _acted(conv, r, r.facts, rest="")):
+        if cmd.work == "mixed" and not view and r.facts and (receipt := await _acted(conv, r, r.facts, rest="")):
             text = f"{text} {receipt}"
         if not _park(conv, r, batch, cmd, text, _real(steps), now):
             await _publish(conv, r, batch, text, _real(steps))

@@ -29,7 +29,7 @@ ORDERS = {
         "lang": {"type": "string", "description": "the language the entry you answer is WRITTEN in, as its code (en, es, "
                                                   "fr…) — read off his words, never off the widgets' names"},
         "text": {"type": "string", "description": "in `lang`"},
-        "work": {"type": "string", "enum": list(WORK), "description": "action for work started, done or promised this turn. conversation for reads, questions, offers or history. mixed for both: text ONLY the answer or question, the system adds the action receipt."},
+        "work": {"type": "string", "enum": list(WORK), "description": "action for work started, done or promised this turn. conversation for reads, questions, offers or history. mixed for both, including a view returning data. Put ONLY the factual answer or question in text. The system handles receipts."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {

@@ -411,3 +411,21 @@ def test_a_repair_after_a_change_cannot_repeat_or_hide_that_change(store, status
     assert len(h.tools.calls) == 1
     assert [o.text for o in h.mouth.orders] == [f"agenda_add:{expected}"]
     assert any(p.get("command") == "missing_work" and p.get("acted") == 1 for _, _, p in h.tel.events)
+
+
+@pytest.mark.parametrize("kind", ["mixed", "action"])
+def test_a_verified_view_keeps_the_answer_once_without_rewording(store, kind):
+    from conversation.ports import ACT_CLASS, GO
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={ACT_CLASS: GO, "done": "met", "result": {"shown": "w8"}})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [ToolCall("b", "agenda_add", {"what": "w2"})]]
+    if kind == "action":
+        rounds.append([reply("w_status_only", work=kind), Done()])
+    rounds.append([reply("w9 w8", work="mixed"), Done()])
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9 w8"]
+    assert [c[0] for c in h.tools.calls] == ["search", "agenda_add"]

@@ -172,7 +172,7 @@
    "act": "canvas.show", "done_when": {"canvas": "{widget}", "expect": "visible"},
    "door": "canvas",
    "op": "show",
-   "about": "open one of his widgets on screen (WIDGETS lists them): by its id, or by the name he used",
+   "about": "open a widget by id or name at its current position. This never selects content. For a particular date, item, filter or section use the widget action that selects and displays it instead",
    "schema": {
     "type": "object",
     "required": [
