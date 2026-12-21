@@ -116,7 +116,8 @@ def widget_door(doors, monkeypatch):
     from widgets import effects, producers, runtime
     acts_of = {"w_play": {"direct": True, "payload": {"query": "x"}}, "w_wipe": {"direct": True, "confirm": True}, "w_send": {},
                "w_tick": {"internal": True}}
-    monkeypatch.setattr(runtime, "get", lambda wid: {"id": NEW, "actions": acts_of} if str(wid) == NEW else None)
+    manifest = {"id": NEW, "actions": acts_of, "protocol": {"acts": {"play": {"class": "control", "to": "w_play"}}}}
+    monkeypatch.setattr(runtime, "get", lambda wid: manifest if str(wid) == NEW else None)
     monkeypatch.setattr(widget_read, "resolve", lambda named, text="": NEW if named in (NEW, "w_title") else None)
     monkeypatch.setattr(frontend, "action_mode_now", lambda w, a, p=None: "confirm" if a == "w_wipe" else "fast")
     monkeypatch.setattr(effects, "leaves", lambda w, a: a == "w_send")
@@ -289,3 +290,92 @@ def test_the_resolved_rows_and_the_returned_rows_remain_distinct(widget_door, mo
     assert got.data["result"] == {"widget": "w_link", "done": 5}
     assert set(got.evidence[0].numbers) == {61, 79, 5}
     assert widget_door({}).data["rows"] == [79]
+
+
+@pytest.mark.parametrize("kind", ["add", "edit", "remove", "go"])
+@pytest.mark.parametrize("verdict", ["requested", "not_requested", "unclear"])
+def test_a_view_request_cannot_write_widget_data(widget_door, doors, monkeypatch, kind, verdict):
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    from widgets import validator_protocol
+    reads = []
+    monkeypatch.setattr(validator_protocol, "class_of", lambda man: {"w_play": {kind}})
+    monkeypatch.setattr(routing, "said", lambda: "w_current_turn")
+    from widgets import runtime
+    spec = {"class": kind, "collection": "items", "to": "w_play"}
+    monkeypatch.setattr(runtime, "catalog", lambda: [{"id": NEW, "protocol": {"acts": {"play": spec}}}])
+    code = f"{NEW}.w_play" if verdict == "requested" else "none" if verdict == "not_requested" else verdict
+    monkeypatch.setattr(asked, "_ask", lambda system, words: reads.append(words) or code)
+    result = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_model_value"}})
+    if kind == "go":
+        assert not reads
+    else:
+        assert len(reads) == 1 and "w_current_turn" in reads[0] and "w_model_value" not in reads[0]
+    if kind == "go" or verdict == "requested":
+        assert result.status == "ok" and len(doors["ran"]) == 1
+    else:
+        assert result.status != "ok" and not doors.get("ran") and not doors.get("canvas")
+
+
+def test_a_failed_intent_read_never_writes_or_asks_for_consent(widget_door, doors, monkeypatch):
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    from widgets import validator_protocol
+
+    def unavailable(*_):
+        raise TimeoutError
+
+    monkeypatch.setattr(validator_protocol, "class_of", lambda man: {"w_play": {"add"}})
+    monkeypatch.setattr(routing, "said", lambda: "w_current_turn")
+    monkeypatch.setattr(asked, "_ask", unavailable)
+    result = widget_door({"widget": NEW, "action": "w_play"})
+    assert result.status == "failed" and result.data["reason"] == asked.UNCLEAR
+    assert not doors.get("ran") and not doors.get("asked")
+
+
+def test_direct_changes_read_the_current_exchange_without_expired_requests(monkeypatch):
+    import time
+    from nucleo import his_words
+    from nucleo.request import asked
+    seen = []
+    monkeypatch.setattr(asked, "_ask", lambda system, words: seen.append(words) or "agenda.add_meeting")
+    his_words.note("w_expired", ts=time.time() - asked.BEFORE_S - 5)
+    for words in ("w_request", "w_day", "w_time"):
+        his_words.note(words)
+    assert asked.read("w_time", "add", target="agenda.add_meeting") == asked.REQUESTED
+    assert "w_expired" not in seen[0] and "w_request" in seen[0] and "w_day" in seen[0]
+    assert seen[0].count("w_time") == 1 and "agenda.add_meeting" in seen[0]
+
+
+def test_a_failed_classification_is_not_a_read(widget_door, doors, monkeypatch):
+    from widgets import validator_protocol
+
+    def unreadable(man):
+        raise ValueError
+
+    monkeypatch.setattr(validator_protocol, "class_of", unreadable)
+    result = widget_door({"widget": NEW, "action": "w_play"})
+    assert result.status == "failed" and not doors.get("ran")
+
+
+def test_every_offered_direct_action_has_a_manifest_class():
+    from nucleo.conversation_host.acts_widget import _offered
+    from widgets import actions, runtime
+    direct = [(m["id"], name) for m in runtime.catalog() for offered in [_offered(m["id"])]
+              for name, spec in offered.items() if actions.direct(spec, name, offered)]
+    assert direct
+    assert not [(wid, name) for wid, name in direct
+                if not acts.act_class("widget_action", {"widget": wid, "action": name})]
+
+
+def test_an_invalid_neighbor_cannot_disable_a_valid_widget(monkeypatch):
+    from nucleo.request import asked
+    from widgets import runtime
+    valid = {"class": "add", "collection": "items", "to": "create"}
+    broken = {"class": "add", "to": "create"}
+    monkeypatch.setattr(runtime, "catalog", lambda: [
+        {"id": "neighbor", "protocol": {"acts": {"create": broken}}},
+        {"id": "valid", "protocol": {"acts": {"create": valid}}}])
+    monkeypatch.setattr(asked, "_ask", lambda system, words: "valid.create")
+    assert asked.read("w_order", "add", target="valid.create") == asked.REQUESTED
+    assert asked.read("w_order", "add", target="neighbor.create") == asked.UNCLEAR
