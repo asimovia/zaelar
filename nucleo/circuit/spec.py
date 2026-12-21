@@ -1,27 +1,6 @@
-"""nucleo/circuit/spec.py — a request is born with its END STATE (V2-776 L1).
-
-## The split (principles.md, the Brain Worker doctrine §2)
-
-**The model writes the CONTENT of the spec; the engine owns the grammar, the check, the bound and the report.**
-The same shape `party.py` has — one JSON, the engine executes — applied to endings. `workers/goal.py` already
-said so; this makes it the door instead of the exception:
-
-  · an INLINE widget action carries its postcondition in the widget's manifest (`actions.<a>.done_when`, a
-    template over its payload) — the one place rails belong — rendered at the one door every data-op crosses;
-  · an ESCALATION carries the spec the model wrote in the escalate call (`done_when`), in `verify.py`'s grammar;
-    when it wrote none, the errand is asked for it once (`infer`, a model call the size of the errand namer) —
-    «acabar de definir la request al principio» — and marked UNVERIFIABLE when nothing readable comes back;
-  · the turn's own verdict (`end_state`, one more question of the brief) names which attestable end state the
-    phrase implies, and a verdict COMPLETION is refused when the action it would fire attests a different one
-    (B2: `results:choose` cannot attest `desktop:wallpaper`).
-
-Unreadable is NEVER failure (V2-660, kept verbatim). A spec the engine cannot read says so and stays out of
-every retry loop; the cure for unreadable is a readable widget (L2), never a guess.
-
-## The ledger
-
-RAM (`_OPEN`, bounded, 30 min) for the turn and the pulse; the `tasks` row's `spec` artifact for an errand,
-so a restart does not lose what «done» meant. L3 makes the pulse re-verify this ledger and close on it.
+"""A task's end state comes from its playbook, widget manifest or worker.
+The task artifact survives restart. Bounded live checks drive the pulse. An unreadable check never triggers a retry.
+A connector follows its own receipt. Its exact reference can refine a provisional check, never replace a wider goal.
 """
 from __future__ import annotations
 
@@ -318,9 +297,7 @@ def asserting(row: str, verdict: str, *, tell: bool = False) -> dict | None:
 
 
 def withdraw(e: dict, row: str = "") -> None:
-    """An entry whose act did not run (its door refused or ASKED, V2-851): nothing is owed — said once, so the
-    timeline never shows it open forever, and its copy on the row (`persist`) goes too, so a restart never judges
-    it again (`ledger.settle_unclaimed`). Only the copy this entry wrote: a newer end state of the row stays."""
+    """Withdraw a refused or pending act. Its birth stamp protects a newer check on the same row."""
     if any(x is e for x in _OPEN):
         _emit("↩️ spec: retirada — el acto no corrió", e)
     _OPEN[:] = [x for x in _OPEN if x is not e]
@@ -409,16 +386,43 @@ def open_for_action(wid: str, action: str, payload: dict | None, *, text: str = 
 
 def persist(task_id: str, e: dict) -> None:
     try:
-        from nucleo.circuit import ledger as _tasks
-        _ts = _tasks.store()   # nucleo/tasks is memory.tasks_store's one importer
-        _ts.artifact_put(task_id, ARTIFACT_SLOT, {
-            "done_when": e.get("done_when"), "target": e.get("target"), "source": e.get("source"),
-            "text": e.get("text"), "born": e.get("born"), "status": e.get("status"), "last": e.get("last"),
-            "checks": e.get("checks"), "tries": e.get("tries"), "unverifiable": bool(e.get("unverifiable")),
-            "met_at_birth": bool(e.get("met_at_birth")), "widget": e.get("widget"), "action": e.get("action"),
-            "act": e.get("act"), "call": e.get("call"), "ref": e.get("ref"), "replaceable": e.get("replaceable", True)})
-    except Exception:  # noqa: BLE001
-        pass
+        from nucleo.circuit import ledger
+        fields = "done_when target source text born status last checks tries widget action act call ref receipt_when"
+        ledger.store().artifact_put(task_id, ARTIFACT_SLOT, {**{k: e.get(k) for k in fields.split()},
+            "unverifiable": bool(e.get("unverifiable")), "met_at_birth": bool(e.get("met_at_birth")),
+            "replaceable": e.get("replaceable", True)})
+    except Exception as exc:
+        logger.warning("Cannot persist end state: {}", type(exc).__name__)
+
+
+def follow(task_id, receipt, **act):
+    """Refine only the declared provisional goal. Commit before retiring its live checks."""
+    from nucleo.circuit import ledger, progress, spec_receipt
+    declaration = (_manifest(act["widget"]).get("actions") or {}).get(act["action"]) or {}
+    provisional = _fill(declaration.get("provisional_goal"), act["call"])
+    live = [e for e in _OPEN if e.get("task_id") == task_id and _is_started(e)]
+    with ledger.store().artifact_edit(task_id, ARTIFACT_SLOT) as (row, slots):
+        if not row:
+            return
+        old = slots.get(ARTIFACT_SLOT) or {}
+        goal = old.get("done_when")
+        kept = goal and not (old.get("replaceable", True) and spec_receipt.provisional(goal, provisional))
+        dw = goal if kept else receipt
+        if kept and old.get("source") == "send" and old.get("ref") and act["ref"] and goal != receipt:
+            clauses = goal.get("all", [goal])
+            if receipt not in clauses:
+                dw = {"all": [*clauses, receipt]}
+        tries = max(int(e.get("tries") or 0) for e in [old, *live])
+        base = old if kept else dict(source="send", replaceable=False, born=time.time(), status="started", text=act["text"])
+        e = slots[ARTIFACT_SLOT] = {**base, **act, "text": base.get("text"),
+                                "done_when": dw, "receipt_when": receipt, "target": target_of(dw), "tries": tries}
+    for prior in live:
+        if kept and prior.get("done_when") == goal:
+            prior.update(e)
+        else:
+            _OPEN[:] = [x for x in _OPEN if x is not prior]
+    progress.harness_set(task_id, e)
+    _emit("spec: tracking receipt", e, task_id=task_id)
 
 
 def of_task(task_id: str) -> dict | None:
@@ -434,9 +438,7 @@ def of_task(task_id: str) -> dict | None:
 # ── the errand: born with it, asked for once, told to the worker ──────────────────────────────────────────
 
 def born(rec, ctx: dict | None = None) -> None:
-    """Called where every commission is recorded (`nucleo/tasks.opened`). With a `done_when` on the record it
-    opens the spec and persists it; without one it asks for it ONCE, off the hot path, and tells the worker.
-    Never raises, never waits."""
+    """Open the commission's goal or ask once off the hot path. A continuation always reads its row."""
     try:
         dw = dict(getattr(rec, "done_when", None) or {})
         uid = str(getattr(rec, "uid", "") or "")

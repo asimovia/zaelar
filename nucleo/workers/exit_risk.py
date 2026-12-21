@@ -236,7 +236,7 @@ def taken(uid: str, wid: str, action: str, payload: dict | None) -> bool:
     try:
         from nucleo.circuit import spec
         mine = spec.of_task(uid) or {}
-        return bool(uid) and mine.get("source") == "send" and mine.get("act") == act_identity(wid, action, payload)
+        return bool(uid) and (mine.get("source") == "send" or bool(mine.get("receipt_when"))) and mine.get("act") == act_identity(wid, action, payload)
     except Exception as e:  # noqa: BLE001 — unread: no prior check
         logger.debug(f"exit_risk: unread ({e!r})")
         return False

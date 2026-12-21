@@ -55,6 +55,24 @@ def his_no(uid: str, done_when: dict | None = None) -> str:
     return f"{verdict.REASONS['said_no']}: {declined(uid).get('action') or 'the act'}"
 
 
+def provisional(goal, template):
+    """Only one positive witness. An exact count, an upper bound or any extra predicate must still be checked."""
+    if isinstance(goal, dict) and set(goal) in ({"all"}, {"any"}):
+        goal = next(iter(goal.values()))
+    if isinstance(goal, list) and len(goal) == 1:
+        goal = goal[0]
+    from widgets import rows
+    if not isinstance(template, dict) or not isinstance(template.get("where"), dict):
+        return False
+    if not isinstance(goal, dict) or goal.get("count", {"min": 1}) != {"min": 1}:
+        return False
+    where = goal.get("where")
+    return (isinstance(where, dict) and len(where) == 1 and rows.operator(next(iter(where))) in ("=", "~")
+            and goal.get("expect", "present") == "present" and rows.matches(template["where"], where)
+            and {k: v for k, v in goal.items() if k not in ("count", "expect", "where")} == {
+                k: v for k, v in template.items() if k != "where"})
+
+
 def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
     """Before dispatch the worker's goal has no act id. Compare its predicates with the
     widget's postcondition while the refused call is available. Keep no copy of its data."""

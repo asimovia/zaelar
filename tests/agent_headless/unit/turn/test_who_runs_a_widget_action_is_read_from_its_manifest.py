@@ -184,11 +184,12 @@ LANED = [(w, a, s) for w, a, s in LEAVING if s.get("lane")]
 
 def _rec():
     from types import SimpleNamespace
-    return SimpleNamespace(task_id="t-1", uid="u-1", mandate={}, playbook_chosen="errand", heard=[], reading=None)
+    uid = _row()
+    return SimpleNamespace(task_id=uid, uid=uid, mandate={}, playbook_chosen="errand", heard=[], reading=None, trace_id="", sheet="")
 
 
 @pytest.fixture
-def door(monkeypatch):
+def door(monkeypatch, outbox):
     from nucleo.request import send_receipt
     from nucleo.workers import exit_gate
     from nucleo.workers.prompts import playbook
@@ -593,6 +594,8 @@ def test_an_exit_question_declares_its_two_answers_and_OPEN_lists_them(outbox, m
     from nucleo.workers import exit_gate
     monkeypatch.setenv("ZAELAR_LANGUAGE", "en")
     monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
+    monkeypatch.setattr("widgets.messages.outbound.resolve_target",
+                        lambda call: {"ok": True, "to": "member", "name": call["contact"]})
     uid = _row("w_group")
     rec = type("R", (), {"task_id": uid, "uid": uid, "mandate": {}, "heard": [], "reading": None, "trace_id": "",
                           "surface": "", "sheet": "", "playbook_chosen": "errand"})()
@@ -734,3 +737,100 @@ def test_a_mandate_covers_only_the_conversation_it_is_bound_to(door, monkeypatch
     assert stranger.question and not stranger.released, stranger
     monkeypatch.setattr(_mandate, "reaches", lambda *a, **k: True)
     assert not _send("w_ana").question, "the disarm stayed asked"
+
+
+@pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("goal", ["same", "wrapped", "any", "many", "compound", "other", "held", "field", "absent"])
+def test_a_receipt_refines_only_its_own_provisional_goal(outbox, restart, goal):
+    from types import SimpleNamespace
+    from nucleo import circuit
+    from nucleo.circuit import continuation, spec
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    rec = SimpleNamespace(uid=uid)
+    provisional = {"widget": "mensajeria", "collection": "sent", "where": {"to~": HELLO["contact"]}}
+    other = dict(provisional, where={"to~": "w_other"})
+    dw = {"all": [provisional, other]} if goal == "compound" else other if goal == "other" else provisional
+    if goal in ("wrapped", "many"):
+        dw = {"all": [dict(provisional, where={"to~": "ana"}, count={"min": 1 if goal == "wrapped" else 2})]}
+    if goal == "any":
+        dw = {"any": [provisional]}
+    if goal == "field":
+        dw = dict(provisional, where={"body~": HELLO["contact"]})
+    if goal == "absent":
+        dw = dict(provisional, expect="absent")
+    entry = spec.open(dw, source="worker", text="original", task_id=uid, replaceable=goal != "held")
+    entry["tries"] = 2
+    spec.persist(uid, entry)
+    before = send_receipt.end_state("mensajeria", "send_to", HELLO)
+    outbox.landed("receipt-1", HELLO["text"], HELLO["contact"])
+    send_receipt.record_end_state(uid, "mensajeria", "send_to", HELLO, done_when=before, result={"ref": "receipt-1"})
+    if goal not in ("same", "wrapped", "any"):
+        assert circuit._entry_for(rec) is entry and entry["text"] == "original"
+        assert entry["replaceable"] == (goal != "held")
+    if restart:
+        spec.reset()
+    resumed = continuation._row_entry(rec, uid)
+    assert resumed["tries"] == 2
+    assert resumed is circuit._entry_for(rec)
+    assert spec.of_task(uid)["done_when"] == resumed["done_when"]
+    if goal in ("same", "wrapped", "any"):
+        assert resumed["done_when"]["where"]["ref"] == "receipt-1"
+        rec.done_when = resumed["done_when"]
+        assert circuit.verdict_of(rec)[0] == "met"
+    else:
+        assert resumed["done_when"] == dw
+
+
+def test_following_a_second_receipt_does_not_forget_the_first(outbox, monkeypatch):
+    from nucleo.circuit import spec, verify
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    for ref in ("early", "late", "late"):
+        send_receipt.record_end_state(uid, "mensajeria", "send_to", dict(HELLO, text=ref), result={"ref": ref})
+    spec.reset()
+    outbox.landed("late", "late", HELLO["contact"])
+    dw = spec.of_task(uid)["done_when"]
+    assert [c["where"]["ref"] for c in dw["all"]] == ["early", "late"]
+    calls = []
+    monkeypatch.setattr(send_receipt.errand_end, "after_restart", lambda uid: None)
+    monkeypatch.setattr(send_receipt, "follow_soon", lambda *args: calls.append(args))
+    assert send_receipt.follow_again(uid) and calls[0][-1] == dw["all"][1]
+    assert verify.check(dw) is False
+    outbox.landed("early", "early", HELLO["contact"])
+    assert verify.check(dw) is True
+
+
+def test_a_failed_receipt_write_keeps_the_live_and_saved_goal(outbox, monkeypatch):
+    from nucleo.circuit import spec, ledger
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    before = spec.open({"widget": "w", "field": "left"}, task_id=uid)
+    saved = spec.of_task(uid)
+
+    def fail(*args):
+        raise OSError("unavailable")
+
+    monkeypatch.setattr(ledger.store(), "artifact_edit", fail)
+    send_receipt.record_end_state(uid, "mensajeria", "send_to", HELLO, result={"ref": "early"})
+    assert before in spec._OPEN and spec.of_task(uid) == saved
+
+
+def test_a_receipt_before_the_session_ends_also_refines_its_live_check(outbox, monkeypatch):
+    from nucleo import circuit
+    from nucleo.circuit import spec
+    from nucleo.request import send_receipt
+    from nucleo.workers.session_record import SessionRecord
+
+    uid = _row()
+    dw = {"widget": "mensajeria", "collection": "sent", "where": {"to~": HELLO["contact"]}}
+    rec = SessionRecord("1", "w_task", uid=uid, done_when=dw, status="done", ok=True, result_seen=True)
+    spec.open(dw, source="worker", task_id=uid)
+    outbox.landed("early", HELLO["text"], HELLO["contact"])
+    send_receipt.record_end_state(uid, "mensajeria", "send_to", HELLO, result={"ref": "early"})
+    monkeypatch.setattr("nucleo.workers.relay.relaunch", lambda *a, **k: pytest.fail("stale retry"))
+    assert circuit._close(rec, 0) == "met"
+    assert rec.done_when["where"]["ref"] == "early"
