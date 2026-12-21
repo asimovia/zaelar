@@ -201,3 +201,52 @@ def test_an_unchanged_end_does_not_cover_the_real_cut(monkeypatch):
     meeting_trash.put(db, "cut", [row], until_before=row["repeat"]["until"])
     assert meeting_trash.restore(db, {})["ok"]
     assert "until" not in row["repeat"] and not meeting_trash.head(db)
+
+
+@pytest.mark.parametrize("title", ["Studio review", "Revisión de estudio"])
+def test_a_choice_of_slots_needs_the_selected_time_and_moves_by_identity(ag, title):
+    day = "2026-10-06"
+    before = ag.load_db()["meetings"]
+    found = ag.apply_action("find_free", {"date": day, "duration_min": 45, "from": "12:00"})
+    assert [s["first_fit"] for s in found["free"]] == ["12:00-12:45", "16:00-16:45"]
+    assert not found["booked"] and ag.load_db()["meetings"] == before
+    assert ag.apply_action("add_meeting", {"title": title})["ok"] is False
+    assert ag.load_db()["meetings"] == before
+    booked = ag.apply_action("add_meeting", {"title": title, "date": day, "startTime": "16:00", "endTime": "16:45"})
+    assert booked.get("ok") is not False and not ag.load_db().get("proposed")
+    mid = booked["id"]
+    assert booked["stored"]["meetingId"] == mid
+    moved = ag.apply_action("move_meeting", {"meetingId": mid, "newTime": "16:30"})
+    assert moved.get("ok") is not False
+    row, = _rows(ag, title)
+    assert (row["meetingId"], row["date"], row["startTime"], row["endTime"]) == (mid, day, "16:30", "17:15")
+
+
+def test_a_slot_taken_since_the_search_is_not_a_free_choice(ag):
+    day = "2026-10-06"
+    ag.apply_action("find_free", {"date": day, "duration_min": 45, "after_last": True})
+    from widgets import store
+    db = ag.load_db()
+    db["meetings"].append({"title": "Overlap", "date": day, "startTime": "16:20", "endTime": "16:30"})
+    store.save("agenda", db)
+    assert ag.apply_action("add_meeting", {"title": "Training"})["ok"] is False
+    assert not _rows(ag, "Training")
+    assert ag.apply_action("add_meeting", {"title": "Holiday", "date": day, "allDay": True}).get("ok") is not False
+    assert _rows(ag, "Holiday")[0]["allDay"]
+
+
+@pytest.mark.parametrize("hour", ["8:00", "08h00", "08:15", "08:35"])
+def test_a_booking_inside_an_offer_retires_it_even_with_another_clock_format(ag, hour):
+    day = "2026-10-06"
+    ag.apply_action("find_free", {"date": day, "from": "08:00", "to": "09:00", "duration_min": 30})
+    ag.apply_action("add_meeting", {"title": "Practice", "date": day, "startTime": hour, "endTime": "08:50"})
+    assert _rows(ag, "Practice") and not ag.load_db().get("proposed")
+    ag.apply_action("add_meeting", {"title": "Holiday", "date": day})
+    assert _rows(ag, "Holiday")[0]["allDay"]
+
+
+def test_a_dated_all_day_entry_never_selects_among_available_hours(ag):
+    day = "2026-10-06"
+    assert len(ag.apply_action("find_free", {"date": day})["free"]) > 1
+    ag.apply_action("add_meeting", {"title": "Fair", "date": day})
+    assert _rows(ag, "Fair")[0]["allDay"]

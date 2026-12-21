@@ -1,10 +1,4 @@
-"""What each agenda action does, one function per action; `data.ACTIONS` maps the names to them (V2-778 F1-12,
-2026-10-01).
-
-Moved out of `widgets/agenda/data.py`'s `apply_action` if-chain with no behaviour change: each body is the branch
-it was, and every module-level name of `data` it reads is read through it (`_d.<name>`), so a patch on `data`
-still governs every call.
-"""
+"""Agenda actions dispatched by data.ACTIONS. Resolve booking times identically for preview and commit."""
 from __future__ import annotations
 
 from . import data as _d
@@ -24,7 +18,7 @@ def _a_drop_project(action, payload, db, _extra) -> dict:
     return _d._Continue(_extra)
 
 
-def booking(db: dict, payload: dict) -> dict:
+def booking(db: dict, payload: dict) -> dict | None:
     """Resolve explicit hours before considering a suggested slot."""
     from . import free
     if "allDay" not in payload and payload.get("all_day") is True:
@@ -148,13 +142,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
             _d._settle_rule(db, _same, _new)        # V2-773 the twin takes the rule; T-19 R10 absorbed = `existing`
             _extra.update(stored=dict(_same), existing=dict(_same), revert=None, _row=_same)
         else:
-            # V2-473 — the default reminder is the AGENDA's job, not the model's conduct. Measured in
-            # `dentist-appointment-into-agenda` round 2: asked for a notice, the model escalated to a
-            # WORKER that died on Google's login screen, said «Hecho», and `scheduled_jobs` stayed
-            # empty. Telling the agent an appointment schedules its notice (~2h before) with nobody
-            # asking; moving it is `set_reminder`. Best-effort: a scheduler failure must
-            # not lose the WRITE — but it is stored on the meeting, so the state never claims a notice
-            # that does not exist.
+            # The agenda owns the default notice. A scheduler failure cannot erase the booking.
             _rday = _d.reminders.upcoming(_new) or date     # the ONE answer to «which occurrence» (V2-872 F2)
             _jid, _at = _d._schedule_reminder(title, _rday, _new.get("startTime", ""))
             if _jid:

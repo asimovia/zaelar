@@ -55,11 +55,19 @@ def _scheduler_never_touches_the_live_journal(monkeypatch):
             jobs[str(r["id"])]["prompt"] = str(art.get("say") or art.get("goal") or "")
         return r
 
-    def _cancel(ref):
+    def _pending(jid, key):
+        job = jobs.get(str(jid))
+        return scheduler.parse_schedule(job["schedule"]) if job and job.get("key") == key else {}
+
+    def _cancel(ref, *, key=None):
+        if key is not None and jobs.get(str(ref), {}).get("key") != key:
+            return False
         return jobs.pop(str(ref), None) is not None
 
     monkeypatch.setattr(scheduler, "create", _create)
     monkeypatch.setattr(scheduler, "once", _once)
+    monkeypatch.setattr(scheduler, "pending_schedule", _pending)
+    monkeypatch.setattr(scheduler, "is_pending", lambda jid: str(jid) in jobs)
     monkeypatch.setattr(scheduler, "cancel", _cancel)
     return jobs
 

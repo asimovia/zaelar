@@ -22,6 +22,8 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         from . import actions, data, series, writes
         # Preview on a copy: only the booking may spend the proposed slot.
         p = actions.booking(dict(data.load_db()), series.normalize(p, instant=True))
+        if p is None:
+            return action, {"schedule": "invalid"}
         row, why = actions.meeting_shape(p, str(p.get("title") or "").strip())
         if not any(p.get(k) for k in ("endTime", *edit._DUR_KEYS)):
             row.pop("endTime", None)  # a default hour is not a request to resize an existing twin

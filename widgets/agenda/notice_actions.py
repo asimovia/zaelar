@@ -79,6 +79,9 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
     raw = next((payload[k] for k in _d.reminders.ASK_KEYS if payload.get(k) not in (None, "", False, True)), None)
     from . import free as _free                    # demo pass 109, C3: «ok book it» books the slot just found
     payload = _actions.booking(db, payload)   # a title says what, not when
+    if payload is None:
+        return {"ok": False, "error": "slot_unresolved",
+                "detail": "Use the selected date, startTime and endTime. If unclear or no longer free, ask which time."}
     res = _actions._a_add_meeting(action, {k: v for k, v in payload.items() if k not in _d.reminders.ASK_KEYS}, db, _extra)
     # the row the write landed on, by IDENTITY — a lookup by title overlap rang a neighbour's notice
     # («Dentist» for «Kids' dentist appointment», EN live 2026-11-06) and refused the asked hour against its day
@@ -87,6 +90,7 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
         res.value["clashes"] = _free.clashes(db, res.value.get("stored"))
         if m is not None:                          # this write's end state: an entry that did not exist before
             __import__("widgets.mint", fromlist=["x"]).fill(_d.WIDGET_ID, db)   # its id now: the undo names it
+            res.value["stored"]["meetingId"] = m["meetingId"]
             _d.writes.note(db, "add_meeting", m, asked=str(payload.get("title") or ""))
             undo = {"action": "cancel_meeting", "payload": {"meetingId": m.get("meetingId"), "whole": True}}  # by its id (V2-965)
             res.value.update(id=m.get("meetingId"), **({"revert": undo} if res.value.get("revert") else {}))  # what update_meeting takes

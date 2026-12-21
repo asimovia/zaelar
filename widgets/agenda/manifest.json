@@ -20,7 +20,7 @@
   "uses": ["connector:agenda", "engine:i18n", "engine:nucleo"],
   "title": "Agenda",
   "description": "Tu calendario y tareas: citas, reuniones, tu día, huecos libres («find me a free slot», «cuándo estoy libre»), listas de tareas. Vistas de día, semana, mes y lista; citas por categoría con aviso, asistentes y confirmación; planifica el día y hace de coach.",
-  "whenToUse": "When he asks for his agenda, day, appointments, planning or coaching. ALSO his TASKS and LISTS («open my tasks», «the shopping list»): his personal ones live here, not in Processes. And the agenda — not messaging — holds the GOOGLE CALENDAR connector.",
+  "whenToUse": "Calendar: show_day displays and reads a day, find_free checks gaps. Appointments, planning or coaching. ALSO his TASKS and LISTS («open my tasks», «the shopping list»): his personal ones live here, not in Processes. And the agenda — not messaging — holds the GOOGLE CALENDAR connector.",
   "background": {
     "every": "10s"
   },
@@ -83,7 +83,7 @@
     "add_meeting": {
       "slots": {"text": {"key": "notes", "from": "composed"}},
       "text_field": "title",
-      "hint": "a day and hour; its notice: remind; a series: repeat",
+      "hint": "book: title date(DAYS) startTime endTime [repeat] [remind]",
       "direct": true,
       "desc": "añade una cita/reunión al día, SOLO cuando él pide apuntarla/reservarla. «Búscame un hueco / encuéntrame 45 minutos libres / ¿cuándo puedo verle?» es una PREGUNTA, no una cita.",
       "payload": {
@@ -138,7 +138,7 @@
       }
     },
     "find_free": {"done_when": {"door": "answer", "reads": "its answer is the product: what it found or summed up, read nowhere else"},
-      "hint": "finds free time; changes nothing",
+      "hint": "availability only; after_last for time after final event",
       "direct": true,
       "desc": "FINDS FREE TIME on a day or across days («find me a free 45 minutes tomorrow afternoon», «five free days in her vacation», «¿cuándo puedo verle?»): returns it and books NOTHING",
       "payload": {
@@ -349,7 +349,7 @@
     },
     "show_day": {"done_when": {"all": [{"widget": "agenda", "field": "report.view", "is": "{lens}"},
                                          {"widget": "agenda", "field": "report.date_shown", "is": "{shown?}", "expect": "absent"}]},
-      "hint": "shows a day or a view; changes nothing",
+      "hint": "display and read a day: day from DAYS, returns all items",
       "effects": ["present.mount"],
       "direct": true,
       "desc": "CAMBIA EL DÍA O LA VISTA que se está viendo en la agenda («muéstrame mañana», «el jueves», «la semana», «el mes», «la lista»). No modifica ningún dato: solo mueve lo que se ve. Es obligatoria para eso — mostrar el widget de nuevo lo abre siempre por HOY",
@@ -407,7 +407,7 @@
       }
     },
     "move_meeting": {
-      "hint": "moves an appointment's day, hour or length",
+      "hint": "meetingId from receipt or rows + newTime/newDate/endTime",
       "direct": true,
       "desc": "CAMBIA EL DÍA, LA HORA O LA DURACIÓN de una cita («pásame el dentista al jueves», «la reunión a las 10», «que dure hasta las cinco») — el aviso se mueve con ella.",
       "ref": {"key": "meetingId"},
