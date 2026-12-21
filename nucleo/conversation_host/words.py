@@ -43,10 +43,10 @@ class PackWords:
     def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str:
         """Only a met verdict confirms completion. Preserve open questions and use localized fallback lines."""
         from nucleo import wording
-        said, facts, met = [], [], []
+        said, met = [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
-        bounded = any(v != "met" or kind == GO for _, _, v, kind in readings)
+        bounded = any(a.get("incomplete") or v != "met" or kind == GO for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
             if rest == "partial":
                 verdict = "unverifiable"
@@ -54,27 +54,23 @@ class PackWords:
                 met.append(act)
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
             if question and _data(act).get("done") != "met":
-                piece, fact = question, ""
+                piece = question
             else:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
                     _PIECES["remove"] if verdict == "met" and kind == REMOVE else _PIECES.get(verdict, "acted_unconfirmed"))
                 if bounded and key == "acted_done":
                     key = "acted_navigation" if kind == GO else "acted_step"
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
-                fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
-                                                           "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
-                facts.append(fact)
         if not bounded and met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
-            facts.append("what was done can be undone")
         if tail := {"let_go": "acted_let_go", "not_done": "acted_not_done"}.get(rest):
             said.append(self.line(tail, near))
         plain = " ".join(filter(None, said))
         if bounded or rest == "partial":
             return plain  # Preserve incomplete verdicts and open questions verbatim.
-        return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
+        return wording.word(ACTED.format(facts=plain, rest=REST.get(rest, "")), examples=(plain,), about=near,
                             fallback=plain)
 
     def sentences(self, text: str) -> list[str]:
@@ -95,10 +91,10 @@ def _data(act: dict) -> dict:
 def _fact(act: dict) -> tuple[str, str, str]:
     """The receipt owns its class. Reconstruct older records from the same tool declaration."""
     from nucleo.conversation_host.acts import act_class
-    from widgets import names, read
+    from widgets import names
     args = act.get("args") if isinstance(act.get("args"), dict) else {}
     named = str(args.get("widget") or "").strip()
-    card = names.card_name(str(read.resolve(named) or named).split("::", 1)[0].strip().lower()) if named else ""
+    card = names.card_name(named) if named else ""
     kind = _data(act).get(ACT_CLASS) or act_class(act.get("act") or "", args)
     if not kind and named and args.get("action"):
         kind = act_class("widget_action", args)

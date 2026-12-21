@@ -56,10 +56,14 @@ def owe(conv: "Conversation", r: "Running", reason: str, requests=None, *, voice
             conv.owed.owe(conv.account, f"conv:failed:{req}", f"failed:{reason}", voice=voice, **more)
 
 
+def _covered(facts, missed=False):
+    """Only accepted acts can be owed. Filtering one out does not verify the entire request."""
+    kept = [f for f in facts if (f.get("data") or {}).get("done") != "unmet"]
+    return [dict(f, incomplete=True) for f in kept] if missed or len(kept) != len(facts) else kept
+
+
 def landed_facts(r: "Running") -> list[dict]:
-    """A run's facts (what its reply asserted), as they read now, minus any not done: the acts its owed line words."""
-    return [{k: f[k] for k in ("act", "args", "data") if k in f} for f in r.facts
-            if (f.get("data") or {}).get("done") != "unmet"]
+    return _covered([{k: v for k, v in f.items() if k in ("act", "args", "data", "incomplete")} for f in r.facts])
 
 
 def in_book(conv: "Conversation", ctx) -> list[dict]:
@@ -71,9 +75,10 @@ def in_book(conv: "Conversation", ctx) -> list[dict]:
 
 
 def by_key(conv: "Conversation", trigger: str | None) -> list[dict]:
-    return [{"act": e["tool"], "args": dict(e["args"] or {}),
+    rows = conv.gw.done_for(trigger)
+    return _covered([{"act": e["tool"], "args": dict(e["args"] or {}),
              "data": _receipt({k: e[k] for k in ("done", "why") if k in e}, unknown=e["state"] == "submission_unknown")}
-            for e in conv.gw.done_for(trigger) if e["state"] in WENT and e.get("done") != "unmet"]
+            for e in rows if e["state"] in WENT], any(e.get("done") == "unmet" for e in rows))
 
 
 #: the states of an effect that may have happened: accepted, or sent with no answer (never read as done: `status_of`)
@@ -169,9 +174,10 @@ def landed(conv: "Conversation", steps: list, effects: dict | None = None) -> li
     """The acts of the run that went out — not a read, not refused, not read back `unmet`, not the gateway's answer to
     a repeat of one (`repeat`) — each as its call and what came back (`act`, `args`, `data`): what the host words.
     Given the run's reservations (`effects`), each also carries its own (`effect`): what the publish door re-reads."""
-    return [{"act": c.name, "args": dict(c.args or {}),
+    calls = [(c, res) for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c)]
+    return _covered([{"act": c.name, "args": dict(c.args or {}),
              "data": _receipt(res.data, unknown=res.status == "unknown"),
              **({"effect": effects[c.call_id]} if effects and c.call_id in effects else {})}
-            for c, res in steps if c.call_id not in act.PSEUDO and not act._is_read(conv, c) and went(res)]
+            for c, res in calls if went(res)], any(isinstance(r.data, dict) and r.data.get("done") == "unmet" for _, r in calls))
 
 

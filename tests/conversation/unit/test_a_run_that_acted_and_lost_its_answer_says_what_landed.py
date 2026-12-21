@@ -130,3 +130,26 @@ def test_an_opening_never_claims_the_next_act_through_landed(h, monkeypatch, res
     assert h.conv.words.acted(acts, EN, rest) == expected + (" " + pack.acted_not_done if rest else "")
     del acts[0]["data"]["act_class"]  # An older stored receipt has only the tool and arguments.
     assert h.conv.words.acted(acts, EN, "") == expected
+
+
+def test_filtering_a_miss_preserves_the_scope_of_a_verified_write(h, monkeypatch):
+    from conversation.manager.failed import by_key, landed, landed_facts
+    from types import SimpleNamespace
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    args = {"widget": "probe", "action": "note"}
+    steps = [(ToolCall(str(i), "agenda_add", args), ToolResult("ok", {"done": done, "undo": True}))
+             for i, done in enumerate(("met", "unmet"))]
+    live = landed(h.conv, steps)
+    monkeypatch.setattr(h.conv.gw, "done_for", lambda key: [
+        {"state": "provider_accepted", "tool": c.name, "args": args, **r.data} for c, r in steps])
+    for facts in (live, by_key(h.conv, "key"), landed_facts(SimpleNamespace(facts=live))):
+        assert len(facts) == 1
+        assert h.conv.words.acted(facts, EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")
+
+
+def test_a_view_and_a_write_do_not_promise_to_undo_both(h):
+    acts = [{"args": {"widget": "probe"}, "data": {"done": "met", "act_class": kind, "undo": kind == "add"}}
+            for kind in ("go", "add")]
+    pack = langs.LANGUAGES["en"]
+    assert h.conv.words.acted(acts, EN, "") == f"{pack.acted_navigation} {pack.acted_step}".replace("{card}", "Probe")
