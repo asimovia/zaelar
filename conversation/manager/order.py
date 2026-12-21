@@ -62,7 +62,7 @@ def _owes_an_answer(conv, r, cmd, steps) -> bool:
 
 
 async def _question_open(conv, r, steps) -> bool:
-    """Hand back a still-open consent question once, by host task identity and only before acting."""
+    """Use host task identity, never his words. Hand back an open consent once before acting. Reads are not acts."""
     if not (n := await _heard_open(conv, steps)):
         return False
     _emit(conv, "command", r, command="question_open", task=n)
@@ -87,7 +87,7 @@ async def _heard_open(conv, steps) -> str:
 
 
 def _made_for_a_change(steps: list) -> bool:
-    """A creation after a failed edit is not the requested correction. A landed edit takes precedence."""
+    """Use receipt classes, never names. A creation after a failed edit is not a correction. A landed edit wins."""
     failed = made = False
     for _c, res in steps:
         cls = res.data.get(ACT_CLASS) if isinstance(res.data, dict) else None
