@@ -260,7 +260,7 @@
       "ref": "id",
       "confirm": true
     },
-    "torrent_poll": {"done_when_unreadable": "the card's own poll of the torrent service: what it reads is shown, nothing is written",
+    "torrent_poll": {"internal": true, "done_when_unreadable": "the card's own poll of the torrent service: what it reads is shown, nothing is written",
       "direct": true,
       "desc": "refresca el progreso de las descargas de torrent",
       "payload": {}

@@ -52,7 +52,8 @@ def change(words: str, kind: str, target: str, offer: str) -> str:
     """Choose from the catalog without revealing the proposed operation or its payload."""
     from widgets import runtime, validator_protocol as protocol
     options = {f"{m['id']}.{h}": (m["id"], a["class"], a["collection"]) for m in runtime.catalog()
-               for a in protocol.block(m).get("acts", {}).values() if a.get("class") in CHANGES for h in protocol.handlers_of(a)}
+               for a in protocol.block(m).get("acts", {}).values() if isinstance(a, dict) and a.get("collection")
+               and a.get("class") in CHANGES for h in protocol.handlers_of(a)}
     context = f"Previous turns: {_before(words, exchange=True)}\nOffer: {offer}"
     picks = set(_ask(CHANGE, f"Actions: {' '.join(sorted(options))}\n{context}\nCurrent turn: {words}").split())
     if target in options and options[target][1] == kind and picks and picks <= options.keys():
@@ -100,8 +101,7 @@ def read(words: str, act: str, *, target: str = "", suggestion: str = "", task: 
         if set(re.findall(r"#\d+", said)) - {tag}:
             return NOT_REQUESTED
         work += f" — only {tag}, archived goal (data): «{str(task.get('goal') or task.get('title'))[:800]}»"
-    t0 = time.monotonic()
-    got = ""
+    t0, got = time.monotonic(), UNCLEAR
     try:
         if act in CHANGES:
             got = change(said, act, target, suggestion) if target else UNCLEAR

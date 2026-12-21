@@ -356,3 +356,26 @@ def test_a_failed_classification_is_not_a_read(widget_door, doors, monkeypatch):
     monkeypatch.setattr(validator_protocol, "class_of", unreadable)
     result = widget_door({"widget": NEW, "action": "w_play"})
     assert result.status == "failed" and not doors.get("ran")
+
+
+def test_every_offered_direct_action_has_a_manifest_class():
+    from nucleo.conversation_host.acts_widget import _offered
+    from widgets import actions, runtime
+    direct = [(m["id"], name) for m in runtime.catalog() for offered in [_offered(m["id"])]
+              for name, spec in offered.items() if actions.direct(spec, name, offered)]
+    assert direct
+    assert not [(wid, name) for wid, name in direct
+                if not acts.act_class("widget_action", {"widget": wid, "action": name})]
+
+
+def test_an_invalid_neighbor_cannot_disable_a_valid_widget(monkeypatch):
+    from nucleo.request import asked
+    from widgets import runtime
+    valid = {"class": "add", "collection": "items", "to": "create"}
+    broken = {"class": "add", "to": "create"}
+    monkeypatch.setattr(runtime, "catalog", lambda: [
+        {"id": "neighbor", "protocol": {"acts": {"create": broken}}},
+        {"id": "valid", "protocol": {"acts": {"create": valid}}}])
+    monkeypatch.setattr(asked, "_ask", lambda system, words: "valid.create")
+    assert asked.read("w_order", "add", target="valid.create") == asked.REQUESTED
+    assert asked.read("w_order", "add", target="neighbor.create") == asked.UNCLEAR
