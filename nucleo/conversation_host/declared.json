@@ -805,7 +805,7 @@
        "changes",
        "neither"
       ],
-      "description": "Use answers for a direct answer, changes for a revision and neither for an aside. His words right after our line that put a task's question to him — that line ends with [question <id>], and OPEN shows the task ASKED as that question — answer it: reads answers, and read them as is yes or other. Pass the original words unchanged. Never infer approval from a status query."
+      "description": "Use answers for a direct answer, changes for a revision and neither for an aside. His words right after our line that put a task's question to him — that line ends with [question <id>], and OPEN shows the task ASKED as that question — answer it: read them as is yes or other. Omitted on a task whose question is open, his words are its answer. Pass the original words unchanged. Never infer approval from a status query."
      },
      "mute_reminders": {"type": "boolean", "description": "Only for a waiting question. Silence its reminders without answering. Omit for running tasks and changes to an action."},
      "again": {

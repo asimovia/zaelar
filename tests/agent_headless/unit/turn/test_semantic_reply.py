@@ -407,3 +407,24 @@ def test_known_limit_reported_speech_read_as_his_own_answer_is_not_stopped_witho
     finally:
         answer.reset(token)
         observation.reset(scope)
+
+
+@pytest.mark.parametrize("reading,want", [("yes", "yes"), ("not_an_answer", "retry")])
+def test_the_task_the_model_named_is_the_identity_of_its_open_question(reading, want):
+    """INI-103-T2 — the schema did not declare what the validator required: `reads` is optional in `task_say`, and a
+    call naming the task whose question is live (`task:"1", is:"yes"`, no `reads`) was turned back. The task named IS
+    the identity; the independent assessment still decides (an aside, omitted `reads`, grants nothing). Disarm (seen
+    red): put back `reads != "answers"` in `consent_ask.interpreted` → the omitted `reads` is refused."""
+    from unittest import mock
+    from conversation.manager.before_model import Answer, answer, observation
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    entry = asker.artefact(uid)
+    words = "Venga, adelante."
+    scope = observation.set({"words": words})
+    token = answer.set(Answer(aid, entry["gen"], words, reading, "n/a", True))
+    try:
+        with mock.patch.object(asked_last, "last", lambda *a, **k: True):
+            assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, words, "yes", "") == want
+    finally:
+        answer.reset(token)
+        observation.reset(scope)

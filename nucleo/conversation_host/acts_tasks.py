@@ -265,7 +265,7 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     if ok and (unsure or (own and proven == "no")):                    # the act it held comes back to the model that drives it: never its question
         got = acts_widget.ran(str(p.get("key") or ""), art, "no")
         # A change also closes the old question as "no". Only an answer declines it for this turn.
-        declined = got.get("answered") == "no" and args.get("reads") == act.ANSWERS
+        declined = got.get("answered") == "no" and args.get("reads") not in (act.CHANGES, act.NEITHER)
         return ToolResult("ok", {**out, **got, **({"declined": True} if declined else {"note": UNCONFIRMED}),
                                  "not_done": {k: v for k, v in (art.get("retained") or {}).items()
                                               if k in ("widget", "action", "payload", "kind", "op") and v}})

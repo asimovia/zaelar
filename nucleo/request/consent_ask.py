@@ -63,8 +63,8 @@ def interpreted(p, art, said, declared, reads):
         if reads == "neither" and not art.get("inline") and not start:
             return "" if evidence.reading == "not_an_answer" and evidence.judge == "aside" else "retry"
         return "" if reads == evidence.reading == "changes" and evidence.judge == "edit" else "retry"
-    if (reads != "answers" or (literal and literal != evidence.reading)
-            or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
+    # `reads` answers or omitted: the task named is the identity; the assessment below decides (INI-103-T2)
+    if (literal and literal != evidence.reading) or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen):
         return "retry"
     if evidence.reading == "no" and declared != "yes":
         return "no"
