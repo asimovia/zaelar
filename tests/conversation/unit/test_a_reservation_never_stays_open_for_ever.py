@@ -38,9 +38,13 @@ def _effects(h: Harness) -> list[dict]:
     return [r for _k, r in h.conv.store.snapshot(h.conv.account).scan("items") if r["kind"] == str(ItemKind.EFFECT)]
 
 
-def _unknown_act(store) -> tuple[Harness, dict]:
+def _unknown_act(store, *, presentation=False) -> tuple[Harness, dict]:
     """A run whose act's door never answered: its reservation is left `submission_unknown`."""
     h = Harness(store, grace=False)
+    if presentation:
+        from dataclasses import replace
+        from conversation.ports import GO
+        h.tools.specs[:] = [replace(s, act_class=GO) if s.name == "agenda_add" else s for s in h.tools.specs]
     h.model.script = _Any([[ToolCall("t1", "agenda_add", {"what": "w_dentist", "when": "w_monday"})],
                            [reply("w_done"), Done()]])
     h.tools.raises = {"agenda_add": TimeoutError("the door never answered")}
@@ -157,3 +161,22 @@ def test_an_unresolved_act_is_pruned_once_old_like_every_ended_row():
     clock's turn would scan it (with its door's receipt) for ever. Past the horizon no receipt is awaited any more."""
     from memory import conversation_store as cs
     assert "unresolved" in cs.FINAL["items"]
+
+
+def test_a_timed_out_presentation_expires_without_interrupting_a_later_task(store):
+    h, eff = _unknown_act(store, presentation=True)
+    h.tools.specs.clear()  # The original declaration must survive a catalog change.
+    h.conv.sweep(eff["updated_ms"] + h.conv.cfg.effect_unknown_ms + 1)
+    assert _effects(h)[0]["state"] == "unresolved"
+    assert not any(k.startswith("conv:unknown:") for k in h.owed.rows)
+
+
+def test_the_receipt_words_preserve_the_operated_action(monkeypatch):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    captured = []
+    monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
+    acts = [{"act": f"{op}_widget", "args": {"widget": "musica"}, "data": {"op": op, "done": "started"}}
+            for op in ("close", "show")]
+    PackWords().acted(acts, "Play a track", rest="")
+    assert "close" in captured[0] and "show" in captured[0]

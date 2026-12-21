@@ -87,6 +87,7 @@ class ToolSpec:
     effect_class: EffectClass | None = None
     core: bool = False              # never filtered out (I7)
     about: str = ""                 # what it is FOR, in the host's words: the model reads it, the package never does
+    act_class: str = ""             # Static declaration kept even if the call times out before a receipt.
 
 
 @dataclass(frozen=True)
