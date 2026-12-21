@@ -1,8 +1,5 @@
-"""His words before any model (plan F2 §3): something of his that is OPEN takes them by the host's doors (`Route`); the
-line the door answers is said and the run ends with that door as its origin. Then its first stage that can act,
-FlashBrain.Shortcut: his whole utterance, when it is verbatim a declared act the host may run now, is that act's
-`ToolCall`, run through the SAME gateway and doors as a model's (`act._tool`); not `ok`, the model answers as if it
-had not been tried. Split out of `run.py`, which calls it first thing in a run."""
+"""Route open requests before the model. Exact manifest shortcuts still use the same gateway.
+A missed shortcut leaves the turn to the model. Assessments belong to one invocation only."""
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +42,9 @@ answer = ContextVar("answer", default=None)
 async def assess(call_id, cut):
     state = observation.get()
     candidate = state.get("assessments", {}).pop(call_id, None)
-    if not candidate or cut or not state.get("iv") or not state.get("origin"):
+    if not candidate or cut:
+        return None
+    if not (state.get("iv") and state.get("origin")) and not (candidate[2] == "gives" and state.get("first_ms")):
         return None
     aid, gen, reading, judge = candidate
     verdict = (await judge)[0] if judge else "n/a"

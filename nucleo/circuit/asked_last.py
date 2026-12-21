@@ -117,9 +117,10 @@ def entered(state) -> None:
         return
     conv = _conv()
     with _LOCK:
+        onset = (state["origin"] or (state.get("first_ms"),))[0]
         token = state.setdefault("turn_token", object())
         for row in _ROWS:
-            if row["conv"] == conv and row["ask_id"]:
+            if row["conv"] == conv and row["ask_id"] and row["end"] is not None and math.ceil(row["end"] * 1000) <= (onset or 0):
                 row.setdefault("reply_turn", token)
 
 

@@ -27,7 +27,6 @@ def _answers(row: dict, targets=None) -> str:
 
 
 def _live() -> dict:
-    """Read live worker progress because the last stored heartbeat may lag behind."""
     try:
         from nucleo import dispatch
         return {str(s["uid"]): s for s in dispatch.active_sessions() if s.get("uid")}
@@ -144,7 +143,6 @@ def _asked_last(now: float) -> str:
 
 
 def text(now: float | None = None) -> str:
-    """The block, or "" when nothing is open."""
     from nucleo import queue
     now = time.time() if now is None else now
     view, live = queue.view(), _live()

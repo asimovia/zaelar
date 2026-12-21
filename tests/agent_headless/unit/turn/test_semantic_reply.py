@@ -150,7 +150,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify_data", "clarify_pair", "clarify_ambiguous", "consent_data", "clarify", "clarify_conflict", "clarify_incomplete", "clarify_cut", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments", "clarify", "clarify_conflict", "clarify_incomplete", "clarify_cut", "broken_span", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -184,8 +184,10 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
     text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
     if case.startswith("aside_"):
         text = "How is that going?" if case == "aside_status" else "Prepare a second report"
-    if case in ("clarify_data", "clarify_pair", "clarify_ambiguous", "consent_data"):
+    if case in ("clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments"):
         text = "#7 a las cinco" if lang == "es" else "#7 at five"
+    if case == "clarify_wrong":
+        text = text.replace("#7", "#8")
     if case == "clarify_ambiguous":
         text = "a las cinco" if lang == "es" else "at five"
     if case == "quoted":
@@ -215,7 +217,7 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 on_tool_call("task_say", {"task": "#7", "reads": "neither", "reading": "not_an_answer"})
                 yield ""
                 return
-            if case in ("clarify_data", "clarify_pair", "clarify_ambiguous", "consent_data"):
+            if case in ("clarify_data", "clarify_pair", "clarify_fragments", "clarify_wrong", "clarify_ambiguous", "consent_data", "consent_fragments"):
                 on_tool_call("task_say", {"task": "#7", "reads": "answers", "reading": "gives"})
                 yield ""
                 return
@@ -239,6 +241,8 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             lane["waiting"].append(dict(row, num=8, id="second", ask_id="other"))
         if case == "hidden":
             lane["running"] = [dict(num=i+10, state="running", id=str(i)) for i in range(open_block.MAX_LINES)]
+        if case in ("clarify_fragments", "consent_fragments"):
+            state.update(iv=None, origin=None, first_ms=round(clock.t * 1000))
         if case == "batch":
             state["iv"] = None
         monkeypatch.setattr(queue, "view", lambda: view)
@@ -278,4 +282,4 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         asyncio.run(drive())
     finally:
         before_model.observation.reset(token)
-    assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted", "clarify_data", "clarify_pair") else [])
+    assert door == ([(aid, text, None)] if case in ("edit", "multiline", "omitted", "clarify_data", "clarify_pair", "clarify_fragments") else [])

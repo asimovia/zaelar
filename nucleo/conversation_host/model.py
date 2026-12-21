@@ -264,14 +264,16 @@ class FastModel:
                         if not amendment and reading == "changes" and args.get("is", "other") == "other":
                             args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
                         scope = reading == "changes" or args.get("reads") == "neither"
-                        if not bound and (scope or reading == "gives"):
+                        if (not bound and scope) or (not scope and reading == "gives"):
+                            from nucleo.workers.exit_review import instructions
+                            import regex
                             key = str(amendment or args.get("task") or "").removeprefix("#")
-                            candidate = state.get("revisions", {}).get(key)
-                            if not scope and not candidate and key in state.get("data_targets", {}):
-                                from nucleo.workers.exit_review import cites_instruction
-                                if cites_instruction(state["words"], "#" + key):
-                                    candidate = state["data_targets"][key]
-                            if candidate and candidate[1] in prompt.state.splitlines():
+                            refs = set() if scope else {n for part in instructions(state["words"])
+                                                        for n in regex.findall(r"(?<!\w)#([0-9]+)(?!\w)", part)}
+                            candidate = state.get("data_targets" if refs else "revisions", {}).get(key)
+                            if refs and refs != {key}:
+                                candidate = bound = gen = None
+                            if candidate and not bound and candidate[1] in prompt.state.splitlines():
                                 bound, gen = candidate[0]
                         try:
                             question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)

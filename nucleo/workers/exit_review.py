@@ -62,7 +62,7 @@ def prepare(update, scope):
             "quote": quote, "decision": update["decision"], "scope": scope}
 
 
-def _instructions(text):
+def instructions(text):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
     from i18n.packs import quotation_marks
     internal, marks = quotation_marks(text or "")
@@ -82,12 +82,12 @@ def _instructions(text):
 def cites_instruction(text, phrase):
     import regex
     span = regex.compile(r"(?w)(?:\b|(?<!\w))" + regex.escape(phrase) + r"(?:\b|(?!\w))")
-    return any(c.isalnum() for c in phrase) and any(span.search(part) for part in _instructions(text))
+    return any(c.isalnum() for c in phrase) and any(span.search(part) for part in instructions(text))
 
 
 def _source(uid, text, at, decision):
     # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
-    bound = decision == "waive" and list(_instructions(text)) != [text]
+    bound = decision == "waive" and list(instructions(text)) != [text]
     return _digest(uid=uid, text=text, at=at, **({"outside_quotes": True} if bound else {}))
 
 
@@ -102,7 +102,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in instructions(text)):
         return False
     plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):

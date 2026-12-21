@@ -169,3 +169,15 @@ def test_unanswered_turn_displaces_implicit_consent(store, clock, lang, door):
     clock.t += 1
     _reply(store, clock, lang, h)
     assert [x[0] for x in door] == [question]
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_turn_already_in_progress_does_not_consume_a_later_question(store, clock, lang, door, batch):
+    question = _asked(*ASKED[0], told=False)
+    onset = round(clock.t * 1000)
+    clock.t += 1
+    _say(clock, question, endpoint="left")
+    asked_last.entered({"origin": None if batch else (onset, "left"), "first_ms": onset})
+    clock.t += 1
+    _reply(store, clock, lang)
+    assert [x[0] for x in door] == [question]
