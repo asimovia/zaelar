@@ -9,7 +9,7 @@ import time
 
 from .. import store
 from . import data as _d
-from .blocks import _best_block, _blocks, lead
+from .blocks import _best_block, _blocks, _flat, lead
 
 
 def _full(db: dict) -> dict:
@@ -106,8 +106,11 @@ def _target(body, p):
         heads = ((i, t) for i, t in _blocks(body, indexed=True) if t.startswith("#"))
         return next((h for h, row in zip(heads, _d._sections(body)) if row["sectionId"] == sid), (0, ""))
     q = str(p.get("text") or "")
-    line, text = _best_block(body, q, indexed=True) or (0, "")
     paragraph = _best_block(body, q)
+    line, text = _best_block(body, q, indexed=True) or (0, "")
+    if q and _flat(q) in _flat(paragraph) and _flat(q) not in _flat(text):
+        line = next((i for i, t in _blocks(body, indexed=True) if paragraph.startswith(t)), 0)
+        return line, paragraph
     return line, paragraph if text and paragraph.startswith(text) else text
 
 

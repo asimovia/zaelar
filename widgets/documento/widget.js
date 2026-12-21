@@ -152,7 +152,7 @@ function markdownInto(root, src, offset = 0){
       const buf = [];
       while(i < lines.length && !/^\s*(?:```|~~~)\s*$/.test(lines[i])) buf.push(lines[i++]);
       i++;                                                   // step over the closing fence (or off the end)
-      root.appendChild(el("pre")).appendChild(el("code", null, buf.join("\n")));
+      span(root.appendChild(el("pre")), i - buf.length - 1, i - 1).appendChild(el("code", null, buf.join("\n")));
       continue;
     }
     const head = line.match(/^\s{0,3}(#{1,6})\s+(.*)$/);
@@ -172,12 +172,12 @@ function markdownInto(root, src, offset = 0){
       flushPara();
       // A wide table scrolls INSIDE its own box; the sheet itself must never scroll sideways (house rule).
       const table = root.appendChild(el("div","hbd-tw")).appendChild(el("table"));
-      const thead = table.appendChild(el("thead")), hr = thead.appendChild(el("tr"));
+      const thead = table.appendChild(el("thead")), hr = span(thead.appendChild(el("tr")), i);
       for(const c of cells(line)) inlineInto(hr.appendChild(el("th")), c);
       i += 2;
       const tbody = table.appendChild(el("tbody"));
       while(i < lines.length && lines[i].indexOf("|") >= 0 && !/^\s*$/.test(lines[i])){
-        const tr = tbody.appendChild(el("tr"));
+        const tr = span(tbody.appendChild(el("tr")), i);
         for(const c of cells(lines[i++])) inlineInto(tr.appendChild(el("td")), c);
       }
       continue;
@@ -300,7 +300,17 @@ function making(root, ctx, ended){
 
 export function render(root, data, ctx){
   paint(root, data, ctx);
-  reportShown(root, data || {}, ctx);
+  // Hosts size the window after render. Scroll and attest together at the final geometry.
+  cancelAnimationFrame(root._hbdFrame);
+  clearTimeout(root._hbdSay);
+  root._hbdFrame = requestAnimationFrame(() => {
+    const hit = root.querySelector(".hbd-focus"), scroll = root.querySelector(".hbd-scroll");
+    if (hit && scroll) {
+      scroll.scrollTop += hit.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12;
+      hit._landing = scroll.scrollTop;
+    }
+    reportShown(root, data || {}, ctx);
+  });
 }
 
 // V2-884 — what the sheet SHOWS, said through the host's one door after every paint (with the revision it applied)
@@ -315,8 +325,9 @@ function reportShown(root, d, ctx){
     const all = scroll ? [...scroll.querySelectorAll("h1,h2,h3,h4")] : [];
     const above = all.filter(h => h.offsetTop <= top);              // the last heading above the top, else the first one
     const head = above.pop() || all.find(h => scroll && h.offsetTop < scroll.scrollTop + scroll.clientHeight);
-    const landed = mark && scroll.scrollTop === mark._landing && mark.offsetTop + mark.offsetHeight > scroll.scrollTop &&
-      mark.offsetTop < scroll.scrollTop + scroll.clientHeight;
+    const box = mark?.getBoundingClientRect(), view = scroll?.getBoundingClientRect();
+    const landed = mark && scroll.scrollTop === mark._landing && box.bottom > Math.max(0, view.top) &&
+      box.top < Math.min(view.bottom, window.innerHeight);
     const at = landed ? mark : head, anchor = landed ? String(d.focus.line || "") : "";
     const title = root.querySelector(".hbd-blank, .hbd-making") ? "" : String(d.title || "").trim().slice(0, 60);
     // no layout (minimised, hidden): no passage at the top — it forgets it (V3), never says a heading nobody sees
@@ -396,15 +407,11 @@ function paint(root, data, ctx){
   const flat = s => String(s || "").toLowerCase().replace(/[*_`~>#\[\]]+/g, "").replace(/\s+/g, " ").trim();
   const f = d.focus && flat(d.focus.text);
   if(f){
-    const nodes = [...sheet.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li")];
+    const nodes = [...sheet.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,tr,pre")];
     const line = d.focus.line;
     const hit = line && kind !== "html"
       ? nodes.find(n => n._lines && n._lines[0] <= line && line <= n._lines[1])
       : nodes.find(n => flat(n.textContent) === f) || nodes.find(n => flat(n.textContent).includes(f));
-    if(hit){
-      hit.classList.add("hbd-focus");
-      scroll.scrollTop = Math.max(0, hit.offsetTop - 12);
-      hit._landing = scroll.scrollTop;  // manual scroll returns ownership to the heading
-    }
+    if(hit) hit.classList.add("hbd-focus");
   }
 }

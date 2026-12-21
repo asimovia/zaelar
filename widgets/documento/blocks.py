@@ -59,7 +59,7 @@ _STOP = {"the", "and", "that", "with", "this", "from", "show", "section", "part"
 def _blocks(body: str, *, indexed=False) -> list:
     """Source lines identify targets. Only the renderer decides what element contains each line."""
     out, lines = [], []
-    for i, line in enumerate(str(body or "").splitlines(), 1):
+    for i, line in enumerate(str(body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         if not (t := line.strip()):
             continue
         if not indexed and out and lines[-1] == i-1 and not t.startswith("#") and not out[-1].startswith("#"):
@@ -93,8 +93,7 @@ def _best_block(body: str, query: str, *, indexed=False):
         return (i, b) if indexed else b.lstrip("# ").strip()
     # A named section outranks an earlier mention in the introduction.
     def heading(b):
-        label = b.lstrip("-+• ")
-        return b.startswith("#") or (label.startswith(("**", "__")) and q in _flat(label[2:].split(label[:2])[0]))
+        return b.startswith("#") or any(q in _flat(b.split(mark, 2)[1]) for mark in ("**", "__") if mark in b)
     exact = [(i, b) for i, b in blocks if len(q) >= 8 and q in _flat(b)]
     if exact:
         return result(*max(exact, key=lambda pair: heading(pair[1])))

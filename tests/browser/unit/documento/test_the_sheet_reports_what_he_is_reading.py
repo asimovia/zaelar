@@ -152,6 +152,9 @@ def test_a_wrapped_list_item_is_confirmed_only_in_view(doc, card_page, a, b):
 
 @pytest.mark.parametrize("body,query,tag", [
     ("See Circuit breakers below.\n\n- **3. Circuit breakers** — Purpose.\n- More", "Circuit breakers", "LI"),
+    ("## Circuit design\n\nCircuit\nbreakers", "Circuit breakers", "P"),
+    ("First\fpart\n\n|Field|\n|---|\n|Specific evidence|", "Specific evidence", "TR"),
+    ("See Circuit breakers below.\n\n1. **Circuit breakers** — Purpose.", "Circuit breakers", "LI"),
     ("## Navigation\n\nNavigation appears here too.", "Navigation", "H2"),
     ("> - First item\n> - Second target", "Second target", "LI"),
 ])
