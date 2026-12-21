@@ -18,6 +18,7 @@ Spanish and English, with variants of the order (a price watch, a table, a hotel
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
 
 import pytest
 
@@ -62,8 +63,8 @@ def launched(monkeypatch, tmp_path):
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: got.append((req, dict(context or {}))) or 1)
     monkeypatch.setattr(asked, "read", lambda said, tool: asked.REQUESTED)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, wait=0.0, changes=False:
-                        asyncio.run(worker_api.answer(a, t, choice=choice, changes=changes)))
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, wait=0.0, changes=False, observed=None:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, changes=changes, addressed=True, observed=observed)))
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
     monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
     monkeypatch.setattr("nucleo.cli.worker_api_resume.resume_soon", lambda *a, **k: 1)
@@ -115,11 +116,11 @@ def test_u1_a_running_row_named_by_amends_gets_his_words_and_no_second_row(launc
                                                           "state": board.RUNNING, "question": "", "ask_id": "",
                                                           "since": 1}])
     relayed = []
-    monkeypatch.setattr(dispatch, "relay_his_words", lambda key, text: relayed.append((key, text)) or True)
+    monkeypatch.setattr(dispatch, "relay_his_words", lambda key, text, *, expected: relayed.append((key, text, expected)) or True)
     _said(monkeypatch, INSIST[lang])
     got = acts_tasks._start({"request": INSIST[lang], "amends": f"#{n}"})
     assert launched == [], "a second row was opened for words that continue #n"
-    assert relayed == [("9", INSIST[lang])] and got.status == "ok", got.data
+    assert relayed == [("9", INSIST[lang], tid)] and got.status == "ok", got.data
 
 
 @pytest.mark.parametrize("lang", sorted(INSIST))
@@ -138,6 +139,39 @@ def test_u2_a_queued_row_not_started_gets_his_words_noted_on_it(launched, monkey
 
 
 # ── U3 · U4: a parked start offer takes his change as its new order, on its own row ────────────────────────────────
+@contextmanager
+def _edit(key, old, change, *, fault=None):
+    """Supply the assessment for this invocation only. The real answer door checks its identity."""
+    from conversation.manager import before_model as bm
+    art = asker.artefact(key)
+    assert art["ask_id"] == old
+    proof = bm.Answer(ask_id=old, gen=art["gen"], words=change, reading="changes", judge="edit")
+    if fault:
+        proof = proof._replace(**{fault: "unrelated"})
+    scope = bm.observation.set({"words": change})
+    token = bm.answer.set(proof)
+    try:
+        yield
+    finally:
+        bm.answer.reset(token)
+        bm.observation.reset(scope)
+
+
+@pytest.mark.parametrize("lang", sorted(OFFERS))
+@pytest.mark.parametrize("fault", ["gen", "ask_id", "words"])
+def test_missing_or_mismatched_evidence_keeps_the_original_question(launched, monkeypatch, lang, fault):
+    _lang(monkeypatch, lang)
+    key, old, change = _offer(monkeypatch, lang, 0)
+    _said(monkeypatch, change)
+    args = {"request": change, "amends": key, "kind": "web"}
+    missing = acts_tasks._start(args)
+    with _edit(key, old, change, fault=fault):
+        stale = acts_tasks._start(args)
+    for result in (missing, stale):
+        assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
+    assert not launched and _asks_on(key) == [old]
+
+
 def _started_on_its_row(launched, key: str, old: str, change: str) -> None:
     (req, ctx), = launched
     assert ctx.get("task_uid") == key, "the order started on ANOTHER row than the offer's"
@@ -153,7 +187,8 @@ def test_u3_amends_a_parked_offer_starts_the_same_row_and_its_question_closes(la
     _lang(monkeypatch, lang)
     key, old, change = _offer(monkeypatch, lang, i)
     _said(monkeypatch, change)
-    got = acts_tasks._start({"request": change, "amends": key, "kind": "web"})
+    with _edit(key, old, change):
+        got = acts_tasks._start({"request": change, "amends": key, "kind": "web"})
     assert got.status == "ok" and "asked" not in got.data and got.data.get("done") == "started", got.data
     _started_on_its_row(launched, key, old, change)
 
@@ -164,7 +199,8 @@ def test_u4_task_say_that_changes_a_parked_offer_does_the_same(launched, monkeyp
     _lang(monkeypatch, lang)
     key, old, change = _offer(monkeypatch, lang, i)
     _said(monkeypatch, change)
-    got = acts_tasks._say({"task": key, "reads": "changes"})
+    with _edit(key, old, change):
+        got = acts_tasks._say({"task": key, "reads": "changes"})
     assert got.status == "ok" and "asked" not in got.data, got.data
     _started_on_its_row(launched, key, old, change)
 
@@ -176,7 +212,8 @@ def test_u5_a_change_whose_class_asks_first_is_asked_once_on_the_same_row(launch
     _lang(monkeypatch, lang)
     key, old, change = _offer(monkeypatch, lang, i)
     _said(monkeypatch, change)
-    got = acts_tasks._start({"request": change, "amends": key, "class": "moves_money"})
+    with _edit(key, old, change):
+        got = acts_tasks._start({"request": change, "amends": key, "class": "moves_money"})
     assert launched == [] and got.data.get("asked") and got.data.get("says") == "door", got.data
     assert got.data["ask_id"] != old and got.data["asked"] != OFFERS[lang][i][1], "the old question, said again"
     assert _asks_on(key) == [got.data["ask_id"]], "one question on the row: the old one is superseded"
