@@ -429,3 +429,23 @@ def test_a_verified_view_keeps_the_answer_once_without_rewording(store, kind):
     h.settle(2000)
     assert [o.text for o in h.mouth.orders] == ["w9 w8"]
     assert [c[0] for c in h.tools.calls] == ["search", "agenda_add"]
+
+
+@pytest.mark.parametrize("repair", ["call", "open", "missing", "later"])
+def test_a_view_cannot_repeat_an_act_or_erase_an_outstanding_promise(store, repair):
+    from conversation.ports import ACT_CLASS, GO
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    data = {ACT_CLASS: GO, "done": "met"}
+    if repair != "open":
+        data["result"] = {"shown": "w8"}
+    h.tools.answers["agenda_add"] = ToolResult("ok", data=None if repair == "missing" else data)
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})],
+              [reply("w_status", work="action", later=repair == "later"), Done()],
+              [ToolCall("b", "agenda_add", {"what": "w3"}) if repair == "call" else reply("w8", work="mixed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1
+    assert len(h.model.calls) == (3 if repair in ("call", "later") else 2)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:" + ("unknown" if repair == "missing" else "met")]
