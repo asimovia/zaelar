@@ -411,3 +411,58 @@ def test_a_repair_after_a_change_cannot_repeat_or_hide_that_change(store, status
     assert len(h.tools.calls) == 1
     assert [o.text for o in h.mouth.orders] == [f"agenda_add:{expected}"]
     assert any(p.get("command") == "missing_work" and p.get("acted") == 1 for _, _, p in h.tel.events)
+
+
+@pytest.mark.parametrize("kind", ["mixed", "action", "conversation"])
+@pytest.mark.parametrize("act_class", ["go", "read"])
+def test_a_verified_view_keeps_the_answer_once_without_rewording(store, kind, act_class):
+    from conversation.ports import ACT_CLASS
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={ACT_CLASS: act_class, "done": "met", "result": {"shown": "w8"}})
+    rounds = [[ToolCall("a", "search", {"q": "w1"})], [ToolCall("b", "agenda_add", {"what": "w2"})]]
+    if kind == "action":
+        rounds.append([reply("w_status_only", work=kind), Done()])
+    rounds.append([reply("w9 w8", work="conversation" if kind == "conversation" else "mixed"), Done()])
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w9 w8"]
+    assert [c[0] for c in h.tools.calls] == ["search", "agenda_add"]
+
+
+@pytest.mark.parametrize("repair", ["call", "open", "missing", "later"])
+def test_a_view_cannot_repeat_an_act_or_erase_an_outstanding_promise(store, repair):
+    from conversation.ports import ACT_CLASS, GO
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    data = {ACT_CLASS: GO, "done": "met"}
+    if repair != "open":
+        data["result"] = {"shown": "w8"}
+    h.tools.answers["agenda_add"] = ToolResult("ok", data=None if repair == "missing" else data)
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})],
+              [reply("w_status", work="action", later=repair == "later"), Done()],
+              [ToolCall("b", "agenda_add", {"what": "w3"}) if repair == "call" else reply("w8", work="mixed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1
+    assert len(h.model.calls) == (3 if repair in ("call", "later") else 2)
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:" + ("unknown" if repair == "missing" else "met")]
+
+
+def test_a_verified_view_does_not_replace_a_write_receipt(store):
+    from dataclasses import replace
+    from conversation.ports import ACT_CLASS, ADD, GO
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.specs.append(replace(next(s for s in h.tools.specs if s.name == "agenda_add"), name="view", act="a5.go"))
+    h.tools.answers["view"] = ToolResult("ok", data={ACT_CLASS: GO, "done": "met", "result": {"shown": "w8"}})
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={ACT_CLASS: ADD, "done": "met"})
+    rounds = [[ToolCall("a", "view", {"what": "w2"})], [ToolCall("b", "agenda_add", {"title": "w4"})],
+              [reply("w8", work="mixed"), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [o.text for o in h.mouth.orders] == ["w8 view:met agenda_add:met"]
