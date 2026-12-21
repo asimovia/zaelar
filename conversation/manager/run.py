@@ -259,6 +259,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                 if prompt.alerted and isinstance(ev, (ToolCall, Command)):
                     ev = before_model.review(conv, r, ev)
                 if reply_only and (isinstance(ev, ToolCall) or isinstance(ev, Command) and ev.name in commands.STOPS):
+                    if r.facts and await _say_lost(conv, r, batch, steps, "missing_work"):
+                        return
                     return await _fail(conv, r, "missing_work")
                 if isinstance(ev, TextDelta):
                     text += ev.text

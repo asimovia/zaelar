@@ -395,3 +395,17 @@ def test_a_classification_repair_cannot_dispatch_an_action(store, repair):
     h.settle(2000)
     assert len(h.tools.calls) == 1 and len(h.model.calls) == 3
     assert [o.text for o in h.mouth.orders] == [{"missing": "agenda_add:met", "call": "w_lost"}.get(repair, "w9")]
+
+
+def test_a_repair_after_a_change_cannot_repeat_or_hide_that_change(store):
+    from conversation.ports import Command
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w2"})], [Command("reply", {"text": "unsupported"}), Done()],
+              [ToolCall("b", "agenda_add", {"what": "w2"}), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert len(h.tools.calls) == 1
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"]
