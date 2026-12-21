@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import time
-import unicodedata
 from typing import Literal
 
 from nucleo.circuit import ask_trace, later, ledger
@@ -65,19 +64,19 @@ def prepare(update, scope):
 
 def _instructions(text):
     """A possible apostrophe can open a later quote. Only one clear pair restores a suffix."""
-    from i18n.packs import apostrophes
-    internal = apostrophes(text or "")
-    marks = [i for i, c in enumerate(text or "") if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
-             or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
-             or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
-    paired = len(marks) == 2 and not text[marks[1]+1:marks[1]+2].isalnum()
+    from i18n.packs import quotation_marks
+    internal, marks = quotation_marks(text or "")
+    paired = False
+    if len(marks) == 2:
+        left, right = marks
+        pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
+        # A possessive followed by a closing quote is not a new opening delimiter.
+        paired = (text[left] + text[right] in pairs and not text[max(0, left-1):left].isalnum()
+                  and not text[left+1].isspace() and not text[right+1:right+2].isalnum() and text[right-1] != '\\')
     prefix = internal.union(marks) if not paired and any(text[i] in "'’" for i in marks) else marks
     yield text[:min(prefix)] if prefix else text
     if paired:
-        left, right = marks
-        pairs = "'' \"\" “” ‘’ «» »« ‹› ›‹ 「」 『』 „“ ‚‘ 《》 〈〉 ＂＂ ”” ’’ ❝❞ ❛❜ ``".split()
-        if text[right-1] != '\\' and text[left] + text[right] in pairs:
-            yield text[right+1:]
+        yield text[right+1:]
 
 
 def _source(uid, text, at, decision):

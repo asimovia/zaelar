@@ -186,12 +186,17 @@ WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 _VOCAB: dict[str, frozenset] = {}
 
 
-def apostrophes(text: str) -> set[int]:
+def quotation_marks(text: str) -> tuple[set[int], list[int]]:
     """Recognize word-internal clitics independently of the proposed citation."""
+    import unicodedata
     prefixes = {"c", "d", "j", "l", "m", "n", "o", "qu", "s", "t", "un"}
     suffixes = {"s", "d", "ll", "re", "ve", "m", "t"}
-    return {m.start()+len(left) for m in WORD.finditer(text.replace("’", "'"))
+    internal = {m.start()+len(left) for m in WORD.finditer(text.replace("’", "'"))
             for left, mark, right in [m[0].partition("'")] if mark and (left.lower() in prefixes or right.lower() in suffixes)}
+    marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
+             or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
+             or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
+    return internal, marks
 
 
 def vocabulary(code: str) -> frozenset:
