@@ -17,6 +17,8 @@ failed and with whom, never its raw reason. A «para» the model answered with a
 """
 from __future__ import annotations
 
+import pytest
+from conversation.ports import GO, READ
 from conversation.composer import blocks
 from conversation.composer.compose import OPEN_STATES, STOPPED_THEN
 from conversation.ports import Command, Done, ToolCall
@@ -43,8 +45,7 @@ def _unknown_act(store, *, presentation=False) -> tuple[Harness, dict]:
     h = Harness(store, grace=False)
     if presentation:
         from dataclasses import replace
-        from conversation.ports import GO
-        h.tools.specs[:] = [replace(s, act_class=GO) if s.name == "agenda_add" else s for s in h.tools.specs]
+        h.tools.specs[:] = [replace(s, act_class=presentation) if s.name == "agenda_add" else s for s in h.tools.specs]
     h.model.script = _Any([[ToolCall("t1", "agenda_add", {"what": "w_dentist", "when": "w_monday"})],
                            [reply("w_done"), Done()]])
     h.tools.raises = {"agenda_add": TimeoutError("the door never answered")}
@@ -163,8 +164,9 @@ def test_an_unresolved_act_is_pruned_once_old_like_every_ended_row():
     assert "unresolved" in cs.FINAL["items"]
 
 
-def test_a_timed_out_presentation_expires_without_interrupting_a_later_task(store):
-    h, eff = _unknown_act(store, presentation=True)
+@pytest.mark.parametrize("kind", [GO, READ])
+def test_an_expired_transient_act_leaves_no_spoken_debt(store, kind):
+    h, eff = _unknown_act(store, presentation=kind)
     h.tools.specs.clear()  # The original declaration must survive a catalog change.
     h.conv.sweep(eff["updated_ms"] + h.conv.cfg.effect_unknown_ms + 1)
     assert _effects(h)[0]["state"] == "unresolved"
@@ -176,7 +178,7 @@ def test_the_receipt_words_preserve_the_operated_action(monkeypatch):
     from nucleo.conversation_host.words import PackWords
     captured = []
     monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
-    acts = [{"act": f"{op}_widget", "args": {"widget": "musica"}, "data": {"op": op, "done": "started"}}
+    acts = [{"act": "card", "args": {"widget": "musica"}, "data": {"op": op, "done": "started"}}
             for op in ("close", "show")]
     PackWords().acted(acts, "Play a track", rest="")
     assert "close" in captured[0] and "show" in captured[0]

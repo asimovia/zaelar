@@ -33,9 +33,11 @@ def h(store, monkeypatch):
 
 def _to_the_cap(h, text: str, action: str, data: dict, *, reads_only: bool = False) -> list[str]:
     """A run that calls until its step cap: an act on the probe card each step (or only reads), never an answer."""
-    h.tools.answers["agenda_add"] = ToolResult("ok", data=data)
+    from dataclasses import replace
+    h.tools.specs.append(replace(next(s for s in h.tools.specs if s.name == "agenda_add"), name="widget_action"))
+    h.tools.answers["widget_action"] = ToolResult("ok", data=data)
     call = ToolCall("c", "market_data", {"q": "w1"}) if reads_only else \
-        ToolCall("c", "agenda_add", {"widget": "probe", "action": action, "payload": {}})
+        ToolCall("c", "widget_action", {"widget": "probe", "action": action, "payload": {}})
     h.model.default = lambda ids: [call, Done()]
     h.typed(text, 0)
     h.at(1000).pump()
@@ -88,3 +90,9 @@ def test_each_landed_act_carries_its_own_reservation(h):
     steps = [(act, ToolResult("ok", data={"done": "met"})), (read, ToolResult("ok", data={}))]
     assert [f.get("effect") for f in landed(h.conv, steps, {"c1": "eff_1", "c2": "eff_2"})] == ["eff_1"]
     assert "effect" not in landed(h.conv, steps)[0]
+
+
+def test_a_different_door_does_not_inherit_the_cards_remove_class(h):
+    from nucleo.conversation_host.words import _fact
+    assert not _fact({"act": "show_widget", "args": {"widget": "probe", "action": "wipe"},
+                      "data": {"done": "met", "act_class": ""}})[2]

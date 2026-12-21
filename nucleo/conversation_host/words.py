@@ -16,7 +16,7 @@ def _of(spec, key: str) -> str:
 #: what a run that acted and lost its answer tells him, worded from the receipts' facts (C4w: never a fixed sentence)
 ACTED = ("Some of what he asked for was acted on. Tell him what landed, exactly as the "
          "facts say: confirmed is done (a removal said as removed), a question waiting for his yes is asked again as it is, "
-         "name the operation, never infer it from the card. Other requests are unconfirmed. Do not speak internal identifiers. "
+         "name the operation, never infer it from the card. Unconfirmed is never done. Do not speak internal identifiers. "
          "{rest} Never ask him to say it again. The facts: {facts}")
 #: what those facts do not cover (`Words.acted` `rest`): an automatic end — not done; his stop — let go
 REST = {"not_done": "Whatever else he asked that these facts do not cover was NOT done: say so in a few words, and that "
@@ -63,7 +63,7 @@ class PackWords:
                                                            "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
-            operation = (act.get("args") or {}).get("action") or act.get("act")
+            operation = _data(act).get("op") or (act.get("args") or {}).get("action") or act.get("act")
             facts.append(f"{operation}: {fact}" if operation else fact)
         if met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
@@ -101,6 +101,8 @@ def _fact(act: dict) -> tuple[str, str, bool]:
     verdict = str(_data(act).get("done") or "unverifiable")      # no verdict read back: not confirmed
     if not named:
         return "", verdict, False
-    base = str(widget_read.resolve(named) or named).split("::", 1)[0].strip().lower()
-    removal = (_data(act).get("act_class") or act_class("widget_action", args)) == "remove"
-    return names.card_name(base), verdict, removal
+    try:
+        card = names.card_name(widget_read.resolve(named) or named)
+    except Exception:  # noqa: BLE001 — a catalog failure cannot erase a receipt
+        return "", verdict, False
+    return card, verdict, (_data(act).get("act_class") or act_class(act.get("act") or "", args)) == "remove"

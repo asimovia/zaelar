@@ -28,8 +28,8 @@ ORDERS = {
     "reply": {"type": "object", "required": ["lang", "text", "work"], "properties": {
         "lang": {"type": "string", "description": "the language the entry you answer is WRITTEN in, as its code (en, es, "
                                                   "fr…) — read off his words, never off the widgets' names"},
-        "text": {"type": "string", "description": "in `lang`"},
-        "work": {"type": "string", "enum": list(WORK), "description": "conversation for answers from reads, questions, offers or history. action ONLY for a status report on work. mixed when answering a question and acting, including displaying results. Put ONLY the factual answer or question in text, grounded in the returned data. The system reports the operation separately."},
+        "text": {"type": "string", "description": "In `lang`. For mixed, answer ONLY the question from returned data. Omit ALL status and screen claims, including where the result is visible. The system reports the operation separately."},
+        "work": {"type": "string", "enum": list(WORK), "description": "conversation for answers from reads, questions, offers or history. action ONLY for a status report on work. mixed when answering a question and acting, including displaying results."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
