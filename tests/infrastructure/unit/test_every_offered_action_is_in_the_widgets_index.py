@@ -158,7 +158,7 @@ def test_direct_handoffs_use_the_task_catalogue_scope():
     from nucleo.conversation_host.acts_tasks import direct_instead
     from nucleo.conversation_host.declared import declared
     scope = declared()["acts"]["start_task"]["schema"]["properties"]["action"].get("description")
-    assert scope
+    assert scope and all(name in scope and name in declared()["acts"] for name in ("widget_action", "start_task"))
     checked = set()
     for widget, names in _offered().items():
         for action in names:

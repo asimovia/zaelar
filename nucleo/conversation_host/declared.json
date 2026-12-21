@@ -320,7 +320,7 @@
    "act": "errand.open", "done_when": {"started": "a task opens: its end state is its row's, judged at its ending"},
    "door": "task",
    "op": "start",
-   "about": "Start one independent assignment per requested outcome, even while other tasks await answers. First consider the new request on its own. If it specifies a separate goal, start it without amends. Shared wording, tool or topic does not link tasks. Use task_say only for input that depends on a particular open task. A single non-task widget action or a read uses its own tool. For a batch or a procedure with dependent steps, start one task for the whole assignment with request alone, without naming an individual action. Copy his words verbatim into request, preserving dictation and punctuation. Never add quotes or split off permission. The worker resolves who, what and consent. It runs apart and reports when done. kind: web only for work ON a site. class: effect in the world. surface: what he will look at. For a named task action, pass its widget and action names only. For building or changing widget code give that kind and its widget name or a short name for a new one. Clarify uncertainty without starting work.",
+   "about": "Start one independent assignment per requested outcome, even while other tasks await answers. First consider the new request on its own. If it specifies a separate goal, start it without amends. Shared wording, tool or topic does not link tasks. Use task_say only for input that depends on a particular open task. A single non-task widget action or a read uses its own tool. Treat a batch or a procedure with dependent steps as one outcome. Always classify the whole assignment, including its effects. Copy his words verbatim into request, preserving dictation and punctuation. Never add quotes or split off permission. The worker resolves who, what and consent. It runs apart and reports when done. kind: web only for work ON a site. class: effect in the world. surface: what he will look at. For a named task action, pass its widget and action names only. For building or changing widget code give that kind and its widget name or a short name for a new one. Clarify uncertainty without starting work.",
    "schema": {
     "type": "object",
     "required": [
@@ -343,7 +343,7 @@
       "type": "string"
      },
      "action": {
-      "type": "string", "description": "Only name a (task) action here. For one direct operation use widget_action. For a batch, call start_task with the entire assignment in request and omit widget and action."
+      "type": "string", "description": "Only name a (task) action here. For one direct operation use widget_action. For a batch, call start_task with the entire assignment in request. Omit only widget and action, preserving class, kind and surface."
      },
      "amends": {
       "type": "string",
