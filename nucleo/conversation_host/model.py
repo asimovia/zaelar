@@ -264,9 +264,13 @@ class FastModel:
                         if not amendment and reading == "changes" and args.get("is", "other") == "other":
                             args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
                         scope = reading == "changes" or args.get("reads") == "neither"
-                        if not bound and scope:
+                        if not bound and (scope or reading == "gives"):
                             key = str(amendment or args.get("task") or "").removeprefix("#")
                             candidate = state.get("revisions", {}).get(key)
+                            if not scope and not candidate and key in state.get("data_targets", {}):
+                                from nucleo.workers.exit_review import cites_instruction
+                                if cites_instruction(state["words"], "#" + key):
+                                    candidate = state["data_targets"][key]
                             if candidate and candidate[1] in prompt.state.splitlines():
                                 bound, gen = candidate[0]
                         try:

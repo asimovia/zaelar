@@ -142,7 +142,7 @@ def _bind(rows: list, onset: float, endpoints: set | None, conv: str, horizon: i
     if winner and winner["ask_id"] and winner["outcome"] == WHOLE:
         from conversation.manager.before_model import observation
         state = observation.get()
-        if state is not None and "reply_turn" in winner and winner["reply_turn"] is not state.get("turn_token"):
+        if "reply_turn" in winner and winner["reply_turn"] is not (state or {}).get("turn_token"):
             return None
         return dict(ask_id=winner["ask_id"], gen=winner.get("gen"), conv=conv, endpoint=winner["endpoint"], ended=winner["end"])
     return None
@@ -205,7 +205,7 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     with _LOCK:
         told = sorted((r for r in _told() if any_line or r["ask_id"]), key=lambda r: r["start"])
         began_at = _BEGAN[0]
-    return bool(ask_id) and bool(told) and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
+    return bool(ask_id and told) and "reply_turn" not in told[-1] and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
 
 
 def told_since_he_began(ask_id: str) -> bool:
