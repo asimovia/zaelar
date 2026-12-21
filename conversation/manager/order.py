@@ -181,10 +181,10 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     # Repair can change the wording, never discharge declared work just by reclassifying the reply.
     repair = steps[r.promise_pending:] if r.promise_pending else []
     refused = any(c.name in r.acts_refused and res.status != "ok" for c, res in repair)
-    question = isinstance(cmd, commands.Reply) and cmd.work == "conversation" and cmd.needs_input and not cmd.offers
-    owed = r.promise_pending and not (refused or question)
+    answer = isinstance(cmd, commands.Reply) and cmd.work == "conversation" and not cmd.offers
+    owed = r.promise_pending and not (answer and (refused or cmd.needs_input))
     # A successful read can answer the factual part, never attest the missing action.
-    read = owed and _reads([(c, res) for c, res in repair if res.status == "ok"], conv)
+    read = owed and answer and _reads([(c, res) for c, res in repair if res.status == "ok"], conv)
     partial = _line(conv, "acted_not_done", r) if read else ""
     if later or report or (owed and not partial):
         await _fail(conv, r, "unverified_action" if report and not cmd.later else "promise_unstarted")
