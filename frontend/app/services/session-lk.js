@@ -36,7 +36,7 @@ import * as vlock from "./voice-lock.js?v=1";   // V2-651 F1: «Stick to my voic
 import * as wake from "./wakeword.js?v=1";
 import { createEffect, createSignal } from "../core/reactive.js?v=2";   // T-18: ?v=1 was a 2nd instance, blind to the store
 import { t } from "../core/i18n.js?v=1";
-import { flushScreens, DEBOUNCE_MS } from "../widgets/screen-reporter.js?v=1";
+import { flushScreens } from "../widgets/screen-reporter.js?v=1";
 import { flushSurfaces } from "../widgets/state-reporter.js?v=1";
 import { createOutbox } from "./outbox.js?v=1";
 import { heardAloud, clearWall } from "./wall-bridge.js?v=1";   // the wall hears what sounds
@@ -1278,7 +1278,7 @@ export async function reconnect() {
 // over HTTP and keeps each line until the engine answers that it has it.
 // THE OUTBOX (operator, 2026-11-08) — every typed line is kept until the engine has it; see `outbox.js`.
 const _outbox = createOutbox({ storage: localStorage, hold: () => _waitReady && !_notReadyShown, send: api.chatText,
-  beforeSend: () => Promise.all([flushScreens(), flushSurfaces()]), maxWait: DEBOUNCE_MS, onNoSession: arrival.noSession(
+  beforeSend: () => Promise.all([flushScreens(), flushSurfaces()]), onNoSession: arrival.noSession(
   () => ({ started, starting, watching: !!_agentWatch, agent: arrival.agentPresent(room) }), () => start(), () => reconnect(), api.clientLog) });
 const _drainOutbox = () => _outbox.drain();
 if (_outbox.size()) _outbox.later(1500);           // a reload with his lines still undelivered

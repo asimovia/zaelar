@@ -88,4 +88,14 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(sent, [["first", "c1"], ["next", "c2"]]);
   assert.equal(ob.size(), 0);
 }
+{
+  const order = [];
+  const ob = createOutbox({storage: store(), beforeSend: async () => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    order.push("view");
+  }, send: async () => { order.push("line"); return {ok: true}; }});
+  ob.add("after a slow view", "c3");
+  await new Promise(resolve => setTimeout(resolve, 460));
+  assert.deepEqual(order, ["view", "line"]);
+}
 console.log("ok");
