@@ -33,6 +33,7 @@ ORDERS = {
         "sole": {"type": "boolean", "description": "True only for a standalone request fully satisfied by ONE call. False for multiple goals, conditions or missing steps."},
         "claims": {"type": "array", "items": {"anyOf": [FACT, DERIVED]}},
         "complete": {"type": "boolean"}, "later": {"type": "boolean", "description": "True if any promised work lacks a call in this turn."}, "offers": {"type": "boolean"},
+        "needs_input": {"type": "boolean", "description": "True only when asking for a missing prerequisite to act, not offering to do work."},
         **({"told": {"type": "array", "maxItems": _presentation.cap(), "items": {
             "type": "object", "required": ["id", "said"], "properties": {
                 "id": {"type": "string", "enum": _presentation.ids()},
