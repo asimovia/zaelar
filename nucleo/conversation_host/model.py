@@ -72,8 +72,9 @@ def _measured(args: dict) -> dict:
 
 def _fn(name: str, schema: dict, about: str = "") -> dict:
     if name == "task_say":  # The cached tool prefix is identical for every question.
-        schema = {**schema, "properties": {**schema.get("properties", {}), "reading": declared()["answer_reading"]},
-                  "required": [*schema.get("required", ()), "reading"]}
+        schema = {**schema, "properties": {**schema.get("properties", {}), "reading": declared()["answer_reading"],
+                                           "certainty": declared()["answer_certainty"]},
+                  "required": [*schema.get("required", ()), "reading", "certainty"]}
     fn = {"name": name, "parameters": schema or {"type": "object", "properties": {}}}
     if about:
         fn["description"] = about
@@ -258,6 +259,7 @@ class FastModel:
                 amendment = name == "start_task" and args.get("amends")
                 if name == "task_say" or amendment:
                     value = "changes" if amendment else args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
+                    sure = not amendment and args.pop("certainty", None) == "sure"   # absent or invalid: unsure
                     if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
                         from nucleo.circuit import asked_last
@@ -281,11 +283,11 @@ class FastModel:
                             question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
                         except Exception:  # noqa: BLE001 — unverified answers and revisions require clarification
                             question, act = "", None
-                        if question and (scope or (act and reading == "yes")):
+                        if question and (scope or (act and reading == "yes" and not sure)):   # it only helps an unsure reading
                             judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, scope))
                             _judges.add(judge)
                             judge.add_done_callback(_judges.discard)
                         if gen and bound and state["run"] == run_id and args.get("input_complete", True) is True:
-                            state.setdefault("assessments", {})[call_id] = (bound, gen, reading, judge)
-                        state["calls"][call_id] = routing.observe(state, bound, reading, judge, name)
+                            state.setdefault("assessments", {})[call_id] = (bound, gen, reading, judge, sure)
+                        state["calls"][call_id] = routing.observe(state, bound, reading, judge, name, sure)
                 yield ToolCall(call_id, name, args)

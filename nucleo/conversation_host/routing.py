@@ -158,7 +158,7 @@ def unresolved(which, p, verdict):
                                  **door})
 
 
-def observe(state, bound, reading, judge, route="task_say"):
+def observe(state, bound, reading, judge, route="task_say", sure=False):
     def receipt(status, rows, cut):
         def report(task=None):
             verdict, ms = "n/a", None
@@ -166,6 +166,7 @@ def observe(state, bound, reading, judge, route="task_say"):
                 verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
             for actual, outcome in rows or [(None, status)]:
                 trace_answer(state, route, bound, actual, outcome, reading=reading, judge=verdict,
+                             certainty="sure" if sure else "unsure",
                              judge_ms=ms, cut=cut, presented="artefact", status=status)
         if judge:
             judge.add_done_callback(report)

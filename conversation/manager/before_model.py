@@ -33,6 +33,7 @@ class Answer(NamedTuple):
     words: str
     reading: str
     judge: str
+    sure: bool = False      # the reading declared itself sure: no second verdict was asked
 
 
 # An assessment is consumed by one invocation. Tool arguments and replay never supply it.
@@ -46,9 +47,9 @@ async def assess(call_id, cut):
         return None
     if not (state.get("iv") and state.get("origin")) and not (candidate[2] == "gives" and state.get("first_ms")):
         return None
-    aid, gen, reading, judge = candidate
+    aid, gen, reading, judge, *sure = candidate
     verdict = (await judge)[0] if judge else "n/a"
-    return Answer(aid, gen, state["words"], reading, verdict)
+    return Answer(aid, gen, state["words"], reading, verdict, bool(sure and sure[0]))
 
 
 def review(conv, r, event):

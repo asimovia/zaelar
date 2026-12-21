@@ -3210,3 +3210,5 @@ _raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed gener
 _raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.
 _raise("conversation", 11)  # INI-103-T2: `asks` is a closed vocabulary (which · answer), each value its own hold and WHY.
 _raise("nucleo/conversation_host", 3)  # INI-103-T2: an unread answer says its door's own question again (`routing.unresolved`).
+_raise("nucleo/conversation_host", 3)  # INI-102-T20: the reading declares its certainty; the judge runs only for an unsure one, the trace says which.
+_raise("conversation", 1)  # INI-102-T20: an answer's assessment carries the reading's certainty (`before_model.Answer.sure`).

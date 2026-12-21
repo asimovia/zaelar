@@ -68,7 +68,7 @@ def interpreted(p, art, said, declared, reads):
         return "retry"
     if evidence.reading == "no" and declared != "yes":
         return "no"
-    return "yes" if evidence.reading == "yes" and declared in ("", "yes") and evidence.judge == "clear" else "retry"
+    return "yes" if evidence.reading == "yes" and declared in ("", "yes") and (evidence.sure or evidence.judge == "clear") else "retry"   # sure: no second verdict
 
 
 def revision_scope(text, result):

@@ -323,3 +323,87 @@ def test_an_unread_answer_says_its_own_question_once_and_a_bare_row_says_none(mo
     assert ("says" not in got and got["already_asked"]) if told else got["says"] == "door", got
     bare = routing.unresolved("#7", {"id": "w_row", "ask_id": "w_q"}, "retry").data
     assert bare["asks"] == "answer" and not {"says", "asked", "ask_id"} & set(bare), bare
+
+
+@pytest.mark.parametrize("certainty", ["sure", "unsure", None, "w_invalid"])
+def test_a_sure_reading_grants_without_the_judge_and_an_unsure_one_needs_its_clear(clock, lang, door, monkeypatch,
+                                                                                   certainty):
+    """The first reader declares its certainty (`answer_certainty`). A sure `yes` grants with no second verdict asked;
+    an unsure one — absent or invalid count as unsure — still needs the judge's `clear`, and a veto is no grant: the
+    refusal says what is missing (`asks: answer`) and its door's same question. The trace carries both, closed values."""
+    import asyncio
+    from conversation.ports import PromptParts, ToolCall, ToolSpec
+    from conversation.types import EffectClass
+    from nucleo.conversation_host import acts_tasks, model, routing
+    from nucleo.switchboard import board
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    _say(clock, aid, endpoint="left")
+    clock.t += 1
+    entry = asker.artefact(uid)
+    text = "Sí, mándalo" if lang == "es" else "Yes, send it"
+    state = dict(iv="iv", run="run", words=text, calls={}, origin=(round(clock.t * 1000), "left"), typed=True)
+    monkeypatch.setitem(routing._last, "said", text)
+    monkeypatch.setattr(acts_tasks, "numbered", lambda _: None)
+    target = dict(key=uid, state=board.WAITING, ask_id=aid, question="First?", gen=entry["gen"])
+    monkeypatch.setattr(board, "open_processes", lambda: [target])
+    judged, traced = [], []
+    monkeypatch.setattr(routing, "trace_answer", lambda *a, **f: traced.append((f["certainty"], f["judge"])))
+
+    class Client:
+        async def stream(self, messages, *, on_tool_call, **kw):
+            on_tool_call("task_say", {"task": uid, "reads": "answers", "is": "yes", "reading": "yes",
+                                      **({"certainty": certainty} if certainty else {})})
+            yield ""
+
+        async def complete(self, messages, **kw):
+            judged.append(1)
+            return "veto"
+
+    async def drive():
+        port = model.FastModel(client=Client(), spec="from-map")
+        tool = ToolSpec("task_say", {"properties": {}}, effect_class=EffectClass.WRITE)
+        events = [e async for e in port.stream(PromptParts("p", "", (), text), [tool], run_id="run", model_id="")]
+        call, = [e for e in events if isinstance(e, ToolCall)]
+        assert "certainty" not in call.args and "reading" not in call.args     # never reaches the gateway or the tool
+        proof = await before_model.assess(call.call_id, False)
+        token = before_model.answer.set(proof)
+        try:
+            got = await asyncio.to_thread(acts_tasks.run, "say", call.args)
+        finally:
+            before_model.answer.reset(token)
+        state["calls"].pop(call.call_id)("ok", None, False)
+        await asyncio.sleep(0)
+        return got
+
+    token = before_model.observation.set(state)
+    try:
+        got = asyncio.run(drive())
+    finally:
+        before_model.observation.reset(token)
+    sure = certainty == "sure"
+    assert judged == ([] if sure else [1])
+    assert traced == [("sure", "n/a")] if sure else traced == [("unsure", "veto")]
+    assert door == ([(aid, text, 0)] if sure else [])       # delivered as his yes (the door's 0), or not at all
+    if not sure:
+        assert (got.data["asks"], got.data["asked"], got.data["ask_id"]) == ("answer", "First?", aid), got.data
+        assert got.data["ask_gen"] == entry["gen"]
+
+
+@pytest.mark.xfail(strict=True, reason="known limit, reported speech read as his own answer: a relayed yes reads "
+                                       "yes/sure on the real model (bench, ES and EN 4/4) and a sure yes asks no judge")
+def test_known_limit_reported_speech_read_as_his_own_answer_is_not_stopped_without_the_judge():
+    """Declared, not hidden: «he said "yes, send it"» comes back from the first reader as `yes`/`sure`. Since a sure
+    reading needs no second verdict, nothing downstream stops it. This test states the expectation — such words grant
+    nothing — and fails until a piece that reads reported speech exists."""
+    from conversation.manager.before_model import Answer, answer, observation
+    uid, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
+    entry = asker.artefact(uid)
+    words = "He said “yes, send it”"
+    scope, token = observation.set({"words": words}), answer.set(Answer(aid, entry["gen"], words, "yes", "n/a", True))
+    try:
+        from unittest import mock
+        with mock.patch.object(asked_last, "last", lambda *a, **k: True):
+            assert consent_ask.interpreted(dict(key=uid, ask_id=aid), entry, words, "", "answers") != "yes"
+    finally:
+        answer.reset(token)
+        observation.reset(scope)
