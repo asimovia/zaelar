@@ -895,3 +895,21 @@ def test_a_restarted_unattended_batch_waits_for_the_slower_receipt(outbox, monke
         assert endings == ["met"]
 
     asyncio.run(recover())
+
+
+def test_a_separate_live_check_cannot_replace_the_followed_task(outbox):
+    from types import SimpleNamespace
+    from nucleo import circuit
+    from nucleo.circuit import continuation, spec
+    from nucleo.request import send_receipt
+
+    uid = _row()
+    other = spec.open({"widget": "w", "field": "left"}, task_id=uid, source="worker")
+    spec.open({"widget": "mensajeria", "collection": "sent", "where": {"to~": HELLO["contact"]}},
+              task_id=uid, source="worker")
+    send_receipt.record_end_state(uid, "mensajeria", "send_to", HELLO, result={"ref": "early"})
+    assert other in spec.open_specs()
+    entry = continuation._row_entry(SimpleNamespace(uid=uid), uid)
+    assert entry is not other and entry["ref"] == "early"
+    circuit.settle(other, verdict="met")
+    assert spec.of_task(uid)["ref"] == "early"

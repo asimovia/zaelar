@@ -287,10 +287,7 @@ def by_id(sid: str) -> dict | None:
 
 
 def asserting(row: str, verdict: str, *, tell: bool = False) -> dict | None:
-    """What a line about the act of request row `row` asserts — its end state (the latest the row opened) and the
-    `verdict` the line says, and the row (its end state is saved there: `of_task`, what a re-read past the sweep or a
-    restart can fall back to) — for the out-of-turn mouth to re-read right before it is said (`notices.notify`).
-    None when no end state of that row is kept: the line is said as it is."""
+    """Bind a notice to the most recent check for its row so delivery can verify the claim again."""
     e = next((x for x in reversed(_OPEN) if row and str(x.get("row") or "") == str(row)), None)
     return {"spec": e["id"], "row": str(row), "is": verdict, **({"tell": True} if tell else {})} if e else None
 
@@ -407,19 +404,21 @@ def follow(task_id, receipt, **act):
         goal = old.get("done_when")
         kept = goal and not (old.get("replaceable", True) and spec_receipt.provisional(goal, provisional))
         receipts = spec_receipt.followed(old)
-        if any(r["widget"] == act["widget"] and (r.get("ref") == act["ref"] if act["ref"]
+        if any(r.get("widget") == act["widget"] and (r.get("ref") == act["ref"] if act["ref"]
                else r.get("act") == act["act"]) for r in receipts):
             return
         receipts.append(dict(act, done_when=receipt))
         dw = goal if kept else receipt
         if kept and old.get("source") == "send":
             dw = {"all": [r["done_when"] for r in receipts]}
-        tries = max(int(e.get("tries") or 0) for e in [old, *live])
+        tries = max(int(e.get("tries") or 0) for e in [old, *live] if e.get("done_when") == goal)
         base = old if kept else dict(source="send", replaceable=False, born=time.time(), status="started", text=act["text"])
         e = slots[ARTIFACT_SLOT] = {**base, **act, "text": base.get("text"),
                                 "done_when": dw, "receipts": receipts, "target": target_of(dw), "tries": tries}
     for prior in live:
-        if kept and prior.get("done_when") == goal:
+        if prior.get("done_when") != goal:
+            prior["task_id"] = ""  # still live, but no longer the writer of this task's single goal
+        elif kept:
             prior.update(e)
         else:
             _OPEN[:] = [x for x in _OPEN if x is not prior]
