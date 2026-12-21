@@ -104,3 +104,21 @@ def test_the_slideshow_is_what_this_screen_runs(viewer, card_page):
     push(card_page, {**data.view_data(), "_rev": state.stamp("imagenes")})
     settle(card_page, "imagenes")
     assert "slideshow" not in state_render.clause("imagenes", dev=a), state_render.clause("imagenes", dev=a)
+
+
+def test_select_twice_needs_the_requested_picture_on_this_screen(viewer):
+    from nucleo.circuit import spec, verify
+    data, on = viewer
+    a, b = PAIRS[0]
+    on(a, b)
+    screens.begin_turn(a)
+    payload = {"url": PICS[1]["url"]}
+    goal = spec.render("imagenes", "select", payload)
+    assert data.apply_action("select", payload)["ok"]
+    assert _say(b, 1, shown=2) == 200 and verify.check(goal) is not True
+    assert _say(a, 1, shown=1) == 200 and verify.check(goal) is not True
+    assert _say(a, 2, shown=2) == 200 and verify.check(goal) is True
+    again = spec.render("imagenes", "select", payload)
+    assert data.apply_action("select", payload)["ok"] and verify.check(again) is True
+    store.save("imagenes", {**data._load(), "items": list(reversed(PICS[:2])), "set_seq": 2})
+    assert _say(a, 3, shown=2) == 200 and verify.check(again) is not True

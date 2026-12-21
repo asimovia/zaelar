@@ -96,9 +96,10 @@
       "view": true,
       "ref": {"key": "url"},
       "done_when": {
-        "widget": "imagenes",
-        "field": "i",
-        "expect": "changed"
+        "all": [
+          {"widget": "imagenes", "field": "set_seq", "is": "{generation}"},
+          {"widget": "imagenes", "field": "report.shown", "is": "{shown}", "exact": true}
+        ]
       }
     },
     "next": {

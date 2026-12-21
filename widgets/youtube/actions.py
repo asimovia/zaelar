@@ -354,19 +354,8 @@ def _a_add_results(action, p, db) -> dict:
 
 
 def _a_show_tab(action, p, db) -> dict:
-    # V2-742 — THE CARD HAD FIVE FACES AND THE VOICE COULD REACH NONE OF THEM: with no action meaning «back
-    # to the catalog», the model picked the nearest one, `clear_search`, which DESTROYS that list.
-    #
-    # `selectTab` has been the card's one navigation surface since V2-632 and nothing outside
-    # the card could call it. So this declares what already exists rather than building a
-    # second way to navigate — the tab list is the widget's own, and an unknown one is refused
-    # instead of guessed, because a silent no-op is how «it says it will and it doesn't» starts.
-    tab = str((p or {}).get("tab") or "").strip().lower()
-    if tab not in _d._TABS:
-        # V2-754 — the model wrote `home` for «inicio» and this refused it: a correct order, a correct
-        # action, thrown away over vocabulary (session 3afe34a8). The faces' aliases are declared in
-        # the manifest next to the ids, so the model reads the same words the widget accepts.
-        tab = _d._tab_alias(tab) or tab
+    _, target = _d.spec_call(action, p or {})
+    tab = target["tab"]
     if tab not in _d._TABS:
         return {"ok": False, "error": "unknown_tab", "tab": tab, "tabs": list(_d._TABS)}
     # A SEQUENCE, not a flag: he can ask for the same face twice in a row («no, al inicio» after
