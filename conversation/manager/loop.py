@@ -25,7 +25,7 @@ from conversation import guard
 from conversation.manager import ending, failed, focus, hold, policy, run, say
 from conversation.manager import record as records
 from conversation.mouth import Device, SayEnded, SayStarted, Speaker
-from conversation.ports import (Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
+from conversation.ports import (ACT_CLASS, GO, READ, Clock, Events, Memory, Model, Mouth, Owed, Prefs, Record, Route, StaleEpoch, Stops, Store, Tasks,
                                 Telemetry, Tools, Words)
 from conversation.telemetry import Emitter
 from conversation.types import Channel, ControlOp, Coverage, EnvelopeKind, Ids, ItemKind, MgrState, Op
@@ -132,7 +132,7 @@ class Conversation:
         self.inbox = Inbox(self.store, lease, account, self.cfg, self.em, self.ids, handles=handles)
         self.book = Book(self.store, lease, account, self.em, clock)
         self.gw = Gateway(self.book, account, self.cfg, self.em, clock, self.ids,
-                          lambda: {t.name: t for t in tools.catalog()})
+                          lambda: {t.name: t for t in tools.catalog()}, getattr(tools, "act_class", None))
         self.speaker = Speaker(self.store, lease, mouth, self.em, clock, self.ids, on_owed=self._owed_ended, on_ended=self._line_ended, config=self.cfg)
         self.devices: dict[str, Device] = {}
         self.state = MgrState.IDLE
@@ -392,15 +392,15 @@ class Conversation:
 
     def _sweep_effects(self, now: int) -> None:
         """`claimed` with no run alive → withdrawn; an unknown settled by its door's receipt; one past
-        `effect_unknown_ms` → unresolved, out of OPEN, and he is owed ONE line that we do not know whether it went
+        `effect_unknown_ms` → unresolved, out of OPEN. Except for reads and navigation, he is owed ONE line on whether it went
         through (`Owed.owe`, reason `unknown`, the act named) — never resent, never said not done."""
         live = {r.run_id for r in (self.current, self.waiting) if r is not None}
         receipt = getattr(self.tools, "receipt", None)
         for row in dispatch.sweep(self.gw, self.store.view(self.account), live_runs=live, now_ms=now,
                                   unknown_ms=self.cfg.effect_unknown_ms, receipt=receipt):
-            if self.owed is not None:
+            d = row.get("data") or {}
+            if self.owed is not None and d.get(ACT_CLASS) not in (GO, READ):
                 from conversation.composer.blocks import act_label
-                d = row.get("data") or {}
                 self.owed.owe(self.account, f"conv:unknown:{row['id']}", "unknown",
                               what=act_label(d.get("args") or {}) or str(d.get("tool") or ""))
 

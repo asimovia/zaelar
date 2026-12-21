@@ -20,7 +20,7 @@ from conversation.config import Config
 from conversation.gateway import authority as A
 from conversation.gateway import seal as S
 from conversation.ledger import Book
-from conversation.ports import Clock, ToolCall, ToolSpec
+from conversation.ports import ACT_CLASS, Clock, ToolCall, ToolSpec
 from conversation.telemetry import Emitter
 from conversation.types import EffectClass, Ids, ItemKind
 
@@ -79,9 +79,9 @@ class _Abort(Exception):
 
 class Gateway:
     def __init__(self, book: Book, account: str, config: Config, emitter: Emitter, clock: Clock, ids: Ids,
-                 specs: Callable[[], dict[str, ToolSpec]]) -> None:
+                 specs: Callable[[], dict[str, ToolSpec]], act_class: Callable[[str, dict], str] | None = None) -> None:
         self.book, self.account, self.cfg, self.em, self.clock, self.ids = book, account, config, emitter, clock, ids
-        self.specs = specs
+        self.specs, self.act_class = specs, act_class
         self._said: list = []
 
     # ── telemetry, said after the transaction commits ───────────────────────────────────────────────────────────
@@ -152,13 +152,15 @@ class Gateway:
             self._flush()
             return Refused("not_an_effect")
         args = A.own_args(spec, call.args)
-        return self._decide(lambda b: self._effect(b, ctx, call.name, args))
+        # Resolve outside the transaction, before the manifest or alias can change during recovery.
+        kind = self.act_class(call.name, args) if self.act_class else ""
+        return self._decide(lambda b: self._effect(b, ctx, call.name, args, kind))
 
     def _refuse(self, ctx, tool: str, reason: str, **kw) -> Refused:
         self._note("refused", ctx, tool=tool, reason=reason, **kw)
         return Refused(reason)
 
-    def _effect(self, b, ctx: A.RunCtx, tool: str, args: dict) -> Decision:
+    def _effect(self, b, ctx: A.RunCtx, tool: str, args: dict, act_class: str) -> Decision:
         if (b.tx.get(FLAGS, "write_disabled") or {}).get("on"):
             return self._refuse(ctx, tool, "write_disabled")
         users = A.floor(ctx)
@@ -176,7 +178,7 @@ class Gateway:
             self._note("claimed", ctx, tool=tool, effect=existing["id"], repeat=True, args=_shown(args))
             return Claimed(existing["id"], repeat=True)
         ivs = [e.refs.intervention_id for e in users]
-        return self._reserve(b, ctx, trigger.id, trigger.id, op, tool, args, ivs)
+        return self._reserve(b, ctx, trigger.id, trigger.id, op, tool, args, ivs, act_class)
 
     @staticmethod
     def _existing(b, trigger: str | None, op: str) -> dict | None:
@@ -186,7 +188,7 @@ class Gateway:
         ref = b.tx.get(OPS, f"{trigger}|{op}")
         return b.get(ref["effect"]) if ref else None
 
-    def _reserve(self, b, ctx, mandate: str, trigger: str, op: str, tool: str, args: dict, ivs: list) -> Decision:
+    def _reserve(self, b, ctx, mandate: str, trigger: str, op: str, tool: str, args: dict, ivs: list, act_class: str) -> Decision:
         for iv in ivs:
             if not S.seal(b.tx, iv, b.now, reviewed=iv in ctx.reviewed):
                 raise _Abort(self._refuse(ctx, tool, "unsealed", iv=iv))
@@ -194,7 +196,7 @@ class Gateway:
         eid = A.effect_id(mandate, trigger, op)
         from conversation.composer.blocks import act_summary
         row, new = b.open_unique(ItemKind.EFFECT, eid, f"{mandate}|{trigger}|{op}", data={
-            "tool": tool, "args": args, "op": op, "mandate": mandate, "trigger": trigger, "run": ctx.run_id,
+            "tool": tool, "args": args, ACT_CLASS: act_class, "op": op, "mandate": mandate, "trigger": trigger, "run": ctx.run_id,
             "req": ctx.request_id, "endpoint": ctx.endpoint, "ivs": ivs,
             "summary": act_summary(tool, args)})      # written when it is reserved: OPEN names the act
         b.tx.put(OPS, f"{trigger}|{op}", {"effect": row["id"]})

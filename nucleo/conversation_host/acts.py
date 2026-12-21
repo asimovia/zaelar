@@ -382,6 +382,8 @@ def _unsaid(got: ToolResult) -> ToolResult:
 class HostTools:
     """The switched session's `Tools`: the reads (`tools_read.ReadTools`) and the local acts, ONE catalogue."""
 
+    act_class = staticmethod(act_class)
+
     def __init__(self, reads: tools_read.ReadTools | None = None) -> None:
         self._reads = reads or tools_read.ReadTools()
 
