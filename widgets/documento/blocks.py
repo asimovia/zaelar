@@ -60,17 +60,17 @@ def _lines(body):
     return [t.strip() for t in (body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
 
 
-def _blocks(body: str, *, indexed=False) -> list:
+def _blocks(body: str, *, indexed=False, grouped=False) -> list:
     """Source lines identify targets. Only the renderer decides what element contains each line."""
     lines, out = _lines(body), []
     if indexed:
         return [(i, t) for i, t in enumerate(lines, 1) if t]
     for i, t in enumerate(lines):
         if t and i and lines[i-1] and not t.startswith("#") and not lines[i-1].startswith("#"):
-            out[-1] += " " + t
+            out[-1][1] += " " + t
         elif t:
-            out.append(t)
-    return out
+            out.append([i + 1, t])
+    return out if grouped else [t for _, t in out]
 
 
 _HYPHENS = "-\u2010\u2011"   # a hyphen joining two letters, never a spaced dash
@@ -90,16 +90,27 @@ def _best_block(body: str, query: str, *, indexed=False):
     if not q:
         return ""
     nums = numbers_in(q)
-    blocks = [(i, b) for i, b in (_blocks(body, indexed=True) if indexed else enumerate(_blocks(body))) if nums <= numbers_in(b)]
+    candidates = _blocks(body, grouped=True)
+    if indexed:
+        candidates.extend(_blocks(body, indexed=True))
+    blocks = [(i, b) for i, b in candidates if nums <= numbers_in(b)]
     def result(i, b):
-        return (i, b) if indexed else b.lstrip("# ").strip()
+        if not indexed:
+            return b.lstrip("# ").strip()
+        # Map a soft-wrapped phrase back inside the winning block, never the first match on the page.
+        start = _flat(b).find(q)
+        for j, t in enumerate(_lines(body)[i-1:], i):
+            if start < len(_flat(t)):
+                return j, b if i == j else t
+            start -= len(_flat(t)) + 1
+        return i, b
     # A named section outranks an earlier mention in the introduction.
     def heading(b):
         label = b.lstrip("0123456789.)-+•> ")
         if label.startswith("* "):
             label = label[2:].lstrip()
         return b.startswith("#") or label.startswith(("**", "__")) and q in _flat(label[2:].split(label[:2])[0])
-    exact = [(i, b) for i, b in blocks if len(q) >= 8 and q in _flat(b)]
+    exact = [(i, b) for i, b in blocks if (len(q) >= 8 or indexed) and q in _flat(b)]
     if exact:
         return result(*max(exact, key=lambda pair: heading(pair[1])))
     words = {w.strip(".,;:«»\"'()?¿!¡") for w in q.split()}

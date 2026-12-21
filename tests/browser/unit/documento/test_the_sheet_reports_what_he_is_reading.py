@@ -195,7 +195,7 @@ def test_delivery_is_independent_of_the_readers_position(doc, card_page):
     assert verify.check({**goal, "is": "Previous title"}) is False
 
 
-@pytest.mark.parametrize("body,line", [("Circuit\n\nNotes.\n\nCircuit\nbreakers", 5), ("- Intro\n- Circuit\n  breakers", 2)])
+@pytest.mark.parametrize("body,line", [("Circuit\nbreakers intro.\n\n## Other\n\n- **Circuit\n  breakers** — Purpose.", 6), ("Circuit\n\nNotes.\n\nCircuit\nbreakers", 5), ("- Intro\n- Circuit\n  breakers", 2)])
 def test_phrase_start_is_the_actual_source_line(doc, body, line):
     data, _ = doc
     data.apply_action("show", {"body": body})

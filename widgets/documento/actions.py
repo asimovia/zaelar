@@ -9,7 +9,7 @@ import time
 
 from .. import store
 from . import data as _d
-from .blocks import _best_block, _blocks, _flat, _lines, lead
+from .blocks import _best_block, _blocks, lead
 
 
 def _full(db: dict) -> dict:
@@ -105,18 +105,7 @@ def _target(body, p):
     if sid := str(p.get("sectionId") or "").strip():
         heads = ((i, t) for i, t in _blocks(body, indexed=True) if t.startswith("#"))
         return next((h for h, row in zip(heads, _d._sections(body)) if row["sectionId"] == sid), (0, ""))
-    q = str(p.get("text") or "")
-    paragraph = _best_block(body, q)
-    line, text = _best_block(body, q, indexed=True) or (0, "")
-    if q and _flat(q) in _flat(paragraph) and _flat(q) not in _flat(text):
-        # Trace the phrase start through soft wraps, without searching by a repeated prefix.
-        rows = _lines(body)
-        start = _flat(" ".join(rows)).find(_flat(q))
-        for i, t in enumerate(rows, 1):
-            if 0 <= start < len(t):
-                return i, t
-            start -= len(t) + 1
-    return line, paragraph if text and paragraph.startswith(text) else text
+    return _best_block(body, str(p.get("text") or ""), indexed=True) or (0, "")
 
 
 def spec_call(action, payload):
