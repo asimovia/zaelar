@@ -172,4 +172,21 @@ def test_a_declared_stop_is_not_a_window_close(h, monkeypatch, widget):
     monkeypatch.setattr(wording, "word", lambda *a, **kw: "The window is closed.")
     receipt = {"act": "widget_action", "args": {"widget": widget, "action": action},
                "data": {"act_class": "control", "done": "met", "on_screen": True}}
+    from conversation.manager.failed import by_key
+    monkeypatch.setattr(h.conv.gw, "done_for", lambda key: [
+        {"state": "provider_accepted", "tool": receipt["act"], "args": receipt["args"], "done": "met"}])
+    for facts in ([receipt], by_key(h.conv, "key")):
+        assert h.conv.words.acted(facts, EN, "") == langs.LANGUAGES["en"].stopped
+    receipt["data"]["on_screen"] = False
     assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].stopped
+
+
+def test_a_control_with_an_unreadable_protocol_cannot_claim_a_close(h, monkeypatch):
+    from nucleo import wording
+    from widgets import read, validator_protocol
+    monkeypatch.setattr(read, "resolve", lambda alias: "Probe::sheet")
+    monkeypatch.setattr(validator_protocol, "block", lambda *a: 1 / 0)
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "The window is closed.")
+    receipt = {"act": "widget_action", "args": {"widget": "alias", "action": "pause"},
+               "data": {"act_class": "control", "done": "met", "on_screen": True}}
+    assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")

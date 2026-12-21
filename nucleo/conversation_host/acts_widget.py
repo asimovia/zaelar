@@ -122,15 +122,16 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     shown = await asyncio.to_thread(_mount, card, action, f"turn:{effect_id or 'widget_action'}") if ok else None
     _kept(effect_id, box.get("entry"))
     done = await asyncio.to_thread(_done, card, action, box.get("entry"), ok, shown)
-    host = {"widget": card, "action": action, **done}
+    host = {"widget": card, "action": action, **done, "on_screen": await asyncio.to_thread(on_screen, card)}
+    if host["on_screen"]:
+        host["if_window_close_requested"] = "close_widget"
     rows = {"rows": hit} if hit else {}
     got = receipt(card, res, ok, reserved=_HOST | host.keys() | rows.keys()) | rows
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
     heard = ok and done.get("done") != "unmet" and producers.starts_production(card.split("::", 1)[0], action)
     return ToolResult("ok" if ok else "rejected", {**host, **got,
                                                    **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
-                                                   **({"already": True} if ok and was else {}),   # it was so before
-                                                   "on_screen": await asyncio.to_thread(on_screen, card)},
+                                                   **({"already": True} if ok and was else {})},   # it was so before
                       _text_evidence(f"widget:{card}", _values(got)) if ok else ())
 
 

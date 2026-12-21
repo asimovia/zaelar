@@ -15,8 +15,7 @@ def _of(spec, key: str) -> str:
 
 
 #: Free wording is reserved for fully verified receipts.
-ACTED = ("Report only these facts. Confirmed means done, removed means removed. "
-         "{rest} Never ask him to say it again. The facts: {facts}")
+ACTED = "Report only these facts. Confirmed means done, removed means removed. {rest} Never ask for a repeat. Facts: {facts}"
 #: what those facts do not cover (`Words.acted` `rest`): an automatic end — not done; his stop — let go
 REST = {"not_done": "Say the rest was not done and he can ask again.",
         "let_go": "Say the rest stopped at his request."}
@@ -44,7 +43,7 @@ class PackWords:
         said, facts = [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
-        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, "stop") for a, _, v, kind in readings)
+        bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, CONTROL, "stop") for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
             verdict = "unverifiable" if rest == "partial" else verdict
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
@@ -92,14 +91,15 @@ def _fact(act: dict) -> tuple[str, str, str]:
     from widgets import names, read, runtime, validator_protocol
     args = act.get("args") if isinstance(act.get("args"), dict) else {}
     named = str(args.get("widget") or "").strip()
-    tool = "widget_action" if named and args.get("action") else act.get("act") or ""
-    kind = _data(act).get(ACT_CLASS) or act_class(tool, args)
+    kind = _data(act).get(ACT_CLASS) or act_class(act.get("act") or "", args)
+    if not kind and named and args.get("action"):
+        kind = act_class("widget_action", args) or CONTROL  # An unknown widget operation proves only a step.
     try:
         named = (read.resolve(named) or named) if named else ""
-        if kind == CONTROL and _data(act).get("on_screen") and named:
+        if kind == CONTROL and named:
             protocol = validator_protocol.block(runtime.get(named.split("::")[0]))
             if args.get("action") in validator_protocol.handlers_of((protocol.get("acts") or {}).get("stop")):
                 kind = "stop"  # Stopping the activity does not prove its window closed.
-    except Exception:  # noqa: BLE001 — no broader claim when the catalog cannot be read.
-        named = str(args.get("widget") or "").strip()
+    except Exception:  # noqa: BLE001 — preserve the name and restrict an unclassified operation.
+        kind = kind or CONTROL
     return names.card_name(named) if named else "", str(_data(act).get("done") or "unverifiable"), kind
