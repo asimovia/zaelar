@@ -189,21 +189,12 @@ _VOCAB: dict[str, frozenset] = {}
 def quotation_marks(text: str) -> tuple[set[int], list[int]]:
     """Recognize word-internal clitics independently of the proposed citation."""
     import unicodedata
-    prefixes = {"c", "d", "j", "l", "m", "n", "o", "qu", "s", "t", "un"}
+    # A name or elided prefix cannot disprove an opening quote. Only an attached
+    # grammatical ending supplies evidence on the right of the apostrophe.
     suffixes = {"s", "d", "ll", "re", "ve", "m", "t"}
-    internal, openings = set(), []
-    for word in WORD.finditer(text.replace("’", "'")):
-        left, mark, right = word[0].partition("'")
-        if not mark:
-            continue
-        pos = word.start() + len(left)
-        if right.casefold() in suffixes:
-            internal.add(pos)
-        elif left.casefold() in prefixes:
-            openings.append(pos)
-    # A pair of apparent elisions can also enclose dictation. Preserve both boundaries.
-    if len(openings) == 1:
-        internal.update(openings)
+    internal = {word.start() + len(left) for word in WORD.finditer(text.replace("’", "'"))
+                for left, mark, right in [word[0].partition("'")]
+                if mark and right.casefold() in suffixes and (len(left) > 1 or left == "I")}
     marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
              or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
