@@ -386,7 +386,7 @@
       "player": true,
       "direct": true,
       "desc": "QUITA el vídeo del reproductor: deja de sonar y el widget sigue abierto, sin vídeo. «quita el vídeo», «basta ya», «párralo y vuelve al inicio». Cerrar YouTube es el lienzo; congelarlo es pause",
-      "hint": "stop video only. To dismiss the window use close_widget too",
+      "hint": "stops and removes the video; the widget stays open",
       "payload": {},
       "done_when": {"widget": "youtube", "field": "videoId", "expect": "absent"}
     },
