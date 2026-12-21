@@ -21,9 +21,8 @@ from tests.conversation.unit.convkit import Harness
 
 
 class _Words:
-    def acted(self, acts, near, rest, *, answer=""):
-        receipt = " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
-        return f"one({answer}, {receipt})" if answer else receipt
+    def acted(self, acts, near, rest):
+        return " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
 
     def line(self, key, near=""):
         return "w_lost" if key == "mute_lines" else ""
@@ -375,7 +374,7 @@ def test_a_mixed_turn_keeps_the_answer_and_speaks_the_change_from_the_receipt(st
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
     h.typed("w1 w2", 10)
     h.settle(2000)
-    assert [o.text for o in h.mouth.orders] == ["one(w9, agenda_add:met)"]
+    assert [o.text for o in h.mouth.orders] == ["w9 agenda_add:met"]
 
 
 @pytest.mark.parametrize("repair", ["mixed", "conversation", "call", "missing"])

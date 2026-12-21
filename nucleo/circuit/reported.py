@@ -105,8 +105,12 @@ def spoke_since(done_when, t: float) -> bool:
     """Only a live report from the target can end its grace period."""
     from nucleo.circuit import verify
     from widgets import state_render
-    return any(s["at"] >= t for c in verify._clauses(done_when)[1] if field_of(c)
-               for s in state_render.read(c["widget"], c["widget"] if "::" in c["widget"] else None, device(c))["surfaces"])
+    for c in verify._clauses(done_when)[1]:
+        if field_of(c) and (wid := c.get("widget")):
+            got = state_render.read(wid, wid if "::" in wid else None, device(c))
+            if any(s["at"] >= float(t or 0) for s in got["surfaces"]):
+                return True
+    return False
 
 
 def unheard(e: dict, now: float | None = None) -> bool:

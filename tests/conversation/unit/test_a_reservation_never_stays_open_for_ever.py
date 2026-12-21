@@ -17,8 +17,6 @@ failed and with whom, never its raw reason. A «para» the model answered with a
 """
 from __future__ import annotations
 
-import pytest
-from conversation.ports import GO, READ
 from conversation.composer import blocks
 from conversation.composer.compose import OPEN_STATES, STOPPED_THEN
 from conversation.ports import Command, Done, ToolCall
@@ -40,12 +38,9 @@ def _effects(h: Harness) -> list[dict]:
     return [r for _k, r in h.conv.store.snapshot(h.conv.account).scan("items") if r["kind"] == str(ItemKind.EFFECT)]
 
 
-def _unknown_act(store, *, presentation=False) -> tuple[Harness, dict]:
+def _unknown_act(store) -> tuple[Harness, dict]:
     """A run whose act's door never answered: its reservation is left `submission_unknown`."""
     h = Harness(store, grace=False)
-    if presentation:
-        from dataclasses import replace
-        h.tools.specs[:] = [replace(s, act_class=presentation) if s.name == "agenda_add" else s for s in h.tools.specs]
     h.model.script = _Any([[ToolCall("t1", "agenda_add", {"what": "w_dentist", "when": "w_monday"})],
                            [reply("w_done"), Done()]])
     h.tools.raises = {"agenda_add": TimeoutError("the door never answered")}
@@ -162,36 +157,3 @@ def test_an_unresolved_act_is_pruned_once_old_like_every_ended_row():
     clock's turn would scan it (with its door's receipt) for ever. Past the horizon no receipt is awaited any more."""
     from memory import conversation_store as cs
     assert "unresolved" in cs.FINAL["items"]
-
-
-@pytest.mark.parametrize("kind", [GO, READ])
-def test_an_expired_transient_act_leaves_no_spoken_debt(store, kind):
-    h, eff = _unknown_act(store, presentation=kind)
-    h.tools.specs.clear()  # The original declaration must survive a catalog change.
-    h.conv.sweep(eff["updated_ms"] + h.conv.cfg.effect_unknown_ms + 1)
-    assert _effects(h)[0]["state"] == "unresolved"
-    assert not any(k.startswith("conv:unknown:") for k in h.owed.rows)
-
-
-def test_the_receipt_words_preserve_the_operated_action(monkeypatch):
-    from nucleo import wording
-    from nucleo.conversation_host.words import PackWords
-    captured = []
-    monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
-    acts = [{"act": f"{op}_widget", "args": {"widget": "musica"}, "data": {"op": "wipe", "done": "started"}}
-            for op in ("close", "show")]
-    PackWords().acted(acts * 2, "Play a track", rest="")
-    assert captured[0].count("close:") == captured[0].count("show:") == 1 and "wipe" not in captured[0]
-
-
-def test_a_presentation_answers_from_its_read_result_not_the_operation_label(monkeypatch):
-    from nucleo import wording
-    from nucleo.conversation_host.words import PackWords
-    captured = []
-    monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
-    def act(name, value):
-        return {"act": "widget_action", "args": {"widget": "agenda", "action": name},
-                "data": {"done": "met", "result": {"day": value}}}
-    PackWords().acted([act("show_day", "2031-02-13")], "When does the trip start?", rest="")
-    PackWords().acted([act("add_meeting", "2031-02-15")], "Add the appointment", rest="")
-    assert "2031-02-13" in captured[0] and "2031-02-15" not in captured[1]

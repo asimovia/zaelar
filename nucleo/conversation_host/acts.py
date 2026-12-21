@@ -62,7 +62,7 @@ def _schema(a: dict) -> dict:
 
 
 def catalog() -> list[ToolSpec]:
-    return [ToolSpec(name, _schema(a), act=a["act"], effect_class=tools_read.derive(a["act"], False), about=a["about"], act_class=a.get("class", ""))
+    return [ToolSpec(name, _schema(a), act=a["act"], effect_class=tools_read.derive(a["act"], False), about=a["about"])
             for name, a in ACTS.items()]
 
 

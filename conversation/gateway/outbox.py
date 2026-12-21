@@ -152,13 +152,13 @@ class Gateway:
             self._flush()
             return Refused("not_an_effect")
         args = A.own_args(spec, call.args)
-        return self._decide(lambda b: self._effect(b, ctx, call.name, args, spec.act_class))
+        return self._decide(lambda b: self._effect(b, ctx, call.name, args))
 
     def _refuse(self, ctx, tool: str, reason: str, **kw) -> Refused:
         self._note("refused", ctx, tool=tool, reason=reason, **kw)
         return Refused(reason)
 
-    def _effect(self, b, ctx: A.RunCtx, tool: str, args: dict, act_class: str) -> Decision:
+    def _effect(self, b, ctx: A.RunCtx, tool: str, args: dict) -> Decision:
         if (b.tx.get(FLAGS, "write_disabled") or {}).get("on"):
             return self._refuse(ctx, tool, "write_disabled")
         users = A.floor(ctx)
@@ -176,7 +176,7 @@ class Gateway:
             self._note("claimed", ctx, tool=tool, effect=existing["id"], repeat=True, args=_shown(args))
             return Claimed(existing["id"], repeat=True)
         ivs = [e.refs.intervention_id for e in users]
-        return self._reserve(b, ctx, trigger.id, trigger.id, op, tool, args, ivs, act_class)
+        return self._reserve(b, ctx, trigger.id, trigger.id, op, tool, args, ivs)
 
     @staticmethod
     def _existing(b, trigger: str | None, op: str) -> dict | None:
@@ -186,7 +186,7 @@ class Gateway:
         ref = b.tx.get(OPS, f"{trigger}|{op}")
         return b.get(ref["effect"]) if ref else None
 
-    def _reserve(self, b, ctx, mandate: str, trigger: str, op: str, tool: str, args: dict, ivs: list, act_class: str) -> Decision:
+    def _reserve(self, b, ctx, mandate: str, trigger: str, op: str, tool: str, args: dict, ivs: list) -> Decision:
         for iv in ivs:
             if not S.seal(b.tx, iv, b.now, reviewed=iv in ctx.reviewed):
                 raise _Abort(self._refuse(ctx, tool, "unsealed", iv=iv))
@@ -194,7 +194,7 @@ class Gateway:
         eid = A.effect_id(mandate, trigger, op)
         from conversation.composer.blocks import act_summary
         row, new = b.open_unique(ItemKind.EFFECT, eid, f"{mandate}|{trigger}|{op}", data={
-            "tool": tool, "args": args, "act_class": act_class, "op": op, "mandate": mandate, "trigger": trigger, "run": ctx.run_id,
+            "tool": tool, "args": args, "op": op, "mandate": mandate, "trigger": trigger, "run": ctx.run_id,
             "req": ctx.request_id, "endpoint": ctx.endpoint, "ivs": ivs,
             "summary": act_summary(tool, args)})      # written when it is reserved: OPEN names the act
         b.tx.put(OPS, f"{trigger}|{op}", {"effect": row["id"]})

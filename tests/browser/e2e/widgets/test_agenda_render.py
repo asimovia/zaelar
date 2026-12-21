@@ -59,7 +59,7 @@ _MEASURE = """() => {
   const on = tabs.find(t => t.classList.contains('on'));
   const icons = [...el.querySelectorAll('.agconnicon')];
   return {
-    mounted: true,
+    mounted: true, report: window.__report,
     tabs: tabs.map(t => t.textContent),
     view: on ? on.dataset.view : null,
     range: (el.querySelector('.agrange') || {}).textContent || '',
@@ -82,7 +82,7 @@ _MEASURE = """() => {
 
 _RENDER = """([d, lang]) => { window.__cx = window.__cx || [];
   window.render(document.getElementById('host'), d,
-                {action: async () => ({}), lang, openConnector: id => window.__cx.push(id)}); }"""
+                {action: async () => ({}), state: patch => {window.__report = patch;}, lang, openConnector: id => window.__cx.push(id)}); }"""
 
 
 def _run(steps, lang="es", clicks=()):
@@ -242,3 +242,18 @@ def test_no_pushed_view_means_TODAY_and_nothing_moves(playwright_available):
     # is that TODAY is the day on screen, not that the range starts on it (a week view never does).
     assert m["today_marked"], "today has to be marked inside the week that is showing"
     assert "2026" in m["range"] and "6" in m["range"], m["range"]
+
+
+def test_the_rendered_calendar_reports_the_resolved_target(playwright_available):
+    from nucleo.circuit import spec
+    from widgets.agenda.meeting_views import view_target
+    steps, expected = [], []
+    for n, day in enumerate(("2031-02-13", "week", "month", "list"), 1):
+        args = {"day": day, "anchor": "2031-02-13"}
+        sel, anchor = view_target(args)
+        steps.append({**_BASE, "view": {"n": n, "sel": sel, "anchor": anchor}})
+        goal = spec.render("agenda", "show_day", args)
+        expected.append({c["field"].split(".")[1]: c.get("is", "") for c in goal["all"]})
+    for paint, target in zip(_run(steps), expected, strict=True):
+        assert paint["view"] == target["view"]
+        assert paint["report"] == target

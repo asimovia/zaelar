@@ -87,7 +87,6 @@ class ToolSpec:
     effect_class: EffectClass | None = None
     core: bool = False              # never filtered out (I7)
     about: str = ""                 # what it is FOR, in the host's words: the model reads it, the package never does
-    act_class: str = ""             # Static declaration kept even if the call times out before a receipt.
 
 
 @dataclass(frozen=True)
@@ -227,7 +226,7 @@ class Words(Protocol):
     #: those acts do not cover is said too (`rest`: `not_done` — it did not reach its end; `let_go` — his stop let it go;
     #: "" — nothing about it: a finished line whose facts were re-read).
     #: "" for none. It may block: called in a thread.
-    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done", *, answer: str = "") -> str: ...
+    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str: ...
 
 
 class Record(Protocol):
