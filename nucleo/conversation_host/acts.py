@@ -27,6 +27,9 @@ two cards of one widget open is a question.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
+
+from nucleo import circuit
 
 from conversation.ports import (ACT_CLASS, ACT_HANDLE, ADD, COVER, EDIT, REFUSED, REMOVE, SOUND, TRANSIENT, ToolResult,
                                 ToolSpec)
@@ -76,10 +79,8 @@ def _resolve(name: str, open_ids: list[str], *, named_only: bool) -> dict:
         return {}
     if runtime.get(n.split("::", 1)[0].lower()) is not None:
         return {"id": n if "::" in n else n.lower()}
-    if named_only:
-        wid = runtime.identify_named(n, open_ids=open_ids)
-        if wid:
-            return {"id": wid}
+    if named_only and (wid := runtime.identify_named(n, open_ids=open_ids)):
+        return {"id": wid}
     got = runtime.identify(n, open_ids=open_ids) or {}
     if got.get("match") and not named_only:
         return {"id": str(got["match"])}
@@ -164,7 +165,6 @@ def _order(op: str, wid: str, src: str, **extra) -> int | None:
 
 def _apply(op: str, wid: str, src: str, **extra) -> ToolResult:
     """One order to the canvas; its receipt is the screens' answer to it (`circuit.order_done`)."""
-    from nucleo import circuit
     if (seq := _order(op, wid, src, **extra)) is None:
         return ToolResult("rejected", {"op": op, "widget": wid or None, "reason": "the canvas door refused it",
                                        **({"done": "unmet"} if circuit.receipt_waits() else {})})
@@ -174,7 +174,6 @@ def _apply(op: str, wid: str, src: str, **extra) -> ToolResult:
 def _panel(action: str, tab: str, src: str, connector: str = "") -> ToolResult:
     """The side panel's order, recorded in the screen ledger like the canvas's and answered by the screen that asked
     with what its panel shows after it (`circuit.order_done`)."""
-    from nucleo import circuit
     from nucleo.acts import canvas
     from voice.observer import emit
     extra = {"tab": tab, "src": src, **({"connector": connector} if connector else {})}
@@ -211,7 +210,6 @@ def _live_work(cards: list[str]) -> list[str]:
 def _every(mode: str, open_ids: list[str], src: str) -> ToolResult:
     """`widget: "all"`: every open card one step down (`minimize`), or the one bulk close — its spare, its scope from
     his words, never a card with live work behind it, `ok` only when it closed something, and its OWN receipt."""
-    from nucleo import circuit
     if mode == "minimize":
         sent = {c: _order("minimize", c, src) for c in open_ids}
         done = [c for c, seq in sent.items() if seq is not None]
@@ -315,9 +313,7 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
     the provider's acceptance (`door`) → met when it took it; an act that only begins (`started`: it asks, it opens a
     task) or a screen order no screen answers yet (`screen`) → started; nothing to read (`unreadable`) → unverifiable.
     A refused act is unmet. Reads carry none; with the switch off, the receipt as it was."""
-    from dataclasses import replace
 
-    from nucleo import circuit
     data = getattr(got, "data", None)
     if name not in ACTS or not isinstance(data, dict) or "done" in data or not circuit.receipt_waits():
         return got
@@ -363,9 +359,7 @@ def act_handle(data: dict) -> str:
 def _classed(name: str, args: dict, got: ToolResult) -> ToolResult:
     """Every act's receipt carries what the package reads it by, never an act's name: its `act_class` when its owner
     declares one, its handle (`act_handle`) when the door returned one, and on a refusal the door's code (`refused`)."""
-    from dataclasses import replace
 
-    from nucleo import circuit
     data = getattr(got, "data", None)
     if name not in ACTS or not isinstance(data, dict) or ACT_CLASS in data or not circuit.receipt_waits():
         return got
@@ -380,7 +374,6 @@ def _unsaid(got: ToolResult) -> ToolResult:
     beside `done: unmet` the model copied it («I'm turning the volume up» over a volume that never moved). The receipt
     keeps the verdict and its `why`; the model words what happened. An act that only handed his words on (`says:
     cover`) carries no line: the mark stays. So does a card's own question (`verdict: asked`): it claims nothing done."""
-    from dataclasses import replace
     data = getattr(got, "data", None)
     if not isinstance(data, dict) or data.get("done") in (None, "met") or data.get("says") in (COVER, SOUND) \
             or data.get("asked") or data.get("verdict") == "asked" or not ({"say", "says"} & set(data)):
@@ -426,7 +419,6 @@ class HostTools:
         `relieved` when a later order of his, in another turn, changed it (`circuit.relieved`); else `met`, `unmet`, or
         None when nothing can be read now (no end state kept, or unreadable) — never a verdict guessed."""
         from conversation.ports import RELIEVED
-        from nucleo import circuit
         from nucleo.circuit import spec
         entry = _ENDS.get(effect_id or "")
         if entry is None:
@@ -439,17 +431,13 @@ class HostTools:
                    deadline_mono_ms: int) -> ToolResult:
         """Every act runs in the trace of the turn in course (`turns.current`): what it starts — an errand, a send —
         carries the order's flow, never a flow of its own (R-1)."""
-        from nucleo.conversation_host import turns
+        from contextlib import nullcontext
+        from nucleo.conversation_host import route, turns
         from voice import trace
-        from nucleo.conversation_host import route
         tid = turns.current()
-        if not tid:
+        with trace.scope(tid) if tid else nullcontext():
             got = await self._call(name, args, effect_id=effect_id, idempotency_key=idempotency_key,
                                    deadline_mono_ms=deadline_mono_ms)
-        else:
-            with trace.scope(tid):
-                got = await self._call(name, args, effect_id=effect_id, idempotency_key=idempotency_key,
-                                       deadline_mono_ms=deadline_mono_ms)
         got = _classed(name, args, _unsaid(_with_done(name, got)))
         route.acted(name, args if isinstance(args, dict) else {}, getattr(got, "status", ""),   # S1: what it did
                     getattr(got, "data", None))

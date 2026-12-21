@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
+
+from nucleo import circuit
 
 from conversation.ports import ACT_CLASS, ACT_HANDLE, REFUSED, SOUND, ToolResult
-from nucleo.request import kind as _kind
+from nucleo.request import asked, kind as _kind
+from nucleo.conversation_host import routing
 from nucleo.conversation_host.declared import declared
-from nucleo.conversation_host.acts import _asked, _kept, _not_found, _open, _order
+from nucleo.conversation_host.acts import _asked, _kept, _not_found, _open, _order, act_class
 
 
 def _offered(base: str) -> dict:
@@ -20,9 +24,7 @@ def _offered(base: str) -> dict:
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """Resolve the declared action and row identities before entering the widget."""
-    from widgets import read as widget_read
-    from widgets import actions as wactions
-    from widgets import brief, instances, refs
+    from widgets import actions as wactions, brief, instances, read as widget_read, refs
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
     wid = widget_read.resolve(named)
@@ -89,18 +91,21 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if isinstance(target, ToolResult):
         return target
     card, action, payload, hit = *target, target[2].pop("_ref", None)   # `hit`: the row(s) `pos` named (§22)
-    if payload.pop("_work", False) or str((args or {}).get("run_at") or "").strip():   # work, or for LATER: a task,
-        return _is_task(card, action)                        # opened by `start_task` alone (C16, V2-953 #6)
-    from nucleo.acts import frontend                      # the act policy's one public face (its import order)
-    from widgets import actions as wactions
-    mode = await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
+    from nucleo.acts import data_ops, frontend
+    from widgets import actions as wactions, producers
+    work = payload.pop("_work", False) or str(args.get("run_at") or "").strip()
+    mode = wactions.ESCALATE if work else await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
         return _begun(await asyncio.to_thread(_ask, card, action, payload))
     if mode != wactions.FAST:                              # its end lies outside its call: a task (CRIT-T2e)
         return _is_task(card, action)
-    from nucleo.acts import data_ops
+    kind = act_class("widget_action", args)
+    if kind in asked.CHANGES:
+        scope = await asyncio.to_thread(asked.read, routing.said(), kind, target=f"{card.split('::')[0]}.{action}",
+                                        suggestion=routing.take_suggestion())
+        if scope != asked.REQUESTED:
+            return ToolResult("failed", {"reason": scope, "action": action})
     box: dict = {}                                         # the end state the door opened for this act
-    from nucleo import circuit
     was = await asyncio.to_thread(circuit.already_so, card, action, payload)   # read before the act changes it
     res = await _on_engine_loop(data_ops.dispatch_and_report(card, action, payload, spec_box=box))
     res = res if isinstance(res, dict) else {}
@@ -112,7 +117,6 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     rows = {"rows": hit} if hit else {}
     got = receipt(card, res, ok, reserved=_HOST | host.keys() | rows.keys()) | rows
     from nucleo.conversation_host.tools_read import _text_evidence   # what it answered backs a figure, as a read does
-    from widgets import producers
     heard = ok and done.get("done") != "unmet" and producers.starts_production(card.split("::", 1)[0], action)
     return ToolResult("ok" if ok else "rejected", {**host, **got,
                                                    **({"says": SOUND} if heard else {}),   # he hears it: nothing to say
@@ -123,7 +127,6 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
 
 def _done(card: str, action: str, entry, ok: bool, shown: int | None = None) -> dict:
     """Require screen acceptance if mounted. A read answers at the door, a write by its end state."""
-    from nucleo import circuit
     from nucleo.circuit import spec
     if spec.door_only(spec.template_of(card.split("::", 1)[0], action)) and circuit.receipt_waits():
         return {"done": "met" if ok else "unmet"}
@@ -134,9 +137,7 @@ def _done(card: str, action: str, entry, ok: bool, shown: int | None = None) -> 
 
 def _begun(got: ToolResult) -> ToolResult:
     """A question or handoff starts work without confirming it."""
-    from dataclasses import replace
 
-    from nucleo import circuit
     if not circuit.receipt_waits() or not isinstance(got.data, dict):
         return got
     return replace(got, data={**got.data, "done": "started" if got.status == "ok" else "unmet"})
@@ -266,7 +267,6 @@ def ran(key: str, asked: dict, verdict: str = "") -> dict:
 
 
 def _owed(key: str, asked: dict):
-    from nucleo.conversation_host import routing
     near = routing.said()
 
     async def owed(*, unknown=False) -> None:
