@@ -213,6 +213,8 @@ def test_a_widgets_act_says_whether_the_widget_is_still_on_screen(widget_door, d
     doors["open"] = [f"{NEW}::c1"]
     got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
     assert got.status == "ok" and got.data["on_screen"] is True
+    from nucleo.conversation_host.acts_widget import on_screen
+    assert on_screen(f"{NEW}::c1") and not on_screen(f"{NEW}::c2")
     doors["open"] = []
     got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
     assert got.data["on_screen"] is False

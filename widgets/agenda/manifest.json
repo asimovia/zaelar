@@ -347,7 +347,8 @@
       "confirm": true,
       "confirm_q": "¿Borro las citas de ese tramo? Es permanente."
     },
-    "show_day": {"done_when_unreadable": "a spoken day or view («el jueves», «la semana que viene») is resolved by the card, so no template names the view and day it reports",
+    "show_day": {"done_when": {"all": [{"widget": "agenda", "field": "report.view", "is": "{lens}"},
+                                         {"widget": "agenda", "field": "report.date_shown", "is": "{shown?}", "expect": "absent"}]},
       "hint": "shows a day or a view; changes nothing",
       "effects": ["present.mount"],
       "direct": true,

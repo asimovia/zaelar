@@ -129,11 +129,11 @@ async def _unconfirmed(conv, r) -> bool:
     return bool(unseen)
 
 
-async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, report: bool) -> bool:
+async def _by_receipt(conv, r, batch: Batch, steps: list, now: int, *, report: bool, mixed: bool) -> bool:
     """When receipts own the reply, missing words must never restore the model's claim."""
     made = _made_for_a_change(steps)
     unseen = await _unconfirmed(conv, r)
-    if not r.facts or not (made or unseen or r.promise_pending or report):
+    if not r.facts or not (made or (unseen and not mixed) or r.promise_pending or report):
         return False
     line = await _acted(conv, r, r.facts, rest="not_done" if made else "")
     if not line:
@@ -188,7 +188,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
         steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
         return False
-    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
+    if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report, mixed=cmd.work == "mixed"):
         return True
     if later or report:  # Never request a fresh execution to back a claim about a past effect.
         await _fail(conv, r, "promise_unstarted" if later else "unverified_action")
@@ -259,8 +259,12 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         if cmd.offers and (suggest := getattr(conv.route, "suggest", None)):
             suggest(conv.account, r.run_id)
         text = cmd.text
-        if cmd.work == "mixed" and r.facts and (receipt := await _acted(conv, r, r.facts, rest="")):
-            text = f"{text} {receipt}"
+        if cmd.work == "mixed" and r.facts:
+            # One voice owns the whole answer. A draft cannot attest the action.
+            text = await _acted(conv, r, r.facts, rest="", answer=text)
+            if not text:
+                await _fail(conv, r, "unworded")
+                return True
         if not _park(conv, r, batch, cmd, text, _real(steps), now):
             await _publish(conv, r, batch, text, _real(steps))
         return True

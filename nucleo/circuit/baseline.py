@@ -21,10 +21,12 @@ def snapshot(done_when) -> None:
     """Write each clause's baseline, once (a clause that already carries one keeps it)."""
     from nucleo.circuit import verify as _verify
     _mode, clauses = _verify._clauses(done_when)
+    from nucleo.circuit import reported as _reported
     for c in clauses:
+        if _reported.field_of(c) and (dev := _reported.device(c)):
+            c["dev"] = dev
         expect = str(c.get("expect") or "").lower()
         if expect == "changed" and "baseline" not in c:
-            from nucleo.circuit import reported as _reported   # a report: its value at birth, else the order key
             c["baseline"] = _reported.baseline(c) if _reported.field_of(c) else _verify.current_value(c)
         elif expect == "added" and "baseline_ids" not in c:
             ids = row_ids(c)

@@ -178,7 +178,20 @@ def test_the_receipt_words_preserve_the_operated_action(monkeypatch):
     from nucleo.conversation_host.words import PackWords
     captured = []
     monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
-    acts = [{"act": "card", "args": {"widget": "musica"}, "data": {"op": op, "done": "started"}}
+    acts = [{"act": f"{op}_widget", "args": {"widget": "musica"}, "data": {"op": "wipe", "done": "started"}}
             for op in ("close", "show")]
-    PackWords().acted(acts, "Play a track", rest="")
-    assert "close" in captured[0] and "show" in captured[0]
+    PackWords().acted(acts * 2, "Play a track", rest="")
+    assert captured[0].count("close:") == captured[0].count("show:") == 1 and "wipe" not in captured[0]
+
+
+def test_a_presentation_answers_from_its_read_result_not_the_operation_label(monkeypatch):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    captured = []
+    monkeypatch.setattr(wording, "word", lambda fact, **kw: captured.append(fact) or kw["fallback"])
+    def act(name, value):
+        return {"act": "widget_action", "args": {"widget": "agenda", "action": name},
+                "data": {"done": "met", "result": {"day": value}}}
+    PackWords().acted([act("show_day", "2031-02-13")], "When does the trip start?", rest="")
+    PackWords().acted([act("add_meeting", "2031-02-15")], "Add the appointment", rest="")
+    assert "2031-02-13" in captured[0] and "2031-02-15" not in captured[1]

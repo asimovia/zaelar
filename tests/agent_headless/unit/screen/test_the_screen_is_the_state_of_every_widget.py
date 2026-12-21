@@ -95,3 +95,48 @@ def test_what_is_loaded_is_read_with_no_screen(tmp_path, monkeypatch):
         line = state_render.clause(app)
         assert line.startswith(f"{app}(no-screen): ") and line.endswith(tail), line
     state._reset_for_tests()
+
+
+def test_a_closed_instance_cannot_answer_for_an_open_sibling(stores, monkeypatch):
+    from widgets import state, state_render
+    show(DEV, ["agenda::other"])
+    _report("agenda", view="day", date_shown="2031-02-13")
+    assert not state_render.read("agenda", "agenda", DEV)["surfaces"]
+
+
+@pytest.mark.parametrize("day,face,date", [("2031-02-13", "day", "2031-02-13"),
+                                          ("week", "week", "2031-02-10"), ("month", "month", "2031-02")])
+def test_the_calendar_owes_its_rendered_view_and_date(stores, day, face, date):
+    from nucleo.circuit import spec
+    goal = spec.render("agenda", "show_day", {"day": day, "anchor": "2031-02-13"})
+    assert goal and {c["field"]: c["is"] for c in goal["all"]} == {"report.view": face, "report.date_shown": date}
+
+
+def test_the_turn_takes_no_view_from_a_sibling_or_a_different_device(stores, monkeypatch):
+    from voice import screens
+    from widgets import brief, state_render
+    from nucleo.conversation_host import memory_read
+    monkeypatch.setattr(screens, "current", lambda: DEV)
+    def read(wid, instance=None, dev=None):
+        rows = [("probe::2", DEV, "detail"), ("probe::1", "phone:w", "edit")]
+        return {"surfaces": [{"fields": {"screen": s}} for i, d, s in rows
+                             if (not instance or i == instance) and (not dev or dev == d)]}
+    monkeypatch.setattr(state_render, "read", read)
+    assert memory_read.reported_screen("probe::1") == brief.EVERY_SCREEN
+    assert memory_read.reported_screen("probe::2") == "detail"
+
+
+def test_another_surface_cannot_attest_the_requested_view(stores, monkeypatch):
+    from voice import screens
+    from nucleo.circuit import baseline, reported
+    show(DEV, ["agenda"])
+    _report("agenda", view="day", date_shown="2031-02-13")
+    monkeypatch.setattr(screens, "current", lambda: "phone:w")
+    clause = {"widget": "agenda", "field": "report.view"}
+    assert reported.read(clause) == (reported.UNKNOWN, None)
+    assert reported.read(dict(clause, dev=DEV)) == (reported.KNOWN, "day")
+    assert not reported.spoke_since(clause, 0)
+    assert reported.spoke_since(dict(clause, dev=DEV), 0)
+    baseline.snapshot(clause)
+    monkeypatch.setattr(screens, "current", lambda: DEV)
+    assert reported.read(clause) == (reported.UNKNOWN, None)

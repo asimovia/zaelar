@@ -1,23 +1,8 @@
-"""The `Memory` port of a switched session (V2-941, the F1 plan §4.7, v3.1 B4): it reads the state the way the rest of
-the engine reads it, and writes nothing.
-
-  him            who he is (the HIM layer, under its own budget): the facts about him the state reflects, his
-                 critical facts, his tastes and the salient things, as facts with plain labels
-  state_blocks   what is OPEN first (his tasks by #number, `open_block`), the next DAYS by date beside NOW,
-                 the widget REALLY in FRONT (its screen's document) with its actions, their fields and its digest,
-                 and the SCREEN (`state_render.screen`: each open screen, a state line per widget open or with live
-                 work, seen or not, used lately) — what each widget IS and DOES is the prefix's index (`widgets.brief.index`), cached,
-                 not repeated every run. Everything else is READ when the model names it: another
-                 widget by `read_widget`, the rest by `read_state(topic)` over the topics `declared.json` declares
-                 (`state_topics`). No copy of the conversation. The lines owed by voice that nobody took yet are
-                 ARRIVED (`Owed.arrived`, keys in its `ref`): an answer published with them in view carries them and
-                 the manager settles them; in a free moment it still says them itself, as they are
-  recall         his memory for a query, with no reinforcement
-
-Every read runs in a thread: a slow store delays this run's state, never the loop. A reader that fails leaves its
-block out and says nothing else — the state goes without it this time.
-
-FRONT gives local actions priority when SCREEN supports that reading.
+"""Read-only conversation context. HIM has its own budget and stable field order.
+OPEN, DAYS, ARRIVED, PRESENT, FRONT and SCREEN share the live state budget. ARRIVED keys travel only
+with complete lines. FRONT describes the exact foreground instance on this turn's device. SCREEN
+summarizes all devices, including pending orders. Read further detail through read_widget or read_state.
+Readers run off the event loop. Missing sources leave their blocks out.
 """
 from __future__ import annotations
 
@@ -94,7 +79,8 @@ def reported_screen(wid: str) -> str:
     reported state); `brief.EVERY_SCREEN` when it reports none, or none known yet — nothing offered is then hidden."""
     from widgets import brief, state_render
     try:
-        surfaces = state_render.read(wid)["surfaces"]
+        from voice import screens
+        surfaces = state_render.read(wid, wid, screens.current() or None)["surfaces"]
     except Exception:  # noqa: BLE001 — an unreadable state hides nothing
         return brief.EVERY_SCREEN
     got = surfaces[0]["fields"].get("screen") if surfaces else None

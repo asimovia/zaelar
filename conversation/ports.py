@@ -227,7 +227,7 @@ class Words(Protocol):
     #: those acts do not cover is said too (`rest`: `not_done` — it did not reach its end; `let_go` — his stop let it go;
     #: "" — nothing about it: a finished line whose facts were re-read).
     #: "" for none. It may block: called in a thread.
-    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done") -> str: ...
+    def acted(self, acts: list[dict], near: str = "", rest: str = "not_done", *, answer: str = "") -> str: ...
 
 
 class Record(Protocol):

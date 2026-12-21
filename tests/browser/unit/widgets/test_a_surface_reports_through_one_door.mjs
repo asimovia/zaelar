@@ -140,5 +140,33 @@ await sleep(150);
 check("a report said for data the screen no longer shows is dropped",
   posts.length === beforeG + 1 && posts[posts.length - 1].b.patch.shown === 12, JSON.stringify(posts.slice(beforeG).map(p => p.b.patch)));
 
+// A response belongs to exactly the batch sent, even when the next paint is already waiting.
+{
+const releases = [];
+const slow = stateReporter("agenda", "agenda", { device: "desktop:aaa", fetch: () =>
+  new Promise(resolve => releases.push(value => resolve({status: 200, json: async () => ({ facts: [value] })}))) });
+const first = slow.report({ view: "day" });
+await sleep(150);
+const second = slow.report({ view: "month" });
+await sleep(150);
+releases.shift()("day");
+check("first paint receives its own facts", (await first)[0] === "day");
+releases.shift()("month");
+check("second paint waits for its own facts", (await second)[0] === "month");
+slow.dispose();
+
+const recovery = [];
+const flaky = stateReporter("agenda", "agenda", { device: "desktop:aaa", fetch: async (_, req) => {
+  recovery.push(JSON.parse(req.body));
+  if (recovery.length === 1) throw Error("offline");
+  return {status: 200, json: async () => ({facts: []})};
+}});
+await flaky.report({ view: "day" });
+await sleep(400);
+check("a lost report resends the full view without another gesture",
+  recovery.length === 2 && recovery[1].full && recovery[1].patch.view === "day");
+flaky.dispose();
+}
+
 if (failures) { console.log(`\n${failures} failure(s)`); process.exit(1); }
 console.log("\nall ok");

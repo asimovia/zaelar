@@ -111,10 +111,12 @@ export function stateReporter(baseId, instance, opts = {}) {
     full = false; hand = false;
     return b;
   };
-  const settle = (facts) => { if (facts) lastFacts = facts; const w = waiters; waiters = []; w.forEach((f) => f(facts)); };
+  // Only the promises captured with a patch belong to its response.
+  let sent = [], retries = 0, retryTimer;
+  const settle = (facts, batch = waiters) => batch.splice(0).forEach(resolve => resolve(facts));
 
   const send = (beacon = false) => {
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); clearTimeout(retryTimer); timer = null;
     if (dead) return settle(null);
     if (beacon) {
       try { if (typeof navigator !== "undefined" && navigator.sendBeacon) {
@@ -122,7 +124,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       return settle(null);
     }
     if (flying) { again = true; return; }                 // one POST in flight: the next one carries what piled up
-    flying = true;
+    flying = true; sent = waiters; waiters = [];
     const b = body(false);
     Promise.resolve(post(url, { method: "POST", headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify(b), keepalive: true }))
@@ -136,7 +138,11 @@ export function stateReporter(baseId, instance, opts = {}) {
             && (typeof document === "undefined" || document.visibilityState !== "hidden")) {
           retaken = true; mount = _newMount(); n = 0; full = true; again = true;   // the tab he looks at takes it back
         }
-        settle(ok && out && Array.isArray(out.facts) ? out.facts : null);
+        lastFacts = ok && Array.isArray(out?.facts) ? out.facts : null;
+        settle(lastFacts, sent);
+        if (ok && out) retries = 0;
+        else if (!dead && !again && !timer && (!status || status >= 500) && retries < 3)
+          retryTimer = setTimeout(() => send(false), 300 * 2 ** retries++);
         if (again && !dead) { again = false; send(false); }
       });
   };
@@ -166,7 +172,8 @@ export function stateReporter(baseId, instance, opts = {}) {
       // an applied revision is acked ONCE: a repaint over the revision already acked sends only what changed
       if (o.applied && seen && !(ack && ack.epoch === seen.epoch && ack.rev === seen.rev)) { ack = seen; full = true; changed = true; }
       if (o.hand && changed) hand = true;
-      if (!changed && !full) return Promise.resolve(lastFacts);
+      if (!changed && !full && !waiters.length)
+        return flying ? new Promise(resolve => sent.push(resolve)) : Promise.resolve(lastFacts);
       const p = new Promise((res) => waiters.push(res));
       schedule();
       return p;
@@ -199,7 +206,7 @@ export function stateReporter(baseId, instance, opts = {}) {
       full = true;
       if (beacon) send(true); else schedule();
     },
-    dispose() { const was = !dead && _inUse(baseId, last); dead = true; clearTimeout(timer); _live.delete(rep); settle(null); if (was) _soundChanged(); },
+    dispose() { const was = !dead && _inUse(baseId, last); dead = true; clearTimeout(timer); clearTimeout(retryTimer); _live.delete(rep); settle(null); settle(null, sent); if (was) _soundChanged(); },
   };
   _live.add(rep);
   return rep;
