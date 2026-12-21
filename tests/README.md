@@ -15,27 +15,26 @@ and the JUDGE of use cases) is not the engine under test and keeps its own model
 
 ## What counts as evidence that a change works
 
-Synthetic end-to-end conversations are **not** evidence that a change works, and they cannot pass a phase gate:
+**A change is accepted by an end-to-end run through the text door.** The person's sentence goes in, the task runs,
+and the answer he receives comes out: a throwaway engine (`--sandbox`), the real model map, workers executing
+(`execute=true`). It is the closest automatic thing to his manual test, and a task is not closed without it.
 
-- a sandbox engine driven through its text door;
-- simulated users (a model playing the person);
-- synthetic speech sent through a custom client;
-- text replays of recorded voice sessions;
-- generated corpora.
+- The sentences come from real recorded conversations, with their dictation flaws. They are never tidied.
+- The run is judged on the final effect and on the sequence: how many times a question was asked, that the playbook
+  advanced in order, the receipt. A reply that sounds right is not an effect.
+- Every case carries its negative: the refusal, the correction or the interruption that must not act.
+- Whoever wrote the change does not run it. The reviewer reads the trace, not the test count.
+- Voice is not required: it only turns speech into text. What only a real device shows (audio route, installed
+  client, timings of a real ear) goes on the acceptance list and is said so.
 
-They may still be run to explore a behaviour or to find a bug. A green result from them proves only that this path
-agreed with itself.
+Unit tests and component tests guard integrity. They never prove alone that the product works:
 
-Evidence is one of three things:
+1. **A unit test with a disarm seen red** proves the code does what it says: the wiring is broken on purpose and the
+   test has to fall. It proves nothing about a model or a whole task.
+2. **A component test that renders the real app in a real browser** (Playwright under `tests/browser/`) proves what
+   the app shows, not how the events were produced.
 
-1. **A unit test with a disarm seen red.** It proves the code does what it says: the wiring is broken on purpose and
-   the test has to fall. It proves nothing about a model or a real voice.
-2. **A component test that renders the real app in a real browser** (Playwright under `tests/browser/`). The real
-   page is served, given the events of the contract (preferably the events the real code puts on the bus), and its
-   painted DOM is read. It proves what the app shows, not how the events were produced.
-3. **Human acceptance.** Everything else: what a model chooses, how the ear closes a real voice, timings. It is
-   recorded as accepted or not accepted; it is never assumed.
-
+Not evidence: simulated users (a model playing the person), generated corpora, and a green count taken as a result.
 What has no automatic test is said so, and goes on the acceptance list.
 
 ## The wide sweep: allowed, and hang-aware
