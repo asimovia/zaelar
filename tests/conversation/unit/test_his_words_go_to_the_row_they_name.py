@@ -140,14 +140,16 @@ def test_u2_a_queued_row_not_started_gets_his_words_noted_on_it(launched, monkey
 
 # ── U3 · U4: a parked start offer takes his change as its new order, on its own row ────────────────────────────────
 @contextmanager
-def _edit(key, old, change, *, stale=False):
+def _edit(key, old, change, *, fault=None):
     """Supply the assessment for this invocation only. The real answer door checks its identity."""
     from conversation.manager import before_model as bm
     art = asker.artefact(key)
     assert art["ask_id"] == old
-    gen = "stale" if stale else art["gen"]
+    proof = bm.Answer(ask_id=old, gen=art["gen"], words=change, reading="changes", judge="edit")
+    if fault:
+        proof = proof._replace(**{fault: "unrelated"})
     scope = bm.observation.set({"words": change})
-    token = bm.answer.set(bm.Answer(old, gen, change, "changes", "edit"))
+    token = bm.answer.set(proof)
     try:
         yield
     finally:
@@ -155,13 +157,15 @@ def _edit(key, old, change, *, stale=False):
         bm.observation.reset(scope)
 
 
-def test_missing_or_stale_evidence_keeps_the_original_question(launched, monkeypatch):
-    _lang(monkeypatch, "en")
-    key, old, change = _offer(monkeypatch, "en", 0)
+@pytest.mark.parametrize("lang", sorted(OFFERS))
+@pytest.mark.parametrize("fault", ["gen", "ask_id", "words"])
+def test_missing_or_mismatched_evidence_keeps_the_original_question(launched, monkeypatch, lang, fault):
+    _lang(monkeypatch, lang)
+    key, old, change = _offer(monkeypatch, lang, 0)
     _said(monkeypatch, change)
     args = {"request": change, "amends": key, "kind": "web"}
     missing = acts_tasks._start(args)
-    with _edit(key, old, change, stale=True):
+    with _edit(key, old, change, fault=fault):
         stale = acts_tasks._start(args)
     for result in (missing, stale):
         assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
