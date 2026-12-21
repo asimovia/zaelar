@@ -61,7 +61,6 @@ def test_what_an_act_answered_backs_a_figure_as_a_read_does(monkeypatch):
     from conversation.manager import claims
     from nucleo.acts import data_ops, frontend
     from widgets import actions as wactions
-    monkeypatch.setattr(acts_widget, "_widget_target", lambda a: ("w_mensajeria", "show_view", {}))
     monkeypatch.setattr(frontend, "action_mode_now", lambda *a: wactions.FAST)
     async def answer(*a, **k):
         return {"ok": True, "result": {"count": 4, "chats": [{"name": "w_group a", "count": 1}],
@@ -70,7 +69,7 @@ def test_what_an_act_answered_backs_a_figure_as_a_read_does(monkeypatch):
     monkeypatch.setattr(acts_widget, "_on_engine_loop", lambda coro: coro)
     monkeypatch.setattr(acts_widget, "_mount", lambda *a: None)
     monkeypatch.setattr(acts_widget, "on_screen", lambda card: True)
-    res = asyncio.run(acts_widget.widget_act({}, "x1"))
+    res = asyncio.run(acts_widget.widget_act({"widget": "mensajeria", "action": "show_view", "payload": {"kind": "group"}}, "x1"))
     (ev,) = res.evidence
     assert res.data["result"]["details"][acts_widget.CUT] == 17
     assert set(ev.numbers) == {1, 4}, "packing counts and field names are not observations"
