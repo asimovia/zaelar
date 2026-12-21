@@ -162,3 +162,51 @@ def test_a_verified_alias_keeps_the_canonical_name_and_the_verified_fact(h, monk
     monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
     facts = h.conv.words.acted([{"args": {"widget": "alias"}, "data": {"done": "met"}}], EN, "")
     assert "«Probe»: met" in facts
+
+
+@pytest.mark.parametrize("widget", ["youtube", "cycling", "activity"])
+def test_a_declared_stop_is_not_a_window_close(h, monkeypatch, widget):
+    from nucleo import wording
+    from widgets import validator_protocol
+    action = validator_protocol.block(runtime.get(widget))["acts"]["stop"]["to"]
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "The window is closed.")
+    receipt = {"act": "widget_action", "args": {"widget": widget, "action": action},
+               "data": {"act_class": "control", "done": "met", "on_screen": True}}
+    from conversation.manager.failed import by_key
+    monkeypatch.setattr(h.conv.gw, "done_for", lambda key: [
+        {"state": "provider_accepted", "tool": receipt["act"], "args": receipt["args"], "done": "met"}])
+    for facts in ([receipt], by_key(h.conv, "key")):
+        assert h.conv.words.acted(facts, EN, "") == langs.LANGUAGES["en"].stopped
+    receipt["args"]["action"] = f" {action} "
+    receipt["data"]["on_screen"] = False
+    assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].stopped
+
+
+@pytest.mark.parametrize("raises", [True, False])
+def test_a_control_with_an_unreadable_protocol_cannot_claim_a_close(h, monkeypatch, raises):
+    from nucleo import wording
+    from widgets import read, validator_protocol
+    monkeypatch.setattr(read, "resolve", lambda alias: "Probe::sheet")
+    monkeypatch.setattr(validator_protocol, "block", lambda *a: 1 / 0 if raises else {})
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "The window is closed.")
+    receipt = {"act": "widget_action", "args": {"widget": "alias", "action": "pause"},
+               "data": {"act_class": "control", "done": "met", "on_screen": True}}
+    assert h.conv.words.acted([receipt], EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")
+
+
+def test_other_controls_retain_verified_undo_in_mixed_results(h, monkeypatch):
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
+    facts = [{"act": "widget_action", "args": {"widget": "youtube", "action": "volume"},
+              "data": {"act_class": "control", "done": "met", "undo": True}},
+             {"args": {"widget": "probe"}, "data": {"act_class": "add", "done": "met", "undo": True}}]
+    assert "what was done can be undone" in h.conv.words.acted(facts, EN, "")
+
+
+def test_an_unclassified_operation_does_not_promise_undo(h, monkeypatch):
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda facts, **kw: facts)
+    facts = [{"act": "widget_action", "args": {"widget": "probe", "action": "unknown"},
+              "data": {"done": "met", "undo": True}}]
+    assert h.conv.words.acted(facts, EN, "") == langs.LANGUAGES["en"].acted_step.replace("{card}", "Probe")
+    assert all(langs.LANGUAGES[code].stopped for code in ("en", "es"))

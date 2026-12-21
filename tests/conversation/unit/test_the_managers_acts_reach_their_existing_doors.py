@@ -213,11 +213,19 @@ def test_a_widgets_act_says_whether_the_widget_is_still_on_screen(widget_door, d
     doors["open"] = [f"{NEW}::c1"]
     got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
     assert got.status == "ok" and got.data["on_screen"] is True
+    assert got.data["if_window_close_requested"] == "close_widget"
     from nucleo.conversation_host.acts_widget import on_screen
     assert on_screen(f"{NEW}::c1") and not on_screen(f"{NEW}::c2")
     doors["open"] = []
     got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
-    assert got.data["on_screen"] is False
+    assert got.data["on_screen"] is False and "if_window_close_requested" not in got.data
+    from nucleo.acts import data_ops
+    async def refused(*args, **kwargs):
+        return {"ok": False, "if_window_close_requested": "wrong"}
+    doors["open"] = [NEW]
+    monkeypatch.setattr(data_ops, "dispatch_and_report", refused)
+    got = widget_door({"widget": NEW, "action": "w_play", "payload": {"query": "w_q"}})
+    assert got.status == "rejected" and got.data["on_screen"] and "if_window_close_requested" not in got.data
 
 
 def test_front_actions_have_priority_when_the_request_fits_live_work(monkeypatch):
