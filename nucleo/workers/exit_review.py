@@ -80,8 +80,9 @@ def _instructions(text):
 
 
 def cites_instruction(text, phrase):
-    """Match a cited instruction outside dictated content. Never infer its meaning or grant permission."""
-    return any(exit_risk.quoted(part, phrase) for part in _instructions(text))
+    import re
+    span = re.compile(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)")
+    return bool(re.search(r"\w", phrase)) and any(span.search(part) for part in _instructions(text))
 
 
 def _source(uid, text, at, decision):
@@ -101,7 +102,7 @@ def record(row, slots, rows, line, update, prepared):
         return False
     text = line.get("text") if line["seq"] else card.get("heard")
     quote = prepared["quote"]
-    if prepared["decision"] == "waive" and not cites_instruction(text, quote):
+    if prepared["decision"] == "waive" and not any(exit_risk.quoted(part, quote) for part in _instructions(text)):
         return False
     plan = next((r.get("plan", 0) for r in reversed(rows) if r.get("decision")), 0)
     if update.get("plan") != plan or (not line["seq"] and plan):

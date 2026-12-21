@@ -169,10 +169,10 @@ async def _veto(client, spec, question, words, act, revision=False):
                 {"role": "user", "content": json.dumps(data)}]
     try:
         answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
-        from nucleo.request.consent_ask import revision_scope
-        verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
     except Exception:  # noqa: BLE001 — no verdict on timeout or provider failure
-        verdict = "unknown"
+        answer = ""
+    from nucleo.request.consent_ask import revision_scope
+    verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
     return verdict, round((time.monotonic() - start) * 1000)
 
 
@@ -180,7 +180,6 @@ _judges = set()
 
 
 class FastModel:
-    """Resolve the voice model per call. Reuse its client."""
 
     def __init__(self, client=None, spec=None) -> None:
         self._client, self._spec = client, spec
@@ -264,7 +263,8 @@ class FastModel:
                         gen, bound, judge = seen.get("gen"), seen.get("ask_id") or routing.binding(state), None
                         if not amendment and reading == "changes" and args.get("is", "other") == "other":
                             args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
-                        if not bound and (amendment or reading == args.get("reads") == "changes"):
+                        scope = reading == "changes" or args.get("reads") == "neither"
+                        if not bound and scope:
                             key = str(amendment or args.get("task") or "").removeprefix("#")
                             candidate = state.get("revisions", {}).get(key)
                             if candidate and candidate[1] in prompt.state.splitlines():
@@ -273,8 +273,8 @@ class FastModel:
                             question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
                         except Exception:  # noqa: BLE001 — unverified answers and revisions require clarification
                             question, act = "", None
-                        if question and (reading == "changes" or (act and reading == "yes")):
-                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, reading == "changes"))
+                        if question and (scope or (act and reading == "yes")):
+                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, scope))
                             _judges.add(judge)
                             judge.add_done_callback(_judges.discard)
                         if gen and bound and state["run"] == run_id and args.get("input_complete", True) is True:

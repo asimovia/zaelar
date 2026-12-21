@@ -46,21 +46,23 @@ def interpreted(p, art, said, declared, reads):
         return ""
     if art.get("ask_id") != aid or art.get("state") != "pending":
         return "retry"
-    if reads != "changes" and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+    if reads not in ("changes", "neither") and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
     # A worker can take a side message without spending the question. Inline and start rows have no worker.
     start = (art.get("retained") or {}).get("kind") == "start"
     if observation.get() is None and not evidence:
         # Direct worker input has no model invocation. Rewriting a parked start always needs one.
         return "retry" if start and reads == "changes" else ""
-    if reads == "neither" and not art.get("inline") and not start:
-        return ""
     if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
             or not evidence.gen or evidence.gen != art.get("gen")):
         return "retry"
     literal = declared_answer(said, art.get("options"))
-    if reads == "changes" and evidence.reading == "changes" and not literal:
-        return {"edit": "", "separate": "separate"}.get(evidence.judge, "retry")
+    if reads in ("changes", "neither") and not literal:
+        if evidence.judge == "separate":
+            return "separate"
+        if reads == "neither" and not art.get("inline") and not start:
+            return "" if evidence.reading == "not_an_answer" and evidence.judge == "aside" else "retry"
+        return "" if reads == evidence.reading == "changes" and evidence.judge == "edit" else "retry"
     if (reads != "answers" or (literal and literal != evidence.reading)
             or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen)):
         return "retry"
@@ -74,7 +76,7 @@ def revision_scope(text, result):
     if result == "separate":
         return result
     key, _, link = result.partition(":")
-    return "edit" if key == "edit" and link.strip() and link.strip() in text and cites_instruction(text, link) else "unknown"
+    return key if key in ("edit", "aside") and cites_instruction(text, link.strip()) else "unknown"
 
 
 def unconfirmed(art: dict, said: str) -> bool:

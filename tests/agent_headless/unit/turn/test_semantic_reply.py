@@ -7,6 +7,20 @@ from nucleo.request import consent_ask
 from tests.agent_headless.unit.turn.test_current_answer_scope import ASKED, _say, clock, lang, door
 
 
+@pytest.mark.parametrize("words,result,expected", [
+    ("Escribe sobre el tipo de cambio: «Cambio de planes»", "edit:Cambio", "unknown"),
+    ("Send the letter with «Send it instead»", "edit:Send it instead", "unknown"),
+    ("Put this in an appendix and title it «append»", "edit:append", "unknown"),
+    ("Instead of that, use the other venue", "edit: Instead of that", "edit"),
+    ("Mejor a las seis", "edit: Mejor a las seis", "edit"),
+    ("Make it six", "edit: Make it six", "edit"),
+    ("Corrige la cifra", "edit: Corrige la cifra", "edit"),
+    ("Appendix: «append»", "edit:", "unknown"),
+])
+def test_revision_requires_the_same_unquoted_span(words, result, expected):
+    assert consent_ask.revision_scope(words, result) == expected
+
+
 @pytest.mark.parametrize("text,options,expected", [
     ("Sí.", ["Sí", "No"], "yes"), ("Si", ["Sí", "No"], None),
     ("Yes?", ["Yes", "No"], None), ("“Yes”", ["Yes", "No"], None),
@@ -133,7 +147,7 @@ def test_voice_checks_overlap_before_skipping_a_statement(clock, offset):
     assert (seen or {}).get("ask_id") == ("question" if offset >= 0 else None)
 
 
-@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "quoted", "invented", "bare", "clarify", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
+@pytest.mark.parametrize("case", ["edit", "separate", "timeout", "unexpected", "amend", "aside_task", "aside_status", "aside_unknown", "quoted", "invented", "bare", "clarify", "mixed", "no_judge", "omitted", "conflict", "contradiction", "early_yes", "wrong_task", "replace", "cut", "literal", "clipped", "hidden", "two", "batch", "multiline", "unread", "empty", "inline_open"])
 def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, monkeypatch, case):
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
@@ -160,6 +174,8 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         return rows
     monkeypatch.setattr(board, "open_processes", processes)
     text = ("Sí" if lang == "es" else "Yes") if case == "literal" else "Add the second paragraph"
+    if case.startswith("aside_"):
+        text = "How is that going?" if case == "aside_status" else "Prepare a second report"
     if case == "quoted":
         text = "Write a note saying «Add the second paragraph»"
     monkeypatch.setitem(routing._last, "said", text)
@@ -172,14 +188,19 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
             if case != "early_yes":
                 import json
                 assert json.loads(messages[-1]["content"]) == {"words": text}
-            return {"separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
-                    "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit:Add")
+            return {"aside_task": "separate", "aside_unknown": "unknown", "aside_status": "aside:that",
+                    "separate": "separate", "unexpected": "clear", "mixed": "unknown", "bare": "edit",
+                    "clarify": "separate", "invented": "edit:replace the earlier task"}.get(case, "edit: Add the second paragraph")
 
         async def stream(self, messages, *, on_tool_call, **kw):
             if case == "replace":
                 entry["gen"] = "new-generation"
             if case == "amend":
                 on_tool_call("start_task", {"amends": "#7", "request": text})
+                yield ""
+                return
+            if case.startswith("aside_"):
+                on_tool_call("task_say", {"task": "#7", "reads": "neither", "reading": "not_an_answer"})
                 yield ""
                 return
             early = case == "early_yes"
@@ -222,10 +243,14 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
                 assert before_model.answer.get() == before_model.Answer(aid, entry["gen"], text, "changes", "edit")
                 assert call.args == {"amends": "#7", "request": text}
                 return
+            if case == "aside_status":
+                assert before_model.answer.get().judge == "aside"
+                assert consent_ask.interpreted(row, entry, text, "", "neither") == ""
+                return
             result = await asyncio.to_thread(acts_tasks.run, "say", call.args)
-            if case in ("timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
+            if case in ("aside_unknown", "timeout", "unexpected", "mixed", "no_judge", "bare", "quoted", "invented"):
                 assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
-            if case in ("separate", "clarify"):
+            if case in ("separate", "clarify", "aside_task"):
                 assert result.status == "refused" and result.data["reason"] == "independent_request"
         finally:
             before_model.answer.reset(token)
