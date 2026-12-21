@@ -196,6 +196,18 @@ def _note(*, closed, kept, opened, seqs=()) -> None:
                   "seqs": list(seqs)})   # its orders in the screen ledger: what its receipt reads (`circuit.order_done`)
 
 
+def confirmed(last, proof):
+    """Only credit removals absent from the acknowledging screen, including native panels."""
+    from widgets import screen_doc
+    kept = screen_doc.open_ids()
+    if proof.get("done") != "met" or kept is None:
+        return [], ""
+    if panel := _panel_over():
+        kept.append(panel)
+    closed = [c for c in last["closed"] if c not in kept]
+    return closed, receipt(closed, kept, opened=last.get("opened"))
+
+
 def receipt(closed, kept, *, opened=None, lang=None) -> str:
     """One short line in his language: what a bulk close closed, and what is still on screen.
 
@@ -206,9 +218,10 @@ def receipt(closed, kept, *, opened=None, lang=None) -> str:
         if lang is None:
             from i18n import langs as _langs
             lang = _langs.current_language()
-        gone = list(dict.fromkeys(_base(c) for c in closed or [] if _base(c)))
-        left = [_base(c) for c in dict.fromkeys(kept or []) if _base(c) and _base(c) not in gone]
-        left = list(dict.fromkeys(left))
+        # Subtract instances before grouping display names: a sibling may still be open.
+        ids = dict.fromkeys(closed or ())
+        gone = list(dict.fromkeys(_base(c) for c in ids if _base(c)))
+        left = list(dict.fromkeys(_base(c) for c in kept or () if c not in ids and _base(c)))
         if not gone:
             return "" if left else str(lang.receipt_left_none or "")
         line = [lang.receipt_closed.format(cards=_join(lang, gone))]
