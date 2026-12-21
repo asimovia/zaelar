@@ -19,8 +19,7 @@ from conversation.manager.claims import OPS       # the package's own operations
 from nucleo.conversation_host.declared import declared
 from nucleo.self import presentation as _presentation
 
-#: the shapes of a claim (`declared.json`, data the code reads): a figure that IS in the evidence, and one computed
-#: from it — its operation (the package's own, never a second list) and operands part of the claim, never optional
+#: Computed claims require operands and an operation from the manager's own vocabulary.
 FACT = declared()["fact"]
 DERIVED = {**declared()["derived"],
            "properties": {**declared()["derived"]["properties"], "op": {"type": "string", "enum": sorted(OPS)}}}
@@ -45,8 +44,7 @@ ORDERS = {
 }
 
 
-#: what the client measured that the run's `model_done` carries: which model and provider ANSWERED (after a relay,
-#: the stand-in — `relayed_from` names the one that failed), so latency can be read by provider
+#: Report the provider that answered. A relay preserves the failed provider in relayed_from.
 DONE_KEYS = tuple(declared()["done_keys"])
 
 
@@ -128,8 +126,7 @@ def messages(p: PromptParts) -> list[dict]:
 
 #: a provider cut mid-body with nothing yielded yet is re-sent this many times (the guard's deadline still bounds it)
 RESENDS = 1
-#: a disposable engine only (`sandbox.is_sandbox()`): the titular holds its stream and sends nothing, so the run's
-#: deadline sends the step to the stand-in — the relay driven live
+#: Sandbox only. Hold the primary stream until the deadline triggers the real relay.
 HANG_TITULAR = "ZAELAR_CONVERSATION_HANG_TITULAR"
 
 
@@ -166,8 +163,10 @@ def _question(ask_id, gen=None):
 
 async def _veto(client, spec, question, words, act, revision=False):
     start = time.monotonic()
+    # Check dependence without the earlier task: similar wording alone can bias a comparison toward replacement.
+    data = {"words": words} if revision else dict(question=question, words=words, act=act)
     messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
-                {"role": "user", "content": json.dumps(dict(question=question, words=words, act=act))}]
+                {"role": "user", "content": json.dumps(data)}]
     try:
         answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=8, no_thinking=True), 8)
         verdict = answer.strip() if answer.strip() in (("edit", "separate") if revision else ("clear", "veto")) else "unknown"

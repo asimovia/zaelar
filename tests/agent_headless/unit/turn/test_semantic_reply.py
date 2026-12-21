@@ -164,6 +164,9 @@ def test_a_revision_can_precede_speech_but_permission_cannot(clock, lang, door, 
         async def complete(self, messages, **kw):
             if case == "timeout":
                 raise TimeoutError
+            if case != "early_yes":
+                import json
+                assert json.loads(messages[-1]["content"]) == {"words": text}
             return {"separate": "separate", "unexpected": "clear", "mixed": "unknown"}.get(case, "edit")
 
         async def stream(self, messages, *, on_tool_call, **kw):

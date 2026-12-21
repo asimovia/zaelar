@@ -1,7 +1,4 @@
-"""Consent belongs to one pending question and its retained act.
-
-Screen and voice share the choices (#0 yes, #1 no). Only the owning row can claim a reply and rerun the act once.
-"""
+"""Screen and voice share one pending question, its choices and a single claim on the held act."""
 from __future__ import annotations
 
 import unicodedata
@@ -12,8 +9,7 @@ from nucleo.request.inline_answer import ACTS
 
 
 def yes_no() -> list[str]:
-    """The two declared answers to a consent question, in the interface's language (`answer_yes`, `answer_no`): the
-    answers the answer door reads (`<ask_id>#0` is the yes) and the screen's two buttons."""
+    """Localized choices in screen and voice order. Index zero grants consent."""
     try:
         from i18n import langs
         spec = langs.current_language()
@@ -53,8 +49,11 @@ def interpreted(p, art, said, declared, reads):
     if not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
         return ""
     # A worker can take a side message without spending the question. Inline and start rows have no worker.
-    if (observation.get() is None and not evidence) or (
-            reads == "neither" and not art.get("inline") and (art.get("retained") or {}).get("kind") != "start"):
+    start = (art.get("retained") or {}).get("kind") == "start"
+    if observation.get() is None and not evidence:
+        # Direct worker input has no model invocation. Rewriting a parked start always needs one.
+        return "retry" if start and reads == "changes" else ""
+    if reads == "neither" and not art.get("inline") and not start:
         return ""
     if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
             or not evidence.gen or evidence.gen != art.get("gen")):

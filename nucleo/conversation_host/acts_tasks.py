@@ -209,8 +209,9 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
     key = str(row["id"]) if row else which.lstrip("#")  # Only the row survives a session or question change.
-    procs = selected if selected is not None else board.open_processes()
-    p = next((p for p in procs if p.get("key") == key), None)
+    p = board.resolve(key, row, selected)
+    if not p and row and row.get("state") == board.WAITING and row.get("ask_id"):
+        return routing.unresolved(which, row, "retry")
     uid = key if row or p else None
     if uid and uid in (observation.get() or {}).get("stopped_rows", ()):
         return ToolResult("refused", {"reason": "already_stopped", "task": which, "delivered": False})
