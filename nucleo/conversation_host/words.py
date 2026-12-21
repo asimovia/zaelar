@@ -1,6 +1,8 @@
 """Localize manager replies and receipt verdicts. Pack lines backstop generated wording."""
 from __future__ import annotations
 
+from conversation.ports import ACT_CLASS, GO
+
 
 #: the pack every language falls back to when its own does not carry a line yet
 FALLBACK = "en"
@@ -13,16 +15,13 @@ def _of(spec, key: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
-#: what a run that acted and lost its answer tells him, worded from the receipts' facts (C4w: never a fixed sentence)
+#: Free wording is reserved for fully verified receipts.
 ACTED = ("Some of what he asked for was acted on. Tell him what landed, exactly as the "
-         "facts say: confirmed is done (a removal said as removed), a question waiting for his yes is asked again as it is, "
-         "the rest asked but not confirmed — never done. "
+         "facts say: confirmed is done (a removal said as removed). "
          "{rest} Never ask him to say it again. The facts: {facts}")
 #: what those facts do not cover (`Words.acted` `rest`): an automatic end — not done; his stop — let go
-REST = {"not_done": "Whatever else he asked that these facts do not cover was NOT done: say so in a few words, and that "
-                    "he can ask for it again.",
-        "let_go": "He stopped it: whatever else he asked that these facts do not cover was let go, not done — say so "
-                  "in a few words."}
+REST = {"not_done": "Say the rest was not done and he can ask again.",
+        "let_go": "Say the rest stopped at his request."}
 # Only a receipt can establish completion. An absent verdict stays unconfirmed.
 _PIECES = {"met": "acted_done", "remove": "acted_removed", "started": "acted_running", "cancelled": "acted_declined",
            "already": "acted_already"}
@@ -45,34 +44,36 @@ class PackWords:
         """Only a met verdict confirms completion. Preserve open questions and use localized fallback lines."""
         from nucleo import wording
         said, facts, met = [], [], []
-        for act in acts:
-            card, verdict, removal = _fact(act)
-            # Neither a card name nor a generic label identifies which of several orders landed.
+        # In a mixed result, name the confirmed step without claiming the whole request.
+        readings = [(a, *_fact(a)) for a in acts]
+        mixed = any(verdict != "met" for _, _, verdict, _ in readings)
+        for act, card, verdict, removal in readings:
             if rest == "partial":
                 verdict = "unverifiable"
             if verdict == "met":
                 met.append(act)
             question = str(_data(act).get("asked") or "").strip()     # it only asked his yes: its question is the line
             if question and _data(act).get("done") != "met":
-                piece, fact = question, f"«{card or 'what he asked'}»: waits for his yes to «{question}»"
+                piece, fact = question, ""
             else:
                 key = _PIECES["already"] if verdict == "met" and _data(act).get("outcome") == "already" else (
                     _PIECES["remove"] if verdict == "met" and removal else _PIECES.get(verdict, "acted_unconfirmed"))
+                if mixed and key == "acted_done":
+                    key = "acted_navigation" if _data(act).get(ACT_CLASS) == GO else "acted_step"
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 fact = f"«{card or 'what he asked'}»: " + ("removed" if key == "acted_removed" else
                                                            "it already was so" if key == "acted_already" else verdict)
             if piece not in said:
                 said.append(piece)
                 facts.append(fact)
-        if met and all(_data(a).get("undo") for a in met):
+        if not mixed and met and all(_data(a).get("undo") for a in met):
             said.append(self.line("acted_undo", near))
             facts.append("what was done can be undone")
-        plain = " ".join(p for p in said if p)
-        if rest == "partial":
-            return plain  # No free wording can reconstruct the missing link between orders and receipts.
-        tail = self.line({"let_go": "acted_let_go", "not_done": "acted_not_done"}[rest], near) if rest in (
-            "let_go", "not_done") else ""            # the pack's own, true whatever is left: it stopped, or did not finish
-        plain = " ".join(p for p in (plain, tail) if p)
+        if tail := {"let_go": "acted_let_go", "not_done": "acted_not_done"}.get(rest):
+            said.append(self.line(tail, near))
+        plain = " ".join(filter(None, said))
+        if mixed or rest == "partial":
+            return plain  # Preserve incomplete verdicts and open questions verbatim.
         return wording.word(ACTED.format(facts="; ".join(facts), rest=REST.get(rest, "")), examples=(plain,), about=near,
                             fallback=plain)
 

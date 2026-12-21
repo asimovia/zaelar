@@ -311,8 +311,10 @@ class LangSpec:
     mute_lines: tuple = ()
     # V2-950 F: a run that ACTED and lost its answer says what landed, never «say it again» — each act by its card
     # ({card}, else `acted_what`): confirmed, a confirmed removal, or asked and not confirmed; «it can be undone» only
-    # when every confirmed act carries its undo. The model's example and the last resort (C4w), never said as is.
+    # for a fully verified set with undo on every act. Incomplete receipts retain the exact pack lines (C4w).
     acted_done: str = ""
+    acted_navigation: str = ""
+    acted_step: str = ""
     acted_removed: str = ""
     acted_unconfirmed: str = ""
     acted_running: str = ""        # P4: his yes is running past the answer's wait — said under way, its receipt later

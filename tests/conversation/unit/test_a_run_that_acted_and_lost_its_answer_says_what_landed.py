@@ -4,7 +4,7 @@ Measured on a hosted session: a run cleared a list, then read to its step cap an
 say it again» line — over an act that had already landed, so his repeat would have run it twice. `say_lost` now splits
 the two: nothing landed → `mute_lines`, as before; something landed → the host's line of what the receipts say
 (`Words.acted`), composed from declared data only — the card's name, whether its action is of the `remove` class its
-manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every confirmed act's
+manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every act is confirmed and its
 receipt carries `undo`. The pack's line is the model's example and the last resort (C4w); offline here, it is the line.
 """
 from __future__ import annotations
@@ -88,3 +88,23 @@ def test_each_landed_act_carries_its_own_reservation(h):
     steps = [(act, ToolResult("ok", data={"done": "met"})), (read, ToolResult("ok", data={}))]
     assert [f.get("effect") for f in landed(h.conv, steps, {"c1": "eff_1", "c2": "eff_2"})] == ["eff_1"]
     assert "effect" not in landed(h.conv, steps)[0]
+
+
+@pytest.mark.parametrize("near,lang", [(EN, "en"), (ES, "es")])
+@pytest.mark.parametrize("verdict", ["unmet", "unverifiable", None])
+def test_opening_a_card_cannot_confirm_its_unverified_action(h, monkeypatch, near, lang, verdict):
+    from nucleo import wording
+    monkeypatch.setattr(wording, "word", lambda *a, **kw: "Everything succeeded.")
+    acts = [{"args": {"widget": "probe"}, "data": {"done": "met", "act_class": "go"}},
+            {"args": {"widget": "probe", "action": "note"}, "data": {"done": verdict}}]
+    pack = langs.LANGUAGES[lang]
+    expected = f"{pack.acted_navigation} {pack.acted_unconfirmed}".replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, near, "") == expected
+
+
+def test_a_mixed_result_keeps_the_confirmed_write_without_promising_a_global_undo(h):
+    acts = [{"args": {"widget": "probe", "action": "note"}, "data": {"done": "met", "undo": True}},
+            {"args": {"widget": "probe", "action": "wipe"}, "data": {"done": "unverifiable"}}]
+    pack = langs.LANGUAGES["en"]
+    expected = f"{pack.acted_step} {pack.acted_unconfirmed}".replace("{card}", "Probe")
+    assert h.conv.words.acted(acts, EN, "") == expected
