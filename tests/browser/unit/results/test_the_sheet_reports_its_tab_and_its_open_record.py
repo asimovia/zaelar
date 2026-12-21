@@ -194,7 +194,12 @@ def test_sibling_listings_keep_their_own_selection_and_record(sheet, card_page):
     assert "https" not in shown["selected_id"]
     assert goal and shown["selected_id"] in json.dumps(goal)
     assert verify.check(goal) is not True
-    deliver("results", reports)
+    sibling = json.loads(json.dumps(reports))
+    sibling[-1]["patch"]["selected_id"] = items[0]["screenId"]
+    deliver("results", sibling)
+    assert verify.check(goal) is not True
+    reports[-1]["n"] += 1
+    assert deliver("results", reports[-1:]) == [200]
     assert verify.check(goal) is True
 
 

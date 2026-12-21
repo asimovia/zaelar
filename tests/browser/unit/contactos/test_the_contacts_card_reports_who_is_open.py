@@ -201,3 +201,17 @@ def test_invalid_or_duplicate_positions_do_not_reuse_the_previous_order(ct, monk
     for n, ids in enumerate(([row, row], [row, " "], list(map(str, range(121)))), 2):
         assert _say(dev, n, visible_ids=ids) == 200
         assert not refs.resolve_ids("contactos", "show_contact", {}, pos=1).ok
+
+
+def test_a_removed_contact_does_not_transfer_its_position(ct, monkeypatch):
+    from widgets import refs
+    d, on = ct
+    dev, other = PAIRS[0]
+    on(dev, other)
+    monkeypatch.setattr(screens, "current", lambda: dev)
+    rows = [_id(d, LUCIA), _id(d, TOMAS)]
+    assert _say(dev, 1, visible_ids=rows) == 200
+    db = d.load_db()
+    db["contacts"] = [c for c in db["contacts"] if c["id"] != rows[1]]
+    store.save("contactos", db)
+    assert not refs.resolve_ids("contactos", "show_contact", {}, pos=2).ok
