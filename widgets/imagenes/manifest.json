@@ -89,6 +89,7 @@
     },
     "select": {
       "direct": true,
+      "hint": "by ordinal: use pos (1-based), omit url. Site is not an id",
       "desc": "ABRE una foto. Por posición u ordinal usa pos (desde 1) sin url. Por identidad usa solo la url exacta de la foto, nunca la fuente, miniatura ni página.",
       "payload": {
         "url": "solo por identidad, url exacta de la foto. Para ordinales usa pos sin url"
@@ -97,6 +98,7 @@
       "ref": {"key": "url"},
       "done_when": {
         "all": [
+          {"widget": "imagenes", "field": "items", "expect": "present"},
           {"widget": "imagenes", "field": "set_seq", "is": "{generation}"},
           {"widget": "imagenes", "field": "report.shown", "is": "{shown}", "exact": true}
         ]
@@ -165,6 +167,7 @@
     },
     "wallpaper": {
       "direct": true,
+      "hint": "by ordinal: use pos (1-based), omit url. Site is not an id",
       "desc": "pone una de las imágenes en pantalla como fondo de escritorio (persistente)",
       "ref": {"key": "url", "optional": true},
       "payload": {

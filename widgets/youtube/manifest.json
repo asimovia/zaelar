@@ -572,7 +572,7 @@
       "worker": false,
       "player": true,
       "direct": true,
-      "desc": "PLAYS a saved list: its videos REPLACE the queue and the first one starts (shuffle=true mixes the order)",
+      "desc": "PLAYS an existing saved list by name or id only (for a topic use queue_search): its videos REPLACE the queue and the first one starts (shuffle=true mixes the order)",
       "payload": {
         "list": "the saved list: its id or its name",
         "shuffle": "true to play it in random order (optional)"
@@ -742,9 +742,9 @@
     },
     "queue_search": {
       "direct": true,
-      "hint": "start playing several in sequence, first now. Newest: order=latest",
+      "hint": "play several by topic now, one call. Newest: order=latest",
       "done_when": {"all": [{"widget": "youtube", "field": "report.playing_id", "expect": "changed"}, {"widget": "youtube", "field": "report.playing", "is": "true"}]},
-      "desc": "CAMBIA lo que suena por VARIOS vídeos SEGUIDOS de un tema: busca, ARRANCA el primero y deja los demás detrás («reproduce varios vídeos seguidos»). «Añade a la cola…» y «pon después…» NO son esto: son add, que no toca lo que suena",
+      "desc": "CAMBIA lo que suena por VARIOS vídeos SEGUIDOS de un tema: busca, ARRANCA el primero y deja los demás detrás. «Añade a la cola…» y «pon después…» NO son esto: son add, que no toca lo que suena",
       "payload": {
         "query": "qué vídeos, en lenguaje natural",
         "count": "cuántos a la cola (2-10, def 5) (opcional)",

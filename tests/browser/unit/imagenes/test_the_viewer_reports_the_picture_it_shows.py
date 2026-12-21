@@ -133,6 +133,7 @@ def test_clear_then_add_never_reuses_a_selection(viewer):
     old = spec.render("imagenes", "select", {"url": PICS[0]["url"]})
     assert _say(a, 1, shown=1) == 200 and verify.check(old) is True
     assert data.apply_action("clear")["ok"]
+    assert verify.check(old) is not True
     assert data.apply_action("add", {"items": [PICS[1]]})["ok"]
     new = spec.render("imagenes", "select", {"url": PICS[1]["url"]})
     assert verify.check(new) is not True
