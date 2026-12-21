@@ -81,3 +81,16 @@ def test_a_note_for_support_keeps_his_words_and_sends_the_report(monkeypatch):
     # the note is the model's clean wording of his whole request (one per request, not one per voice fragment —
     # 2026-11-23), his own words kept beside it
     assert kept == [("w_model_words", "w_the_latency_again")]
+
+
+def test_a_silent_handoff_keeps_the_words_as_history_without_a_spoken_claim(store):
+    route = _Route("")
+    h = _with(store, route)
+    h.utter([(["w_before"], 0)])
+    h.settle(3000)
+    assert not h.model.calls and not h.mouth.orders
+    route.line = None
+    h.typed("w_after", 4000)
+    h.at(5000).pump()
+    turns = h.model.calls[-1].prompt.conversation
+    assert any(t.role == "user" and "[handled earlier without a reply] «w_before»" in t.text for t in turns)

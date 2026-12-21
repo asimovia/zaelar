@@ -100,7 +100,7 @@ async def taken(conv: "Conversation", r: "Running", batch: Batch, content: list)
         if line:
             await say._publish(conv, r, batch, str(line), 0)
         else:
-            say._silent(conv, r, origin, conv.clock.now_ms())
+            say._silent(conv, r, origin, conv.clock.now_ms(), handled=True)
         return True
     return False
 
@@ -149,7 +149,7 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
     if line:
         await say._publish(conv, r, batch, line, 0)
     else:
-        say._silent(conv, r, SHORTCUT, conv.clock.now_ms())
+        say._silent(conv, r, SHORTCUT, conv.clock.now_ms(), handled=True)
     return True
 
 

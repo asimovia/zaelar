@@ -228,3 +228,17 @@ def test_opening_a_widget_can_also_name_a_view_in_front(monkeypatch, code, phras
     assert shortcut.ready("show_widget", {"widget": "agenda"}, cards)
     show("desktop:t", cards)
     assert shortcut.call(phrase).args == {"widget": "map"}
+
+
+@pytest.mark.parametrize("done", ["met", None])
+def test_a_silent_action_is_history_on_the_next_turn(store, done):
+    receipt = {"act_class": "go", **({"done": done} if done else {})}
+    h = _harness(store, ToolCall("s1", "task.start", {}), ToolResult("ok", receipt))
+    assert not h.model.calls
+    h.conv.route = _Route(None)
+    h.typed("w_next", 2000)
+    h.at(3000).pump()
+    turns = h.model.calls[-1].prompt.conversation
+    assert any(t.role == "user" and "[handled earlier without a reply] «w0»" in t.text for t in turns)
+    assert not any(t.role == "agent" for t in turns)
+    assert len(h.tools.calls) == 1
