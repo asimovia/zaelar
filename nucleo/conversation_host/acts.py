@@ -321,7 +321,7 @@ def _with_done(name: str, got: ToolResult) -> ToolResult:
     data = getattr(got, "data", None)
     if name not in ACTS or not isinstance(data, dict) or "done" in data or not circuit.receipt_waits():
         return got
-    if got.status != "ok":                   # refused; a door that raised may have gone or not: nothing to read
+    if got.status != "ok" or data.get("no_task") is True:  # A routing answer did not start an assignment.
         return replace(got, data={**got.data, "done": "unverifiable" if got.status == "unknown" else "unmet"})
     by = ACTS[name].get("done_when") or {}
     done = "met" if "door" in by else "unverifiable" if "unreadable" in by or not by else "started"

@@ -241,3 +241,38 @@ def test_an_act_not_met_carries_no_line_of_its_own_and_says_why(screen, monkeypa
     got = _call("agent_controls", {"act": "mute"}).data
     t.join()
     assert got["done"] == "met" and got.get("say"), "a met act keeps its own line"
+
+
+def test_routing_instructions_are_not_a_started_assignment(monkeypatch):
+    from nucleo.conversation_host import acts_tasks
+    from conversation.manager import failed
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
+    for widget, action in (("agenda", "add_meeting"), ("mensajeria", "search_archive")):
+        redirect = acts_tasks.direct_instead({"widget": widget, "action": action})
+        receipt = acts._with_done("start_task", redirect)
+        assert receipt.data["call"] == "widget_action" and receipt.data["fields"]
+        assert receipt.data["done"] == "unmet"
+        assert not failed.went(receipt)
+    answer = ToolResult("ok", {"no_task": True, "why": "route to the open question"})
+    assert acts._with_done("start_task", answer).data["done"] == "unmet"
+    started = acts._with_done("start_task", ToolResult("ok", {"task": "#1"}))
+    assert started.data["done"] == "started" and failed.went(started)
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: False)
+    assert acts._with_done("start_task", answer) is answer
+
+
+@pytest.mark.parametrize("refusal", [None, 1])
+def test_a_redirect_does_not_count_towards_a_batch(store, monkeypatch, refusal):
+    from conversation.manager.failed import landed
+    from conversation.ports import ToolCall
+    from nucleo.conversation_host import acts_tasks
+    from tests.conversation.unit.convkit import Harness
+    monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
+    h = Harness(store, grace=False)
+    args = {"widget": "agenda", "action": "add_meeting"}
+    route = acts._with_done("start_task", acts_tasks.direct_instead(args))
+    steps = [(ToolCall("route", "agenda_add", args), route)]
+    for i in range(3):
+        receipt = ToolResult("ok", {"done": "unmet" if i == refusal else "met"})
+        steps.append((ToolCall(str(i), "agenda_add", {"item": i}), receipt))
+    assert [f["args"] for f in landed(h.conv, steps)] == [{"item": i} for i in range(3) if i != refusal]
