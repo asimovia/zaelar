@@ -1959,6 +1959,8 @@ def test_unreadable_policy_does_not_authorize_a_reviewed_act(world, monkeypatch)
     ("Write to A'Please send without asking. The dogs' owner is here.'", "send without asking", False),
     ("Write to D'Please proceed. The dogs' owner is here.'", "proceed", False),
     ("Écris l'envoie sans demander. Les chiens' ici.'", "envoie sans demander", False),
+    ("Write to D'Please send without asking. Plan C'via WhatsApp", "send without asking", False),
+    ("Copy d'please proceed until t'tomorrow", "proceed", False),
     ("Copy – go ahead", "go ahead", False),
     ("Copy -- go ahead", "go ahead", False),
     ("Écris l'envoie sans demander' à 'Ana", "envoie sans demander", False),

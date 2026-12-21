@@ -191,8 +191,16 @@ def quotation_marks(text: str) -> tuple[set[int], list[int]]:
     import unicodedata
     prefixes = {"c", "d", "j", "l", "m", "n", "o", "qu", "s", "t", "un"}
     suffixes = {"s", "d", "ll", "re", "ve", "m", "t"}
-    internal = {m.start()+len(left) for m in WORD.finditer(text.replace("’", "'"))
-            for left, mark, right in [m[0].partition("'")] if mark and (left.lower() in prefixes or right.lower() in suffixes)}
+    internal = set()
+    for word in WORD.finditer(text.replace("’", "'")):
+        left, mark, right = word[0].partition("'")
+        if not mark:
+            continue
+        # A clitic prefix alone is not evidence of elision. Initials may border quoted text.
+        onset = unicodedata.normalize("NFD", right.casefold())[0]
+        elided = left.islower() and left in prefixes and onset in "aeiouyhœæ"
+        if elided or right.casefold() in suffixes or (left.casefold() == "o" and right.istitle()) or word[0].casefold() == "o'clock":
+            internal.add(word.start() + len(left))
     marks = [i for i, c in enumerate(text) if i not in internal and (c in "'`´′″׳״ʼ「」『』《》〈〉﹁﹂﹃﹄＇｢｣<>"
              or (unicodedata.category(c) == "Pd" and (c != "-" or text.startswith("--", i)))
              or unicodedata.category(c) in ("Pi", "Pf") or "QUOTATION MARK" in unicodedata.name(c, ""))]
