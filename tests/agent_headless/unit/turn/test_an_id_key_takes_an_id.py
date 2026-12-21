@@ -29,11 +29,8 @@ _DAY = (_dt.date.today() + _dt.timedelta(days=5)).isoformat()
 
 
 @pytest.fixture
-def tools(tmp_path, monkeypatch):
+def host_without_order(tmp_path, monkeypatch):
     from nucleo import circuit
-    from nucleo.request import asked
-    # The operator requested the write. This fixture exercises row identity at the real data door.
-    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
     from nucleo.acts import data_ops, frontend
     from nucleo.conversation_host import acts, acts_widget, route
     from widgets import actions as wactions, store
@@ -54,6 +51,24 @@ def tools(tmp_path, monkeypatch):
     monkeypatch.setattr(data_ops, "dispatch_and_report", door)
     yield acts.HostTools()
     memdb.reset_db()
+
+
+@pytest.fixture
+def tools(host_without_order, monkeypatch):
+    from nucleo.request import asked
+    # The operator requested the write. This fixture exercises row identity at the real data door.
+    monkeypatch.setattr(asked, "read", lambda *a, **k: asked.REQUESTED)
+    return host_without_order
+
+
+def test_a_write_without_an_order_never_reaches_the_data_door(host_without_order, monkeypatch):
+    from nucleo.conversation_host import routing
+    from nucleo.request import asked
+    monkeypatch.setattr(routing, "said", lambda: "")
+    before = _tasks()
+    result = _agenda(host_without_order, "add_task", {"title": "not requested"})
+    assert result.status == "failed" and result.data["reason"] == asked.UNCLEAR
+    assert _tasks() == before
 
 
 def _call(tools, name, args):

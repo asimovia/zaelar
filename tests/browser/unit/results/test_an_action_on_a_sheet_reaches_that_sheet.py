@@ -30,3 +30,9 @@ def test_an_explicit_sheet_is_kept_and_a_base_id_is_untouched(monkeypatch):
     asyncio.run(widgets.dispatch_tag("widget.data", {"id": "results::a", "data": {"action": "progress", "payload": {"sheet": "b", "state": "searching"}}}))
     asyncio.run(widgets.dispatch_tag("widget.data", {"id": "agenda", "data": {"action": "show_day", "payload": {}}}))
     assert seen == [("results", {"sheet": "b", "state": "searching"}), ("agenda", {})]
+
+
+def test_an_instance_does_not_make_an_undeclared_payload_key_legal():
+    result = asyncio.run(widgets.dispatch_tag("widget.data", {"id": "results::x",
+                             "data": {"action": "layout", "payload": {"layout": "compare", "q": "other"}}}))
+    assert result["error"] == "field_unknown" and result["field"] == "q"

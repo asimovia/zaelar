@@ -338,7 +338,7 @@
     },
     "choose": {
       "direct": true,
-      "hint": "Mark a choice only on a choosable sheet. To open a result use detail.",
+      "hint": "Mark the chosen row on a choosable sheet only.",
       "desc": "Marca un item como elegido por el operador (requiere `choosable:true`): la fila que nombra su id (`url`, el que dan las filas; «el segundo» o su título se resuelven a ese id).",
       "ref": {"key": "url"},
       "payload": {
