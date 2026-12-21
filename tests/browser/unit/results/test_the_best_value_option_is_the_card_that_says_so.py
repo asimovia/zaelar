@@ -67,3 +67,6 @@ def test_the_printed_position_belongs_to_the_target_sheet(nested):
                                           "payload": {"pos": 2}}), tuple)
     assert not isinstance(_widget_target({"widget": "results::t1", "action": "detail",
                                           "payload": {"pos": 1, "url": ITEMS[-1]["url"]}}), tuple)
+    for conflict in ({"url": ITEMS[-1]["url"]}, {"sheet": "t2"}, {"q": "t2"}):
+        assert not isinstance(_widget_target({"widget": "results::t1", "action": "detail",
+                                              "pos": 1, "payload": conflict}), tuple)

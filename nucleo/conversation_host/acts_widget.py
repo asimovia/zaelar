@@ -42,8 +42,7 @@ def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     if "pos" in payload and "pos" not in (offered[action].get("payload") or {}) and refs.positional(base, action):
         payload = dict(payload)
         nested = payload.pop("pos")
-        key = refs.id_field_for_action(base, action)
-        if not key or not nested or key in payload or key + "s" in payload or (pos is not None and pos != nested):
+        if not nested or (pos is not None and pos != nested):
             return ToolResult("failed", {"reason": "which_one"})
         pos = nested
     if not (got := refs.resolve_ids(card, action, payload, **({"pos": pos} if pos is not None else {}))).ok:

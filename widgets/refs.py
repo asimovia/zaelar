@@ -531,7 +531,9 @@ def _at_places(widget_id: str, action: str, pos, payload: dict, index) -> "RefRe
     rows = [[i for i in idx if i.get("no") == int(str(p).strip())] for p in places]
     if not all(len(r) == 1 for r in rows):
         return _asks(NOT_A_ROW, idx, len(idx), payload)
-    payload.pop(field, None)
+    # A position is an alternative to an identity. Never silently replace a supplied target.
+    if field in payload or field + "s" in payload:
+        return _asks(NOT_A_ROW, idx, len(idx), payload)
     payload.update({field + "s": [r[0]["id"] for r in rows]} if plural else {field: rows[0][0]["id"]})
     payload["_ref"] = [{"id": r[0]["id"], "label": r[0]["label"]} for r in rows]
     return RefResult(True, payload)
@@ -588,10 +590,12 @@ def resolve_ids(widget_id: str, action: str, payload: dict | None = None, pos=No
     number the card prints beside the row (§22), names it in place of its id."""
     # Resolve all keys from one reading of the target card, including its printed positions.
     card = widget_id
-    widget_id = card.partition("::")[0]
+    widget_id, _, sheet = card.partition("::")
     first = id_field_for_action(widget_id, action)
-    idx = _ref_index(card) if first and _exposes_ref_index(widget_id) else []
     payload = dict(payload or {})
+    if first and sheet and any(payload.get(k) and payload[k] != sheet for k in ("sheet", "q")):
+        return _asks(NOT_A_ROW, [], 0, payload)
+    idx = _ref_index(card) if first and _exposes_ref_index(widget_id) else []
     if pos not in (None, "", []):
         if not (got := _at_places(widget_id, action, pos, payload, idx)).ok:
             return got
