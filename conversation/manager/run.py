@@ -61,6 +61,26 @@ def cut_hung(conv: "Conversation") -> None:
         t.cancel()
 
 
+async def _armed(conv: "Conversation", r: "Running", events, budget_ms: int):
+    """The pulse's mark (`Running.model_until`), armed ONLY while the run waits on the provider and cleared as each
+    event arrives: a tool the model already asked for runs with nothing to cut (INI-103-T2)."""
+    clock = conv.clock
+    try:
+        while True:
+            t0 = clock.mono_ms()
+            r.model_until = t0 + budget_ms
+            try:
+                ev = await anext(events)
+            except StopAsyncIteration:
+                return
+            finally:
+                r.model_until = 0
+            budget_ms -= clock.mono_ms() - t0
+            yield ev
+    finally:
+        await events.aclose()
+
+
 def _hung(r: "Running", e: BaseException) -> bool:
     """A cancel the pulse made of a hung request (`cut_hung`) is that request's ERROR, taken back here; any other
     cancel goes on up as it came."""
@@ -224,7 +244,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
         events = conv.model.stream(sent, tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
         timeout = guard.model_timeout_ms(conv.cfg, sum(snapshot.measure(sent, tools).values()), channel)
-        stream, r.model_until = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs, timeout)), t_step + timeout
+        stream = before_model.Rest(_armed(conv, r, guard.stream(conv.em, conv.cfg, events, refs, timeout), timeout))
         try:
             async for ev in stream:
                 _checkpoint(conv, r)

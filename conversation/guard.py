@@ -65,15 +65,16 @@ def model_timeout_ms(cfg: Config, tokens_in: int, channel: str) -> int:
 async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None,
                  timeout_ms: int | None = None) -> AsyncIterator:
     """The model's events, the whole request under its transport timeout (`model_timeout_ms`): a request returns
-    data or an error, and running out of time is that error — a `Failed`, never a wait the pulse revives."""
+    data or an error, and running out of time is that error — a `Failed`, never a wait the pulse revives. Only the
+    time spent WAITING on the provider counts: a tool run between two events is not the request's."""
     it, end = agen.__aiter__(), object()
-    until = None if timeout_ms is None else time.monotonic() + timeout_ms / 1000
+    left = None if timeout_ms is None else timeout_ms / 1000
     try:
         while True:
             t0 = time.monotonic()
             try:
-                left = None if until is None else max(until - t0, 0.001)
-                ev = await asyncio.wait_for(anext(it, end), timeout=left)
+                ev = await asyncio.wait_for(anext(it, end), timeout=None if left is None else max(left, 0.001))
+                left = None if left is None else left - (time.monotonic() - t0)
             except asyncio.TimeoutError:
                 _slow(em, cfg, "model", (time.monotonic() - t0) * 1000, refs, timed_out=True)
                 yield Failed(f"timeout: no whole answer in {timeout_ms} ms", "provider")

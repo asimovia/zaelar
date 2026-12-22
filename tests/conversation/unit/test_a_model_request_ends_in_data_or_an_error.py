@@ -18,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
+import pytest
+
 from conversation import guard
 from conversation.ports import RELAY, Done, Failed, ToolCall
 from conversation.testing.scripted_model import reply
@@ -202,3 +204,39 @@ def test_the_pulse_beat_reaches_every_live_conversation_in_its_own_thread(monkey
     monkeypatch.setattr(sessions, "runtimes", lambda: [Runtime()])
     FlowsPulse._cut_hung_requests()
     assert seen == ["submitted", "conv"], "the beat goes through the conversation's own thread"
+
+
+@pytest.mark.parametrize("cfg", [{}, QUICK], ids=["pulse", "transport_timeout_shorter_than_the_tool"])
+def test_a_slow_tool_the_model_already_asked_for_is_never_cut_by_the_pulse(store, cfg):
+    """Review finding: a request's clocks run ONLY while the run waits on the provider. The model answers at once
+    with a call; its tool is slow (longer than the transport timeout, too); the pulse beats far past the request's
+    timeout meanwhile → nothing is cut, the tool runs once, the model tells it. Disarms (seen red): `run._armed`
+    leaving `model_until` set while the event is handled → the pulse cancels the run mid-tool; `guard.stream` counting
+    the tool's time → the request times out behind the tool."""
+    h = _h(store, Model([]), **cfg)
+    h.tools.delay_s = 0.2
+
+    async def stream(prompt, tools, *, run_id, model_id):
+        h.conv.model.calls.append(("titular", prompt.input))
+        if len(h.conv.model.calls) == 1:
+            yield ToolCall("c1", "agenda_add", {"widget": "w", "action": "a", "payload": {}})
+            await asyncio.sleep(0.01)            # the provider's stream still comes after the call
+        else:
+            yield reply("w_done")
+        yield Done()
+    h.conv.model.stream = stream
+
+    async def scenario(pumping):
+        for _ in range(200):
+            if h.tools.calls:
+                break
+            await asyncio.sleep(0.001)
+        r = h.conv.current
+        assert h.tools.calls and r is not None, "the tool is running"
+        h.at(h.clock.now_ms() + 10 * h.conv.cfg.model_timeout_max_ms)
+        h.conv.cut_hung()
+        await asyncio.wait_for(pumping, 2)
+    _in_flight(h, scenario)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add"], h.tools.calls
+    assert not any(c == "relay" for c in [p.get("command") for k, lab, p in h.tel.events if lab == "command"])
+    assert _said(h)[-1] == "w_done" and [r["state"] for r in _requests(h).values()] == ["answered"], _said(h)
