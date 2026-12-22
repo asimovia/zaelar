@@ -372,6 +372,9 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
     n = 0
     for row in _ts.tasks_where(states=(*_ts.LIVE_STATES, STARTING), modes=("now",), visible_only=False, limit=500):
         uid = str(row.get("id") or "")
+        if row.get("waiting_for") == USER_ANSWER and not row.get("owner") and _outlived(uid, row):
+            n += 1                  # a question whose owner process is gone: nothing receives its answer (INI-103-T2)
+            continue
         if row.get("waiting_for") or uid in live or row.get("owner"):
             continue                # a task that WAITS is carried by nobody on purpose; its deadline ends it (V2-851);
             #                         a task of the queue is the queue's: its lane runs it, its boot takes it back
@@ -396,6 +399,13 @@ def reconciled(live_uids, *, now: float | None = None, grace_s: float = 60.0) ->
             outcome = "interrumpido por un reinicio del motor"
         n += settle_unclaimed(uid, outcome, now)
     return n
+
+
+def _outlived(uid: str, row: dict) -> bool:
+    from nucleo.circuit import asker
+    from nucleo.pulse import notice_ask
+    art = asker.artefact(uid)
+    return bool(art.get("ask_id") and art.get("ask_id") == row.get("ask_id") and notice_ask.outlived(uid, art, row))
 
 
 def restore_remote_wait(uid: str) -> bool:

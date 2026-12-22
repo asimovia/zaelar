@@ -3226,3 +3226,5 @@ _raise("nucleo/conversation_host", 2)  # INI-103-T2: a control travelling with h
 _raise("nucleo/conversation_host", 2)  # INI-103-T2: words after his taken yes that change nothing are no new answer and ask nothing (`consent_ask.interpreted` → `taken`, `routing.unresolved`).
 _raise("nucleo/cli", 2)  # INI-103-T2: the read of open questions closes a notice's question nothing would receive (`worker_api_asks.open_asks` → `notice_ask.outlived`).
 _raise("nucleo/pulse", 16)  # INI-103-T2: a notice's question whose answer runs nothing, born before this boot, closes when read (`notice_ask.outlived`).
+_raise("nucleo/circuit", 9)  # INI-103-T2: every open row has an owner that can close it — a standalone question row carries the process that opened it (`asker.PROCESS`), and the reconciler closes a question whose owner process is gone (`ledger.reconciled` → `notice_ask.outlived`, why `no_receiver`).
+_raise("nucleo/pulse", 21)  # INI-103-T2: the owner process of a notice's question read off its row (`notice_ask.owner_process`); +4 of it so the merge with the parallel #988 fits its measured total (217037 against 217033).

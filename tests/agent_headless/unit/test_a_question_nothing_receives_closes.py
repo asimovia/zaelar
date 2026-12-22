@@ -43,3 +43,51 @@ def test_an_outlived_notice_question_closes_and_others_stay(db, monkeypatch):
     row = ledger.store().task_get("w_old-a1") or {}
     assert row.get("state") == "cancelled", row
     assert {a["ask_id"] for a in worker_api.open_asks()} == {"w_new-a2-n2", "w_res-a3-n3"}   # read again: still closed
+
+
+# ── every open row has an owner that can close it: the reconciler reads it on each class (INI-103-T2) ─────────────────
+# Disarm (seen red): the reconciler skipping every row that waits for his answer (its old `waiting_for` skip) → the
+# question of a gone process stays open; genesis `orphans_end` false → a worker row nobody carries is only said.
+
+def _stamped(uid, ask_id, process, retained, inline=True):
+    """A standalone question row as `asker.open_row` leaves it now: its owner process stamped on it."""
+    import time
+    from memory import tasks_store as ts
+    from nucleo.circuit import asker
+    now = int(time.time())
+    ts.task_put({"id": uid, "goal": "w_q", "state": "running", "created_at": now - 3600, "started_at": now - 3600,
+                 "progress": {asker.PROCESS: process}})
+    asker.ask(uid, {"ask_id": ask_id, "corr_id": ask_id, "uid": uid, "task_id": "", "inline": inline,
+                    "question": "w_shall I?", "title": "w_q", "said": True, "retained": retained})
+
+
+def test_the_reconciler_closes_each_question_whose_owner_process_is_gone_and_only_those(db, monkeypatch):
+    import time
+    from nucleo import runtime_ids
+    from nucleo.circuit import ledger
+    monkeypatch.setattr(runtime_ids, "boot_id", lambda: "bbbbbb")
+    monkeypatch.setattr(ledger, "_boot_id", lambda: "bbbbbb", raising=False)
+    _stamped("w_gone", "w_gone-n1", "aaaaaa", {"kind": "notice"})                         # its owner died: closes
+    _stamped("w_mine", "w_mine-n1", "bbbbbb", {"kind": "notice"})                         # this process owns it
+    _stamped("w_res", "w_res-n1", "aaaaaa", {"kind": "notice", "resumes": "w_k"})         # its yes resumes something
+    _stamped("w_act", "w_act-q1", "aaaaaa", {"kind": "delete", "widget": "w_x"})          # a held act: its yes still runs
+    ledger.reconciled(set(), now=time.time())
+    state = {u: (ledger.store().task_get(u) or {}).get("state") for u in ("w_gone", "w_mine", "w_res", "w_act")}
+    assert state == {"w_gone": "cancelled", "w_mine": "waiting", "w_res": "waiting", "w_act": "waiting"}, state
+
+
+def test_a_legacy_row_without_the_stamp_is_owned_by_the_boot_its_id_names(db, monkeypatch):
+    from nucleo import runtime_ids
+    from nucleo.pulse import notice_ask
+    monkeypatch.setattr(runtime_ids, "boot_id", lambda: "bbbbbb")
+    assert notice_ask.owner_process({"id": "a840fe-a1"}) == "a840fe"
+    assert notice_ask.owner_process({"id": "x", "progress": {"process": "cccccc"}}) == "cccccc"
+    assert notice_ask.owner_process({"id": "0f1e2d3c"}) == ""
+
+
+def test_a_worker_row_nobody_carries_ends_by_default():
+    """`orphans_end` is on in genesis: what has no live owner ends (through `ledger.settle_unclaimed`, its end state
+    judged first), never only said."""
+    from nucleo import queue as _q
+    from nucleo.queue import sweep
+    assert _q.rule(sweep.ORPHANS_END, False) in (True, 1, "true")

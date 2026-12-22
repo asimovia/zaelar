@@ -64,15 +64,26 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
         return "", ""
 
 
-def outlived(uid: str, art: dict) -> bool:
-    """A notice's question whose answer runs nothing (no act, no worker, no resume) has its receiver only in the
-    process that said it: one born before this boot is closed here, never shown again nor taking his words.
-    A question that holds an act, a worker or a resume is never this."""
-    from nucleo.runtime_ids import boot_wall
+def owner_process(row: dict) -> str:
+    """The boot of the process that opened a standalone row: stamped on it (`asker.PROCESS`), else read off its id
+    (`<boot>-a<seq>`); "" when neither says (a row opened under an identity before the stamp)."""
+    import re
+    from nucleo.circuit import asker
+    m = re.match(r"^([0-9a-f]{6})-a\d+$", str(row.get("id") or ""))
+    return str((row.get("progress") or {}).get(asker.PROCESS) or (m.group(1) if m else ""))
+
+
+def outlived(uid: str, art: dict, row: dict | None = None) -> bool:
+    """A notice's question whose answer runs nothing (no act, no worker, no resume) has one owner: the process that
+    opened its row (`owner_process`). Once that process is gone nothing receives the answer: closed here, never
+    shown again nor taking his words. A question that holds an act, a worker or a resume is never this."""
+    from nucleo.circuit import ledger
+    from nucleo.runtime_ids import boot_id, boot_wall
     retained = art.get("retained") or {}
     if not art.get("inline") or retained.get("kind") != "notice" or retained.get("resumes"):
         return False
-    if float(art.get("created") or 0) >= boot_wall():
+    owner = owner_process(row if row is not None else (ledger.store().task_get(uid) or {}))
+    if owner == boot_id() or (not owner and float(art.get("created") or 0) >= boot_wall()):   # unstamped: by its clock
         return False
     try:
         from nucleo import circuit
