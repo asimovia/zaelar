@@ -78,6 +78,11 @@ def scope_of(update):
     return _keys(action, payload, original)[1]
 
 
+def _unread(line, row) -> bool:   # his words newer than the row's last line, still in the manager's inbox
+    from nucleo.conversation_host import sessions
+    return sessions.words_unread_since(int(1000 * float(line.get("at") or row.get("created_at") or 0)))
+
+
 def _blocked(rec, row, line, expected, timed, terms):
     if (getattr(rec, "status", "") == "cancelled" or row.get("state") not in ledger.store().LIVE_STATES
             or ended.paused(row)):
@@ -133,7 +138,7 @@ class Claim:
             reason = _blocked(self.rec, row, self.line, self.expected, self.scheduling, self.terms + self.keys)
             if moved:
                 reason = "permission"
-            if task_record.waiting_in(rows, time.time()):
+            if task_record.waiting_in(rows, time.time()) or _unread(self.line, row):
                 reason = "pending"
             if self.live and dispatch.get_record(self.rec.task_id) is not self.rec:
                 reason = "session"

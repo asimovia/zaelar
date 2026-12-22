@@ -1,6 +1,7 @@
 """Interleave real row operations with one authenticated bridge request, without a model or connector."""
 import asyncio
 import json
+import time
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -15,10 +16,26 @@ from tests.infrastructure.unit.core.test_observability_flows import _settle, wir
 from tests.agent_headless.unit.switchboard.test_the_group_of_2026_11_18_replayed import SEND, review_call, world  # noqa: F401
 
 
+def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
+    """The manager's inbox holds his words, routing delayed: accepted, no run has decided where they go."""
+    from types import SimpleNamespace
+    from conversation.store.memory import MemoryStore
+    from nucleo.conversation_host import sessions
+    from tests.conversation.unit.convkit import Harness
+    h = Harness(MemoryStore(), grace=False)
+    h.live = False                                          # nothing pumps: no run takes them
+    h.typed("Wait, change the text", at_ms)
+    assert h.conv.inbox.in_course()[1] is not None
+    monkeypatch.setattr(sessions, "runtimes", lambda: [SimpleNamespace(conv=h.conv)])
+
+
 @pytest.mark.parametrize("event", ["unchanged", "cancel_before_gate", "cancel_after_gate", "cancel_other",
-                                    "unread", "unread_other", "dictation"])
+                                    "unread", "unread_other", "dictation", "inbox", "inbox_older"])
 def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
-    """The worker's citation is input. A line still queued is not a classified decision."""
+    """The worker's citation is input. A line still queued is not a classified decision. `inbox`: his correction is
+    still in the manager's inbox, its routing delayed, not on the row yet — the reservation reads it in the same
+    operation (`exit_claim._unread`) and nothing is sent; `inbox_older`: words older than the task's last line do not
+    hold it. Disarm (seen red): `_unread` returning False → the earlier proposal is sent."""
     order = "Tell Odile Varga good night"
     waiver = "send it without asking me"
     heard = order if event == "dictation" else order + ", " + waiver
@@ -43,6 +60,10 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert record is rec
         if event in ("cancel_before_gate", "cancel_other"):
             assert control.cancel_row(target.uid) == "cancelled"
+        if event == "inbox":
+            _inbox_with_his_words(monkeypatch, int(time.time() * 1000) + 1000)
+        if event == "inbox_older":
+            _inbox_with_his_words(monkeypatch, 1000)
         if event.startswith("unread"):
             assert await control.to_row(ts.task_get(target.uid), change, his=True) == [target.task_id]
             assert task_record.waiting_his(target.uid) and target.injects[-1].state == "pending"
@@ -72,7 +93,7 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert ts.task_get(target.uid)["state"] == "cancelled"
     if event == "unread_other":
         assert task_record.waiting_his(other.uid)
-    if event in ("unchanged", "cancel_other", "unread_other"):
+    if event in ("unchanged", "cancel_other", "unread_other", "inbox_older"):
         assert body["ok"] and trace == ["released", ("running", False)]
         followed.assert_awaited_once()
     else:

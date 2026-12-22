@@ -3212,4 +3212,6 @@ _raise("conversation", 11)  # INI-103-T2: `asks` is a closed vocabulary (which Â
 _raise("nucleo/conversation_host", 3)  # INI-103-T2: an unread answer says its door's own question again (`routing.unresolved`).
 _raise("nucleo/conversation_host", 3)  # INI-102-T20: the reading declares its certainty; the judge runs only for an unsure one, the trace says which.
 _raise("conversation", 1)  # INI-102-T20: an answer's assessment carries the reading's certainty (`before_model.Answer.sure`).
-_raise("conversation", 131)  # INI-103-T2 v3: the pulse revives a silent turn (`run.revive`, threshold grows per try), the stall mark on each request, the pending turn kept for his next entry, relay only on error.
+_raise("conversation", 61)  # INI-103-T2 v3: a model request ends at its transport timeout (`guard.model_timeout_ms`, its clock only while waiting on the provider: `run._armed`), the stand-in once, the one line; the pulse cuts only a hung request (`run.cut_hung`); `work=action` with no act takes the repair round (`order._no_act`); OPEN leaves out the request in course (`compose._not_answering`); our question line carries its id (`timeline._asks`).
+_raise("nucleo/conversation_host", 3)  # INI-103-T2: an act declares what it runs with (`acts._on`, `runs_with`) and the host says whether his words wait in a manager's inbox (`sessions.words_unread_since`).
+_raise("nucleo/workers", 4)  # INI-103-T2: the exit reservation reads his words still in the inbox in the same operation (`exit_claim._unread`, CRIT-T13c).

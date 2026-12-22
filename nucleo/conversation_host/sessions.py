@@ -37,6 +37,11 @@ def runtimes() -> list[ConversationRuntime]:
         return [rt for rt, _s in _live.values()]
 
 
+def words_unread_since(t_ms: int) -> bool:
+    """His words accepted after `t_ms` still in a manager's inbox, no run has decided where (CRIT-T13c)."""
+    return any((rt.conv.inbox.in_course()[1] or 0) > t_ms for rt in runtimes() if getattr(rt.conv, "inbox", None))
+
+
 def close(account: str, session: str) -> bool:
     """This session leaves; with the last one the runtime stops. True when it stopped."""
     with _lock:
