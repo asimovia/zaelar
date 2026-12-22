@@ -94,6 +94,7 @@ def test_the_card_act_asks_for_the_id_as_the_read_writes_it():
     assert model.ref({"id": "c1"}).split(" ")[0] in told and "nombre" in told
     act = _MANIFEST["actions"]["show_contact"]
     assert list(act["payload"]) == ["contactId"] and "ÚNICO argumento es contactId" in act["desc"], act["desc"]
+    assert "más de una persona, no abras ninguna: pregunta cuál, con los nombres" in act["desc"], "the owner declares it"
 
 
 @pytest.mark.parametrize("lang,word", [("es", "pantalla"), ("en", "screen")])
