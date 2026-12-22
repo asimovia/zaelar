@@ -2722,6 +2722,7 @@ DOMAINS: list[dict] = [
                 "tests/browser/unit/map/test_places_are_located_and_pinned.py",
                 "tests/browser/unit/map/test_travel_modes_and_provider_checks.py",
                 "tests/browser/unit/map/test_a_bare_name_is_the_prominent_place.py",
+                "tests/browser/unit/map/test_take_me_there_guides_on_the_screen_that_asked.py",
                 "tests/browser/e2e/widgets/test_map_render.py"]},
         {"id": "4.218", "title": "MERCADOS: una gráfica de precio por nombre o ticker, el cambio contra el cierre "
                                  "de ayer («hoy») o contra el inicio del periodo, las palabras del periodo, el "

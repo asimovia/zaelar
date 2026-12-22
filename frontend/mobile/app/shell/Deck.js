@@ -601,7 +601,7 @@ export class Deck {
         close: (by) => this.close(w.id, { by: by === "hand" ? "hand" : "card" }),
         // V2-613 — same contract as the desktop host: a synchronous, in-memory translation lookup, never a
         // network call from inside widget.js. Already imported at the top of this file for the shell's own chrome.
-        t: tr, device: _sensors,
+        t: tr, device: _sensors, screen: _device, fullscreen: () => this.fullscreen(w.id),   // INI-103-T7: as the desktop host
         get lang() { return store.lang(); },
         // V2-821 — same contract as the desktop host: the scroller is the region the widget declares
         // ([data-hb-scroller], a fixed header above it), else the card's own.

@@ -27,6 +27,7 @@ _NEW_MOUNT = """async ([app, dev, inst]) => {
   window.__ctx = { action: (n, p) => window.__hbActs ? window.__hbAct(app, n, p || {}) : Promise.resolve(null),
                    state: (p, o) => window.__w._rep.report(p, o), close() {},
                    top() {}, scroll() {}, openConnector() {}, lang: 'es', running: true, t: null,
+                   screen: async () => dev, fullscreen() {},
                    device: async () => ({ details: async () => (window.__hbDev || { sensors: {} }),
                      activity: async () => { await new Promise((r) => setTimeout(r, window.__hbSessionDelay || 0));
                        return window.__hbSession ? { stop: async () => {}, background: false }

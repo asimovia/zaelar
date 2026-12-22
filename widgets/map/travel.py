@@ -62,13 +62,37 @@ def photon(query, timeout, get):
     return _hit(lat, lon, ", ".join(x for x in parts if x))
 
 
+_SAME_PLACE_KM, _PROMINENCE_MARGIN = 25, 0.1     # nearer is the same answer; closer in prominence is as likely
+
+
+def _label(row):
+    """«Name, locality» — what the voice says back so he hears which place it took."""
+    address, name = row.get("address") or {}, row.get("name") or str(row.get("display_name") or "").partition(",")[0]
+    town = next((address[k] for k in ("city", "town", "village", "municipality", "county", "state") if address.get(k)), "")
+    return ", ".join(dict.fromkeys(x for x in (name, town) if x))[:120]
+
+
+def _distinct(rows):
+    """Candidates that are materially another place: far from the first and about as prominent. A geocoder that
+    states no prominence gives none — its first answer stands."""
+    rank = [r.get("importance") if isinstance(r.get("importance"), (int, float)) else None for r in rows]
+    at = [(float(r["lon"]), float(r["lat"])) for r in rows]           # GeoJSON order, as `_metres` reads it
+    far = [_label(r) for r, x, p in zip(rows[1:], rank[1:], at[1:]) if rank[0] is not None and x is not None
+           and x >= rank[0] - _PROMINENCE_MARGIN and navigation._metres(at[0], p) > _SAME_PLACE_KM * 1000]
+    return list(dict.fromkeys(far))
+
+
 def nominatim(query, timeout, get):
     data = get("https://nominatim.openstreetmap.org/search?" + urlencode(
-        {"q": query, "format": "json", "limit": 1}), timeout)
+        {"q": query, "format": "json", "limit": 5, "addressdetails": 1}), timeout)
     if not data:
         return None
     row = data[0]
-    return _hit(row["lat"], row["lon"], row.get("display_name"))
+    hit = _hit(row["lat"], row["lon"], row.get("display_name"))
+    hit["label"] = _label(row)
+    if others := _distinct(data):
+        hit["others"] = [hit["label"], *others][:4]
+    return hit
 
 
 def city(query, timeout, get):
@@ -107,13 +131,14 @@ def _drive_probe(query, timeout, get):
     def bounded(url, **kwargs):
         return get(url, timeout=timeout)
 
-    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded, "osrm")
+    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded,
+                                 navigation.routers()[0])
 
 
 def check_providers(get):
     """Exercise each live adapter independently within the action budget."""
     report = []
-    for provider, probe, *_ in (*GEOCODERS, ("osrm", _drive_probe)):
+    for provider, probe, *_ in (*GEOCODERS, (navigation.routers()[0], _drive_probe)):
         started = monotonic()
         try:
             status = "ok" if probe("Berlin", 1.5, get) else "empty"

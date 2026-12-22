@@ -1,4 +1,6 @@
-// The live track belongs to this screen. Only the fix used to ask for a route leaves it.
+// The live track belongs to the screen that asked for the trip: it opens the map full screen and guides by itself
+// (INI-103-T7). Another screen showing the same trip guides only on a tap there. Only the fix used to ask for a
+// route leaves the screen, and the engine refuses it while his location switch is off.
 import {glyph, routeLinks} from "./planner.js";
 
 const metres = 111320;
@@ -119,7 +121,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     clearInterval(watcher);
     pending = false;
   };
-  // Keep the route and the local opt-in only while this same trip remains mounted.
+  // Keep the route only while this same trip remains mounted.
   const pause = () => {
     halt();
     locate();
@@ -135,21 +137,24 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     if(phase === "guiding") arrival.append(stop);
     else actions.append(stop);
     if(line.textContent !== title) line.textContent = title;
-    detail.textContent = [phase === "ready" ? "" : target.name, summary].filter(Boolean).join(" · ");
+    detail.textContent = [title === target.name ? "" : target.name, summary].filter(Boolean).join(" · ");
     report(phase,maneuver);
   };
-  const wait = (label) => {
+  // Each state the voice says as it is: without permission, without a position, without a route, switch off.
+  const wait = (phase, label) => {
     halt();
-    show("unavailable",label);
-    resume.textContent = t("resume",null,"Resume");
+    show(phase,label);
     resume.hidden = !driving;
   };
-  const unavailable = () => wait(t("no_route",null,"Route unavailable"));
-  const fixNeeded = () => wait(t("gps",null,"Location unavailable"));
+  const unavailable = () => wait("no_route",t("no_route",null,"Route unavailable"));
+  const fixNeeded = (error) => error === "denied"
+    ? wait("no_permission",t("no_permission",null,"Location is not allowed for Zaelar on this device"))
+    : wait("no_position",t("gps",null,"Location unavailable"));
+  const switchedOff = () => wait("location_off",t("location_off",null,"Location is off in Zaelar's privacy settings"));
   const locate = () => show("locating",t("locating",null,"Waiting for GPS"));
   const update = async (fix) => {
     if(!live()) return;
-    if(!fix || fix.error) return fixNeeded();
+    if(!fix || fix.error) return fixNeeded(fix && fix.error);
     latest = fix;
     if(fix.accuracy > 50) return locate();
     if(pending) return;
@@ -162,11 +167,11 @@ export function follow(view, target, ctx, t, paint, report, stopped){
       pending = true;
       const run = generation;
       try{
-        const result = await ctx.action("directions", {trip:target.trip, provider:choice.value, origin:{lat:fix.lat,lon:fix.lon}});
+        const result = await ctx.action("directions", {trip:target.trip, origin:{lat:fix.lat,lon:fix.lon}});
         if(run !== generation) return;
         if(!live()) return pause();
         pending = false;
-        if(!result || !result.ok) return unavailable();
+        if(!result || !result.ok) return result?.error === "location_off" ? switchedOff() : unavailable();
         route = road(result);
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
@@ -203,9 +208,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
   };
   async function start(){
     halt();
-    if(!choice.checked) return;
-    consent.hidden = true;
-    resume.hidden = true;
+    resume.hidden = here.hidden = true;
     lastRequest = 0;
     locate();
     const run = generation;
@@ -220,22 +223,13 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     }catch(error){ if(run === generation) fixNeeded(); }
   }
   const driving = !target.mode || target.mode === "driving";
-  const resume = button(t("start",null,"Start GPS"), start);
-  resume.hidden = !driving;
-  const consent = document.createElement("label"), choice = document.createElement("input");
-  if(driving){
-    choice.type = "checkbox";
-    choice.value = "osrm";
-    choice.autocomplete = "off";
-    consent.append(choice,t("allow",null,"Share GPS and destination with the public OSRM demo for this trip"));
-    actions.before(consent);
-    resume.disabled = true;
-    choice.onchange = () => { resume.disabled = !choice.checked; };
-  }
+  const resume = button(t("resume",null,"Resume"), start);
+  const here = button(t("here",null,"Guide here"), start);
+  resume.hidden = here.hidden = true;
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
     // GPS is off locally. Only the matching trip's confirmed removal can report idle.
-    stop.disabled = resume.hidden = true;
+    stop.disabled = resume.hidden = here.hidden = true;
     show("unavailable", "…");
     let result;
     try{ result = await ctx.action("stop_navigation", {trip:target.trip}); }
@@ -243,24 +237,33 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     if(closed) return;
     if(result?.ok) return stopped();
     stop.disabled = false;
-    wait(t("stop_failed", null, "Unable to end trip"));
+    wait("unavailable",t("stop_failed", null, "Unable to end trip"));
   });
-  // A shared map may be open on several devices. Only the local tap starts a watcher.
   const origin = target.origin?.name;
-  const summary = driving ? t("provider",null,"Experimental. Keep the map visible. No spoken turns.") : t("external",null,"Open directions in a map service");
-  show("ready",target.name,
-    [origin ? t("links_from",{name:origin},"Links from {name}") : "",summary].filter(Boolean).join(" · "));
-  if(driving){
-    const options = document.createElement("details"), label = document.createElement("summary");
-    label.textContent = t("options",null,"Other options");
-    options.className = "mapoptions";
-    options.append(label);
-    const service = document.createElement("small");
-    service.textContent = t("routing_service",null,"Route calculation") + " · OSRM";
-    options.append(service);
-    routeLinks(options,target);
-    panel.append(options);
-  }else routeLinks(panel,target);
+  if(!driving){
+    show("links",target.name,
+      [origin ? t("links_from",{name:origin},"Links from {name}") : "",t("external",null,"Open directions in a map service")]
+        .filter(Boolean).join(" · "));
+    routeLinks(panel,target);
+    return dispose;
+  }
+  const options = document.createElement("details"), label = document.createElement("summary");
+  label.textContent = t("options",null,"Other options");
+  options.className = "mapoptions";
+  options.append(label);
+  routeLinks(options,target);
+  panel.append(options);
+  show("locating",t("locating",null,"Waiting for GPS"));
+  // A shared map may be open on several screens: the one that asked takes its screen and guides; another offers a tap.
+  Promise.resolve(typeof ctx.screen === "function" ? ctx.screen() : "").catch(() => "").then(me => {
+    if(closed) return;
+    if(target.dev && me === target.dev){
+      try{ if(typeof ctx.fullscreen === "function") ctx.fullscreen(true); }catch(_){ /* the host keeps its layout */ }
+      return start();
+    }
+    here.hidden = false;
+    show("elsewhere",target.name,target.dev ? t("elsewhere",null,"Guiding on the screen that asked") : "");
+  });
   return dispose;
 }
 

@@ -245,6 +245,18 @@ def _source_links(source, places: list) -> list | None:
     return out
 
 
+def _location_on() -> bool:
+    """His location switch (`privacy.location`), read in the engine before any fix leaves for a router."""
+    from config import privacy
+    return privacy.location()
+
+
+def _asking_screen(p: dict) -> str:
+    """The screen a trip belongs to: the one that tapped (it names itself), else the screen of the turn running."""
+    from voice import screens
+    return str(p.get("dev") or screens.current() or "")[:80]
+
+
 def apply_action(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()
@@ -253,21 +265,27 @@ def apply_action(action: str, payload: dict = None) -> dict:
         return navigation.destination(value, _access.of(WID).fetch, _geocode, deadline)
 
     try:
-        receipt = places.change(action, db, p, place_id, locate, _get, _stamp)
+        receipt = places.change(action, db, p, place_id, locate, _get, _stamp, screen=_asking_screen(p))
     except places.Refusal as exc:
         return {"ok": False, "error": str(exc)}
+    except navigation.Ambiguous as exc:      # materially different places: which one is his to say
+        return {"ok": False, "error": "ambiguous_destination", "options": list(exc.args)}
     except navigation.INVALID + (OverflowError,):
         return {"ok": False, "error": "unknown_place"}
     if receipt is not None:
         if action != "resolve_place":
             store.save(WID, db)
+        if action == "navigate" and receipt.get("mode") == "driving" and not _location_on():
+            receipt["status"] = "location_off — his location switch is off, so no position leaves the screen"
         return {"ok": True, **receipt}
     if action == "directions":
         target = db.get("guidance")
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
+        if not _location_on():          # his switch is checked here, before a fix reaches any router
+            return {"ok": False, "error": "location_off"}
         try:
-            return navigation.directions(p.get("origin"), target, _get, p.get("provider"))
+            return navigation.route(p.get("origin"), target, _get)
         except navigation.INVALID:
             return {"ok": False, "error": "No driving route available"}
     if action == "stop_navigation":

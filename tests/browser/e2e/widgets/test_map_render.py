@@ -118,6 +118,7 @@ def test_navigation_fits_between_the_maneuver_and_the_trip_summary(width, height
           const {render} = await import('/widget.js');
           const start = [2.16311,41.38823], turn = [2.16474,41.38944], end = [2.16991,41.38557];
           const ctx = {lang:'es', t:(k,p)=>Object.entries(p||{}).reduce((s,[key,v])=>s.replace('{'+key+'}',v),words[k] || k),
+            screen: async () => 'mobile:preview', fullscreen: () => { window.full = (window.full || 0) + 1; },
             device: async () => ({watchLocation(cb){window.gps=cb; return () => {};}}),
             action:async () => ({ok:true,duration:185,steps:[
               {type:'depart',points:[start,turn]},
@@ -125,7 +126,7 @@ def test_navigation_fits_between_the_maneuver_and_the_trip_summary(width, height
               {type:'arrive',points:[end]}
             ]})};
           window.draw = data => render(document.querySelector('#card'),data,ctx);
-          window.target = {name:'Plaça de Catalunya',lat:end[1],lon:end[0],trip:'preview',mode:'driving',
+          window.target = {name:'Plaça de Catalunya',lat:end[1],lon:end[0],trip:'preview',mode:'driving',dev:'mobile:preview',
             links:{google:'https://www.google.com/maps/',apple:'https://maps.apple.com/'}};
           window.draw({places:[], area:{lat:start[1],lon:start[0]}});
         }""", {k:v for k,v in lang.items() if k.startswith("widgets.map.")})
@@ -137,21 +138,18 @@ def test_navigation_fits_between_the_maneuver_and_the_trip_summary(width, height
         capture("search")
         assert page.locator(".mapview").evaluate("(e) => e.clientHeight >= innerHeight - 2")
         page.evaluate("() => window.draw({guidance:window.target})")
-        capture("ready")
-        assert page.locator(".mapmaneuver strong").inner_text() == "Plaça de Catalunya"
-        assert not page.locator(".mapmaneuver span").is_visible()
-        assert "OSRM" in page.locator(".mapguide label").inner_text()
-        assert page.get_by_role("button", name="Iniciar GPS").is_disabled()
-        assert not page.evaluate("() => !!window.gps")
-        opt_in = page.locator(".mapguide input[type=checkbox]")
-        opt_in.check(timeout=1500)
+        # The screen that asked guides by itself: no consent box, no start button, the map takes the screen.
+        page.wait_for_function("() => !!window.gps", timeout=1500)
+        capture("locating")
+        assert page.locator(".mapmaneuver strong").inner_text() == lang["widgets.map.locating"]
+        assert "Plaça de Catalunya" in page.locator(".mapguide").inner_text()
+        assert not page.locator(".mapguide input[type=checkbox]").count()
+        assert page.evaluate("() => window.full") == 1
         page.evaluate("() => window.draw({guidance:window.target, places:[]})")
-        assert opt_in.is_checked() and not page.evaluate("() => !!window.gps")
-        assert page.locator(".mapactions button").first.is_visible()
+        assert page.evaluate("() => window.full") == 1, "repainting the same trip keeps it, it does not start again"
+        assert page.get_by_role("button", name=lang["widgets.map.stop"]).is_visible()
         assert page.locator(".mapguide").evaluate("el => el.scrollHeight <= el.clientHeight + 1")
         assert page.locator(".mapctl").evaluate("el => el.getBoundingClientRect().bottom < document.querySelector('.mapguide').getBoundingClientRect().top")
-        page.get_by_role("button", name="Iniciar GPS").click(timeout=1500)
-        page.wait_for_function("() => !!window.gps", timeout=1500)
         page.evaluate("() => window.gps({lat:41.38823,lon:2.16311,accuracy:4,heading:45})")
         capture("live")
         assert page.locator(".mapmaneuver").is_visible()

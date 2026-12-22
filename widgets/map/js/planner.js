@@ -73,8 +73,13 @@ export function planner(el, data, ctx, t){
   const message = status.cloneNode();
   const failure = text("failed","Could not complete the request. Try again.");
   async function act(action, payload = {}){
+    // A trip belongs to the screen that asked for it: a tap here names this screen (INI-103-T7).
+    if(action === "navigate" && typeof ctx.screen === "function")
+      payload = {...payload, dev: await Promise.resolve(ctx.screen()).catch(() => "")};
     const result = await ctx.action(action,payload);
     if(!result?.ok){
+      if(result?.error === "ambiguous_destination")
+        throw new Error(text("ambiguous_destination","Which one?") + " " + (result.options || []).join(" · "));
       const reason = {unknown_place:"unknown_place", not_found:"unknown_place", ambiguous_place:"ambiguous_place",
         name_taken:"name_taken", bad_coords:"gps", missing_name:"missing_name"}[result?.error];
       throw new Error(reason ? text(reason,failure) : failure);

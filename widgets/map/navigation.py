@@ -1,6 +1,7 @@
 """Resolve a single destination and return a driving route to the requesting screen."""
 
 import logging
+import os
 from html.parser import HTMLParser
 from itertools import pairwise
 from math import asin, ceil, cos, radians, sin, sqrt
@@ -104,12 +105,18 @@ def coordinate_pair(name):
     return coordinates(lat, lon)
 
 
+class Ambiguous(ValueError):
+    """The geocoder's candidates (its args) are materially different places: which one is his to say."""
+
+
 def _address(name, geocode, deadline):
     hit = geocode(name, deadline)
     if not hit:
         raise ValueError("unknown place")
+    if hit.get("others"):
+        raise Ambiguous(*hit["others"])
     lat, lon = coordinates(hit["lat"], hit["lon"])
-    return {"name": hit.get("found") or name, "lat": lat, "lon": lon}
+    return {"name": hit.get("label") or hit.get("found") or name, "lat": lat, "lon": lon}
 
 
 _ARRIVAL_M = 20
@@ -125,7 +132,25 @@ def _metres(point, other):
     return 2 * 6_371_000 * asin(min(1, sqrt(half_chord_sq)))
 
 
+# Driving routers in their default order. The installation names its preferred one in ZAELAR_MAP_ROUTER (an unknown
+# name is ignored); one that fails falls to the next (CRIT-K46). OSRM's public demo is provisional, declared as such.
 ROUTERS = {"osrm": "https://router.project-osrm.org/route/v1/driving/"}
+
+
+def routers():
+    preferred = os.getenv("ZAELAR_MAP_ROUTER", "").strip().lower()
+    return sorted(ROUTERS, key=lambda r: r != preferred)
+
+
+def route(origin, target, get):
+    """A driving route from the first router that answers, with the router that gave it."""
+    for provider in routers():
+        try:
+            return {**directions(origin, target, get, provider), "provider": provider}
+        except INVALID as exc:
+            failure = exc
+            logger.debug(f"map: router {provider} failed ({type(exc).__name__})")
+    raise failure
 
 
 def directions(origin, target, get, provider):

@@ -198,12 +198,11 @@ def test_navigation_routes_only_the_current_target_without_saving_gps(fake, monk
              "geometry": {"coordinates": [[-118.35, 34.112]]}}]}]}]}
 
     monkeypatch.setattr(mp, "_get", route)
-    for provider in (None, "other"):
-        assert not mp.apply_action("directions", dict(payload, provider=provider))["ok"]
-        assert not calls
-    payload["provider"] = "osrm"
+    monkeypatch.setattr(mp, "_location_on", lambda: False)      # his switch off: no fix leaves for a router
+    assert mp.apply_action("directions", payload) == {"ok": False, "error": "location_off"} and not calls
+    monkeypatch.setattr(mp, "_location_on", lambda: True)
     result = mp.apply_action("directions", payload)
-    assert result["ok"] and result["steps"][1]["type"] == "arrive"
+    assert result["ok"] and result["steps"][1]["type"] == "arrive" and result["provider"] == "osrm"
     assert "-118.32,34.11;-118.35,34.112" in calls[0]
     assert mp.view_data() == before
     assert mp.apply_action("navigate", {"destination": "Griffith Observatory"})["ok"]

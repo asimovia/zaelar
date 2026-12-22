@@ -238,7 +238,8 @@ export function render(el, data, ctx){
     if(pin && pin.id){
       const go = txt("button","mapgo hb-btn",tt("drive",null,"Go here"));
       go.type = "button";
-      go.onclick = () => ctx.action("navigate",{placeId:pin.id});
+      go.onclick = async () => ctx.action("navigate",{placeId:pin.id,
+        ...(typeof ctx.screen === "function" ? {dev: await Promise.resolve(ctx.screen()).catch(() => "")} : {})});
       results.appendChild(go);
     }
   }

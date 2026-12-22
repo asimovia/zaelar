@@ -1941,14 +1941,9 @@
  "widgets.map.locating": "Esperando al GPS",
  "widgets.map.center": "Seguir mi posición",
  "widgets.map.resume": "Reanudar",
- "widgets.map.start": "Iniciar GPS",
- "widgets.map.ready": "Ruta en coche",
  "widgets.map.road_end": "Fin del trayecto en coche",
  "widgets.map.gap": "Destino a {distance}",
  "widgets.map.options": "Otras opciones",
- "widgets.map.routing_service": "Cálculo de la ruta",
- "widgets.map.provider": "Experimental. Mantén el mapa visible. Sin indicaciones de voz.",
- "widgets.map.allow": "Compartir GPS y destino con la demo pública de OSRM para este viaje",
  "widgets.map.minutes": "{n} min",
  "widgets.map.hours": "{hours} h {minutes} min",
  "widgets.map.left": "Gira a la izquierda",
@@ -3794,5 +3789,10 @@
  "widgets.mensajeria.which_mail": "Dime qué correo: su id.",
  "widgets.mensajeria.archive_email_only": "Archivar o borrar en la app real solo funciona con el correo: en WhatsApp o Telegram puedo marcarlo leído u ocultarlo aquí.",
  "widgets.messages.id_ambiguous": "Ese id corresponde a mensajes de varios chats: vuelve a llamar con su id completo.",
- "widgets.messages.id_unknown": "No tengo ningún mensaje con ese id."
+ "widgets.messages.id_unknown": "No tengo ningún mensaje con ese id.",
+ "widgets.map.here": "Guiar aquí",
+ "widgets.map.elsewhere": "Guiando en la pantalla que lo pidió",
+ "widgets.map.no_permission": "Zaelar no tiene permiso de ubicación en este dispositivo",
+ "widgets.map.location_off": "La ubicación está desactivada en la privacidad de Zaelar",
+ "widgets.map.ambiguous_destination": "¿Cuál de ellos?"
 }
