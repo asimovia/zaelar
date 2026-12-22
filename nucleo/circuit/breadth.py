@@ -124,10 +124,11 @@ def delivered_nothing(rec) -> str:
 def _built(rec) -> bool:
     """A row whose end state needs a RECEIPT on the row (`spec.RECEIPT`: a build's install, …) is judged by that end
     state alone — never by a target of candidates nor by rows on a sheet. Read off the row's `done_when`, whatever
-    surface or kind of task it is."""
+    surface or kind of task it is. So is a row whose end is the receipt of its own act (`spec.held_by_its_act`: a sent
+    message): an auxiliary read that left a sheet empty never turns a delivered act into «nothing delivered»."""
     from nucleo.circuit import spec
     dw = getattr(rec, "done_when", None)
-    return isinstance(dw, dict) and bool(dw.get(spec.RECEIPT))
+    return isinstance(dw, dict) and bool(dw.get(spec.RECEIPT)) or spec.held_by_its_act(str(getattr(rec, "uid", "") or ""))
 
 
 def short(tgt: dict, prog: dict) -> bool:

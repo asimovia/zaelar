@@ -3209,3 +3209,4 @@ _raise("nucleo/circuit", 1)  # Limit the question-only view to complete non-ques
 _raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed generation to the durable claim.
 _raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.
 _raise("nucleo/circuit", 15)  # A worker goal its dispatched call makes true (same list, its text, the person it reaches) ends on its exact receipt.
+_raise("nucleo/cli", 4)  # A relaunched worker is told every answer he already gave on the row, not only the last.

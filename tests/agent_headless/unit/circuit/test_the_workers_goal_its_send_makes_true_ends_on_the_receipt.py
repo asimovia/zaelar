@@ -132,3 +132,39 @@ def test_a_goal_about_another_person_is_kept(outbox, people):
     uid = _task(goal)
     _resolved(uid, outbox)
     assert spec.of_task(uid)["done_when"] == goal
+
+
+def _sheet_errand(uid, monkeypatch, tmp_path):
+    from nucleo.workers.session import SessionRecord
+    from widgets import store
+    from widgets.results import data as _d
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "w"))
+    _d._save(_d._empty(), uid)                          # an auxiliary search left its sheet empty
+    return SessionRecord(task_id=uid[-2:], goal="w_task", kind="research", uid=uid, status="done", ok=True,
+                         surface="lista", sheet=uid)
+
+
+def test_a_send_on_its_receipt_is_not_judged_by_an_empty_sheet(outbox, monkeypatch, tmp_path):
+    from nucleo.circuit import breadth
+    uid = _task(_goal())
+    _sent(uid, outbox)                                  # its end is now its own act's receipt
+    assert breadth.delivered_nothing(_sheet_errand(uid, monkeypatch, tmp_path)) == ""
+
+
+def test_a_search_with_an_empty_sheet_still_delivered_nothing(outbox, monkeypatch, tmp_path):
+    from nucleo.circuit import breadth
+    uid = _task({"widget": "navegador", "field": "rev", "expect": "changed"})
+    assert breadth.delivered_nothing(_sheet_errand(uid, monkeypatch, tmp_path)) == breadth.NOTHING_DELIVERED
+
+
+def test_a_relaunch_carries_every_answer_he_already_gave(outbox):
+    from nucleo.circuit import asker, ledger
+    from nucleo.cli.worker_api_resume import standing_answer
+    uid = _task(_goal())
+    ledger.store().artifact_put(uid, asker.ANSWERED_SLOT, {
+        "a1": {"question": "Do you mean w_ana_saved?", "answer": "Yes, w_ana_saved.", "at": 1e12},
+        "a2": {"question": "Shall I send it?", "answer": "Yes.", "at": 1e12, "terms": "send_to", "outcome": "held"},
+        "a3": {"question": "To w_rowan?", "answer": "No.", "at": 1e12, "declined": True}})
+    said = standing_answer(uid)
+    assert "Do you mean w_ana_saved?" in said and "Yes, w_ana_saved." in said
+    assert "Shall I send it?" not in said and "To w_rowan?" not in said   # a consent is its act's own; a no is no

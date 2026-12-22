@@ -5,23 +5,26 @@ from loguru import logger
 
 
 def standing_answer(uid: str) -> str:
-    """Carry unused answers across sessions. A retained act already owns its own answer."""
+    """Carry unused answers across sessions: every one he gave stands (a consent stays its retained act's own)."""
     try:
         from nucleo.circuit import asker, reopen
-        e = asker.artefact(uid)
-        if float(e.get("answered_at") or 0) < reopen.renewed(uid):
-            return ""
+        e, since = asker.artefact(uid), reopen.renewed(uid)
+        said = lambda a: (f"You ALREADY asked him «{str(a.get('question') or '').strip()[:600]}» and he answered "  # noqa: E731
+                          f"«{str(a.get('answer') or '').strip()[:600]}». His answer stands: do NOT ask it again.")
+        known = " ".join(said(a) for i, a in asker.answered(uid).items() if i != e.get("ask_id") and not a.get("terms")
+                         and not a.get("declined") and float(a.get("at") or 0) >= since and str(a.get("answer") or "").strip())
+        if float(e.get("answered_at") or 0) < since:
+            return known
         if (e.get("state") != "answered" or e.get("declined") or not str(e.get("answer") or "").strip()
                 or e.get("retained") or e.get("inline") or e.get("remote") or e.get("sign_in")):
-            return ""
-        asked = (f"You ALREADY asked him «{str(e.get('question') or '').strip()[:600]}» and he answered "
-                 f"«{str(e.get('answer') or '').strip()[:600]}». His answer stands: do NOT ask it again.")
+            return known
+        asked = f"{known} {said(e)}".strip()
         act = e.get("for") if isinstance(e.get("for"), dict) else None
         if act is None:
             return asked
         from nucleo.circuit import ask_trace
         if ask_trace.grant(uid, str(act.get("type") or ""), str(act.get("ref") or "")) != ask_trace.GRANTED:
-            return ""                    # a no, or the act it asked for already ran: nothing stands
+            return known                 # a no, or the act it asked for already ran: only what he said stands
         return f"{asked} The act it asked for ({act.get('type')}) has not run: do it now; his yes allows it once."
     except Exception as ex:  # noqa: BLE001 — unread: nothing is claimed, the worker asks as before
         logger.debug(f"worker_api: the row's standing answer unread ({ex!r})")
