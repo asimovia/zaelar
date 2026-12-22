@@ -41,10 +41,8 @@ class PackWords:
         """Only a met verdict confirms completion. Preserve open questions and use localized fallback lines."""
         from nucleo import wording
         said, facts = [], []
-        # In a mixed result, name the confirmed step without claiming the whole request.
-        readings = [(a, *_fact(a)) for a in acts]
-        readings = [r for i, r in enumerate(readings) if not (r[2] == "unverifiable" and r[3] in (GO, CONTROL) and any(
-            later[1] == r[1] and later[2] == "met" for later in readings[i + 1:]))]   # a view its card then confirmed
+        rs = [(a, *_fact(a)) for a in acts]     # a mixed result names the confirmed step, never the whole request; a view its card then confirmed is said by it
+        readings = [r for i, r in enumerate(rs) if not (r[2] == "unverifiable" and r[3] in (GO, CONTROL) and any(x[1] == r[1] and x[2] == "met" for x in rs[i + 1:]))]
         bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, "acted_step", "stopped") for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
             verdict = "unverifiable" if rest == "partial" else verdict
