@@ -107,11 +107,12 @@ def test_a_declined_confirmation_holds_substitutes_only_until_the_next_order(sto
     assert [c[0] for c in h.tools.calls] == ["agenda_add", "search", "delete_all"]
 
 
+@pytest.mark.parametrize("status", ["failed", "ok"])   # one rule (INI-103-T5): a refusal, or a view of several names
 @pytest.mark.parametrize("value,reason", [("which", "asked_which"), ("answer", "asked_answer")])
-def test_each_value_of_asks_holds_the_answers_acts_by_its_own_reason_and_says_what_it_means(store, value, reason):
+def test_each_value_of_asks_holds_the_answers_acts_by_its_own_reason_and_says_what_it_means(store, value, reason, status):
     from conversation.gateway.outbox import WHY
     h = Harness(store, grace=False)
-    h.tools.answers["agenda_add"] = ToolResult("failed", data={"asks": value})
+    h.tools.answers["agenda_add"] = ToolResult(status, data={"asks": value})
     steps = iter([[ToolCall("c1", "agenda_add", {}), ToolCall("c2", "delete_all", {"n": "w1"}), Done()],
                   [ToolCall("c3", "search", {}), Done()], [reply("w_asked"), Done()],
                   [ToolCall("c4", "delete_all", {"n": "w2"}), Done()]])

@@ -205,7 +205,7 @@
     },
     "show_contact": {"positions_from": "visible_ids", "done_when": {"all": [{"widget": "contactos", "field": "report.screen", "is": "contact"}, {"widget": "contactos", "field": "report.selected_id", "is": "{contactId}"}]},
       "direct": true,
-      "desc": "abre la FICHA de un contacto concreto: sus datos, sus etiquetas y su gente o sitios conectados. Se pide por su contactId, nunca por su nombre",
+      "desc": "abre la FICHA de un contacto concreto: sus datos, sus etiquetas y su gente o sitios conectados. Su ÚNICO argumento es contactId (el de la lectura); no lleva nombre ni búsqueda: para buscar por nombre está show_view",
       "payload": {
         "contactId": "string: el que trae la lectura entre corchetes, [contactId …]; nunca un nombre"
       },

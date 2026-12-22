@@ -69,13 +69,13 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
         r.door_gen = str(data.get("ask_gen") or "")
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model
+    if held_by := asked(data):               # a result that asks him (which · his answer) — a refusal, or a view of
+        r.actions_held = held_by             # several: no other act this answer, only reads
     if result.status != "ok":
         r.acts_refused.append(call.name)
         if data.get("says") == DOOR and data.get("verdict") == "asked" and str(data.get("why") or "").strip():
             r.door_line = str(data["why"]).strip()  # its door's own question, as is (H6: reworded, «it is set» was added
             # over nothing); a reason with no sentence of the card's is the model's to tell, never said raw
-        if held_by := asked(result.data):
-            r.actions_held = held_by         # a refusal that asks him (which · his answer): no other act this answer
     elif data.get("says") == DOOR and not data.get("asked") and met(data):   # its door's own (never over a question)
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     elif isinstance(result.data, dict) and result.data.get("says") == COVER:

@@ -43,6 +43,8 @@ class PackWords:
         said, facts = [], []
         # In a mixed result, name the confirmed step without claiming the whole request.
         readings = [(a, *_fact(a)) for a in acts]
+        shown = {card for _a, card, v, _k in readings if v == "met"}     # a view its card then confirmed: said by it
+        readings = [r for r in readings if r[2] == "met" or r[3] not in (GO, CONTROL) or r[1] not in shown]
         bounded = rest == "partial" or any(a.get("incomplete") or v != "met" or kind in (GO, "acted_step", "stopped") for a, _, v, kind in readings)
         for act, card, verdict, kind in readings:
             verdict = "unverifiable" if rest == "partial" else verdict

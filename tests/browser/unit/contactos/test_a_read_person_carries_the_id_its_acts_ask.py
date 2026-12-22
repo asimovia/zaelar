@@ -74,11 +74,26 @@ def test_an_unverifiable_view_is_never_said_as_a_card_opened(monkeypatch):
     assert PackWords().acted([act], rest="") == "acted_unconfirmed"
 
 
+def test_a_view_the_same_card_then_confirmed_is_said_by_the_confirmed_act(monkeypatch):
+    """INI-103-T5: a filtered view (unverifiable) then the card opened (met) is ONE receipt: the met one — never
+    «asked, not confirmed» over what the screen confirmed. A view alone still says it is unconfirmed (above)."""
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    monkeypatch.setattr(wording, "word", lambda *a, **k: k["fallback"])
+    monkeypatch.setattr(PackWords, "line", lambda self, key, near="": key)
+    view = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_view"}, "data": {"done": "unverifiable"}}
+    card = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_contact"}, "data": {"done": "met"}}
+    said = PackWords().acted([view, card], rest="")
+    assert "acted_unconfirmed" not in said and said, said
+
+
 def test_the_card_act_asks_for_the_id_as_the_read_writes_it():
     """The read's `[contactId …]` and the act's own words are one: «the one the read brings in brackets, never a name»."""
     from widgets.contactos import model
     told = _MANIFEST["actions"]["show_contact"]["payload"]["contactId"]
     assert model.ref({"id": "c1"}).split(" ")[0] in told and "nombre" in told
+    act = _MANIFEST["actions"]["show_contact"]
+    assert list(act["payload"]) == ["contactId"] and "ÚNICO argumento es contactId" in act["desc"], act["desc"]
 
 
 @pytest.mark.parametrize("lang,word", [("es", "pantalla"), ("en", "screen")])
@@ -86,3 +101,18 @@ def test_a_verified_screen_act_is_said_as_done_in_plain_words(lang, word):
     line = json.loads((Path(contactos.__file__).parents[2] / f"i18n/genesis/{lang}/voice.json").read_text())["acted_navigation"]
     assert "{card}" in line and word in line.lower()
     assert not any(w in line.lower() for w in ("confirmad", "confirmed", "acción", "action")), line
+
+
+def test_a_name_view_with_several_people_asks_which(monkeypatch):
+    """Two people answer to the name: the view shows them and asks which (`contract.ASKS_WHICH`), naming them."""
+    from widgets.contactos import views
+    from widgets.contactos import data as _d
+    db = {"contacts": [{"id": "c6", "name": "Sara Uno", "kind": "person"}, {"id": "c7", "name": "Sara Dos", "kind": "person"},
+                       {"id": "c8", "name": "Bruno", "kind": "person"}]}
+    one = {"contacts": db["contacts"][1:]}
+    monkeypatch.setattr(_d.store, "save", lambda *a, **k: None)
+    for state, asks in ((db, True), (one, False)):
+        got = views._a_show_view("show_view", {"query": "Sara"}, "", state, state["contacts"], 0)
+        assert (got.get("asks") == "which") is asks, got
+        if asks:
+            assert sorted(got["candidates"]) == ["Sara Dos", "Sara Uno"]
