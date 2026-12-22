@@ -37,7 +37,9 @@ def doors(monkeypatch):
     return seen
 
 
-def test_the_acts_are_declared_data_and_each_class_derived():
+def test_the_acts_are_declared_data_and_each_class_derived(monkeypatch):
+    import a2a
+    monkeypatch.setitem(a2a._RUNTIME, "agent", object())     # every runtime an act runs with is up: the whole catalogue
     cat = acts.catalog()
     assert [t.name for t in cat] == list(acts.ACTS) and cat
     assert all(t.about for t in cat)

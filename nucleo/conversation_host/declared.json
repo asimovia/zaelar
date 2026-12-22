@@ -694,6 +694,7 @@
    "act": "a2a.connect", "done_when": {"door": "network", "reads": "the mailbox's acceptance"},
    "door": "network",
    "op": "a2a_connect",
+   "runs_with": "a2a:runtime",
    "about": "ask to connect with a contact's agent, by the person's name: the other side accepts",
    "schema": {
     "type": "object",
@@ -711,6 +712,7 @@
    "act": "a2a.grant", "done_when": {"door": "network", "reads": "the grant row the door re-reads"},
    "door": "network",
    "op": "a2a_grant",
+   "runs_with": "a2a:runtime",
    "about": "share one of his items with a connected friend's agent, or stop (stop: true): calendar (free/busy), agenda.list, activity.history, activity.live",
    "schema": {
     "type": "object",

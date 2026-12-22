@@ -91,10 +91,18 @@ def ended(view: View, cfg: Config) -> list[dict]:
     return sorted(list(view.ended) + drawn, key=lambda e: e["at"])
 
 
+def _not_answering(items, batch: tuple[E.Envelope, ...]) -> list[dict]:
+    """OPEN without the requests this run answers: they are INPUT, said once there — listed again as an open item
+    with an id, the model took one for a task and spent a step addressing it (INI-103-T2)."""
+    answering = {f"r_{iv}" for e in batch
+                 if (iv := e.refs.intervention_id or getattr(e.body, "intervention_id", ""))}
+    return [r for r in items if not (r.get("kind") == "request" and r.get("id") in answering)]
+
+
 def compose(view: View, batch: tuple[E.Envelope, ...], cfg: Config) -> PromptParts:
     state = [blocks.now_block(view.now_ms, view.tz_offset_min, view.tz_name, view.voice_endpoint,
                               view.lang),
-             blocks.open_block(list(view.items), cfg.open_budget)]
+             blocks.open_block(_not_answering(view.items, batch), cfg.open_budget)]
     for m in view.memory:
         state.append(f"{m.title}\n{m.text}")
     if any(e.kind.value == "user.text" for e in batch):              # U44: a text after a voice of his that was lost

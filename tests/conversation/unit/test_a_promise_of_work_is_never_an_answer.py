@@ -314,10 +314,27 @@ def test_an_action_report_needs_evidence_even_without_a_promise(store, args):
     h.model.default = lambda ids: [Command("reply", {"text": "unsupported", **args}), Done()]
     h.typed("w1", 10)
     h.settle(2000)
-    assert len(h.model.calls) == (1 if args.get("work") == "action" else 2)
+    assert len(h.model.calls) == 2, "one repair round, then told once and ended (INI-103-T2)"
     assert not h.tools.calls
     assert "unsupported" not in [o.text for o in h.mouth.orders]
     assert "answered" not in [lab for lab, _ in h.closes()]
+
+
+def test_an_action_report_with_no_act_gets_the_one_repair_round_and_then_acts(store):
+    """INI-103-T2 — `work=action` with no act landed is a content error, not an end: the run takes the one repair
+    round «no order» has, with its reason (`order.NO_ACT`), and the model then calls the act. Disarm (seen red): drop
+    the `action_without_act` round in `order._command` → «I couldn't get that done» with nothing tried."""
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[reply("w_sent", work="action", later=False), Done()], [ToolCall("a", "agenda_add", {"what": "w1"})],
+              [reply("w_sent", work="action", later=False), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add"], h.tools.calls
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"], [o.text for o in h.mouth.orders]
+    assert any(p.get("command") == "action_without_act" for k, lab, p in h.tel.events if lab == "command")
 
 
 def test_an_action_report_only_says_its_own_turn_receipts(store):

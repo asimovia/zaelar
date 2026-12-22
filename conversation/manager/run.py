@@ -64,17 +64,17 @@ def cut_hung(conv: "Conversation") -> None:
 async def _armed(conv: "Conversation", r: "Running", events, budget_ms: int):
     """The pulse's mark (`Running.model_until`), armed ONLY while the run waits on the provider and cleared as each
     event arrives: a tool the model already asked for runs with nothing to cut (INI-103-T2)."""
-    clock = conv.clock
+    clock, end = conv.clock, object()
     try:
         while True:
             t0 = clock.mono_ms()
             r.model_until = t0 + budget_ms
             try:
-                ev = await anext(events)
-            except StopAsyncIteration:
-                return
+                ev = await anext(events, end)
             finally:
                 r.model_until = 0
+            if ev is end:
+                return
             budget_ms -= clock.mono_ms() - t0
             yield ev
     finally:
