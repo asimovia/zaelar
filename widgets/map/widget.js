@@ -108,12 +108,13 @@ export function render(el, data, ctx){
   _T = (ctx && typeof ctx.t === "function") ? ctx.t : null;
   injectStyles();
   el._hbMapData = data;
-  if(el._hbMapStop && el._hbMapTrip === data?.guidance?.trip && el.querySelector(".mapguide")){
+  if(el._hbMapStop && el._hbMapTrip === data?.guidance?.trip && el._hbMapDev === data?.guidance?.dev && el.querySelector(".mapguide")){
     planner(el,data,ctx,tt);
     el._hbMapReport();
     return;
   }
   el._hbMapTrip = data?.guidance?.trip;
+  el._hbMapDev = data?.guidance?.dev;    // the trip moved to another screen: this one paints it afresh
   if(el._hbMapStop) el._hbMapStop();
   el._hbMapStop = null;
   el.className = "hb-map";
@@ -151,8 +152,8 @@ export function render(el, data, ctx){
     const c = fit(places,w-right,Math.max(96,h-top-bottom),34);
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
-  let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "";
-  const report = () => reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver);
+  let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false;
+  const report = () => reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full);
   const relayout = () => {
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
@@ -215,7 +216,8 @@ export function render(el, data, ctx){
       phase = next;
       maneuver = cue;
       report();
-    }, () => render(el, {...el._hbMapData, guidance:null}, ctx));
+    }, () => render(el, {...el._hbMapData, guidance:null}, ctx),
+    () => { full = el.offsetWidth >= innerWidth * 0.95 && el.offsetHeight >= innerHeight * 0.8; report(); });
   }else if(places.length){
     const results = txt("section", "mapresults");
     if(d.title) results.appendChild(txt("div","maptitle",String(d.title)));
@@ -262,9 +264,9 @@ export function render(el, data, ctx){
 // many places are pinned, the one picked (by name, "" = none) and how close it looks (his hand on +/−).
 // A map with no size (minimised, hidden) fits its camera to a size it guessed: its zoom is unknown then (`null`, plan
 // estado-UI V6), never a zoom nobody asked for.
-function reportShown(ctx, places, selected, z, navigation, maneuver){
+function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false){
   if(!ctx || typeof ctx.state !== "function") return;
   const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    navigation, maneuver, ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
+    navigation, maneuver, fullscreen, ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }

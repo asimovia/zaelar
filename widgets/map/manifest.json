@@ -2,7 +2,7 @@
   "id": "map",
   "template": true,
   "fullscreen": "native",
-  "uses": ["engine:memory", "engine:config", "engine:voice", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
+  "uses": ["engine:memory", "engine:config", "engine:voice", "engine:nucleo", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
@@ -12,6 +12,7 @@
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
       "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|location_off|unavailable", "follows": "trip", "rest": "idle"},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
+      "fullscreen": {"type": "bool", "follows": "trip", "rest": false},
       "zoom": {"type": "int:1-18"}
     }
   },
@@ -61,7 +62,7 @@
     "w": 400,
     "h": 320
   },
-  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. By car, navigate is the whole trip: the screen that asked opens the map full screen and starts guiding by itself, with no question and no tap; nothing else needs calling. Only report.navigation=guiding means guidance has started: never say you are taking him there before it. When the call ends unmet, say the state report.navigation holds as it is: locating (waiting for GPS), routing, no_permission (the phone does not let Zaelar read the location), no_position, no_route, location_off (his location switch in Zaelar is off). Repeating the same order keeps the trip under way. error ambiguous_destination lists options: ask him which one, naming them; with one clear place, say its name and locality. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
+  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. By car, navigate is the whole trip: the screen that asked opens the map full screen and starts guiding by itself, with no question and no tap; nothing else needs calling. Only report.navigation=guiding means guidance has started: never say you are taking him there before it. When the call ends unmet, say the state report.navigation holds as it is: locating (waiting for GPS), routing, no_permission (the phone does not let Zaelar read the location), no_position, no_route, location_off (his location switch in Zaelar is off). Repeating the same order keeps the trip under way. error ambiguous_destination lists options: ask him which one, naming them; with one clear place, say its name and locality. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen; the screen says each turn aloud itself. report.fullscreen says whether the map covers that screen: guiding proves the guidance, not the full screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
   "collections": {
     "saved": {"prefix": "plc", "legacy": "saved-<uuid hex>", "id": "placeId", "label": "name", "from": "view", "ops": ["list"]},
     "places": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]}
@@ -122,6 +123,11 @@
       "internal": true,
       "desc": "Calculate directions by car from the screen's GPS fix for the current trip",
       "payload": {"origin": "{lat, lon}", "trip": "Trip id"}
+    },
+    "announce": {
+      "internal": true,
+      "desc": "Say the guiding screen's next turn aloud, once per step of the current trip",
+      "payload": {"trip": "Trip id", "step": "Step index", "text": "The turn as the screen words it"}
     },
     "show": {
       "direct": true,
@@ -226,7 +232,7 @@
         }
       }
     },
-    "internal": ["directions"],
+    "internal": ["directions", "announce"],
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},

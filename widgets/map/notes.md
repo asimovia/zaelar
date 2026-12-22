@@ -29,16 +29,21 @@
   exists, so a prepared destination can never read as a trip under way. What stops it is reported as it is:
   `no_permission` (the platform refused), `no_position`, `no_route`, `location_off` (his `privacy.location` switch,
   checked in the engine in `directions` before any fix reaches a router). Repeating the order to the same destination,
-  mode and origin keeps the trip and its id. The shared store holds the destination, trip id and asking screen
+  mode and origin keeps the trip and its id, and the trip moves to the screen asking now: the card repaints when
+  `guidance.dev` changes, so the screen that no longer guides releases its GPS. The shared store holds the destination, trip id and asking screen
   alongside the previous pins. The screen sends a fix through the widget action at departure or off route; progress
   between requests is computed on the screen. Arrival, stop, hiding the map and leaving the card release the watcher.
   Returning to the same visible trip resumes its local watcher automatically. A new trip rejects requests for the
-  previous one. Limit: with the phone locked the guidance pauses.
+  previous one. Each turn is said once per step as he nears it (250 m, or as guidance starts): the screen words it
+  and the internal `announce` action hands it to the out-of-turn mouth (`nucleo/pulse/say_soon`, ephemeral, never
+  pushed or owed), keyed by trip and step. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
+  with the phone locked the guidance pauses.
 - The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is
   ignored), the rest in their declared order as the fallback (CRIT-K46). Today only the public OSRM demo is declared.
 - «Which one?» comes from the geocoder, never from his words: Nominatim returns up to five candidates with their
-  prominence; a candidate more than 25 km from the first and within 0.1 of its prominence is materially another
-  place, and `navigate` answers `ambiguous_destination` with the options as «name, locality». With one clear place
+  prominence; a candidate that is another resolved place («name, locality») within 0.1 of the first's prominence is
+  materially another destination, however near (no distance decides it), and `navigate` answers `ambiguous_destination` with the options as «name, locality». With one clear place
   the trip starts and the receipt says its name and locality. A geocoder that states no prominence (Photon, the city
   fallback) gives its first answer.
 - The route ends at the last accessible road point. If it is more than 20 metres from the requested destination,

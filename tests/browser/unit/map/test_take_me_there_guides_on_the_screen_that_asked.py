@@ -4,7 +4,8 @@ Start tap no voice path reached. Now the screen that asked opens the map full sc
 done only when that screen reports `guiding` (or `links`, for the external modes); his location switch is checked in
 the engine before a fix reaches a router; «which one?» comes from the geocoder's candidates, never from his words.
 Invented places and coordinates. Disarms (named in the tests): a screen that did not ask turning its GPS on; a fix
-routed with the switch off; homonyms far apart taken silently; one place's cluster asked about."""
+routed with the switch off; homonyms taken silently, also close by; one place asked about; the same order from
+another screen left on the first; a turn not said, or said for another trip; a full screen assumed, not measured."""
 from __future__ import annotations
 
 import json
@@ -52,6 +53,23 @@ def test_a_trip_belongs_to_the_screen_that_asked_and_a_repeat_keeps_it(mapa):
     assert other["trip"] != first["trip"]
 
 
+def test_the_same_order_from_another_screen_keeps_the_trip_and_moves_it_there(mapa):
+    first = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})
+    again = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:b"})
+    assert again["trip"] == first["trip"] and mapa.view_data()["guidance"]["dev"] == "mobile:b"
+
+
+def test_a_turn_is_said_once_through_the_out_of_turn_mouth_for_the_current_trip_only(mapa, monkeypatch):
+    from nucleo.pulse import say_soon
+    said = []
+    monkeypatch.setattr(say_soon, "notify_soon", lambda text, **kw: said.append((text, kw["key"], kw)) or True)
+    trip = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})["trip"]
+    assert mp.apply_action("announce", {"trip": trip, "step": 1, "text": "En 200 m, Gira a la derecha · Park"})["ok"]
+    assert not mp.apply_action("announce", {"trip": "old", "step": 1, "text": "x"})["ok"], "another trip's turn"
+    assert said == [("En 200 m, Gira a la derecha · Park", f"map:turn:{trip}:1", said[0][2])]
+    assert said[0][2]["ephemeral"] and not said[0][2]["push_"], "a turn worth nothing later is never owed or pushed"
+
+
 def test_no_fix_reaches_a_router_while_his_location_switch_is_off(mapa, monkeypatch):
     trip = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})["trip"]
     sent = []
@@ -76,9 +94,16 @@ def test_homonyms_far_apart_and_as_prominent_ask_which_one(mapa, monkeypatch):
     assert not mp.view_data().get("guidance"), "no trip starts on a guess"
 
 
+def test_two_places_close_by_are_still_two_destinations(mapa, monkeypatch):
+    near = {**ROWS_FAR[1], "lat": "40.4300", "lon": "-3.6900", "address": {"city": "Villa Este"}}   # ~2 km away
+    monkeypatch.setattr(mp, "_get", _nominatim([ROWS_FAR[0], near]))
+    got = mp.apply_action("navigate", {"destination": "plaza inventada"})
+    assert got["error"] == "ambiguous_destination" and "Plaza Inventada, Villa Este" in got["options"]
+
+
 @pytest.mark.parametrize("second", [
-    {"lat": "40.9650", "lon": "-5.6640", "importance": 0.20},     # far, but clearly less prominent
-    {"lat": "40.4170", "lon": "-3.7060", "importance": 0.51},     # as prominent, but the same place
+    {"lat": "40.9650", "lon": "-5.6640", "importance": 0.20, "address": {"city": "Villa Sur"}},   # less prominent
+    {"lat": "40.4170", "lon": "-3.7060", "importance": 0.51, "address": {"city": "Villa Norte"}},  # the same place
 ])
 def test_one_clear_place_starts_and_says_its_name_and_locality(mapa, monkeypatch, second):
     monkeypatch.setattr(mp, "_get", _nominatim([ROWS_FAR[0], {**second, "name": "Plaza Inventada"}]))
@@ -119,6 +144,22 @@ def _render(pg, dev, fix_error="", route_error=""):
     pg.wait_for_timeout(250)
 
 
+@pytest.mark.parametrize("covers", [True, False])
+def test_the_asking_screen_reports_whether_the_map_really_covers_it(card_page, covers):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:car")
+    pg.evaluate("""covers => { window.reported = [];
+      window.__ctx.state = patch => { if('fullscreen' in patch) window.reported.push(patch.fullscreen); };
+      window.__ctx.fullscreen = () => { if(covers) Object.assign(document.getElementById('w').style,
+        {position:'fixed', inset:'0', width:'100vw', height:'100vh'}); };
+      window.__ctx.device = async () => ({ watchLocation() { return () => {}; } });
+      window.__mod.render(document.getElementById('w'), {places:[], guidance:{name:'Garden', lat:2, lon:1,
+        trip:'t2', dev:'mobile:car'}}, window.__ctx);
+    }""", covers)
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("reported.at(-1)") is covers, "guiding proves the guidance, never the full screen"
+
+
 def test_a_screen_that_did_not_ask_guides_only_on_a_tap_there(card_page):
     pg = card_page
     mount(pg, "map", {"places": []}, "desktop:home")
@@ -143,3 +184,44 @@ def test_each_reason_it_cannot_guide_is_reported_as_it_is(card_page, fix_error, 
     assert pg.evaluate("phases.at(-1)") == phase
     assert "guiding" not in pg.evaluate("phases")
     assert pg.get_by_role("button", name="Resume").is_visible()
+
+
+_ROUTE = """{ok:true, distance:220, duration:60, steps:[
+  {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
+  {type:'turn', modifier:'right', name:'Park', points:[[1,2.001],[1.001,2.001]]},
+  {type:'arrive', name:'', points:[[1.001,2.001]]}]}"""
+
+
+def _guide(pg, dev):
+    pg.evaluate("""([trip, route]) => {
+      window.fix = null; window.stopped = 0; window.said = [];
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => { window.stopped++; }; } });
+      window.__ctx.action = async (name, p) => name === 'announce' ? (window.said.push(p), {ok:true}) : eval('(' + route + ')');
+      window.draw = d => window.__mod.render(document.getElementById('w'), {places:[], guidance:d}, window.__ctx);
+      window.draw(trip);
+    }""", [{**_TRIP, "dev": dev}, _ROUTE])
+    pg.wait_for_timeout(250)
+
+
+def test_the_trip_moves_to_the_screen_that_repeats_the_order(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:b"})      # B asked again: same trip, B guides
+    pg.wait_for_timeout(250)
+    assert pg.evaluate("() => window.stopped") == 1, "the screen that no longer guides releases its GPS"
+    assert pg.get_by_role("button", name="Guide here").is_visible()
+
+
+def test_each_turn_is_said_once_as_he_nears_it(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    for lat in (2, 2.00002, 2.00004):
+        pg.evaluate("lat => window.fix({lat, lon:1, accuracy:4})", lat)
+        pg.wait_for_timeout(150)
+    said = pg.evaluate("() => window.said")
+    assert [(s["trip"], s["step"]) for s in said] == [("t1", 1)], said
+    assert "Park" in said[0]["text"]

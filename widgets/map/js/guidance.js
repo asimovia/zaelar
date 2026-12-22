@@ -19,7 +19,7 @@ function road(result) {
     for(let j = line.length-2; j >= 0; j--){
       const s = segment(line[j], line[j+1], line[j][1]);
       if(!s.length) continue;
-      segments.push({...s, remaining, end, next:result.steps[i+1]});
+      segments.push({...s, remaining, end, next:result.steps[i+1], step:i+1});
       remaining += s.length;
     }
   }
@@ -42,7 +42,7 @@ function position(route, fix) {
     const score = distance + backward + (prior ? Math.abs(left-prior.left)*0.001 : 0);
     if(score >= nearest) continue;
     nearest = score;
-    at = {distance, left, turn:left-s.end, next:s.next};
+    at = {distance, left, turn:left-s.end, next:s.next, step:s.step};
   }
   return at;
 }
@@ -90,7 +90,7 @@ function metric(parent,tag,label){
   return value;
 }
 
-export function follow(view, target, ctx, t, paint, report, stopped){
+export function follow(view, target, ctx, t, paint, report, stopped, covered){
   const panel = document.createElement("section"), line = document.createElement("strong");
   panel.className = "mapguide";
   line.setAttribute("role","status");
@@ -113,6 +113,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     return b;
   };
   let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
+  const told = new Set();
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -205,6 +206,12 @@ export function follow(view, target, ctx, t, paint, report, stopped){
       : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min");
     length.textContent = distance(at.left,ctx.lang);
     show("guiding",maneuver,"",maneuver);
+    // Each turn is said once, as he nears it (or as guidance starts), through the engine's out-of-turn mouth.
+    if(!told.has(at.step) && (at.turn <= 250 || !told.size)){
+      told.add(at.step);
+      Promise.resolve(ctx.action("announce", {trip:target.trip, step:at.step,
+        text:t("in",{distance:distance(at.turn,ctx.lang)},"In {distance}") + ", " + maneuver})).catch(() => {});
+    }
   };
   async function start(){
     halt();
@@ -259,6 +266,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     if(closed) return;
     if(target.dev && me === target.dev){
       try{ if(typeof ctx.fullscreen === "function") ctx.fullscreen(true); }catch(_){ /* the host keeps its layout */ }
+      setTimeout(() => { if(!closed) covered(); }, 400);   // whether it covers the screen is MEASURED, then reported
       return start();
     }
     here.hidden = false;

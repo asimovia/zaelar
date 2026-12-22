@@ -3794,5 +3794,6 @@
  "widgets.map.elsewhere": "Guiando en la pantalla que lo pidió",
  "widgets.map.no_permission": "Zaelar no tiene permiso de ubicación en este dispositivo",
  "widgets.map.location_off": "La ubicación está desactivada en la privacidad de Zaelar",
- "widgets.map.ambiguous_destination": "¿Cuál de ellos?"
+ "widgets.map.ambiguous_destination": "¿Cuál de ellos?",
+ "widgets.map.in": "En {distance}"
 }

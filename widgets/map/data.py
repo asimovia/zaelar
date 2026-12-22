@@ -288,6 +288,13 @@ def apply_action(action: str, payload: dict = None) -> dict:
             return navigation.route(p.get("origin"), target, _get)
         except navigation.INVALID:
             return {"ok": False, "error": "No driving route available"}
+    if action == "announce":                 # the guiding screen's next turn, said by the out-of-turn mouth
+        g = db.get("guidance") or {}
+        if not g or g["trip"] != p.get("trip") or not str(p.get("text") or "").strip():
+            return {"ok": False, "error": "No matching trip"}
+        from nucleo.pulse import say_soon
+        return {"ok": say_soon.notify_soon(str(p["text"])[:160], key=f"map:turn:{g['trip']}:{p.get('step')}",
+                                           title="map", kind="info", ephemeral=True, push_=False)}
     if action == "stop_navigation":
         if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
             return {"ok": False, "error": "Trip changed"}

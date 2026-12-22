@@ -62,7 +62,7 @@ def photon(query, timeout, get):
     return _hit(lat, lon, ", ".join(x for x in parts if x))
 
 
-_SAME_PLACE_KM, _PROMINENCE_MARGIN = 25, 0.1     # nearer is the same answer; closer in prominence is as likely
+_PROMINENCE_MARGIN = 0.1          # a candidate this close in prominence to the first is as likely
 
 
 def _label(row):
@@ -73,13 +73,13 @@ def _label(row):
 
 
 def _distinct(rows):
-    """Candidates that are materially another place: far from the first and about as prominent. A geocoder that
-    states no prominence gives none — its first answer stands."""
+    """Candidates that are another resolved place (another «name, locality») about as prominent as the first. A
+    geocoder that states no prominence gives none — its first answer stands."""
     rank = [r.get("importance") if isinstance(r.get("importance"), (int, float)) else None for r in rows]
-    at = [(float(r["lon"]), float(r["lat"])) for r in rows]           # GeoJSON order, as `_metres` reads it
-    far = [_label(r) for r, x, p in zip(rows[1:], rank[1:], at[1:]) if rank[0] is not None and x is not None
-           and x >= rank[0] - _PROMINENCE_MARGIN and navigation._metres(at[0], p) > _SAME_PLACE_KM * 1000]
-    return list(dict.fromkeys(far))
+    first = _label(rows[0])
+    other = [_label(r) for r, x in zip(rows[1:], rank[1:]) if rank[0] is not None and x is not None
+             and x >= rank[0] - _PROMINENCE_MARGIN]
+    return [x for x in dict.fromkeys(other) if x != first]
 
 
 def nominatim(query, timeout, get):
