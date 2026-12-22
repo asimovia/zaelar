@@ -120,8 +120,8 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
         if not baseline.stated_values(clause).issubset(content | baseline.stated_values(effect)):
             return False
         for key, want in clause.items():
-            if key == "collection" and listed(want) == listed(effect.get(key)):
-                continue
+            if key == "collection" and listed(want) == listed(effect.get(key)) or key == "count" and want == {"min": 1}:
+                continue   # the same list; one positive witness, which this call's own receipt is
             if key not in ("where", "with", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
                 return False
         declared = effect.get("where") or {}

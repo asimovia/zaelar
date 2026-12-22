@@ -66,8 +66,9 @@ def _sent(uid, outbox, ref="r1", lands=True):
     send_receipt.record_end_state(uid, "mensajeria", "send_to", CALL, done_when=before, result={"ref": ref})
 
 
-def test_the_send_its_goal_names_ends_it_on_its_receipt(outbox):
-    uid = _task(_goal())
+@pytest.mark.parametrize("count", [None, {"min": 1}])   # a worker's goal file says «at least one»: one receipt is it
+def test_the_send_its_goal_names_ends_it_on_its_receipt(outbox, count):
+    uid = _task({**_goal(), **({"count": count} if count else {})})
     assert _verdict(uid) != "met"                       # the said name is not the stored one: unread as sent
     _sent(uid, outbox)
     from nucleo.circuit import spec
@@ -82,13 +83,14 @@ def test_an_act_that_did_not_go_out_is_not_done(outbox):
     assert _verdict(uid) != "met"
 
 
-@pytest.mark.parametrize("where", [{"name~": SAID, "text~": "w_other words"}, {"name~": "w_rowan"}])
-def test_a_goal_the_call_does_not_make_true_is_kept(outbox, where):
+@pytest.mark.parametrize("where, count", [({"name~": SAID, "text~": "w_other words"}, None), ({"name~": "w_rowan"}, None),
+                                          ({"name~": SAID, "text~": TEXT}, {"min": 2})])   # two messages: one is not it
+def test_a_goal_the_call_does_not_make_true_is_kept(outbox, where, count):
     from nucleo.circuit import spec
-    uid = _task(_goal(**where))
+    uid = _task({**_goal(**where), **({"count": count} if count else {})})
     outbox.landed("r0", "w_earlier", SAVED)             # an earlier send to the same person ends nothing
     _sent(uid, outbox)
-    assert spec.of_task(uid)["done_when"] == _goal(**where)
+    assert spec.of_task(uid)["done_when"] == {**_goal(**where), **({"count": count} if count else {})}
 
 
 @pytest.fixture
