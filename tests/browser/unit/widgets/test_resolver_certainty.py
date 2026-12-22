@@ -65,7 +65,8 @@ def test_distinct_widgets_by_alias():
     # distinct-alias property is now exercised on shipped widgets only.
     assert _m("ponme el temporizador")["match"] == "timer"
     assert _m("cuenta atrás de cinco minutos")["match"] == "timer"
-    assert _m("abre el navegador")["match"] == "navegador"
+    assert _m("abre el navegador")["match"] == "map"               # INI-103-T7: «navegador» is the map's GPS
+    assert _m("abre el navegador web")["match"] == "navegador"
     assert _m("pon un vídeo")["match"] == "youtube"
     assert _m("abre la agenda")["match"] == "agenda"
     assert _m("pon música")["match"] == "musica"

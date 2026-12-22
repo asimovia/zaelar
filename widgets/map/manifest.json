@@ -23,7 +23,7 @@
   "title": "Map and navigation",
   "name": "Map and navigation",
   "description": "Live driving guidance, saved places, travel links and numbered pins — the results of a search, the stops of a plan, the options of a trip — and the list beside it.",
-  "whenToUse": "Navigate to a destination, saved name or shared map URL («llévame a», «drive me to»). Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
+  "whenToUse": "Navigate to a destination, saved name or shared map URL («llévame a», «drive me to»; «el navegador» or «el GPS» is this map, the web one is «navegador web»). Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
   "keywords": [
     "map",
     "maps",
@@ -51,7 +51,12 @@
     "navegación",
     "navegación por carretera",
     "mapa y navegación",
-    "map and navigation"
+    "map and navigation",
+    "navegador",
+    "el navegador",
+    "gps",
+    "el gps",
+    "sat nav"
   ],
   "entry": "widget.js",
   "size": {
@@ -107,7 +112,7 @@
       "ref": {"key": "placeId", "optional": true},
       "direct": true,
       "desc": "Take him there («take me to», «llévame a»), including shared map links: by car the map opens full screen on the screen that asked and guides by itself.",
-      "payload": {"destination": "One saved name, address, lat,lon or original map URL", "placeId": "Alternatively, one pin or saved id", "mode": "Optional driving, walking, bicycling or transit"},
+      "payload": {"destination": "One saved name, address, lat,lon or original map URL", "placeId": "Alternatively, one pin or saved id", "mode": "Optional driving, walking, bicycling or transit", "dev": "Internal: the screen that tapped its own «Guide here»; never set by the agent"},
       "view": true,
       "effects": ["present.mount"],
       "done_when": {"any": [{"widget": "map", "field": "report.navigation", "is": "guiding"}, {"widget": "map", "field": "report.navigation", "is": "links"}]}
@@ -127,7 +132,7 @@
     "announce": {
       "internal": true,
       "desc": "Say the guiding screen's next turn aloud, once per step of the current trip",
-      "payload": {"trip": "Trip id", "route": "Route revision on that screen", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it"}
+      "payload": {"trip": "Trip id", "route": "The route id the engine gave that calculation", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it"}
     },
     "show": {
       "direct": true,

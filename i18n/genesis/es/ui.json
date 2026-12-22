@@ -1553,7 +1553,7 @@
  "widgets.musica.repeat_one": "Repetir la canción",
  "widgets.navegador.login_done": "Ya he iniciado sesión",
  "widgets.navegador.login_hint": "🔓 Inicia sesión en la ventana de Chrome que se abrió. Tu sesión se guardará para los próximos procesos.",
- "widgets.navegador.name": "Navegador",
+ "widgets.navegador.name": "Navegador web",
  "widgets.navegador.page_failed": "No se pudo abrir la página.",
  "widgets.navegador.no_capture": "Esta pestaña no dejó captura.",
  "widgets.navegador.blank_hint": "Nada abierto. Pídeme que abra una página o que busque algo.",
@@ -3795,5 +3795,8 @@
  "widgets.map.no_permission": "Zaelar no tiene permiso de ubicación en este dispositivo",
  "widgets.map.location_off": "La ubicación está desactivada en la privacidad de Zaelar",
  "widgets.map.ambiguous_destination": "¿Cuál de ellos?",
+ "widgets.map.say_unknown_place": "No encuentro ese sitio. ¿Me dices la dirección o la ciudad?",
+ "widgets.map.say_unreachable": "El servicio de mapas no responde ahora mismo. Pídemelo otra vez en un momento y lo reintento.",
+ "widgets.map.say_ambiguous": "Hay varios sitios con ese nombre: {options}. ¿A cuál vamos?",
  "widgets.map.in": "En {distance}"
 }

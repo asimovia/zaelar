@@ -108,7 +108,11 @@ export function render(el, data, ctx){
   _T = (ctx && typeof ctx.t === "function") ? ctx.t : null;
   injectStyles();
   el._hbMapData = data;
-  if(el._hbMapStop && el._hbMapTrip === data?.guidance?.trip && el._hbMapDev === data?.guidance?.dev && el.querySelector(".mapguide")){
+  // Repeating the order re-arms a screen stuck short of guiding (no route, no position); one that guides keeps on.
+  const shown = el.querySelector(".mapguide")?.dataset.phase, asked = el._hbMapAsked !== data?.guidance?.asked;
+  el._hbMapAsked = data?.guidance?.asked;
+  if(el._hbMapStop && el._hbMapTrip === data?.guidance?.trip && el._hbMapDev === data?.guidance?.dev && shown
+     && !(asked && !/^(guiding|arrived|road_end|links)$/.test(shown))){
     planner(el,data,ctx,tt);
     el._hbMapReport();
     return;

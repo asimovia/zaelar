@@ -105,6 +105,10 @@ def coordinate_pair(name):
     return coordinates(lat, lon)
 
 
+class Unreachable(OSError):
+    """No provider answered within the budget: the service is down for now, the place may well exist."""
+
+
 class Ambiguous(ValueError):
     """The geocoder's candidates (its args) are materially different places: which one is his to say."""
 
@@ -157,7 +161,7 @@ def directions(origin, target, get, provider):
     lat, lon = coordinates(origin["lat"], origin["lon"])
     path = f"{lon},{lat};{target['lon']},{target['lat']}"
     data = get(endpoint + path +
-               "?overview=false&steps=true&geometries=geojson", timeout=5)
+               "?overview=false&steps=true&geometries=geojson", timeout=7)
     route = data["routes"][0]
     steps = []
     for step in route["legs"][0]["steps"]:

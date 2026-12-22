@@ -112,7 +112,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     b.className = "hb-btn hb-btn--secondary"; b.type = "button"; b.textContent = label; b.onclick = action; actions.append(b);
     return b;
   };
-  let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
+  let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0, retried;
   const told = new Set(); let revision = "", screen = "";   // the steps said on THIS route (the engine's id): a reroute starts anew
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
@@ -153,6 +153,14 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     : wait("no_position",t("gps",null,"Location unavailable"));
   const switchedOff = () => wait("location_off",t("location_off",null,"Location is off in Zaelar's privacy settings"));
   const locate = () => show("locating",t("locating",null,"Waiting for GPS"));
+  // A router that never answered is asked once more by itself; a second miss, or a real «no route», waits for him.
+  const failed = (error, run) => {
+    pending = false;
+    if(error === "location_off") return switchedOff();
+    if(error === "no_route" || retried) return unavailable();
+    retried = true; lastRequest = 0;
+    setTimeout(() => { if(run === generation && latest) update(latest); }, 2000);
+  };
   const update = async (fix) => {
     if(!live()) return;
     if(!fix || fix.error) return fixNeeded(fix && fix.error);
@@ -176,14 +184,15 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
         if(run !== generation) return;
         if(!live()) return pause();
         pending = false;
-        if(!result || !result.ok) return result?.error === "location_off" ? switchedOff() : unavailable();
+        if(!result || !result.ok) return failed(result?.error, run);
+        retried = false;
         route = road(result);
         route.from = {lat:fix.lat, lon:fix.lon};
         revision = result.route; told.clear();
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
         return update(latest);
-      }catch(error){ if(run === generation) live() ? unavailable() : pause(); }
+      }catch(error){ if(run === generation) live() ? failed("", run) : pause(); }
       return;
     }
     // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
@@ -221,7 +230,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   async function start(){
     halt();
     resume.hidden = here.hidden = true;
-    lastRequest = 0;
+    lastRequest = 0; retried = false;
     locate();
     const run = generation;
     try{

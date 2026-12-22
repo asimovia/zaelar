@@ -147,6 +147,7 @@ def change(action, db, p, identify, locate, get, stamp, screen=""):
         g = db.get("guidance") or {}       # the same destination, mode and origin: repeating the order keeps the trip
         if g and (g["lat"], g["lon"], g["mode"], g["origin"]) == (target["lat"], target["lon"], db["mode"], db["origin"]):
             g["dev"] = screen or g.get("dev", "")    # the trip stays; the screen asking now is the one that guides it
+            g["asked"] = g.get("asked", 0) + 1       # and a screen stuck short of guiding tries again
             return _trip(g)
         db["updated"] = stamp(db["updated"])
         return _route(db, target, screen)

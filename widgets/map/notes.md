@@ -59,3 +59,19 @@
   calls (`travel.GEOCODERS`, Nominatim 1 s); one whose interval is running is skipped, never waited for, so a burst of
   places falls to Photon inside the deadline. Open: homonyms of similar prominence («Plaza Mayor») need proximity,
   which would send his area to a third party — not decided.
+
+## 2026-12-22 — services in a busy engine, said states, one owner of «navegador» (INI-103-T7)
+
+- A provider call may use the action's whole budget (`_TIMEOUT_S`, the widget pool's 8 s less a margin): each
+  call opens a new TLS connection, and its handshake in a loaded engine measured 3.6–6.5 s while the same host
+  answered a shell in 0.2 s. A cap of 2.5 s read a working service as down.
+- A place service that never answered raises `navigation.Unreachable` (`places_unreachable`), never «no such
+  place»; an empty answer is `unknown_place`. Each refusal carries `say` (`widgets.map.say_*`, ES and EN), so
+  the turn says the state instead of the generic «the app didn't take it». The router tells «no route»
+  (`no_route`) from «did not answer» (`router_unreachable`).
+- The screen asks a router that did not answer once more by itself; a second miss or a real «no route» waits
+  for him. Repeating the order (`guidance.asked`) re-arms a screen stuck short of guiding; one that guides
+  keeps on.
+- Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
+  says more than the name they share.
+- «el navegador» / «el GPS» is this map (its `aliases`, the shortcut grid); the web widget is «navegador web».

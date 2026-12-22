@@ -3209,3 +3209,4 @@ _raise("nucleo/circuit", 1)  # Limit the question-only view to complete non-ques
 _raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed generation to the durable claim.
 _raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.
 _raise("widgets", 85)  # INI-103-T7: a trip guided by the screen that asked, its router preference with fallback, homonyms asked, turns said.
+_raise("widgets", 39)  # INI-103-T7 e2e: a place service that never answered is a state (Unreachable), not «no such place»; states said by `say`; homonyms told apart by province or country; router «no route» vs unreachable.

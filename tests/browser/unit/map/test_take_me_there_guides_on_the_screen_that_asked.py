@@ -49,6 +49,7 @@ def test_a_trip_belongs_to_the_screen_that_asked_and_a_repeat_keeps_it(mapa):
     assert first["ok"] and mapa.view_data()["guidance"]["dev"] == "mobile:a"
     again = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})
     assert again["trip"] == first["trip"], "repeating the order must not prepare the trip again"
+    assert mapa.view_data()["guidance"]["asked"] == 1, "a repeat is told to the screen, which re-arms if stuck"
     other = mapa.apply_action("navigate", {"destination": "2.5,1.5", "dev": "mobile:a"})
     assert other["trip"] != first["trip"]
 
@@ -306,3 +307,115 @@ def test_a_to_b_each_first_turn_sounds_through_the_real_notice_ledger(mapa, monk
     with ThreadPoolExecutor(1) as pool:
         pool.submit(asyncio.run, trip()).result()
     assert said == ["In 200 m, turn right", "In 90 m, turn left"], said
+
+
+# ── what the Tester's end-to-end run found (INI-103-T7, real services in a busy engine) ────────────────────────────
+
+def test_a_place_service_that_never_answered_is_said_as_down_never_as_no_such_place(mapa, monkeypatch):
+    def down(url, timeout=None):
+        raise TimeoutError("handshake")
+    monkeypatch.setattr(mp, "_get", down)
+    got = mp.apply_action("navigate", {"destination": "museo inventado"})
+    assert got["error"] == "places_unreachable" and got["say"] == "widgets.map.say_unreachable", got
+    monkeypatch.setattr(mp, "_get", _nominatim([]))                 # it answered: nothing by that name
+    mp.travel._LAST_CALL.clear()
+    got = mp.apply_action("navigate", {"destination": "museo inventado"})
+    assert got["error"] == "unknown_place" and got["say"] == "widgets.map.say_unknown_place", got
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_every_state_the_map_says_is_a_sentence_in_both_languages(lang):
+    pack = json.loads((ENGINE / f"i18n/genesis/{lang}/ui.json").read_text())
+    for key in ("say_unknown_place", "say_unreachable", "say_ambiguous"):
+        line = pack[f"widgets.map.{key}"]
+        assert line and "_" not in line, (lang, key)
+    assert "{options}" in pack["widgets.map.say_ambiguous"]
+
+
+ROWS_TWINS = [{"lat": "37.8882", "lon": "-4.7794", "importance": 0.61, "name": "Córdoba",
+               "address": {"city": "Córdoba", "state": "Andalucía", "country": "España"}},
+              {"lat": "-31.4135", "lon": "-64.1811", "importance": 0.60, "name": "Córdoba",
+               "address": {"city": "Córdoba", "state": "Córdoba", "country": "Argentina"}}]
+
+
+def test_two_places_of_one_name_each_carry_what_tells_them_apart(mapa, monkeypatch):
+    monkeypatch.setattr(mp, "_get", _nominatim(ROWS_TWINS))
+    got = mp.apply_action("navigate", {"destination": "córdoba"})
+    assert got["error"] == "ambiguous_destination"
+    assert len(set(got["options"])) == 2 and all(o != "Córdoba" for o in got["options"]), got["options"]
+    assert got["say_args"]["options"] == " · ".join(got["options"])
+
+
+def _manifest(wid):
+    return json.loads((ENGINE / f"widgets/{wid}/manifest.json").read_text())
+
+
+def test_navegador_has_one_owner_the_map_in_the_gps_sense():
+    web, gps = _manifest("navegador"), _manifest("map")
+    words = {w.lower() for w in web["aliases"] + web["keywords"] + [web["name"], web["title"]]}
+    assert "navegador" in [a.lower() for a in gps["aliases"]] and "navegador" not in words
+    assert not {a.lower() for a in gps["aliases"]} & words, "a word names one widget"
+    shortcut = json.loads((ENGINE / "i18n/genesis/es/shortcut.json").read_text())
+    pairs = [(k, v) for g in shortcut["grids"] for k, v in (g.get("objects") or {}).items() if k == "el navegador"]
+    assert pairs and all(v == "map" for _k, v in pairs), pairs
+
+
+def _routes(pg, answers):
+    """The screen's router answers in this order (a JS literal each), the last one repeated."""
+    pg.evaluate("""answers => { let n = 0; window.asked = 0;
+      window.__ctx.action = async (name, p) => name === 'announce' ? (window.said.push(p), {ok:true})
+        : (window.asked++, eval('(' + answers[Math.min(n++, answers.length - 1)] + ')')); }""", answers)
+
+
+def _phase(pg):
+    return pg.evaluate("() => document.querySelector('.mapguide').dataset.phase")
+
+
+def test_a_router_that_did_not_answer_is_asked_again_by_itself_once(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    _routes(pg, ["{ok:false, error:'router_unreachable'}", _ROUTE])
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_function("() => document.querySelector('.mapguide').dataset.phase === 'guiding'", timeout=4000)
+    assert pg.evaluate("() => window.asked") == 2
+
+
+def test_two_misses_wait_for_him_and_repeating_the_order_asks_again(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    _routes(pg, ["{ok:false, error:'router_unreachable'}", "{ok:false, error:'router_unreachable'}", _ROUTE])
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_function("() => document.querySelector('.mapguide').dataset.phase === 'no_route'", timeout=4000)
+    assert pg.evaluate("() => window.asked") == 2, "once more by itself, never in a loop"
+    pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:a", "asked": 1})        # he says it again
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_function("() => document.querySelector('.mapguide').dataset.phase === 'guiding'", timeout=4000)
+
+
+def test_a_real_no_route_is_not_asked_again(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    _routes(pg, ["{ok:false, error:'no_route'}", _ROUTE])
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_timeout(2600)
+    assert _phase(pg) == "no_route" and pg.evaluate("() => window.asked") == 1
+
+
+def test_repeating_the_order_while_it_guides_keeps_the_guidance(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_timeout(250)
+    pg.evaluate("() => { window.fix = null; }")
+    pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:a", "asked": 1})
+    pg.wait_for_timeout(250)
+    assert _phase(pg) == "guiding" and pg.evaluate("() => window.fix") is None, "no second watch, no restart"
