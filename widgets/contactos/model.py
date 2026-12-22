@@ -71,8 +71,7 @@ _SOURCE_ALIASES = {"google-contacts": "google", "google contacts": "google", "go
 
 
 def ref(c: dict) -> str:
-    """The identity this widget's own acts name a row by (`ref` in its manifest), as every read hands it over: a
-    read that gives a name and not the id leaves the model only a field the contract refuses (INI-103-T5)."""
+    """The id this widget's acts name a row by, as every read hands it over: a name alone the contract refuses."""
     return f"[contactId {c['id']}]" if c.get("id") else ""
 
 

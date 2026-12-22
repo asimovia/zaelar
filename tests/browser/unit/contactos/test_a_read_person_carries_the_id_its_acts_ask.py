@@ -72,3 +72,17 @@ def test_an_unverifiable_view_is_never_said_as_a_card_opened(monkeypatch):
     act = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_view"},
            "data": {"done": "unverifiable"}}
     assert PackWords().acted([act], rest="") == "acted_unconfirmed"
+
+
+def test_the_card_act_asks_for_the_id_as_the_read_writes_it():
+    """The read's `[contactId …]` and the act's own words are one: «the one the read brings in brackets, never a name»."""
+    from widgets.contactos import model
+    told = _MANIFEST["actions"]["show_contact"]["payload"]["contactId"]
+    assert model.ref({"id": "c1"}).split(" ")[0] in told and "nombre" in told
+
+
+@pytest.mark.parametrize("lang,word", [("es", "pantalla"), ("en", "screen")])
+def test_a_verified_screen_act_is_said_as_done_in_plain_words(lang, word):
+    line = json.loads((Path(contactos.__file__).parents[2] / f"i18n/genesis/{lang}/voice.json").read_text())["acted_navigation"]
+    assert "{card}" in line and word in line.lower()
+    assert not any(w in line.lower() for w in ("confirmad", "confirmed", "acción", "action")), line

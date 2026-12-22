@@ -59,6 +59,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     if result is None:
         standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
         result = ToolResult(dispatch.status_of(standing["state"]), data={**standing, "repeat": claimed.repeat})
+    if result.status == "ok" and result.evidence:   # what an act answered backs a figure, as a read's answer does
+        with conv.store.tx(conv.lease) as tx: CL.remember(tx, result.evidence, conv.clock.now_ms(), conv.cfg.evidence_ttl_ms)
     data = result.data if isinstance(result.data, dict) else {}
     if data.get(DECLINED) is True:
         r.actions_held = DECLINED

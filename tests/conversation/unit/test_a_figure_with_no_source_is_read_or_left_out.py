@@ -122,3 +122,15 @@ def test_a_phone_is_read_however_it_is_written_in_the_reply_and_in_its_source():
         assert _said(h, "w_es el 611-000-777") == [f"w_apuntado el {written}"], written   # his, however written
     h = _h(MemoryStore(), [[reply("w_apuntado el +34 611 00 07 77", **{UNCLAIMED: 1}), Done()]])
     assert _said(h, "w_es el 611000777") == ["w_apuntado el +34 611 00 07 77"]          # with its prefix: his
+
+
+def test_a_phone_an_act_answered_is_backed_as_a_read_answer_is(store):
+    """INI-103-T5: a contact's card opened by an act answers its phone; saying it is no invention. Only reads kept
+    their evidence, so the reply «there she is, with her phone» was cut to «I'll look that figure up»."""
+    rounds = [[ToolCall("a", "agenda_add", {"what": "w1"})],
+              [reply("w_ahi esta, su numero es 611 00 01 11", **{UNCLAIMED: 1}), Done()]]
+    h = _h(store, rounds)
+    h.tools.answers["agenda_add"] = ToolResult("ok", {"done": "met"},
+                                               (Evidence("ev_a", "widget:contactos", identifiers=("611000111",)),))
+    assert _said(h) == ["w_ahi esta, su numero es 611 00 01 11"]
+    assert not _commands(h, "figures_round") and not _commands(h, "figures_cut")

@@ -88,3 +88,8 @@ list and the digest — carries `[contactId <id>]` (`model.ref`), the field this
 by. A read that gave a name and not the id left the model only a field the contract refuses. A
 `show_view` the card cannot verify (`done_when_unreadable`) is said as asked, never as a card opened
 (CRIT-CT18). Guard: `tests/browser/unit/contactos/test_a_read_person_carries_the_id_its_acts_ask.py`.
+
+Its acts ask in the same words: `show_contact`'s `contactId` is «the one the read brings in brackets, never a
+name». A verified screen act is said in plain past words (`acted_navigation`, «Ya tienes {card} en pantalla»),
+and what an act answered (the opened card's phone) backs a figure the way a read's answer does
+(`conversation/manager/act.py` keeps its evidence), so it is never cut to «I'll look that figure up».
