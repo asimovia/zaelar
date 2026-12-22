@@ -37,9 +37,10 @@ def runtimes() -> list[ConversationRuntime]:
         return [rt for rt, _s in _live.values()]
 
 
-def words_unread_since(t_ms: int) -> bool:
-    """His words accepted after `t_ms` still in a manager's inbox, no run has decided where (CRIT-T13c)."""
-    return any((rt.conv.inbox.in_course()[1] or 0) > t_ms for rt in runtimes() if getattr(rt.conv, "inbox", None))
+def words_entered_since(ms: int, own) -> bool:
+    """His words sealed at or after `ms`, not `own`, still unaccounted in a manager's inbox (CRIT-T13c)."""
+    return any(s >= ms and iv not in own for rt in runtimes() if getattr(rt.conv, "inbox", None)
+               for iv, s in rt.conv.inbox.unaccounted())
 
 
 def close(account: str, session: str) -> bool:

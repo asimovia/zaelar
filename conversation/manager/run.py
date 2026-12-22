@@ -121,7 +121,9 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     origin = (content[0].onset_ms, content[0].endpoint) if len(content) == 1 else None
     first_ms = min((e.onset_ms or 0 for e in content), default=None)
     token = before_model.observation.set({"first_ms": first_ms, "origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
-                                          "iv": iv, "words": words, "run": run_id, "calls": {}})
+                                          "iv": iv, "words": words, "run": run_id, "calls": {},
+                                          "entered": {"ms": max((e.sealed_ms for e in content), default=0),
+                                                      "ivs": [e.refs.intervention_id for e in content]}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
         if order:                               # is read from the book — and its words are the model's, never a door's

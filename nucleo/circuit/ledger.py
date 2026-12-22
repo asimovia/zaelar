@@ -108,6 +108,8 @@ def card_of(ctx: dict | None, *, verb: str = "new", now: float | None = None) ->
         out["operator_iv"] = ctx["operator_iv"]
     if ctx.get("part") is not None:
         out["part"] = int(ctx.get("part") or 0)
+    if ctx.get("entered"):
+        out["entered"] = ctx["entered"]
     return out
 
 
@@ -137,6 +139,7 @@ def card_written(uid: str, *, keep_heard: bool = True, **fields) -> None:
         new.pop("heard", None)
         new.pop("operator_iv", None)
         new.pop("part", None)
+        new.pop("entered", None)
     if all(old.get(k) == v for k, v in new.items()):
         return
     if not _queue().wrote(uid, "progress", progress={**progress, CARD: {**old, **new}}):

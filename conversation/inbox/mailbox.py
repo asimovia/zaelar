@@ -293,10 +293,13 @@ class Inbox:
     def in_course(self) -> tuple[frozenset, int | None]:
         """The person's entries not yet accounted — queued, held or in a run: they travel in one batch. Returns their
         interventions and the close of the latest one."""
-        rows = [r["env"] for _k, r in self.store.view(self.acct).scan(T, ("queued", "held", "dequeued"))
-                if r["kind"] in WORDS]
-        return (frozenset(e["refs"]["intervention_id"] for e in rows),
-                max((e["sealed_ms"] for e in rows), default=None))
+        rows = self.unaccounted()
+        return frozenset(iv for iv, _s in rows), max((s for _iv, s in rows), default=None)
+
+    def unaccounted(self) -> list[tuple[str, int]]:
+        """(intervention, seal) of each of his entries with words not yet accounted, in the order they entered."""
+        return [(r["env"]["refs"]["intervention_id"], r["env"]["sealed_ms"])
+                for _k, r in self.store.view(self.acct).scan(T, ("queued", "held", "dequeued")) if r["kind"] in WORDS]
 
     def pending(self) -> bool:
         """Is there a batch of the person's waiting — queued or held, not yet in a run?"""

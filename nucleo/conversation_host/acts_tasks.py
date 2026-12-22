@@ -18,6 +18,7 @@ def errand_context(args: dict) -> dict:
     turn = observation.get() or {}  # run_batch builds this only from the user's envelopes, never the tool args
     if turn.get("iv") and said and said == turn.get("words"):
         ctx["operator_iv"] = turn["iv"]
+    ctx.update({"entered": turn["entered"]} if turn.get("entered") else {})   # its words' inbox seal: order of entry
     if run := turns.run_in_course():     # its sibling calls of this run are other tasks, never a duplicate of this one
         ctx["run"] = run
     for arg, key in (("kind", _kind.KEY), ("class", "errand_class")):

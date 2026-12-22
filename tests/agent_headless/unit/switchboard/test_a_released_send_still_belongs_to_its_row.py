@@ -16,6 +16,9 @@ from tests.infrastructure.unit.core.test_observability_flows import _settle, wir
 from tests.agent_headless.unit.switchboard.test_the_group_of_2026_11_18_replayed import SEND, review_call, world  # noqa: F401
 
 
+T1 = 5000    # the order's inbox seal; the row itself is written at the wall clock, long after (t3)
+
+
 def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
     """The manager's inbox holds his words, routing delayed: accepted, no run has decided where they go."""
     from types import SimpleNamespace
@@ -30,12 +33,15 @@ def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
 
 
 @pytest.mark.parametrize("event", ["unchanged", "cancel_before_gate", "cancel_after_gate", "cancel_other",
-                                    "unread", "unread_other", "dictation", "inbox", "inbox_older"])
+                                    "unread", "unread_other", "dictation", "inbox_between", "inbox_tie",
+                                    "inbox_before"])
 def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
-    """The worker's citation is input. A line still queued is not a classified decision. `inbox`: his correction is
-    still in the manager's inbox, its routing delayed, not on the row yet — the reservation reads it in the same
-    operation (`exit_claim._unread`) and nothing is sent; `inbox_older`: words older than the task's last line do not
-    hold it. Disarm (seen red): `_unread` returning False → the earlier proposal is sent."""
+    """The worker's citation is input. A line still queued is not a classified decision. `inbox_*`: the order
+    entered the inbox at t1 (its seal, kept on the card); a correction of his is still in the manager's inbox, routing
+    delayed, not on the row — the reservation reads it in the same operation (`exit_claim._unread`), by ORDER OF
+    ENTRY: sealed at t2 > t1 while the row was written later still (t3) → nothing sent; sealed in the same ms → nothing
+    sent; sealed before t1 → sent. Disarm (seen red): comparing with the row's write time instead → `between` sends;
+    a strict `>` → `tie` sends."""
     order = "Tell Odile Varga good night"
     waiver = "send it without asking me"
     heard = order if event == "dictation" else order + ", " + waiver
@@ -47,7 +53,8 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
     monkeypatch.setattr(dispatch, "sync_state", Mock())
     monkeypatch.setattr(worker_api, "_ACTS", {})
     monkeypatch.setattr(wording, "word_soon", AsyncMock(side_effect=lambda *a, **k: k["fallback"]))
-    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": heard}})
+    ts.task_patch(rec.uid, progress={"card": {"operator_iv": "test-turn", "heard": heard,
+                                              "entered": {"ms": T1, "ivs": ["iv_order"]}}})
     payload = {**SEND, "payload": {**SEND["payload"], "confirmed_by": order if event == "dictation" else waiver}}
     if event != "dictation":
         assert review_call(rec, payload)["ok"]
@@ -60,10 +67,8 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert record is rec
         if event in ("cancel_before_gate", "cancel_other"):
             assert control.cancel_row(target.uid) == "cancelled"
-        if event == "inbox":
-            _inbox_with_his_words(monkeypatch, int(time.time() * 1000) + 1000)
-        if event == "inbox_older":
-            _inbox_with_his_words(monkeypatch, 1000)
+        if event.startswith("inbox_"):
+            _inbox_with_his_words(monkeypatch, {"between": T1 + 1, "tie": T1, "before": T1 - 1}[event[6:]])
         if event.startswith("unread"):
             assert await control.to_row(ts.task_get(target.uid), change, his=True) == [target.task_id]
             assert task_record.waiting_his(target.uid) and target.injects[-1].state == "pending"
@@ -93,7 +98,7 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert ts.task_get(target.uid)["state"] == "cancelled"
     if event == "unread_other":
         assert task_record.waiting_his(other.uid)
-    if event in ("unchanged", "cancel_other", "unread_other", "inbox_older"):
+    if event in ("unchanged", "cancel_other", "unread_other", "inbox_before"):
         assert body["ok"] and trace == ["released", ("running", False)]
         followed.assert_awaited_once()
     else:
@@ -2034,3 +2039,20 @@ def test_an_update_cannot_authorize_from_dictation_even_when_the_order_used_thos
     result = _decide(rec, call, "waive", line)
     assert not result["ok"] and "confirmed_by" in result["error"]
     assert exit_gate.leave(rec, "widget_data", call).verdict == "ask"
+
+
+def test_his_line_keeps_the_inbox_seal_of_the_batch_it_came_in(world, monkeypatch):
+    """His line on the row carries its batch's inbox seal and interventions (`routing.entered`), so the reservation
+    orders by entry, not by when the row was written; his yes's own words never hold it, a correction sealed with it
+    does. Disarm (seen red): `routing.entered` returning None → the line has no seal and the tie is not seen."""
+    from nucleo.conversation_host import routing
+    from nucleo.workers import exit_claim
+    rec = world.rec("yes-row", "Tell Odile Varga good night")
+    monkeypatch.setitem(routing._last, "entered", {"ms": T1, "ivs": ["iv_yes"]})
+    line = task_record.said(rec.uid, "yes, send it")
+    assert line["entered"] == {"ms": T1, "ivs": ["iv_yes"]}
+    row = ts.task_get(rec.uid)
+    _inbox_with_his_words(monkeypatch, T1)
+    assert exit_claim._unread(line, row)                     # another entry in the same ms: held
+    from nucleo.conversation_host import sessions
+    assert not sessions.words_entered_since(T1, {iv for iv, _s in sessions.runtimes()[0].conv.inbox.unaccounted()})

@@ -14,6 +14,11 @@ def said() -> str:
     return _last["said"]
 
 
+def entered() -> dict | None:
+    """The inbox seal and interventions of that batch: the order its words entered in (`Mailbox.unaccounted`)."""
+    return _last.get("entered")
+
+
 def take_suggestion() -> str:
     return _last.pop("suggestion", "")
 
@@ -31,7 +36,8 @@ class HostRoute:
         from nucleo.conversation_host import look_now, route
         asked_last.entered(observation.get())
         ref, self._suggestion = self._suggestion, None
-        _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "")
+        _last.update(said=text, suggestion=route.suggestion(ref[1]) if ref and ref[0] == account else "",
+                     entered=(observation.get() or {}).get("entered"))
         look_now.heard_him()                  # a look-now question waits no more on its clock: the turn decides (INI-042 H5)
 
     async def take(self, account: str, text: str) -> str | None:

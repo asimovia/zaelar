@@ -78,9 +78,10 @@ def scope_of(update):
     return _keys(action, payload, original)[1]
 
 
-def _unread(line, row) -> bool:   # his words newer than the row's last line, still in the manager's inbox
+def _unread(line, row) -> bool:   # his words entered with or after the row's last ones, still in the manager's inbox
     from nucleo.conversation_host import sessions
-    return sessions.words_unread_since(int(1000 * float(line.get("at") or row.get("created_at") or 0)))
+    e = line.get("entered") or ((row.get("progress") or {}).get(ledger.CARD) or {}).get("entered") or {}
+    return sessions.words_entered_since(int(e.get("ms") or 0), set(e.get("ivs") or ()))
 
 
 def _blocked(rec, row, line, expected, timed, terms):
