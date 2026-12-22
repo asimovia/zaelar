@@ -183,7 +183,7 @@ class WorkersPulse:
                 n = _tasks.reconciled(dispatch.unclosed_uids(), now=now)
                 if n:
                     _emit("task.reconciled", {"n": n})
-                    _observe("🧹 tareas huérfanas cerradas", f"{n} fila(s) sin worker vivo → failed", n=n)
+                    _observe("🧹 tareas huérfanas cerradas", f"{n} row(s) with no live owner closed (failed, or cancelled when nothing receives them)", n=n)
             except Exception:  # noqa: BLE001
                 pass
             await self._close_expired_waits(now)     # …and a died worker's row is resumed by id after its pause

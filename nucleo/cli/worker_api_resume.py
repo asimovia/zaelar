@@ -158,6 +158,13 @@ def heard_of(uid: str) -> dict:
     return {"said": c["heard"], "heard": "" if "part" in c else c["heard"], **({"part": c["part"]} if "part" in c else {})}
 
 
+def _alive(uid: str) -> None:
+    """The relaunch is the row's sign of life (`heartbeat_at`), written as it is published: a session still starting
+    is never the sweep's orphan (INI-103-T2)."""
+    from nucleo import queue                      # only a row of the queue is the sweep's to read
+    queue.wrote(uid, "progress", heartbeat_at=int(__import__("time").time()))
+
+
 def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None = None, *, fresh: bool = False) -> int:
     """Relaunch the session of row `uid` with his answer. Returns the new dispatch id (0 if nothing was launched).
     `fresh`: the same row on a NEW session (the one it had is gone: a restart, or its provider ran out) — its brief
@@ -178,6 +185,7 @@ def resume_soon(uid: str, entry: dict, src: str = "answer", mandate: dict | None
                 ctx["resume"].pop("native_sid", None)
             else:
                 ctx["resume"] = {"brief_task": uid, "cwd": str(row.get("cwd") or "")}
+        _alive(uid)                               # a sign of life with the relaunch: no sweep ends it while it starts
         tid = _esc.escalate_to_slowbrain(str(row.get("goal") or row.get("title") or ""), context=ctx)
         logger.info(f"worker_api: answer resumes row {uid} (session {str(row.get('session_id') or '')[:12]}) → {tid}")
         return int(tid or 0)

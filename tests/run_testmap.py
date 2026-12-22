@@ -6944,6 +6944,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_question_reaches_him_once.py"]},
         {"id": "2.1988", "title": "A question nothing receives closes (INI-103-T2): a scheduled notice's question whose answer runs nothing (no act, no worker, no resume), born before this boot, is closed when read and never shown again nor taking his words; one born in this process, or one that resumes something, stays open",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_question_nothing_receives_closes.py"]},
+        {"id": "2.1989", "title": "A relaunched row is alive while its session starts (INI-103-T2): the one relauncher (`resume_soon`) writes the row's sign of life as it is published, so with `orphans_end` on the sweep never ends a row it brought back for his words before its session registers",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/queue/test_a_relaunched_row_is_alive_while_it_starts.py"]},
         {"id": "2.1354", "title": "His cancel button ends THAT row (V2-852 T07, R2): POST /api/tasks/<row or session id>/cancel tells its live workers to stop, settles the row cancelled once (task_state by settle), says one line, answers {ok, task_id, state}; a wait with no worker ends too; unknown 404, already ended 409 and silent",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_cancel_button_ends_its_row.py"]},
         {"id": "2.1355", "title": "A row that ends says so on the bus once (V2-852 T11 seam): circuit.settle publishes task.ended {task_id, state, trace} when the row moves into its ending — what the row left behind (its app) subscribes with a sink",
