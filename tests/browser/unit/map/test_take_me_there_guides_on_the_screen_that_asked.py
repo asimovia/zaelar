@@ -194,7 +194,7 @@ def test_each_reason_it_cannot_guide_is_reported_as_it_is(card_page, fix_error, 
     assert pg.get_by_role("button", name="Resume").is_visible()
 
 
-_ROUTE = """{ok:true, distance:220, duration:60, steps:[
+_ROUTE = """{ok:true, route:'r1', distance:220, duration:60, steps:[
   {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
   {type:'turn', modifier:'right', name:'Park', points:[[1,2.001],[1.001,2.001]]},
   {type:'arrive', name:'', points:[[1.001,2.001]]}]}"""
@@ -235,7 +235,7 @@ def test_each_turn_is_said_once_as_he_nears_it(card_page):
     assert "Park" in said[0]["text"]
 
 
-_REROUTE = """{ok:true, distance:160, duration:40, steps:[
+_REROUTE = """{ok:true, route:'r2', distance:160, duration:40, steps:[
   {type:'depart', name:'Lane', points:[[1.002,2.0005],[1.002,2.001]]},
   {type:'turn', modifier:'left', name:'Garden Road', points:[[1.002,2.001],[1.001,2.001]]},
   {type:'arrive', name:'', points:[[1.001,2.001]]}]}"""
@@ -257,7 +257,7 @@ def test_a_reroute_says_its_own_first_turn(card_page):
     pg.evaluate("() => window.fix({lat:2.00055, lon:1.002, accuracy:4})")
     pg.wait_for_timeout(200)
     said = pg.evaluate("() => window.said")
-    assert [(s["route"], s["step"], s["dev"]) for s in said] == [(1, 1, "mobile:a"), (2, 1, "mobile:a")], said
+    assert [(s["route"], s["step"], s["dev"]) for s in said] == [("r1", 1, "mobile:a"), ("r2", 1, "mobile:a")], said
     assert "Park" in said[0]["text"] and "Garden Road" in said[1]["text"]
 
 
@@ -274,3 +274,35 @@ def test_a_first_fix_off_the_road_starts_guiding_from_the_nearest_road(card_page
     pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:a"})           # he repeats the order
     pg.wait_for_timeout(200)
     assert pg.evaluate("() => document.querySelector('.mapguide').dataset.phase") == "guiding"
+
+
+def test_a_to_b_each_first_turn_sounds_through_the_real_notice_ledger(mapa, monkeypatch):
+    """A says its step 1; the trip moves to B, whose own first route also starts at step 1 with another turn. The
+    route id is the engine's, one per calculation, so the ledger never takes B's turn for A's repeat."""
+    import asyncio
+    from nucleo import runstate
+    from nucleo.pulse import notices, say_soon
+    from voice import proactive
+    said = []
+
+    async def voice(title, text, **kw):
+        said.append(text)
+        return True
+    monkeypatch.setattr(proactive, "notify", voice)
+    monkeypatch.setattr(notices, "push", lambda row: 0)
+    monkeypatch.setattr(notices, "_targets", lambda: [])
+    monkeypatch.setattr(notices, "someone_looking", lambda now=None: True)
+    monkeypatch.setattr(runstate, "stopped", lambda: False)
+    monkeypatch.setattr(navigation, "route", lambda origin, target, get: {"ok": True, "steps": []})
+
+    async def trip():
+        t = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})["trip"]
+        for dev, text in (("mobile:a", "In 200 m, turn right"), ("mobile:b", "In 90 m, turn left")):
+            mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": dev})
+            route = mapa.apply_action("directions", {"trip": t, "origin": {"lat": 2, "lon": 1}})["route"]
+            assert mapa.apply_action("announce", {"trip": t, "route": route, "step": 1, "dev": dev, "text": text})["ok"]
+            await asyncio.gather(*list(say_soon._SOON))
+    from concurrent.futures import ThreadPoolExecutor             # its own loop: the browser suite runs one here
+    with ThreadPoolExecutor(1) as pool:
+        pool.submit(asyncio.run, trip()).result()
+    assert said == ["In 200 m, turn right", "In 90 m, turn left"], said

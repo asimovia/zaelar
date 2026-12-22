@@ -285,14 +285,14 @@ def apply_action(action: str, payload: dict = None) -> dict:
         if action == "navigate" and receipt.get("mode") == "driving" and not _location_on():
             receipt["status"] = "location_off — his location switch is off, so no position leaves the screen"
         return {"ok": True, **receipt}
-    if action == "directions":
+    if action == "directions":               # each calculation is its own route id, whichever screen asks
         target = db.get("guidance")
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
         if not _location_on():          # his switch is checked here, before a fix reaches any router
             return {"ok": False, "error": "location_off"}
         try:
-            return navigation.route(p.get("origin"), target, _get)
+            return {**navigation.route(p.get("origin"), target, _get), "route": f"{time.time_ns():x}"}
         except navigation.INVALID:
             return {"ok": False, "error": "No driving route available"}
     if action == "announce":                                  # a late turn from the old screen is refused

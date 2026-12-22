@@ -113,7 +113,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     return b;
   };
   let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
-  const told = new Set(); let revision = 0, screen = "";    // the steps said on THIS route; a reroute starts anew
+  const told = new Set(); let revision = "", screen = "";   // the steps said on THIS route (the engine's id): a reroute starts anew
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -179,7 +179,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
         if(!result || !result.ok) return result?.error === "location_off" ? switchedOff() : unavailable();
         route = road(result);
         route.from = {lat:fix.lat, lon:fix.lon};
-        revision++; told.clear();
+        revision = result.route; told.clear();
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
         return update(latest);
