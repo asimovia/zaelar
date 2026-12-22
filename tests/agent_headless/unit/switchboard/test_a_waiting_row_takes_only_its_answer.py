@@ -138,5 +138,3 @@ def test_a_commission_that_ended_before_its_worker_started_retires_its_question(
     assert ts.task_get("b0-1")["state"] == state and asker.artefact("b0-1")["state"] == "closed"
     assert not asyncio.run(worker_api.answer_task("b0-1", aid, "Yes"))
     assert not door.ran and not door.resumed
-
-
