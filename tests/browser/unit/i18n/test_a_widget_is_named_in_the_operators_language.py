@@ -173,10 +173,12 @@ def test_the_workers_door_and_the_voices_door_agree():
     about what a widget is called is the V2-555 class, so they are measured together."""
     _, runtime = _with_language("en")
     naming = importlib.import_module("widgets.naming")
-    for said in ("messages", "calendar", "downloads", "browser", "files"):
+    for said in ("messages", "calendar", "downloads", "files"):
         by_voice = runtime.identify(said).get("match")
         by_worker = naming.resolve(said)[0]
         assert by_voice and by_voice == by_worker, f"«{said}»: voice={by_voice!r} worker={by_worker!r}"
+    # the web browser is the workers' tool alone (INI-103-T7, the operator's decision): their door names it, his never
+    assert naming.resolve("browser")[0] == "navegador" and runtime.identify("browser").get("match") != "navegador"
 
 
 def test_an_ambiguous_phrase_is_read_back_with_the_label_the_operator_can_see():

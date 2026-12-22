@@ -67,10 +67,13 @@ def _fill(v, value: str):
 def rows(tree: dict) -> dict[str, dict]:
     """phrase → `{"tool", "args"}`: the grids expanded, an explicit row winning over a grid's; a phrase holding a
     negator, or made only of the conversation's stop words, is left out (`refused`)."""
+    from widgets import runtime
     out: dict[str, dict] = {}
     for g in tree.get("grids") or ():
         for verb in g.get("verbs") or ():
             for obj, value in (g.get("objects") or {}).items():
+                if isinstance(value, str) and runtime.workers_only(runtime.get(value)):
+                    continue                    # a widget only workers drive is never his shortcut's
                 out[normalize(f"{verb} {obj}")] = {"tool": g["tool"], "args": _fill(g.get("args") or {}, value)}
     for c in tree.get("calls") or ():
         for say in c.get("says") or ():

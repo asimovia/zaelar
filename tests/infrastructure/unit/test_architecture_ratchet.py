@@ -3210,3 +3210,5 @@ _raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed gener
 _raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.
 _raise("widgets", 85)  # INI-103-T7: a trip guided by the screen that asked, its router preference with fallback, homonyms asked, turns said.
 _raise("widgets", 39)  # INI-103-T7 e2e: a place service that never answered is a state (Unreachable), not «no such place»; states said by `say`; homonyms told apart by province or country; router «no route» vs unreachable.
+_raise("widgets", 7)  # INI-103-T7, the operator's decision: a widget declared `used_by: workers` (the web browser) is out of the manager's index, words, shortcut, acts and reads (`runtime.workers_only`), still in the workers' index.
+_raise("nucleo/conversation_host", 3)  # INI-103-T7, the operator's decision: a widget declared `used_by: workers` (the web browser) is out of the manager's index, words, shortcut, acts and reads (`runtime.workers_only`), still in the workers' index.

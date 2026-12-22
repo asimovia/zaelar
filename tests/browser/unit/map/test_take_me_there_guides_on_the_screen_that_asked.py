@@ -352,22 +352,33 @@ def _manifest(wid):
 
 
 def test_navegador_has_one_owner_the_map_in_the_gps_sense():
-    web, gps = _manifest("navegador"), _manifest("map")
-    words = {w.lower() for w in web["aliases"] + web["keywords"] + [web["name"], web["title"]]}
-    assert "navegador" in [a.lower() for a in gps["aliases"]] and "navegador" not in words
-    assert not {a.lower() for a in gps["aliases"]} & words, "a word names one widget"
-    shortcut = json.loads((ENGINE / "i18n/genesis/es/shortcut.json").read_text())
-    pairs = [(k, v) for g in shortcut["grids"] for k, v in (g.get("objects") or {}).items() if k == "el navegador"]
-    assert pairs and all(v == "map" for _k, v in pairs), pairs
+    """The operator's decision (INI-103-T7): the web browser is only the workers' tool. Its manifest says so once
+    (`used_by: workers`); the manager's index, his words, the shortcut and the manager's acts never offer it, so
+    «navegador» is the map alone. The workers' index still lists it, whole."""
+    from widgets import brief, runtime
+    assert runtime.workers_only(_manifest("navegador")) and not runtime.workers_only(_manifest("map"))
+    manager = {l.split(" — ", 1)[0] for l in brief.index()}
+    workers = {l.split(" — ", 1)[0] for l in brief.index(workers=True)}
+    assert "navegador" not in manager and "map" in manager and {"navegador", "map"} <= workers
+    from nucleo.workers.prompts import catalog
+    assert "· navegador — " in catalog._widgets(), "the workers' own family still offers the web browser"
+    assert "«el navegador»" in next(l for l in brief.index() if l.startswith("map — "))
+    for said in ("abre el navegador", "el navegador", "abre el navegador web"):
+        assert runtime.identify(said)["match"] in ("map", None), said
+    assert runtime.identify("abre el navegador")["match"] == "map"
+    from nucleo.conversation_host import shortcut
+    for lang in ("es", "en"):
+        tree = json.loads((ENGINE / f"i18n/genesis/{lang}/shortcut.json").read_text())
+        named = [r["args"].get("widget") for r in shortcut.rows(tree).values()]
+        assert "navegador" not in named and "map" in named, f"{lang}: the shortcut never names a workers-only widget"
 
 
-def test_the_line_the_manager_reads_says_whose_navegador_it_is():
-    """The manager's real path: the model picks a widget from the index (`widgets.brief.index`), not the shortcut.
-    Its mission is cut to a few words, so the owner of «navegador» must be said in them, on both lines."""
-    from widgets import brief
-    lines = {l.split(" — ", 1)[0]: l.split(" · actions:")[0] for l in brief.index()}
-    assert "«el navegador»" in lines["map"] and "web" in lines["map"].lower(), lines["map"]
-    assert "navegador web" in lines["navegador"] and "map" in lines["navegador"], lines["navegador"]
+def test_the_manager_cannot_act_on_or_read_the_workers_browser():
+    from nucleo.conversation_host import acts_widget, tools_read
+    got = acts_widget._widget_target({"widget": "navegador", "action": "open", "payload": {"url": "https://example.org"}})
+    assert getattr(got, "status", "") == "failed", got
+    assert tools_read._widget({"widget": "navegador", "question": "what is open"}).data["reason"] == "no_such_widget"
+    assert "navegador" not in tools_read._widget({"widget": "nothing-here", "question": "x"}).data["widgets"]
 
 
 def _routes(pg, answers):

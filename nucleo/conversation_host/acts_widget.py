@@ -24,11 +24,11 @@ def _offered(base: str) -> dict:
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """Resolve the declared action and row identities before entering the widget."""
-    from widgets import actions as wactions, brief, instances, read as widget_read, refs
+    from widgets import actions as wactions, brief, instances, read as widget_read, refs, runtime as runtime_
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
     wid = widget_read.resolve(named)
-    if wid is None:
+    if wid is None or runtime_.workers_only(runtime_.get(wid.split("::", 1)[0])):   # only workers drive it
         return _not_found(named)
     base = wid.split("::", 1)[0]
     offered = _offered(base)

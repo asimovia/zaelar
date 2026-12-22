@@ -1553,7 +1553,7 @@
  "widgets.musica.repeat_one": "Repetir la canción",
  "widgets.navegador.login_done": "Ya he iniciado sesión",
  "widgets.navegador.login_hint": "🔓 Inicia sesión en la ventana de Chrome que se abrió. Tu sesión se guardará para los próximos procesos.",
- "widgets.navegador.name": "Navegador web",
+ "widgets.navegador.name": "Navegador",
  "widgets.navegador.page_failed": "No se pudo abrir la página.",
  "widgets.navegador.no_capture": "Esta pestaña no dejó captura.",
  "widgets.navegador.blank_hint": "Nada abierto. Pídeme que abra una página o que busque algo.",

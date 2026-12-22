@@ -161,10 +161,10 @@ def _widget(args: dict) -> ToolResult:
     from widgets import read as widget_read
     named, q = str(args.get("widget") or ""), str(args.get("question") or "")
     wid = widget_read.resolve(named)
-    if wid is None:
-        from widgets import runtime
+    from widgets import runtime
+    if wid is None or runtime.workers_only(runtime.get(wid.split("::", 1)[0])):   # only workers drive it
         return ToolResult("failed", {"reason": "no_such_widget", "named": named,
-                                     "widgets": sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id"))})
+                                     "widgets": sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id") and not runtime.workers_only(w))})
     if (query := _query(args.get("query"))) is not None:
         from widgets import rows
         got = rows.plan(wid, "list", query)            # the widget's one query door: a read, it writes nothing
