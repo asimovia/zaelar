@@ -159,8 +159,12 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     latest = fix;
     if(fix.accuracy > 50) return locate();
     if(pending) return;
-    const at = route && position(route,fix);
-    if(!at || at.distance > Math.max(45,(fix.accuracy || 0)*2)){
+    const at = route && position(route,fix), off = Math.max(45,(fix.accuracy || 0)*2);
+    // Off the road at the fix the route was asked from (a building, a car park): the route starts at the nearest
+    // road point, so guidance starts there; only moving away from that fix while off the road asks a new one.
+    const moved = !route?.from || Math.hypot((fix.lon-route.from.lon)*metres*Math.cos(fix.lat*Math.PI/180),
+      (fix.lat-route.from.lat)*metres) > off;
+    if(!at || (at.distance > off && moved)){
       show("routing",t("routing",null,"Finding a route"));
       paint(fix, []);
       if(Date.now() - lastRequest < 12000) return;
@@ -174,10 +178,10 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
         pending = false;
         if(!result || !result.ok) return result?.error === "location_off" ? switchedOff() : unavailable();
         route = road(result);
+        route.from = {lat:fix.lat, lon:fix.lon};
         revision++; told.clear();
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
-        if(position(route,latest).distance > 100) return unavailable();
         return update(latest);
       }catch(error){ if(run === generation) live() ? unavailable() : pause(); }
       return;

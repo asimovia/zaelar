@@ -73,8 +73,7 @@ def _label(row):
 
 
 def _distinct(rows):
-    """Candidates that are another resolved place (another «name, locality») about as prominent as the first. A
-    geocoder that states no prominence gives none — its first answer stands."""
+    """Other resolved places («name, locality») about as prominent as the first; no stated prominence, none."""
     rank = [r.get("importance") if isinstance(r.get("importance"), (int, float)) else None for r in rows]
     first = _label(rows[0])
     other = [_label(r) for r, x in zip(rows[1:], rank[1:]) if rank[0] is not None and x is not None

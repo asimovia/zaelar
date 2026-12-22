@@ -259,3 +259,18 @@ def test_a_reroute_says_its_own_first_turn(card_page):
     said = pg.evaluate("() => window.said")
     assert [(s["route"], s["step"], s["dev"]) for s in said] == [(1, 1, "mobile:a"), (2, 1, "mobile:a")], said
     assert "Park" in said[0]["text"] and "Garden Road" in said[1]["text"]
+
+
+def test_a_first_fix_off_the_road_starts_guiding_from_the_nearest_road(card_page):
+    """Indoors, 79 m from the road and no new fix: the route starts at the road and guidance starts, never «routing»."""
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1.00071, accuracy:8})")             # ~79 m east of the road
+    pg.wait_for_timeout(300)
+    assert pg.evaluate("() => document.querySelector('.mapguide').dataset.phase") == "guiding"
+    assert [s["step"] for s in pg.evaluate("() => window.said")] == [1]
+    pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:a"})           # he repeats the order
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("() => document.querySelector('.mapguide').dataset.phase") == "guiding"

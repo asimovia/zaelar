@@ -48,6 +48,9 @@
   materially another destination, however near (no distance decides it), and `navigate` answers `ambiguous_destination` with the options as «name, locality». With one clear place
   the trip starts and the receipt says its name and locality. A geocoder that states no prominence (Photon, the city
   fallback) gives its first answer.
+- The route starts at the road point nearest the fix it was asked from. A first fix off the road (indoors, a car
+  park) guides from there: only moving away from that fix while off the road asks a new route, so snapping to the
+  road never holds the start in «routing».
 - The route ends at the last accessible road point. If it is more than 20 metres from the requested destination,
   the screen reports road_end and the straight-line gap instead of claiming arrival. Time and distance estimates
   cover the road only. GPS fixes used by the planner travel as structured points outside scalar action summaries.

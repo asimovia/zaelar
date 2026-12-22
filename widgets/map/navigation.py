@@ -138,8 +138,7 @@ ROUTERS = {"osrm": "https://router.project-osrm.org/route/v1/driving/"}
 
 
 def routers():
-    preferred = os.getenv("ZAELAR_MAP_ROUTER", "").strip().lower()
-    return sorted(ROUTERS, key=lambda r: r != preferred)
+    return sorted(ROUTERS, key=lambda r: r != os.getenv("ZAELAR_MAP_ROUTER", "").strip().lower())
 
 
 def route(origin, target, get):

@@ -245,16 +245,23 @@ def _source_links(source, places: list) -> list | None:
     return out
 
 
-def _location_on() -> bool:
-    """His location switch (`privacy.location`), read in the engine before any fix leaves for a router."""
+def _location_on() -> bool:       # his switch (`privacy.location`), read here before any fix leaves for a router
     from config import privacy
     return privacy.location()
 
 
-def _asking_screen(p: dict) -> str:
-    """The screen a trip belongs to: the one that tapped (it names itself), else the screen of the turn running."""
+def _asking_screen(p: dict) -> str:    # the one that tapped (it names itself), else the screen of the turn running
     from voice import screens
     return str(p.get("dev") or screens.current() or "")[:80]
+
+
+def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, by the out-of-turn mouth
+    g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
+    if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
+        return {"ok": False, "error": "Not the trip this screen guides"}
+    from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
+    return {"ok": say_soon.notify_soon(text, key=f"map:turn:{g['trip']}:{p.get('route')}:{p.get('step')}",
+                                       title="map", kind="info", ephemeral=True, push_=False)}
 
 
 def apply_action(action: str, payload: dict = None) -> dict:
@@ -288,13 +295,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
             return navigation.route(p.get("origin"), target, _get)
         except navigation.INVALID:
             return {"ok": False, "error": "No driving route available"}
-    if action == "announce":                 # the guiding screen's next turn, said by the out-of-turn mouth
-        g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
-        if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
-            return {"ok": False, "error": "Not the trip this screen guides"}     # also a late turn from the old screen
-        from nucleo.pulse import say_soon                # keyed by route revision: a reroute's step 1 is another turn
-        return {"ok": say_soon.notify_soon(text, key=f"map:turn:{g['trip']}:{p.get('route')}:{p.get('step')}",
-                                           title="map", kind="info", ephemeral=True, push_=False)}
+    if action == "announce":                                  # a late turn from the old screen is refused
+        return _announce(db, p)
     if action == "stop_navigation":
         if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
             return {"ok": False, "error": "Trip changed"}
