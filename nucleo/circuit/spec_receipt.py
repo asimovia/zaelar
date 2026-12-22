@@ -98,6 +98,13 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
                 if isinstance(slot, dict) and slot.get("from") == "composed" and slot.get("key") in payload}
     content = {rows._fold(v) for v in composed.values()}
     listed = lambda c: str(rows.spec(wid, c).get("key") or c)   # noqa: E731 — `sends` reads the `outbox` it records
+    from widgets import directory   # the person a selector names: the action's own resolver, never a text compare
+    keys = [s["key"] for s in (declaration.get("slots") or {}).values() if isinstance(s, dict) and s.get("from") ==
+            "his_words" and s.get("key") in payload]
+    him = {directory.subject_id(str(payload[k])) for k in keys} - {""}
+    names = {f for c in verify._clauses(spec.template_of(wid, action))[1] + verify._clauses(declaration.get(
+        "provisional_goal"))[1] for k, v in (c.get("where") or {}).items() if v in {f"{{{x}}}" for x in keys}
+        | {f"{{{x}?}}" for x in keys} for f in rows._split(k)[0].split("|")}
 
     def covers(clause, effect):
         if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":
@@ -127,6 +134,8 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
             field, op = rows._split(key)
             if field in composed and rows.matches({field: composed[field]}, {key: want}):
                 continue   # what he asked said is the call's own composed text: the act carries it
+            if field in names and him and directory.subject_id(str(want)) in him:
+                continue   # the name he said is the person this call reaches (its receipt alone is then exact)
             # A substring can find a row, but only the whole selector can withdraw its goal.
             match = field if op == "~" else key
             if not any(f in values for f in field.split("|")) or not rows.matches(values, {match: want}):

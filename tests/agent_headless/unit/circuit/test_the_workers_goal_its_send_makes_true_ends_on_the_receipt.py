@@ -89,3 +89,46 @@ def test_a_goal_the_call_does_not_make_true_is_kept(outbox, where):
     outbox.landed("r0", "w_earlier", SAVED)             # an earlier send to the same person ends nothing
     _sent(uid, outbox)
     assert spec.of_task(uid)["done_when"] == _goal(**where)
+
+
+@pytest.fixture
+def people(monkeypatch):
+    """The directory as the action resolves it: the name he said and the saved one are one person."""
+    from widgets import directory
+    ids = {SAID: "c1", SAVED: "c1", "w_rowan": "c2"}
+    monkeypatch.setattr(directory, "subject_id", lambda name, platform="": ids.get(name, ""))
+    return ids
+
+
+def _resolved(uid, outbox, ref="r1", lands=True, earlier=False):
+    """The call after his «which person?»: it carries the SAVED name, the goal still the one he said."""
+    from nucleo.request import send_receipt
+    call = {"contact": SAVED, "text": TEXT}
+    before = send_receipt.end_state("mensajeria", "send_to", call)
+    if earlier:
+        outbox.landed("r0", "w_another message", SAVED)   # another message to the same person, sent meanwhile
+    if lands:
+        outbox.landed(ref, TEXT, SAVED)
+    send_receipt.record_end_state(uid, "mensajeria", "send_to", call, done_when=before, result={"ref": ref})
+
+
+def test_the_name_he_said_is_the_person_the_call_reaches(outbox, people):
+    from nucleo.circuit import spec
+    uid = _task({"widget": "mensajeria", "collection": "sent", "where": {"title~": SAID}})
+    _resolved(uid, outbox)
+    assert spec.of_task(uid)["done_when"]["where"]["ref"] == "r1"     # this call's receipt, and only it
+    assert _verdict(uid) == "met"
+
+
+def test_an_earlier_send_to_the_same_person_ends_nothing(outbox, people):
+    uid = _task({"widget": "mensajeria", "collection": "sent", "where": {"title~": SAID}})
+    _resolved(uid, outbox, lands=False, earlier=True)   # this call's own row never settled
+    assert _verdict(uid) != "met"
+
+
+def test_a_goal_about_another_person_is_kept(outbox, people):
+    from nucleo.circuit import spec
+    goal = {"widget": "mensajeria", "collection": "sent", "where": {"title~": "w_rowan"}}
+    uid = _task(goal)
+    _resolved(uid, outbox)
+    assert spec.of_task(uid)["done_when"] == goal
