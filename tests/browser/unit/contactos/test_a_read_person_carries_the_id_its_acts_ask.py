@@ -85,6 +85,13 @@ def test_a_view_the_same_card_then_confirmed_is_said_by_the_confirmed_act(monkey
     card = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_contact"}, "data": {"done": "met"}}
     said = PackWords().acted([view, card], rest="")
     assert "acted_unconfirmed" not in said and said, said
+    failed = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_contact"}, "data": {"done": "unmet"}}
+    for pair in ([card, failed], [failed, card]):          # A confirmed, B failed — either order: both are said
+        assert PackWords().acted(pair, rest="").split() == [{"met": "acted_navigation", "unmet": "acted_unconfirmed"}[
+            a["data"]["done"]] for a in pair], pair
+    assert "acted_unconfirmed" in PackWords().acted([card, view], rest=""), "a view after the card is its own: said"
+    other = {"act": "widget_action", "args": {"widget": "agenda", "action": "show_day"}, "data": {"done": "unverifiable"}}
+    assert "acted_unconfirmed" in PackWords().acted([other, card], rest=""), "another card's view is not replaced"
 
 
 def test_the_card_act_asks_for_the_id_as_the_read_writes_it():
@@ -117,3 +124,15 @@ def test_a_name_view_with_several_people_asks_which(monkeypatch):
         assert (got.get("asks") == "which") is asks, got
         if asks:
             assert sorted(got["candidates"]) == ["Sara Dos", "Sara Uno"]
+
+
+def test_a_field_the_act_does_not_take_is_refused_with_the_fields_it_does():
+    """The operator's choice (b), INI-103-T5: one tool; a field the act does not declare is refused at the door with
+    the act's declared fields as data, and they reach the model whole, so it corrects in the same step."""
+    from widgets import contract
+    from nucleo.conversation_host.acts_widget import receipt
+    for invented in ("query", "name"):
+        got = contract.model_keys("contactos", "show_contact", {invented: "Alba"})
+        assert got["error"] == contract.FIELD_UNKNOWN and got["fields"] == ["contactId"], got
+        assert receipt("contactos", got, False)["fields"] == ["contactId"]
+    assert contract.model_keys("contactos", "show_contact", {"contactId": "c1"}) is None

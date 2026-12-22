@@ -415,8 +415,7 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
     declared = spec.get("payload") if isinstance(spec.get("payload"), dict) else {}
     irreversible = is_destructive(spec, action) or spec.get("always_leaves") is True or spec.get("fans_out") is True
     known = set(declared) | {a for k in declared for a in _ALIASES.get(k, ())} | _ENGINE_KEYS \
-        | field_types.screen_keys(spec) | set(spec.get("types") or {})   # its screen's own keys pass the funnel (the
-    #   model's doors refuse them, `screen_key`); a key the act types is declared with its type
+        | field_types.screen_keys(spec) | set(spec.get("types") or {})   # its screen's keys pass (its model door refuses them); a typed key is declared
     extra = sorted(str(k) for k in pl if not str(k).startswith("_") and k not in known)
     if (bad := field_types.unknown_value(widget_id, action, payload)):
         error, (field, values) = VALUE_UNKNOWN, bad
@@ -433,7 +432,8 @@ def undeclared(widget_id: str, action: str, spec: dict | None, payload: dict | N
             detail += f"; {', '.join(there)} of this widget takes it — what he asked may be that act"
     else:
         return None
-    return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),
+    return {"ok": False, "error": error, "field": field, **({"values": list(values)} if values else {}),  # what it
+            **({"fields": sorted(declared)} if error == FIELD_UNKNOWN else {}),       # takes: corrected in one step
             "widget": widget_id, "action": action,
             **({} if error == DAY_MISMATCH else {     # a day to correct: the caller calls again, nothing is said
                 "message": _spoken(f" ({', '.join(values)})" if values else "", "widget_undeclared").replace("{field}", field)}),
