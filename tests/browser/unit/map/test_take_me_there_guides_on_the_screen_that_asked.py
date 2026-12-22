@@ -361,6 +361,15 @@ def test_navegador_has_one_owner_the_map_in_the_gps_sense():
     assert pairs and all(v == "map" for _k, v in pairs), pairs
 
 
+def test_the_line_the_manager_reads_says_whose_navegador_it_is():
+    """The manager's real path: the model picks a widget from the index (`widgets.brief.index`), not the shortcut.
+    Its mission is cut to a few words, so the owner of «navegador» must be said in them, on both lines."""
+    from widgets import brief
+    lines = {l.split(" — ", 1)[0]: l.split(" · actions:")[0] for l in brief.index()}
+    assert "«el navegador»" in lines["map"] and "web" in lines["map"].lower(), lines["map"]
+    assert "navegador web" in lines["navegador"] and "map" in lines["navegador"], lines["navegador"]
+
+
 def _routes(pg, answers):
     """The screen's router answers in this order (a JS literal each), the last one repeated."""
     pg.evaluate("""answers => { let n = 0; window.asked = 0;
