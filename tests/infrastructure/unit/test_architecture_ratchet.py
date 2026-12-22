@@ -3224,3 +3224,5 @@ _raise("nucleo/conversation_host", 3)  # INI-103-T2: his unrouted words are read
 _raise("nucleo/workers", 4)  # INI-103-T2: the reservation carries the account its words belong to (`exit_claim._unread` → `his_words.account`).
 _raise("nucleo/conversation_host", 2)  # INI-103-T2: a control travelling with his answer in one `task_say` (a mute, `again` false, sent as text) never skips the reading of that answer (`model.FastModel.stream`).
 _raise("nucleo/conversation_host", 2)  # INI-103-T2: words after his taken yes that change nothing are no new answer and ask nothing (`consent_ask.interpreted` → `taken`, `routing.unresolved`).
+_raise("nucleo/cli", 2)  # INI-103-T2: the read of open questions closes a notice's question nothing would receive (`worker_api_asks.open_asks` → `notice_ask.outlived`).
+_raise("nucleo/pulse", 16)  # INI-103-T2: a notice's question whose answer runs nothing, born before this boot, closes when read (`notice_ask.outlived`).

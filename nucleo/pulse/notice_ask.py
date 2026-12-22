@@ -64,6 +64,28 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
         return "", ""
 
 
+def outlived(uid: str, art: dict) -> bool:
+    """A notice's question whose answer runs nothing (no act, no worker, no resume) has its receiver only in the
+    process that said it: one born before this boot is closed here, never shown again nor taking his words.
+    A question that holds an act, a worker or a resume is never this."""
+    from nucleo.runtime_ids import boot_wall
+    retained = art.get("retained") or {}
+    if not art.get("inline") or retained.get("kind") != "notice" or retained.get("resumes"):
+        return False
+    if float(art.get("created") or 0) >= boot_wall():
+        return False
+    try:
+        from nucleo import circuit
+        from nucleo.request.inline_ask import take
+        if not take(uid, str(art.get("ask_id") or "")):
+            return False                         # an answer holds it now: it is being received
+        circuit.settle(row=uid, state="cancelled", by="pulse", why="no_receiver")
+        return True
+    except Exception as e:  # noqa: BLE001 — unclosed, it stays as it was
+        logger.debug(f"notice_ask: an outlived question did not close ({e!r})")
+        return False
+
+
 def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "", by: str = "") -> None:
     """Retire a resume offer silently. Keep only the decision and its reason on the row."""
     try:

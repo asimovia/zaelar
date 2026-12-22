@@ -6942,6 +6942,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/agent_headless/unit/workers/test_met_only_when_the_row_ends.py"]},
         {"id": "2.1353", "title": "A question reaches him once, and never after he answered it (V2-852 T09, I4): a notice's identity for a question is its ask_id whatever door words it; the pulse relays with it; an owed question whose ask closed is never pushed nor painted later",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_question_reaches_him_once.py"]},
+        {"id": "2.1353b", "title": "A question nothing receives closes (INI-103-T2): a scheduled notice's question whose answer runs nothing (no act, no worker, no resume), born before this boot, is closed when read and never shown again nor taking his words; one born in this process, or one that resumes something, stays open",
+            "ch": UNIT, "paths": ["tests/agent_headless/unit/test_a_question_nothing_receives_closes.py"]},
         {"id": "2.1354", "title": "His cancel button ends THAT row (V2-852 T07, R2): POST /api/tasks/<row or session id>/cancel tells its live workers to stop, settles the row cancelled once (task_state by settle), says one line, answers {ok, task_id, state}; a wait with no worker ends too; unknown 404, already ended 409 and silent",
             "ch": UNIT, "paths": ["tests/agent_headless/unit/test_the_cancel_button_ends_its_row.py"]},
         {"id": "2.1355", "title": "A row that ends says so on the bus once (V2-852 T11 seam): circuit.settle publishes task.ended {task_id, state, trace} when the row moves into its ending — what the row left behind (its app) subscribes with a sink",

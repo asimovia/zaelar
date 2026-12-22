@@ -118,6 +118,8 @@ def open_asks(*, ask_id: str = "") -> list[dict]:
         question = str((art.get("question") if art else r.get("ask")) or "")
         if art and (art.get("ask_id") != r["ask_id"] or not question):
             continue
+        if art and __import__("nucleo.pulse.notice_ask", fromlist=["x"]).outlived(str(r.get("id") or ""), art):
+            continue                         # nothing would receive his answer: closed, never read as open
         out.append({"task_id": str(r.get("id") or ""), "ask_id": str(r["ask_id"]),
                     "question": question, "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""), "gen": art.get("gen"),
