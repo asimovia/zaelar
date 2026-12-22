@@ -87,7 +87,7 @@ def rebrief(row: dict, entry: dict) -> str:
         elif res.get("undecided"):
             lines.append(f"The act you asked to confirm ({act}) did NOT run yet: his words above came while "
                          "it waited; decide by your playbook whether they answer it. If they approve it, call "
-                         "`confirm_send` first, with no read before it (it runs exactly that act); if not, leave it; if you doubt, ask a NEW question.")
+                         "`confirm_send` first, with no read before it (it runs exactly that act); if not, leave it; to ask him about it again, call the act again unchanged (its own question holds it; a plain question never does).")
         elif res.get("changes"):
             lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer CHANGES it. Redo it with his "
                          "change (he is asked again).")

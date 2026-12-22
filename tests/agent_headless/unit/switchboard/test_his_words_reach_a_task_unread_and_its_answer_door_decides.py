@@ -396,7 +396,7 @@ def test_his_change_to_a_held_act_reaches_its_worker_and_runs_nothing(door, monk
     assert r.status == "ok" and door.ran == [], "a change runs nothing"
     assert [(u, e["answer"], e["result"]) for u, e in door.resumed] == [("b0-1", his, {"ok": False, "undecided": True})]
     note = worker_api_resume.rebrief({"title": "w1", "waiting_for": "user_answer"}, door.resumed[0][1])
-    assert f"({action}) did NOT run" in note and "NEW question" in note
+    assert f"({action}) did NOT run" in note and "call the act again" in note   # its own question holds it
 
 
 # ── INI-083 N16: his proven yes counts on ANY yes/no question, and a yes that carries a change stays undecided ──────

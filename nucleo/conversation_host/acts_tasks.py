@@ -192,7 +192,7 @@ def _say(args: dict) -> ToolResult:
     batch = [w.lower() for w in which] in (["all"], ["*"])
     if batch:
         which = [str(p["key"]) for p in board.open_processes() if p.get("question")]
-    got = [_say_one(w, args, group=len(which) > 1) for w in which] or [_not_open(str(asked or ""))]
+    got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
@@ -202,7 +202,7 @@ def _say(args: dict) -> ToolResult:
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
 
-def _say_one(which: str, args: dict, *, changes: bool = False, group: bool = False) -> ToolResult:
+def _say_one(which: str, args: dict, *, changes: bool = False) -> ToolResult:
     from nucleo.switchboard import act, board
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
@@ -228,13 +228,7 @@ def _say_one(which: str, args: dict, *, changes: bool = False, group: bool = Fal
         routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
-    inline = bool(art.get("inline"))      # a group spares our own inline acts only: a worker's takes the last told's
-    if p.get("ask_id") and not (group and inline) and (later := _heard_later(p)):
-        return ToolResult("failed", {"task": which, "delivered": False, "reason": "not_last",
-                                     "heard_last": _num(later), "title": later.get("title"),
-                                     "do": f"his words go to the question told last: task_say task {_num(later)}" if later.get("key")
-                                     else "his words go to the question told last, which is no longer open: never this task"})
-    own = inline and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
+    own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
     proven = consent_ask.interpreted(p, art, routing.said())           # only his exact answer, only on our own act
@@ -257,21 +251,6 @@ def _say_one(which: str, args: dict, *, changes: bool = False, group: bool = Fal
         got = acts_widget.ran(str(p.get("key") or ""), art)
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
     return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)   # never its question again here
-
-
-def _num(row: dict) -> str:
-    num = __import__("nucleo.circuit.ledger", fromlist=["x"]).number_of(str(row.get("key") or ""))
-    return f"#{num}" if num else str(row.get("key") or "")
-
-
-def _heard_later(p: dict) -> dict | None:
-    """Another question was told after this one (C13c), open or not: his words go to the last told, never here."""
-    from nucleo.circuit import asked_last
-    from nucleo.switchboard import board
-    if asked_last.told_last(p["ask_id"]) is not False:
-        return None
-    rows = [q for q in board.open_processes() if q.get("ask_id") and q.get("state") == board.WAITING]
-    return next((q for q in rows if asked_last.told_last(q["ask_id"]) is True), {"key": ""})
 
 
 def _ended_row(row: dict) -> ToolResult:
