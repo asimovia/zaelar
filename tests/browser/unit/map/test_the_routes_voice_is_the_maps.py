@@ -48,8 +48,16 @@ def test_a_muted_route_guides_without_saying_its_turns(mapa, monkeypatch):
     assert mapa.apply_action("mute_guidance", {}) == {"ok": True, "muted": True}
     assert mapa.apply_action("announce", {**turn, "step": 1})["ok"] and said == [], "a muted route said its turn"
     assert store.load("map")["guidance"]["trip"] == trip, "muting stopped the route"
+    alert = {**turn, "step": 9, "kind": "alert", "text": "w_car stopped ahead"}
+    assert mapa.apply_action("announce", alert)["ok"] and said == ["w_car stopped ahead"], "his silence called an alert"
+    assert mapa.apply_action("announce", {**turn, "kind": "w_other"})["error"] == "unknown_kind"
     assert mapa.apply_action("unmute_guidance", {})["muted"] is False
-    assert mapa.apply_action("announce", {**turn, "step": 2})["ok"] and said == ["w_turn right"]
+    assert mapa.apply_action("announce", {**turn, "step": 2})["ok"] and said[-1] == "w_turn right"
+
+
+def test_the_map_declares_which_announcements_its_silence_calls():
+    kinds = runtime.get("map")["actions"]["announce"]["kinds"]
+    assert kinds == {"guidance": {"silenced_by": "muted"}, "alert": {}}, kinds
 
 
 def test_the_panel_shows_and_reports_muted(mapa, card_page):
@@ -58,7 +66,8 @@ def test_the_panel_shows_and_reports_muted(mapa, card_page):
     mount(pg, "map", {"places": []}, DEV)
     pg.evaluate("""() => {
       window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
-      window.__ctx.action = async () => ({ok:true, distance:220, duration:60, steps:[
+      window.taps = [];
+      window.__ctx.action = async (a) => (window.taps.push(a), {ok:true, distance:220, duration:60, steps:[
         {type:'depart', name:'Road', points:[[1,2],[1,2.001]]},
         {type:'turn', modifier:'right', name:'Park', points:[[1,2.001],[1.001,2.001]]},
         {type:'arrive', name:'', points:[[1.001,2.001]]}]});
@@ -68,10 +77,13 @@ def test_the_panel_shows_and_reports_muted(mapa, card_page):
     pg.evaluate("() => window.fix({lat:2,lon:1,accuracy:4})")
     settle(pg, "map")
     assert state_render.read("map", dev=DEV)["surfaces"][0]["fields"]["muted"] is False
+    pg.click(".mapvoice")                                       # his tap: the same door as his words
+    pg.wait_for_function("() => window.taps.includes('mute_guidance')", timeout=2000)
     mapa.apply_action("mute_guidance", {})
     push(pg, {**mapa.view_data(), "_rev": state.stamp("map")})
     settle(pg, "map")
     assert pg.evaluate("() => document.querySelector('.mapguide').dataset.muted") == "true"
+    assert pg.evaluate("() => document.querySelector('.mapvoice').textContent") == "🔇"
     fields = state_render.read("map", dev=DEV)["surfaces"][0]["fields"]
     assert fields["muted"] is True and fields["navigation"] == "guiding", fields
 

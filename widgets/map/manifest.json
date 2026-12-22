@@ -150,8 +150,9 @@
     },
     "announce": {
       "internal": true,
-      "desc": "Say the guiding screen's next turn aloud, once per step of the current trip",
-      "payload": {"trip": "Trip id", "route": "The route id the engine gave that calculation", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it"}
+      "desc": "Say the guiding screen's next turn aloud, once per step of the current trip, or an alert on the road",
+      "payload": {"trip": "Trip id", "route": "The route id the engine gave that calculation", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it", "kind": "guidance (default) or alert"},
+      "kinds": {"guidance": {"silenced_by": "muted"}, "alert": {}}
     },
     "show": {
       "direct": true,

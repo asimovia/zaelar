@@ -274,10 +274,15 @@ def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, b
     g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
     if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
         return {"ok": False, "error": "Not the trip this screen guides"}
-    if g.get("muted"):                                   # he silenced the route's voice: it guides on screen only
+    from widgets import runtime                          # what each kind of announcement is: the manifest says it
+    kind, kinds = str(p.get("kind") or "guidance"), ((runtime.get(WID) or {}).get("actions") or {}).get("announce", {}).get("kinds") or {}
+    if kind not in kinds:
+        return {"ok": False, "error": "unknown_kind", "kinds": sorted(kinds)}
+    if kinds[kind].get("silenced_by") == "muted" and g.get("muted"):   # his silence calls the turns, never an alert
         return {"ok": True, "muted": True}
     from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
-    return {"ok": say_soon.notify_soon(text, key=f"map:turn:{g['trip']}:{p.get('route')}:{p.get('step')}",
+    tag = "turn" if kind == "guidance" else kind
+    return {"ok": say_soon.notify_soon(text, key=f"map:{tag}:{g['trip']}:{p.get('route')}:{p.get('step')}",
                                        title="map", kind="info", ephemeral=True, push_=False)}
 
 

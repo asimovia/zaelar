@@ -1957,6 +1957,8 @@
  "widgets.map.exit": "Salida {n}",
  "widgets.map.destination": "Destino",
  "widgets.map.no_route": "Ruta no disponible",
+ "widgets.map.mute_guidance": "Silenciar las instrucciones",
+ "widgets.map.unmute_guidance": "Activar las instrucciones",
  "widgets.map.router_down": "El servicio de rutas no responde. Pídemelo otra vez y lo reintento.",
  "widgets.map.stop_failed": "No se ha podido finalizar la ruta",
  "widgets.map.zoom_out": "Alejar",

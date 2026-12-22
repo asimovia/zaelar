@@ -137,8 +137,8 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   const show = (phase, title, summary = "", maneuver = "", trip = {}) => {
     panel.dataset.phase = phase;
     view.parentElement.dataset.phase = phase;
-    if(phase === "guiding") arrival.append(stop);
-    else actions.append(stop);
+    if(phase === "guiding") arrival.append(voice,stop);
+    else actions.append(voice,stop);
     if(line.textContent !== title) line.textContent = title;
     detail.textContent = [title === target.name ? "" : target.name, summary].filter(Boolean).join(" · ");
     const named = String(target.name || "");      // a destination given as coordinates has no name: never a position
@@ -263,6 +263,10 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   const here = button(t("here",null,"Guide here"), () => {   // his tap claims the trip here, by the same order
     Promise.resolve(ctx.action("navigate", {destination:`${target.lat},${target.lon}`, dev:screen})).catch(() => {}); start(); });
   resume.hidden = here.hidden = true;
+  // The route's voice: his tap takes the same door as his words (`mute_guidance`), the label follows `muted`.
+  const voice = button("🔊", () => Promise.resolve(ctx.action(panel.dataset.muted === "true" ? "unmute_guidance"
+    : "mute_guidance", {})).catch(() => {}));
+  voice.classList.add("mapvoice");
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
     // GPS is off locally. Only the matching trip's confirmed removal can report idle.

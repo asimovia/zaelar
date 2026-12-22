@@ -3216,3 +3216,4 @@ _raise("widgets", 10)  # INI-103-T7 cloud audit: an act that ends work in course
 _raise("nucleo/request", 4)  # same: the bounded reader of his words reads a stop of running work (`asked.STOP`), as it reads a data change.
 _raise("widgets", 2)  # operator, 2026-12-22: a read of a widget carries its whole state line (`state_render.READ_MAX`), the prompt line stays short.
 _raise("widgets", 15)  # operator, 2026-12-22: the route has its own voice (`mute_guidance`/`unmute_guidance`, `muted` shown and reported); FRONT puts the widget in front before the agent's own controls.
+_raise("widgets", 2)  # operator idea, 2026-12-22: the route voice button in the panel (same door as his words) and the map announcement kinds (`guidance` the silence mutes, `alert` it never does).
