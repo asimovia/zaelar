@@ -64,10 +64,15 @@ def test_a_turn_is_said_once_through_the_out_of_turn_mouth_for_the_current_trip_
     said = []
     monkeypatch.setattr(say_soon, "notify_soon", lambda text, **kw: said.append((text, kw["key"], kw)) or True)
     trip = mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:a"})["trip"]
-    assert mp.apply_action("announce", {"trip": trip, "step": 1, "text": "En 200 m, Gira a la derecha · Park"})["ok"]
-    assert not mp.apply_action("announce", {"trip": "old", "step": 1, "text": "x"})["ok"], "another trip's turn"
-    assert said == [("En 200 m, Gira a la derecha · Park", f"map:turn:{trip}:1", said[0][2])]
+    turn = {"trip": trip, "route": 1, "step": 1, "dev": "mobile:a", "text": "En 200 m, Gira a la derecha · Park"}
+    assert mp.apply_action("announce", turn)["ok"]
+    assert mp.apply_action("announce", {**turn, "route": 2, "text": "En 90 m, Gira a la izquierda"})["ok"]
+    assert not mp.apply_action("announce", {**turn, "trip": "old"})["ok"], "another trip's turn"
+    assert [k for _t, k, _kw in said] == [f"map:turn:{trip}:1:1", f"map:turn:{trip}:2:1"], "a reroute's step 1 is new"
     assert said[0][2]["ephemeral"] and not said[0][2]["push_"], "a turn worth nothing later is never owed or pushed"
+    mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": "mobile:b"})      # the trip moved to B
+    assert not mp.apply_action("announce", {**turn, "route": 3})["ok"], "a late turn from the screen that let go"
+    assert mp.apply_action("announce", {**turn, "route": 3, "dev": "mobile:b"})["ok"] and len(said) == 3
 
 
 def test_no_fix_reaches_a_router_while_his_location_switch_is_off(mapa, monkeypatch):
@@ -138,7 +143,8 @@ def _render(pg, dev, fix_error="", route_error=""):
       window.__ctx.fullscreen = () => { window.full++; };
       window.__ctx.device = async () => ({ watchLocation(cb) {
         window.fix = cb; if(fixError) setTimeout(() => cb({error: fixError}), 10); return () => {}; } });
-      window.__ctx.action = async () => routeError ? {ok:false, error:routeError} : {ok:false};
+      window.acts = [];
+      window.__ctx.action = async (n, p) => (window.acts.push([n, p]), routeError ? {ok:false, error:routeError} : {ok:false});
       window.__mod.render(document.getElementById('w'), {places:[], guidance:trip}, window.__ctx);
     }""", [{**_TRIP, "dev": dev}, fix_error, route_error])
     pg.wait_for_timeout(250)
@@ -168,6 +174,8 @@ def test_a_screen_that_did_not_ask_guides_only_on_a_tap_there(card_page):
     assert pg.evaluate("() => window.full") == 0 and pg.evaluate("phases.at(-1)") == "elsewhere"
     pg.get_by_role("button", name="Guide here").click(timeout=1500)
     pg.wait_for_function("() => !!window.fix", timeout=2000)
+    assert pg.evaluate("() => window.acts[0]") == ["navigate", {"destination": "2.001,1.001", "dev": "desktop:home"}], \
+        "his tap claims the trip for this screen, by the same order"
 
 
 @pytest.mark.parametrize("fix_error,route_error,phase", [
@@ -225,3 +233,29 @@ def test_each_turn_is_said_once_as_he_nears_it(card_page):
     said = pg.evaluate("() => window.said")
     assert [(s["trip"], s["step"]) for s in said] == [("t1", 1)], said
     assert "Park" in said[0]["text"]
+
+
+_REROUTE = """{ok:true, distance:160, duration:40, steps:[
+  {type:'depart', name:'Lane', points:[[1.002,2.0005],[1.002,2.001]]},
+  {type:'turn', modifier:'left', name:'Garden Road', points:[[1.002,2.001],[1.001,2.001]]},
+  {type:'arrive', name:'', points:[[1.001,2.001]]}]}"""
+
+
+def test_a_reroute_says_its_own_first_turn(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, "mobile:a")
+    _guide(pg, "mobile:a")
+    pg.evaluate("""([first, second]) => { let n = 0;
+      window.__ctx.action = async (name, p) => name === 'announce' ? (window.said.push(p), {ok:true})
+        : eval('(' + (n++ ? second : first) + ')'); }""", [_ROUTE, _REROUTE])
+    pg.wait_for_function("() => !!window.fix", timeout=2000)
+    pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
+    pg.wait_for_timeout(200)
+    pg.evaluate("() => { const real = Date.now; Date.now = () => real() + 13000; }")   # past the reroute interval
+    pg.evaluate("() => window.fix({lat:2.0005, lon:1.002, accuracy:4})")          # off the road: a new route
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => window.fix({lat:2.00055, lon:1.002, accuracy:4})")
+    pg.wait_for_timeout(200)
+    said = pg.evaluate("() => window.said")
+    assert [(s["route"], s["step"], s["dev"]) for s in said] == [(1, 1, "mobile:a"), (2, 1, "mobile:a")], said
+    assert "Park" in said[0]["text"] and "Garden Road" in said[1]["text"]

@@ -113,7 +113,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     return b;
   };
   let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
-  const told = new Set();
+  const told = new Set(); let revision = 0, screen = "";    // the steps said on THIS route; a reroute starts anew
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -174,6 +174,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
         pending = false;
         if(!result || !result.ok) return result?.error === "location_off" ? switchedOff() : unavailable();
         route = road(result);
+        revision++; told.clear();
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
         if(position(route,latest).distance > 100) return unavailable();
@@ -209,7 +210,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     // Each turn is said once, as he nears it (or as guidance starts), through the engine's out-of-turn mouth.
     if(!told.has(at.step) && (at.turn <= 250 || !told.size)){
       told.add(at.step);
-      Promise.resolve(ctx.action("announce", {trip:target.trip, step:at.step,
+      Promise.resolve(ctx.action("announce", {trip:target.trip, step:at.step, route:revision, dev:screen,
         text:t("in",{distance:distance(at.turn,ctx.lang)},"In {distance}") + ", " + maneuver})).catch(() => {});
     }
   };
@@ -231,7 +232,8 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   }
   const driving = !target.mode || target.mode === "driving";
   const resume = button(t("resume",null,"Resume"), start);
-  const here = button(t("here",null,"Guide here"), start);
+  const here = button(t("here",null,"Guide here"), () => {   // his tap claims the trip here, by the same order
+    Promise.resolve(ctx.action("navigate", {destination:`${target.lat},${target.lon}`, dev:screen})).catch(() => {}); start(); });
   resume.hidden = here.hidden = true;
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
@@ -264,6 +266,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   // A shared map may be open on several screens: the one that asked takes its screen and guides; another offers a tap.
   Promise.resolve(typeof ctx.screen === "function" ? ctx.screen() : "").catch(() => "").then(me => {
     if(closed) return;
+    screen = me || "";
     if(target.dev && me === target.dev){
       try{ if(typeof ctx.fullscreen === "function") ctx.fullscreen(true); }catch(_){ /* the host keeps its layout */ }
       setTimeout(() => { if(!closed) covered(); }, 400);   // whether it covers the screen is MEASURED, then reported

@@ -36,7 +36,9 @@
   Returning to the same visible trip resumes its local watcher automatically. A new trip rejects requests for the
   previous one. Each turn is said once per step as he nears it (250 m, or as guidance starts): the screen words it
   and the internal `announce` action hands it to the out-of-turn mouth (`nucleo/pulse/say_soon`, ephemeral, never
-  pushed or owed), keyed by trip and step. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  pushed or owed), keyed by trip, route revision and step (a reroute's
+  step 1 is another turn); a turn from a screen that no longer owns the trip is refused, and «Guide here» claims the
+  trip by the same order. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
   against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
   with the phone locked the guidance pauses.
 - The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is

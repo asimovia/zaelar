@@ -127,7 +127,7 @@
     "announce": {
       "internal": true,
       "desc": "Say the guiding screen's next turn aloud, once per step of the current trip",
-      "payload": {"trip": "Trip id", "step": "Step index", "text": "The turn as the screen words it"}
+      "payload": {"trip": "Trip id", "route": "Route revision on that screen", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it"}
     },
     "show": {
       "direct": true,
