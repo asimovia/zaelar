@@ -19,7 +19,7 @@ class ModelSpec:
     model: str
     base_url: str | None = None
     api_key: str | None = None
-    provider: str = "inference_net"    # the default endpoint's label (`_FALLBACK_BASE`) | 'ollama' (local) | …
+    provider: str = "deepseek"    # the default endpoint's label (`_FALLBACK_BASE`) | 'ollama' (local) | …
 
     def is_local(self) -> bool:
         """True when pointing to a local endpoint (Ollama) — no cloud, no per-token cost."""
@@ -77,8 +77,8 @@ class ModelSpec:
 # momento en que la config no se puede leer: se nota en la calidad de las respuestas y en la factura, nunca en un
 # error. `_FALLBACK_BASE` va pegado al nombre: the model id only exists on that endpoint's catalog, so separating
 # them leaves a 400 waiting. It is also the default endpoint of a `ModelSpec` with no base URL.
-_FALLBACK_MODEL = "deepseek-v4.1-flash"
-_FALLBACK_BASE = "https://api.inference.net/v1"
+_FALLBACK_MODEL = "deepseek-flash"
+_FALLBACK_BASE = "https://api.deepseek.com"
 
 
 def _provider_label(stored: str, base: str | None) -> str:

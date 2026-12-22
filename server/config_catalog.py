@@ -18,14 +18,15 @@ _PROVIDER_CATALOG = {
             # 2026-08-14 — DeepSeek DIRECT is the production default: its endpoint OBEYS `thinking:{"type":"disabled"}`.
             # Measured with the real voice prompt, 6 turns: TTFT p50 1.01s, worst case 1.30s, 0 reasoning tokens —
             # voice=non-reasoner is a hard invariant, not a preference.
-            # 2026-12-15 — the model table's voice titular: DeepSeek's model on inference.net, which obeys
-            # `reasoning_effort: none` (0 reasoning tokens, measured); DeepSeek direct is its stand-in.
-            {"id": "inference_net", "label": "inference.net (recommended)",
-             "base_url": "https://api.inference.net/v1", "key_env": "INFERENCE_NET_API_KEY", "cloud": True,
-             "models": ["deepseek-v4.1-flash"]},
-            {"id": "deepseek", "label": "DeepSeek",
+            # 2026-12-22 — the model table's voice titular again (operator): measured with the real manager prompt it
+            # called the tool 19 of 20 times at p95 1.7 s. inference.net (same model, `reasoning_effort: none`) is
+            # its stand-in.
+            {"id": "deepseek", "label": "DeepSeek (recommended)",
              "base_url": "https://api.deepseek.com", "key_env": "DEEPSEEK_API_KEY", "cloud": True,
              "models": ["deepseek-v4-flash", "deepseek-v4-pro"]},
+            {"id": "inference_net", "label": "inference.net",
+             "base_url": "https://api.inference.net/v1", "key_env": "INFERENCE_NET_API_KEY", "cloud": True,
+             "models": ["deepseek-v4.1-flash"]},
             # Groq left this list on 2026-10-28: the one model it served here no longer exists (the models table's
             # `retired.groq`, 404 model_not_found), and a dropdown entry that cannot work is a stale datum.
             {"id": "ollama", "label": "Ollama (local and free — slower)",

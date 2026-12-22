@@ -61,7 +61,7 @@ def test_modelspec_local_vs_cloud():
     assert not cloud.is_local()
     assert cloud.resolved_api_key() == "k"
     assert cloud.resolved_base_url() == __import__("nucleo.llm.model_spec", fromlist=["_"])._FALLBACK_BASE, "no base URL = the table's voice titular endpoint"
-    assert cloud.provider == "inference_net"
+    assert cloud.provider == "deepseek"
 
 
 def test_reasoning_off_is_the_providers_own_field():
