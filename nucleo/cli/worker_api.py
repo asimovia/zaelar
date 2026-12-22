@@ -84,6 +84,8 @@ async def worker_act(task_id: str = Body(..., embed=True), token: str = Body("",
     sending = False
     try:
         res = await _one_act(rec, action, payload)
+        while await exit_claim.routed_after(res):      # held by his words not routed yet: their decision, then again
+            res = await _one_act(rec, action, payload)
         await task_files.write(rec, action, payload, res)
         # A retiring process cannot consume another instruction. The row carries it to its successor.
         deliver = (res.get("ok") is not False and not res.get("denied") and not getattr(rec, "parking_question", "")

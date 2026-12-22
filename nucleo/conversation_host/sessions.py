@@ -5,7 +5,9 @@ else holds one.
 """
 from __future__ import annotations
 
+import asyncio
 import threading
+import time
 from typing import Any, Callable
 
 from nucleo.conversation_host.runtime import ConversationRuntime
@@ -37,10 +39,20 @@ def runtimes() -> list[ConversationRuntime]:
         return [rt for rt, _s in _live.values()]
 
 
-def words_entered_since(ms: int, own) -> bool:
-    """His words sealed at or after `ms`, not `own`, still unaccounted in a manager's inbox (CRIT-T13c)."""
-    return any(s >= ms and iv not in own for rt in runtimes() if getattr(rt.conv, "inbox", None)
-               for iv, s in rt.conv.inbox.unaccounted())
+def words_entered_since(ms: int, own) -> list:
+    """His entries sealed at or after `ms`, not `own`, still unaccounted in a manager's inbox (CRIT-T13c)."""
+    return [iv for rt in runtimes() if getattr(rt.conv, "inbox", None)
+            for iv, s in rt.conv.inbox.unaccounted() if s >= ms and iv not in own]
+
+
+async def routed(ivs, timeout_s: float) -> bool:
+    """Wait until the manager has decided where those entries go (each one accounted); False when it did not in time."""
+    deadline = time.monotonic() + timeout_s
+    while set(ivs) & set(words_entered_since(0, ())):
+        if time.monotonic() > deadline:
+            return False
+        await asyncio.sleep(0.25)
+    return True
 
 
 def close(account: str, session: str) -> bool:

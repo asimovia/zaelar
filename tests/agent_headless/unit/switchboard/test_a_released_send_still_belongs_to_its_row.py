@@ -11,7 +11,7 @@ from nucleo import dispatch, wording
 from nucleo.cli import worker_api
 from nucleo.dispatch import control
 from nucleo.request import send_receipt
-from nucleo.workers import exit_gate, task_record
+from nucleo.workers import exit_claim, exit_gate, task_record
 from tests.infrastructure.unit.core.test_observability_flows import _settle, wired  # noqa: F401
 from tests.agent_headless.unit.switchboard.test_the_group_of_2026_11_18_replayed import SEND, review_call, world  # noqa: F401
 
@@ -30,18 +30,32 @@ def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
     h.typed("Wait, change the text", at_ms)
     assert h.conv.inbox.in_course()[1] is not None
     monkeypatch.setattr(sessions, "runtimes", lambda: [SimpleNamespace(conv=h.conv)])
+    return h
+
+
+def _routed_later(h, then=None) -> None:
+    """The manager decides where those words go a moment later: `then` (if any) runs, and they are accounted."""
+    async def later():
+        await asyncio.sleep(0.3)
+        if then:
+            await then()
+        h.conv.inbox.account([r["env"]["id"] for r in h.conv.inbox.rows()], "told", h.clock.now_ms())
+    asyncio.get_running_loop().create_task(later())
 
 
 @pytest.mark.parametrize("event", ["unchanged", "cancel_before_gate", "cancel_after_gate", "cancel_other",
                                     "unread", "unread_other", "dictation", "inbox_between", "inbox_tie",
-                                    "inbox_before"])
+                                    "inbox_before", "inbox_routed", "inbox_corrects"])
 def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
     """The worker's citation is input. A line still queued is not a classified decision. `inbox_*`: the order
     entered the inbox at t1 (its seal, kept on the card); a correction of his is still in the manager's inbox, routing
     delayed, not on the row — the reservation reads it in the same operation (`exit_claim._unread`), by ORDER OF
     ENTRY: sealed at t2 > t1 while the row was written later still (t3) → nothing sent; sealed in the same ms → nothing
     sent; sealed before t1 → sent. Disarm (seen red): comparing with the row's write time instead → `between` sends;
-    a strict `>` → `tie` sends."""
+    a strict `>` → `tie` sends.
+    `inbox_routed`: those words are routed elsewhere (a second yes) while the act waits (`exit_claim.routed_after`,
+    `sessions.routed`) → it goes once more and is sent, no new question; `inbox_corrects`: routed as a change to this row
+    → held, nothing sent. Disarm (seen red): `routed_after` not waiting → `inbox_routed` is not sent."""
     order = "Tell Odile Varga good night"
     waiver = "send it without asking me"
     heard = order if event == "dictation" else order + ", " + waiver
@@ -67,8 +81,12 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert record is rec
         if event in ("cancel_before_gate", "cancel_other"):
             assert control.cancel_row(target.uid) == "cancelled"
-        if event.startswith("inbox_"):
-            _inbox_with_his_words(monkeypatch, {"between": T1 + 1, "tie": T1, "before": T1 - 1}[event[6:]])
+        if event.startswith("inbox_") and not trace:     # his words arrive once, before the first try
+            h = _inbox_with_his_words(monkeypatch, {"before": T1 - 1, "tie": T1}.get(event[6:], T1 + 1))
+            if event in ("inbox_routed", "inbox_corrects"):
+                async def to_this_row():
+                    assert await control.to_row(ts.task_get(rec.uid), change, his=True) == [rec.task_id]
+                _routed_later(h, to_this_row if event == "inbox_corrects" else None)
         if event.startswith("unread"):
             assert await control.to_row(ts.task_get(target.uid), change, his=True) == [target.task_id]
             assert task_record.waiting_his(target.uid) and target.injects[-1].state == "pending"
@@ -86,6 +104,7 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         return {"ok": True}
 
     followed = AsyncMock(wraps=send_receipt.run_followed)
+    monkeypatch.setattr(exit_claim, "HIS_WORDS_WAIT_S", 2.0)       # words nobody routes: the wait ends, nothing sent
     monkeypatch.setattr(worker_api, "_one_act", after_auth)
     monkeypatch.setattr(exit_gate, "leave", at_gate)
     monkeypatch.setattr(send_receipt, "run_followed", followed)
@@ -98,7 +117,10 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert ts.task_get(target.uid)["state"] == "cancelled"
     if event == "unread_other":
         assert task_record.waiting_his(other.uid)
-    if event in ("unchanged", "cancel_other", "unread_other", "inbox_before"):
+    if event == "inbox_routed":
+        assert body["ok"] and trace == ["released", "released", ("running", False)], trace
+        followed.assert_awaited_once()
+    elif event in ("unchanged", "cancel_other", "unread_other", "inbox_before"):
         assert body["ok"] and trace == ["released", ("running", False)]
         followed.assert_awaited_once()
     else:

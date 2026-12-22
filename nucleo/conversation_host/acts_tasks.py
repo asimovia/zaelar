@@ -224,12 +224,12 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     # Question controls have no target on a running row. Preserve a directed revision, never a batch mute.
     live = single and p and p.get("state") == board.RUNNING and p.get("dispatch") and not p.get("ask_id")
     revision = live and args.get("reads") == act.CHANGES and routing.said().strip()
-    if not revision and args.get("mute_reminders"):
-        if (p and p.get("state") == board.WAITING and p.get("ask_id") and p["ask_id"] == art.get("ask_id")
-                and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
-                and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True)):
-            return ToolResult("ok", {"muted": p["ask_id"]})
+    if not revision and args.get("mute_reminders") and not (p and p.get("state") == board.WAITING and p.get("ask_id")
+            and p["ask_id"] == art.get("ask_id") and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
+            and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True)):
         return ToolResult("failed", {"task": which, "delivered": False})
+    if not revision and args.get("mute_reminders") and args.get("again") not in (True, "true"):   # a mute never
+        return ToolResult("ok", {"muted": p["ask_id"]})                                         # swallows `again`
     if not revision and args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)

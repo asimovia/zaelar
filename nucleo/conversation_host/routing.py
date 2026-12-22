@@ -74,21 +74,22 @@ def answered(text: str) -> str | None:
             trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
+        if verdict == "no":                  # his no, taken by the answer door: nothing runs — told at once, never
+            now = asker.artefact(str(p["key"]))          # over another generation or a recorded yes
+            if now.get("gen") != entry.get("gen") or now.get("decision") not in (None, "", "no"):
+                return ""
+            wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})
+            return acts_widget.ran_line({"answered": "no", "done": "cancelled"},
+                                        {"retained": {"widget": wid, "action": action}}, text)
         current = asker.artefact(str(p["key"]))
         claim = current.get("claim") or {}
         if (current.get("gen") != entry.get("gen") or current.get("decision") != verdict
                 or claim.get("state") not in ("started", "done")):
             return ""
-        if verdict == "no" and claim["state"] != "done":
-            return ""
         if verdict == "yes" and not (claim.get("receipts") or {}).get("started"):
             return ""
         if inline and not (got := acts_widget.ran(str(p["key"]), entry, verdict)).get("errand"):
             return acts_widget.ran_line(got, entry, text)      # …a yes that STARTED its errand: the fixed ack below
-        if verdict == "no":                  # handed on as its pick (`proven`): the door takes it as his no — never covered
-            wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})
-            return acts_widget.ran_line({"answered": "no", "done": "cancelled"},
-                                        {"retained": {"widget": wid, "action": action}}, text)
         wid, action, _payload = consent_ask.act_of(entry.get("retained") or {})   # his yes to ANY held act: under way,
         return acts_widget.ran_line({"done": "started"}, {"retained": {"widget": wid, "action": action}}, text, rest="")
         # never «done» before the act's receipt (INI-083 N3), never a cover chosen by its likeness to his «yes» (H2)

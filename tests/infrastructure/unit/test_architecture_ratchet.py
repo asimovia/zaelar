@@ -3216,3 +3216,6 @@ _raise("conversation", 66)  # INI-103-T2 v3: a model request ends at its transpo
 _raise("nucleo/conversation_host", 11)  # INI-103-T2: an act declares what it runs with (`acts._on`, `runs_with`); the batch's inbox seal is kept (`routing.entered`) and the host says whether his words entered since wait in a manager's inbox (`sessions.words_entered_since`).
 _raise("nucleo/workers", 6)  # INI-103-T2: his line keeps its batch's inbox seal and the exit reservation reads, by order of entry, his words still in the inbox in the same operation (`exit_claim._unread`, CRIT-T13c).
 _raise("nucleo/circuit", 3)  # INI-103-T2: an errand's card keeps the inbox seal of the words it is born from (`ledger.card_of`).
+_raise("nucleo/conversation_host", 13)  # INI-103-T2: the host waits for the manager to route his held words (`sessions.routed`) and lists them (`words_entered_since`); his no taken by the answer door is told at once (`routing.answered`).
+_raise("nucleo/workers", 13)  # INI-103-T2: an act held only by his unrouted words waits for the manager's decision and goes once more (`exit_claim.routed_after`, `HIS_WORDS_WAIT_S`), on the worker's act and on the act his yes runs (`worker_api_retained._run_held`).
+_raise("nucleo/cli", 5)  # INI-103-T2: the worker's act and the act his yes runs go once more after his unrouted words are routed (`exit_claim.routed_after`).

@@ -470,3 +470,23 @@ def test_fast_uncertain_answer(door, monkeypatch, route, lang):
         assert result.data.get("outcome") == "unknown" and "asked" not in result.data
         assert result.data["done"] == "unverifiable"
     assert calls == [True]
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_his_no_to_a_workers_held_act_is_told_at_once(door, monkeypatch, lang):
+    """INI-103-T2: «No.» to a worker's held send was taken by the answer door and the manager said nothing — the
+    worker's act was not recorded as done yet. Taken, his no runs nothing: it is told at once, in his language.
+    Disarm (seen red): the no told only once the claim is `done` → an empty line."""
+    from i18n import langs
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import routing
+    from nucleo.request import consent_ask
+    from nucleo.switchboard import act
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    entry = {"ask_id": "w_q", "gen": "w_g", "state": "pending", "options": consent_ask.yes_no(),
+             "retained": {"widget": "mensajeria", "action": "send_to"}}
+    monkeypatch.setattr(routing, "_heard_last", lambda: {"key": "w_row", "ask_id": "w_q", "observed": entry})
+    monkeypatch.setattr(asker, "artefact", lambda uid: {**entry, "decision": "no"})     # no claim: nothing ran
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: True)
+    assert routing.answered("No.") == langs.spec(lang).said_no

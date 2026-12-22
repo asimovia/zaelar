@@ -149,8 +149,11 @@ async def _run_held(e: dict, rec) -> dict:
                 review = {**(review or {}), "held_effective": retained["effective"]}
             if owner.get("answering") and e.get("origin_ask"):
                 review = {**(review or {}), "answered": e["origin_ask"]}
-            _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
-                                                  "asked", e.get("requested", ""), review)
+            while True:                        # held by his words not routed yet: their decision, then again
+                _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
+                                                      "asked", e.get("requested", ""), review)
+                if not await exit_claim.routed_after(_parked):
+                    break
         if refused:
             result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
