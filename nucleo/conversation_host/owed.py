@@ -252,7 +252,7 @@ class NoticesOwed:
 
         async def worded():
             text = await asyncio.to_thread(PackWords().acted, list(acts), what, rest)
-            await notices.notify("zaelar", text, key=key, speak=voice)
+            await notices.notify("zaelar", text, key=key, speak=voice, asks_=False)
         if acts:
             coro = worded()
         else:
@@ -265,7 +265,7 @@ class NoticesOwed:
             else:                                             # a failure with nothing done: told once (`failed.failed_line`)
                 from conversation.manager.failed import failed_line
                 text = PackWords().line(failed_line(reason.removeprefix("failed:")))
-            coro = notices.notify("zaelar", text, key=key, speak=voice)
+            coro = notices.notify("zaelar", text, key=key, speak=voice, asks_=False)   # ours: never a task's question
         try:
             asyncio.get_running_loop().create_task(coro)
         except RuntimeError:
