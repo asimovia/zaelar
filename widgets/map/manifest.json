@@ -12,6 +12,12 @@
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
       "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle", "stop": {"act": "stop_navigation", "when": "guiding"}},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
+      "destination": {"type": "text:60", "follows": "trip", "rest": ""},
+      "turn_in": {"type": "text:60", "follows": "trip", "rest": ""},
+      "road": {"type": "text:60", "follows": "trip", "rest": ""},
+      "remaining_distance": {"type": "text:60", "follows": "trip", "rest": ""},
+      "remaining_time": {"type": "text:60", "follows": "trip", "rest": ""},
+      "arrival": {"type": "text:60", "follows": "trip", "rest": ""},
       "fullscreen": {"type": "bool", "follows": "trip", "rest": false},
       "zoom": {"type": "int:1-18"}
     }

@@ -114,7 +114,7 @@ def read(wid: str, *, with_state: bool = True) -> str:
     parts: list[str] = []
     try:
         from widgets import refs, state_render
-        if with_state and (st := state_render.clause(wid)):
+        if with_state and (st := state_render.clause(wid, room=state_render.READ_MAX)):
             parts.append(f"app state (reported): {st}")       # V2-884: the one reader the turn uses too
         digest = str(refs.prompt_digest(wid) or "").strip()
         if digest:

@@ -3214,3 +3214,4 @@ _raise("widgets", 7)  # INI-103-T7, the operator's decision: a widget declared `
 _raise("nucleo/conversation_host", 3)  # INI-103-T7, the operator's decision: a widget declared `used_by: workers` (the web browser) is out of the manager's index, words, shortcut, acts and reads (`runtime.workers_only`), still in the workers' index.
 _raise("widgets", 10)  # INI-103-T7 cloud audit: an act that ends work in course by its widget's declared stop runs on his words (`state_render.ends`); the map declares its route.
 _raise("nucleo/request", 4)  # same: the bounded reader of his words reads a stop of running work (`asked.STOP`), as it reads a data change.
+_raise("widgets", 2)  # operator, 2026-12-22: a read of a widget carries its whole state line (`state_render.READ_MAX`), the prompt line stays short.

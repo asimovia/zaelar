@@ -14,6 +14,7 @@ from widgets import state, state_decl as decl
 
 PENDING_S = 5.0
 CLAUSE_MAX = 160
+READ_MAX = 900
 MAX_SURFACES = 2
 #: A text value is shortened to no less than this before a field is dropped; a second surface keeps at least `OTHER_MIN`.
 TEXT_MIN = 12
@@ -312,8 +313,9 @@ def _surface_acts(app: str) -> bool:
         return True
 
 
-def clause(app, dev=None) -> str:
-    """The app's one state line for the prompt, "" when it declares no state. ≤ `CLAUSE_MAX` whatever it holds. Never
+def clause(app, dev=None, room: int = CLAUSE_MAX) -> str:
+    """The app's one state line, "" when it declares no state: ≤ `room` whatever it holds (`CLAUSE_MAX` in the prompt,
+    `READ_MAX` when a read asks for it, so every field it reports reaches the answer). Never
     «unreported»: what no screen confirms is what was ordered, marked so, and the head says how it is seen."""
     from voice import screens
     app = decl.base(app)
@@ -330,7 +332,7 @@ def clause(app, dev=None) -> str:
     shown = [g[1] for g in groups[:MAX_SURFACES]]
     more = len(groups) - len(shown)
     extra = f"; +{more} more" if more else ""
-    left, parts = CLAUSE_MAX - len(extra) - 2 * (len(shown) - 1), []
+    left, parts = room - len(extra) - 2 * (len(shown) - 1), []
     word = lambda s: screens.surface(s["dev"]) or s["dev"]                 # noqa: E731
     devs = {s["dev"]: word(s) for s in surfaces if s["dev"]}
     here = lambda ms: any(list(devs.values()).count(word(m)) > 1 and m["dev"] == screens.current()   # noqa: E731 — two

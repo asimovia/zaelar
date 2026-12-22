@@ -24,6 +24,7 @@ function road(result) {
     }
   }
   return {segments:segments.reverse(), total:remaining, duration:result.duration, gap:result.road_end_gap_m,
+          roads:result.steps.map(step => step.name || ""),
           path:result.steps.flatMap(step => step.points)};
 }
 
@@ -132,14 +133,16 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     }, 500);
   };
   const dispose = () => { closed = true; halt(); };
-  const show = (phase, title, summary = "", maneuver = "") => {
+  // What the screen shows of the trip is ONE object: it paints the panel and it is the state the engine reads.
+  const show = (phase, title, summary = "", maneuver = "", trip = {}) => {
     panel.dataset.phase = phase;
     view.parentElement.dataset.phase = phase;
     if(phase === "guiding") arrival.append(stop);
     else actions.append(stop);
     if(line.textContent !== title) line.textContent = title;
     detail.textContent = [title === target.name ? "" : target.name, summary].filter(Boolean).join(" · ");
-    report(phase,maneuver);
+    const named = String(target.name || "");      // a destination given as coordinates has no name: never a position
+    report(phase,maneuver,{destination:/^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*$/.test(named) ? "" : named, ...trip});
   };
   // Each state the voice says as it is: without permission, without a position, without a route, switch off.
   const wait = (phase, label) => {
@@ -220,14 +223,18 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
       sign.dataset.arrow = arrow;
       sign.replaceChildren(glyph(paths[arrow]));
     }
-    range.textContent = distance(at.turn, ctx.lang);
     const arrivalTime = new Date(Date.now() + route.duration * at.left / route.total * 1000);
+    const trip = {turn_in:distance(at.turn, ctx.lang), remaining_distance:distance(at.left,ctx.lang),
+      remaining_time:minutes < 60 ? t("minutes",{n:minutes},"{n} min")
+        : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min"),
+      arrival:arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),
+      road:route.roads[at.step-1] || ""};
+    range.textContent = trip.turn_in;
     eta.dateTime = arrivalTime.toISOString();
-    eta.textContent = arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    remaining.textContent = minutes < 60 ? t("minutes",{n:minutes},"{n} min")
-      : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min");
-    length.textContent = distance(at.left,ctx.lang);
-    show("guiding",maneuver,"",maneuver);
+    eta.textContent = trip.arrival;
+    remaining.textContent = trip.remaining_time;
+    length.textContent = trip.remaining_distance;
+    show("guiding",maneuver,"",maneuver,trip);
     // Each turn is said once, as he nears it (or as guidance starts), through the engine's out-of-turn mouth.
     if(!told.has(at.step) && (at.turn <= 250 || !told.size)){
       told.add(at.step);

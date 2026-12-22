@@ -156,8 +156,8 @@ export function render(el, data, ctx){
     const c = fit(places,w-right,Math.max(96,h-top-bottom),34);
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
-  let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false;
-  const report = () => reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full);
+  let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
+  const report = () => reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip);
   const relayout = () => {
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
@@ -215,10 +215,11 @@ export function render(el, data, ctx){
     center.onclick = () => { following = true; if(fix) paint(fix,path); };
     if(!d.guidance.mode || d.guidance.mode === "driving") ctl.prepend(center);
     el._hbMapReport = report;
-    el._hbMapStop = follow(view,d.guidance,ctx,tt,paint,(next, cue) => {
-      if(phase === next && maneuver === cue) return;
+    el._hbMapStop = follow(view,d.guidance,ctx,tt,paint,(next, cue, shown = {}) => {
+      if(phase === next && maneuver === cue && JSON.stringify(trip) === JSON.stringify(shown)) return;
       phase = next;
       maneuver = cue;
+      trip = shown;
       report();
     }, () => render(el, {...el._hbMapData, guidance:null}, ctx),
     () => { full = el.offsetWidth >= innerWidth * 0.95 && el.offsetHeight >= innerHeight * 0.8; report(); });
@@ -268,9 +269,12 @@ export function render(el, data, ctx){
 // many places are pinned, the one picked (by name, "" = none) and how close it looks (his hand on +/−).
 // A map with no size (minimised, hidden) fits its camera to a size it guessed: its zoom is unknown then (`null`, plan
 // estado-UI V6), never a zoom nobody asked for.
-function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false){
+const TRIP = ["destination", "turn_in", "road", "remaining_distance", "remaining_time", "arrival"];
+// A trip says everything its panel shows (`guidance.show`'s object: destination, the next turn and how far, the road,
+// distance and time left, the arrival), so the engine can answer whatever he asks about it; a field off the panel rests.
+function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false, trip = {}){
   if(!ctx || typeof ctx.state !== "function") return;
   const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    navigation, maneuver, fullscreen, ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
+    navigation, maneuver, fullscreen, ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }
