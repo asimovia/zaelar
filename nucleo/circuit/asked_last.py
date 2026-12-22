@@ -189,6 +189,14 @@ def _told(ask_id: str = "") -> list:
     return [r for r in _ROWS if r["end"] is not None and r["outcome"] != NONE and (not ask_id or r["ask_id"] == ask_id)]
 
 
+def told_last(ask_id: str) -> bool | None:
+    """No other question was told after this one (C13c), open or not: None when this one was never told either."""
+    with _LOCK:
+        t = max((r["end"] for r in _told(str(ask_id))), default=0.0) if ask_id else 0.0
+        later = any(r["end"] > t for r in _told() if r["ask_id"] and r["ask_id"] != ask_id)
+    return False if later else (True if t else None)
+
+
 def told_at(ask_id: str, *, since: float = 0) -> float:
     """Only presentations begun since this question existed count, even if a previous one ended later."""
     with _LOCK:

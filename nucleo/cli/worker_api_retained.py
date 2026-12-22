@@ -202,8 +202,8 @@ async def confirm_retained(rec) -> dict:
         return {"ok": False, "error": "he said no to this act: it is not sent — end saying so"}
     res = receipt(e)
     if res.get("changes") or res.get("undecided"):
-        return {"ok": False, "outcome": "his_words", "error": "His words answered your question: decide by your playbook. "
-                "To act on them, call the very act again unchanged; anything different is a new question."}
+        return {"ok": False, "outcome": "his_words", "error": "His words came to your question: decide by your playbook whether they answer "
+                "it. Only an approval of exactly this act lets you call it again unchanged; anything else approves nothing."}
     return res
 
 

@@ -85,10 +85,10 @@ def rebrief(row: dict, entry: dict) -> str:
         if res.get("outcome") in ("unknown", "not_run"):
             lines.append(f"The act ({act}): {res.get('error') or res['outcome']}")
         elif res.get("undecided"):
-            lines.append(f"The act you asked to confirm ({act}) did NOT run: his words above answer your question, and you "
-                         "decide what they mean by your playbook. If they approve exactly that act, call it again "
-                         "unchanged and it runs; if they decline it, drop it; if anything differs or you doubt, ask a "
-                         "NEW question. Never repeat the same question.")
+            lines.append(f"The act you asked to confirm ({act}) did NOT run: his words above came while it "
+                         "waited; you decide by your playbook whether they answer it. Only words that approve exactly "
+                         "that act let you call it again unchanged; words about anything else approve nothing (keep it "
+                         "held); a no drops it; if anything differs or you doubt, ask a NEW question. Never repeat it.")
         elif res.get("changes"):
             lines.append(f"The act you asked to confirm ({act}) did NOT run: his answer CHANGES it. Redo it with his "
                          "change (he is asked again).")

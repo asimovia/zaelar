@@ -120,3 +120,53 @@ def test_the_exit_door_runs_on_his_words_only_the_act_he_heard(fresh, monkeypatc
     same = exit_gate.leave(rec, "widget_data", SEND["payload"]).verdict
     assert same == ("released" if heard_first else "ask")
     assert exit_gate.leave(rec, "widget_data", _with(text="llego en diez minutos")["payload"]).verdict == "ask"
+
+
+def test_with_two_sends_pending_his_words_go_only_to_the_question_he_heard_last(fresh, monkeypatch):
+    """Two held sends; he heard the second last. Words routed to the first are not delivered: the model is told whose
+    question he heard last. Disarm: `acts_tasks._heard_later` → None → the first task takes them → red."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from tests.agent_headless.unit.heard import heard
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
+    from tests.agent_headless.unit.heard import told
+    told(first)
+    heard(second)
+    monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
+    wrong = acts_tasks._say({"task": "b0-7"})
+    assert not wrong.data.get("delivered") and wrong.data["reason"] == "not_last" and wrong.data["heard_last"] in ("b0-8", "#8") and "task_say" in wrong.data["do"]
+    assert asker.artefact("b0-7")["state"] == "pending" and not fresh.resumed
+    right = acts_tasks._say({"task": "b0-8"})
+    assert right.data.get("delivered") and fresh.resumed[-1][0] == "b0-8"
+    again = acts_tasks._say({"task": "b0-7"})    # #8's question closed: the last told is still not #7's
+    assert not again.data.get("delivered") and again.data["reason"] == "not_last" and asker.artefact("b0-7")["state"] == "pending"
+
+
+def test_typed_with_two_open_the_last_told_is_heard_and_its_exact_act_leaves(fresh, monkeypatch):
+    """Typed, two questions open: the sealed reader names no owner (`last` False), yet the last question told is the
+    one he answered, so its exact act is released. Disarm: `asked_last.told_last` → None → nothing leaves → red."""
+    from nucleo.circuit import asked_last
+    from nucleo.conversation_host import acts_tasks, routing
+    from tests.agent_headless.unit.heard import he_speaks, told
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    bruno = _with(contact="Bruno Prueba")
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=bruno)
+    told(first)
+    told(second)
+    he_speaks()
+    monkeypatch.setattr(asked_last, "last", lambda *a, **k: False)
+    monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
+    assert acts_tasks._say({"task": "b0-8"}).data.get("delivered")
+    assert consent_ask.released_by_his_words("b0-8", bruno) and not consent_ask.released_by_his_words("b0-7", SEND)

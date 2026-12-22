@@ -3236,3 +3236,6 @@ _raise("nucleo/request", -25)  # INI-103-T14: `consent_ask.interpreted` is exact
 _raise("nucleo/switchboard", -23)  # INI-103-T14: `act.deliver` hands his words over as he said them (no `reads`, no `_aside`).
 _raise("nucleo/workers", -4)  # INI-103-T14: `cites_instruction` gone with the revision judge; the send gate reads `released_by_his_words`.
 _raise("nucleo/cli", 1)  # INI-103-T14: the answer door stamps that his words came after the question he heard last (`heard`, C13c), what the send gate reads.
+_raise("nucleo/conversation_host", 20)  # INI-103-T14: words routed to a task whose question is not the last one he heard are not delivered; the model is told whose question he heard last (`acts_tasks._heard_later`, C13c), an explicit group aside.
+_raise("nucleo/circuit", 8)  # INI-103-T14: `asked_last.told_last` — typed with two questions open, the last one told is the one he answers (C13c)
+_raise("nucleo/cli", 0)  # INI-103-T14: the heard stamp also reads the last question told

@@ -140,7 +140,7 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
         _refused_goal(uid, retained, e)
     elif retained.get("action") and said is None:      # his words, not a decision: the worker reads them
         e["result"] = {"ok": False, "changes": True} if changes else {"ok": False, "undecided": True}   # nothing runs: the worker decides
-        e["heard"] = __import__("nucleo.circuit.asked_last", fromlist=["x"]).last(corr_id, any_line=True, gen=e.get("gen"))   # (C13c)
+        e["heard"] = (_al := __import__("nucleo.circuit.asked_last", fromlist=["x"])).last(corr_id, gen=e.get("gen")) or _al.told_last(corr_id) is True  # (C13c)
     elif retained.get("action") and (moved := _moved(uid, corr_id, e, by=by)):
         if moved.get("stale"):                         # refused: nothing consumed, nothing resumed
             return False
