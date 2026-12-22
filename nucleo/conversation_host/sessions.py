@@ -45,9 +45,16 @@ def words_entered_since(ms: int, own) -> list:
             for iv, s in rt.conv.inbox.unaccounted() if s >= ms and iv not in own]
 
 
-async def routed(ivs, timeout_s: float) -> bool:
+def decided_within_s() -> float:
+    """How long the manager may take to decide where his words go: a run ends with data or an error within its two
+    declared transport timeouts (the request and its stand-in, `Config.model_timeout_max_ms`)."""
+    return max((2 * rt.conv.cfg.model_timeout_max_ms / 1000 for rt in runtimes() if getattr(rt.conv, "cfg", None)),
+               default=0.0)
+
+
+async def routed(ivs) -> bool:
     """Wait until the manager has decided where those entries go (each one accounted); False when it did not in time."""
-    deadline = time.monotonic() + timeout_s
+    deadline = time.monotonic() + decided_within_s()
     while set(ivs) & set(words_entered_since(0, ())):
         if time.monotonic() > deadline:
             return False

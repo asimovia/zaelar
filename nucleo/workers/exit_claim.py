@@ -78,16 +78,12 @@ def scope_of(update):
     return _keys(action, payload, original)[1]
 
 
-#: how long an act held by his words still in the manager's inbox waits for the manager to route them
-HIS_WORDS_WAIT_S = 90.0
-
-
 async def routed_after(res) -> bool:
     """A reservation held only by his words the manager has not routed yet (`his_words`, CT4) waits for that decision;
     True: routed, the act goes again (each new hold is newer words, each waited for) — words that change this task are on its row by then and hold it, any other
     words let it go with no new question (INI-103-T2)."""
     from nucleo.conversation_host import sessions
-    return isinstance(res, dict) and bool(res.get("his_words")) and await sessions.routed(res["his_words"], HIS_WORDS_WAIT_S)
+    return isinstance(res, dict) and bool(res.get("his_words")) and await sessions.routed(res["his_words"])
 
 
 def _unread(line, row) -> list:   # his words entered with or after the row's last ones, still in the manager's inbox

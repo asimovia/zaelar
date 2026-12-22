@@ -11,7 +11,7 @@ from nucleo import dispatch, wording
 from nucleo.cli import worker_api
 from nucleo.dispatch import control
 from nucleo.request import send_receipt
-from nucleo.workers import exit_claim, exit_gate, task_record
+from nucleo.workers import exit_gate, task_record
 from tests.infrastructure.unit.core.test_observability_flows import _settle, wired  # noqa: F401
 from tests.agent_headless.unit.switchboard.test_the_group_of_2026_11_18_replayed import SEND, review_call, world  # noqa: F401
 
@@ -25,7 +25,9 @@ def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
     from conversation.store.memory import MemoryStore
     from nucleo.conversation_host import sessions
     from tests.conversation.unit.convkit import Harness
-    h = Harness(MemoryStore(), grace=False)
+    from conversation.config import Config
+    h = Harness(MemoryStore(), grace=False, config=Config(model_timeout_max_ms=1000))   # its bound: 2 s, nobody routes
+
     h.live = False                                          # nothing pumps: no run takes them
     h.typed("Wait, change the text", at_ms)
     assert h.conv.inbox.in_course()[1] is not None
@@ -104,7 +106,6 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         return {"ok": True}
 
     followed = AsyncMock(wraps=send_receipt.run_followed)
-    monkeypatch.setattr(exit_claim, "HIS_WORDS_WAIT_S", 2.0)       # words nobody routes: the wait ends, nothing sent
     monkeypatch.setattr(worker_api, "_one_act", after_auth)
     monkeypatch.setattr(exit_gate, "leave", at_gate)
     monkeypatch.setattr(send_receipt, "run_followed", followed)

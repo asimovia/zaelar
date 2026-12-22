@@ -27,7 +27,7 @@ def test_his_yes_waits_for_his_unrouted_words_then_runs_once(monkeypatch, routed
         ran.append(action)
         return {"ok": True}
 
-    async def decided(ivs, timeout_s):
+    async def decided(ivs):
         assert ivs == ["iv_w"]
         return routed
 
@@ -45,3 +45,13 @@ def test_his_yes_waits_for_his_unrouted_words_then_runs_once(monkeypatch, routed
         assert (len(tries), ran, got) == (2, ["schedule"], {"ok": True})
     else:
         assert (len(tries), ran, got.get("his_words")) == (1, [], ["iv_w"])
+
+
+def test_the_wait_is_bounded_by_the_managers_two_declared_transport_timeouts(monkeypatch):
+    """No loose literal: the manager ends a run with data or an error within its request and its stand-in, so the wait
+    is two of its declared transport timeouts (`Config.model_timeout_max_ms`). Disarm (seen red): a literal bound."""
+    from conversation.config import Config
+    monkeypatch.setattr(sessions, "runtimes", lambda: [SimpleNamespace(conv=SimpleNamespace(cfg=Config()))])
+    assert sessions.decided_within_s() == 2 * Config().model_timeout_max_ms / 1000
+    monkeypatch.setattr(sessions, "runtimes", lambda: [SimpleNamespace(conv=SimpleNamespace(cfg=Config(model_timeout_max_ms=7000)))])
+    assert sessions.decided_within_s() == 14.0
