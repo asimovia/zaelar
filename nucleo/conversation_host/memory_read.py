@@ -113,8 +113,9 @@ def _front() -> str:
     f = widget_facts(wid)
     lines = [wid] + ([f"actions: {', '.join(f['actions'])}"] if f["actions"] else [])
     if f["actions"]:
-        lines.append("For ambiguous requests, actions and views of the active widget here take priority over "
-                     "an inactive widget with a matching name. SCREEN shows what is running or paused.")
+        lines.append("He speaks about what he is looking at: a request this widget's actions or views can serve "
+                     "goes to them, before an inactive widget with a matching name and before your own controls or "
+                     "any act of the whole agent. SCREEN shows what is running or paused.")
     lines += [f"fields: {f['fields']}"] if f["fields"] else []
     return "\n".join(lines + ([f"holds: {f['holds']}"] if f["holds"] else []))
 

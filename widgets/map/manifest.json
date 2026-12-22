@@ -6,12 +6,13 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"trip": "guidance.trip", "places": "places", "selected": "selected"},
+    "order": {"trip": "guidance.trip", "muted": "guidance.muted", "places": "places", "selected": "selected"},
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
       "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle", "stop": {"act": "stop_navigation", "when": "guiding"}},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
+      "muted": {"type": "bool", "follows": "muted", "rest": false},
       "destination": {"type": "text:60", "follows": "trip", "rest": ""},
       "turn_in": {"type": "text:60", "follows": "trip", "rest": ""},
       "road": {"type": "text:60", "follows": "trip", "rest": ""},
@@ -129,6 +130,18 @@
       "payload": {"trip": "Optional current trip id"},
       "view": true,
       "done_when": {"widget": "map", "field": "report.navigation", "is": "idle"}
+    },
+    "mute_guidance": {
+      "direct": true,
+      "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute",
+      "payload": {},
+      "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
+    },
+    "unmute_guidance": {
+      "direct": true,
+      "desc": "Speak the route's turns again after mute_guidance",
+      "payload": {},
+      "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
     },
     "directions": {
       "internal": true,
@@ -250,6 +263,7 @@
       "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
+      "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
       "show": {
         "class": "read",
         "by": "as",

@@ -157,7 +157,11 @@ export function render(el, data, ctx){
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
-  const report = () => reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip);
+  const report = () => {            // the route's voice as the latest order says it (a push of the same trip lands here)
+    const muted = !!el._hbMapData?.guidance?.muted, panel = el.querySelector(".mapguide");
+    if(panel) panel.dataset.muted = muted;
+    reportShown(ctx, places, d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip, muted);
+  };
   const relayout = () => {
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
@@ -272,9 +276,9 @@ export function render(el, data, ctx){
 const TRIP = ["destination", "turn_in", "road", "remaining_distance", "remaining_time", "arrival"];
 // A trip says everything its panel shows (`guidance.show`'s object: destination, the next turn and how far, the road,
 // distance and time left, the arrival), so the engine can answer whatever he asks about it; a field off the panel rests.
-function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false, trip = {}){
+function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false, trip = {}, muted = false){
   if(!ctx || typeof ctx.state !== "function") return;
   const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    navigation, maneuver, fullscreen, ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
+    navigation, maneuver, muted, fullscreen, ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }

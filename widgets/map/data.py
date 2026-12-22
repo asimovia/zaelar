@@ -274,9 +274,20 @@ def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, b
     g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
     if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
         return {"ok": False, "error": "Not the trip this screen guides"}
+    if g.get("muted"):                                   # he silenced the route's voice: it guides on screen only
+        return {"ok": True, "muted": True}
     from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
     return {"ok": say_soon.notify_soon(text, key=f"map:turn:{g['trip']}:{p.get('route')}:{p.get('step')}",
                                        title="map", kind="info", ephemeral=True, push_=False)}
+
+
+def _voice(db: dict, muted: bool) -> dict:    # the route's own voice; the route keeps guiding
+    if not db.get("guidance"):
+        return {"ok": False, "error": "no_route_guided"}
+    db["guidance"]["muted"] = muted
+    db["updated"] = _stamp(db.get("updated"))
+    store.save(WID, db)
+    return {"ok": True, "muted": muted}
 
 
 def _not_reached(exc: Exception) -> dict:
@@ -319,8 +330,8 @@ def apply_action(action: str, payload: dict = None) -> dict:
         except navigation.INVALID as exc:    # a router that answered «no route» is not one that never answered
             return {"ok": False, "error": "no_route" if isinstance(exc, (ValueError, KeyError, IndexError))
                     else "router_unreachable"}
-    if action == "announce":                                  # a late turn from the old screen is refused
-        return _announce(db, p)
+    if action in ("announce", "mute_guidance", "unmute_guidance"):   # the route's turns: said (a late screen's refused)
+        return _announce(db, p) if action == "announce" else _voice(db, action == "mute_guidance")   # or silenced
     if action == "stop_navigation":
         if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
             return {"ok": False, "error": "Trip changed"}

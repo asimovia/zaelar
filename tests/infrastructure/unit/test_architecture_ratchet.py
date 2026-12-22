@@ -3215,3 +3215,4 @@ _raise("nucleo/conversation_host", 3)  # INI-103-T7, the operator's decision: a 
 _raise("widgets", 10)  # INI-103-T7 cloud audit: an act that ends work in course by its widget's declared stop runs on his words (`state_render.ends`); the map declares its route.
 _raise("nucleo/request", 4)  # same: the bounded reader of his words reads a stop of running work (`asked.STOP`), as it reads a data change.
 _raise("widgets", 2)  # operator, 2026-12-22: a read of a widget carries its whole state line (`state_render.READ_MAX`), the prompt line stays short.
+_raise("widgets", 15)  # operator, 2026-12-22: the route has its own voice (`mute_guidance`/`unmute_guidance`, `muted` shown and reported); FRONT puts the widget in front before the agent's own controls.
