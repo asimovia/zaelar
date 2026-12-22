@@ -51,7 +51,9 @@ def line(row: dict, now: float, place: int = 0, live: dict | None = None, target
             bits.append(f"NOT finished; its last progress note: «{note[:160]}»")   # a note, never its delivery
     elif row.get("state") == "waiting" and row.get("ask"):
         qid = f" as question {row['ask_id']}" if row.get("ask_id") else ""      # the id our line in TIMELINE carries
-        asked = f"ASKED{qid} ({_age(row.get('waiting_since'), now)}): «{' '.join(str(row['ask']).split())[:240]}»"
+        last = " SAID LAST (his words naming no task go here)" if row.get("ask_id") and __import__("nucleo.circuit.asked_last", fromlist=["x"]).told_last(
+            row["ask_id"]) is True else ""                                       # the one his unnamed words answer
+        asked = f"ASKED{qid}{last} ({_age(row.get('waiting_since'), now)}): «{' '.join(str(row['ask']).split())[:240]}»"
         bits.append(asked + (f" · answers: {a}" if (a := _answers(row, targets)) else ""))
     elif __import__("nucleo.workers.ended", fromlist=["x"]).paused(row):   # his pause: no question, nothing to answer
         bits.append("PAUSED by him: only his «go on» (task_pause, go_on) resumes it")

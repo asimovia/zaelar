@@ -243,3 +243,20 @@ def test_the_resume_after_his_words_hands_the_held_act_to_confirm_send_not_to_an
     brief = worker_api_resume.rebrief(ts.task_get(uid), e)
     assert "confirm_send" in brief and "did NOT run" in brief and "external event" not in brief, brief
     assert "event" not in worker_api_resume.context_for(ts.task_get(uid), e)
+
+
+def test_open_marks_the_question_said_last_where_his_unnamed_words_go(fresh):
+    """Two questions waiting: OPEN marks the one said last, so his words naming no task go to it (the manager still
+    routes by identity when he names one). Disarm: drop the `SAID LAST` mark in `open_block.line` → red."""
+    from nucleo.conversation_host import open_block
+    from tests.agent_headless.unit.heard import heard, told
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
+    told(first)
+    heard(second)
+    alba, bruno = (open_block.line(ts.task_get(u), time.time()) for u in ("b0-7", "b0-8"))
+    assert "SAID LAST" in bruno and "SAID LAST" not in alba, (alba, bruno)
