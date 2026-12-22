@@ -1,0 +1,74 @@
+"""INI-103-T5 — what the contacts widget READS of a person carries the identity its own acts ask for.
+
+Measured on an installed build: asked for a person's card, the model read three people (name, aliases, phones,
+no id), then called `show_contact {name}` — refused, the act names a person by `contactId` — and guessed a
+`show_view {view}` — refused again. The contract was right; the read left the model nothing but a made-up field.
+
+The class: a widget's read must hand over the field its acts name a row by (`ref` in the manifest). Every row a
+read returns — the record of one person, each of several, the short rows of a long list, the digest — carries it.
+And a result the circuit could not verify is never said as a card opened: `show_view` stays `unverifiable`
+(its `done_when_unreadable`), and the receipt line says so (CRIT-CT18). Synthetic directory, never his own.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from widgets import store
+from widgets.contactos import data as contactos
+
+_MANIFEST = json.loads((Path(contactos.__file__).parent / "manifest.json").read_text())
+
+
+def _person(cid, name, **more):
+    return {"id": cid, "kind": "person", "name": name, "phone": "", "email": "", "notes": "", "groups": [],
+            "favorite": False, "channels": [], **more}
+
+
+@pytest.fixture(autouse=True)
+def _directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    store._last_hash.clear()
+    people = [_person("c1", "Cryptonite", phone="+34600000001"),
+              _person("c2", "Ariadna Uno", phone="+34600000002"), _person("c3", "Ariadna Dos", phone="+34600000003")]
+    people += [_person(f"c{i}", f"Relleno Número {i}") for i in range(10, 40)]
+    store.save("contactos", {"_v": 1, "contacts": people, "next_id": 100})
+
+
+def _ref_key():
+    """The field the card's own act names a person by, read from the contract rather than written here."""
+    act = _MANIFEST["actions"]["show_contact"]
+    assert "{contactId}" in json.dumps(act["done_when"]) and "contactId" in act["payload"]
+    return "contactId"
+
+
+def test_one_person_read_carries_the_id_show_contact_asks():
+    out = contactos.read_query("enséñame la ficha de Cryptonite")
+    assert f"[{_ref_key()} c1]" in out, out
+
+
+def test_each_of_several_carries_its_own_id():
+    out = contactos.read_query("la ficha de Ariadna")
+    assert "[contactId c2]" in out and "[contactId c3]" in out, out
+
+
+def test_nobody_is_no_row_and_no_id():
+    assert contactos.read_query("la ficha de Zebedeo Inexistente") == ""
+
+
+def test_the_digest_rows_carry_the_id_too():
+    digest = contactos.prompt_digest()
+    assert "Cryptonite [contactId c1]" in digest, digest
+
+
+def test_an_unverifiable_view_is_never_said_as_a_card_opened(monkeypatch):
+    from nucleo import wording
+    from nucleo.conversation_host.words import PackWords
+    monkeypatch.setattr(wording, "word", lambda *a, **k: k["fallback"])
+    monkeypatch.setattr(PackWords, "line", lambda self, key, near="": key)
+    assert "done_when" not in _MANIFEST["actions"]["show_view"], "show_view cannot be verified: it says so"
+    act = {"act": "widget_action", "args": {"widget": "contactos", "action": "show_view"},
+           "data": {"done": "unverifiable"}}
+    assert PackWords().acted([act], rest="") == "acted_unconfirmed"

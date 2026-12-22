@@ -991,7 +991,8 @@ DOMAINS: list[dict] = [
                                 "mensajería, el handle en la respuesta, y un RESUMEN que ya no puede leerse "
                                 "como negación · el nombre de la pieza en el idioma del operador",
             "ch": UNIT, "paths": [
-                "tests/browser/unit/contactos/test_a_question_about_a_person_is_answered_from_the_record.py"]},
+                "tests/browser/unit/contactos/test_a_question_about_a_person_is_answered_from_the_record.py",
+                "tests/browser/unit/contactos/test_a_read_person_carries_the_id_its_acts_ask.py"]},
         # V2-704, la otra mitad de la misma sesión: a las 14:23 dijo «Contact» y «Contact to the kryptonite» y
         # las DOS se tiraron como ruido de sala (`llm_ambient`). Había reconectado a una sesión parada 1.014 s,
         # así que la ventana estaba fría y el cerebro aún no había hablado: `context` era "". La única fuerza

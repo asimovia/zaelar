@@ -80,3 +80,11 @@ missing row prevents confirmation. An unknown total must never be read as zero.
 Group names can change or coincide across services. Only a source and its stable chat identifier
 can link an imported roster to a directory row. Ambiguous old rows keep their data without
 certifying membership. A local deletion, fold or restore cannot prove a remote membership change.
+
+## 2026-12-22 — every read carries the row's id (INI-103-T5)
+
+Every row a read hands the model — the record of one person, each of several, the short rows of a long
+list and the digest — carries `[contactId <id>]` (`model.ref`), the field this widget's acts name a row
+by. A read that gave a name and not the id left the model only a field the contract refuses. A
+`show_view` the card cannot verify (`done_when_unreadable`) is said as asked, never as a card opened
+(CRIT-CT18). Guard: `tests/browser/unit/contactos/test_a_read_person_carries_the_id_its_acts_ask.py`.
