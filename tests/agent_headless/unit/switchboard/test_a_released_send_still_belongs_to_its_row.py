@@ -19,8 +19,9 @@ from tests.agent_headless.unit.switchboard.test_the_group_of_2026_11_18_replayed
 T1 = 5000    # the order's inbox seal; the row itself is written at the wall clock, long after (t3)
 
 
-def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
-    """The manager's inbox holds his words, routing delayed: accepted, no run has decided where they go."""
+def _inbox_with_his_words(monkeypatch, at_ms: int, account: str = "") -> None:
+    """The manager's inbox holds his words, routing delayed: accepted, no run has decided where they go. `account`:
+    whose manager it is — the send's own (default) or a second one."""
     from types import SimpleNamespace
     from conversation.store.memory import MemoryStore
     from nucleo.conversation_host import sessions
@@ -31,23 +32,32 @@ def _inbox_with_his_words(monkeypatch, at_ms: int) -> None:
     h.live = False                                          # nothing pumps: no run takes them
     h.typed("Wait, change the text", at_ms)
     assert h.conv.inbox.in_course()[1] is not None
-    monkeypatch.setattr(sessions, "runtimes", lambda: [SimpleNamespace(conv=h.conv)])
+    from observability import identity
+    rt, mine = SimpleNamespace(conv=h.conv), account or identity.user_id()
+    monkeypatch.setattr(sessions, "runtimes", lambda: [rt])
+    monkeypatch.setattr(sessions, "get", lambda acct: rt if acct == mine else None)
     return h
 
 
-def _routed_later(h, then=None) -> None:
-    """The manager decides where those words go a moment later: `then` (if any) runs, and they are accounted."""
+def _routed_later(h, then=None, outcome="told", next_yes=0) -> None:
+    """The manager decides where those words go a moment later: `then` (if any) runs, and they are accounted with
+    `outcome`; `next_yes`: a later entry of his sealed then, resolved (a second yes after a failed turn)."""
     async def later():
         await asyncio.sleep(0.3)
         if then:
             await then()
-        h.conv.inbox.account([r["env"]["id"] for r in h.conv.inbox.rows()], "told", h.clock.now_ms())
+        h.conv.inbox.account([r["env"]["id"] for r in h.conv.inbox.rows()], outcome, h.clock.now_ms())
+        if next_yes:
+            await asyncio.sleep(0.3)
+            h.typed("Yes, and you send it", next_yes)
+            h.conv.inbox.account([r["env"]["id"] for r in h.conv.inbox.rows()], "told", h.clock.now_ms())
     asyncio.get_running_loop().create_task(later())
 
 
 @pytest.mark.parametrize("event", ["unchanged", "cancel_before_gate", "cancel_after_gate", "cancel_other",
                                     "unread", "unread_other", "dictation", "inbox_between", "inbox_tie",
-                                    "inbox_before", "inbox_routed", "inbox_corrects"])
+                                    "inbox_before", "inbox_routed", "inbox_corrects",
+                                    "inbox_failed", "inbox_failed_then_yes", "inbox_other_account"])
 def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
     """The worker's citation is input. A line still queued is not a classified decision. `inbox_*`: the order
     entered the inbox at t1 (its seal, kept on the card); a correction of his is still in the manager's inbox, routing
@@ -57,7 +67,12 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
     a strict `>` → `tie` sends.
     `inbox_routed`: those words are routed elsewhere (a second yes) while the act waits (`exit_claim.routed_after`,
     `sessions.routed`) → it goes once more and is sent, no new question; `inbox_corrects`: routed as a change to this row
-    → held, nothing sent. Disarm (seen red): `routed_after` not waiting → `inbox_routed` is not sent."""
+    → held, nothing sent. Disarm (seen red): `routed_after` not waiting → `inbox_routed` is not sent.
+    `inbox_failed`: his correction's turn failed (accounted `failed`, routed nowhere) → still held, nothing sent;
+    `inbox_failed_then_yes`: a later entry of his resolved (a second yes) → sent once. Disarm (seen red): taking
+    leaving the inbox as decided (`unaccounted` for `unresolved`) → `inbox_failed` sends the old text.
+    `inbox_other_account`: the words wait in a second account's manager inbox → they never hold this
+    send. Disarm (seen red): reading every account's inbox → nothing sent."""
     order = "Tell Odile Varga good night"
     waiver = "send it without asking me"
     heard = order if event == "dictation" else order + ", " + waiver
@@ -84,7 +99,10 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         if event in ("cancel_before_gate", "cancel_other"):
             assert control.cancel_row(target.uid) == "cancelled"
         if event.startswith("inbox_") and not trace:     # his words arrive once, before the first try
-            h = _inbox_with_his_words(monkeypatch, {"before": T1 - 1, "tie": T1}.get(event[6:], T1 + 1))
+            h = _inbox_with_his_words(monkeypatch, {"before": T1 - 1, "tie": T1}.get(event[6:], T1 + 1),
+                                      "another-account" if event == "inbox_other_account" else "")
+            if event.startswith("inbox_failed"):
+                _routed_later(h, outcome="failed", next_yes=T1 + 2 if event == "inbox_failed_then_yes" else 0)
             if event in ("inbox_routed", "inbox_corrects"):
                 async def to_this_row():
                     assert await control.to_row(ts.task_get(rec.uid), change, his=True) == [rec.task_id]
@@ -118,10 +136,10 @@ def test_a_released_send_still_belongs_to_its_row(world, monkeypatch, event):
         assert ts.task_get(target.uid)["state"] == "cancelled"
     if event == "unread_other":
         assert task_record.waiting_his(other.uid)
-    if event == "inbox_routed":
+    if event in ("inbox_routed", "inbox_failed_then_yes"):
         assert body["ok"] and trace == ["released", "released", ("running", False)], trace
         followed.assert_awaited_once()
-    elif event in ("unchanged", "cancel_other", "unread_other", "inbox_before"):
+    elif event in ("unchanged", "cancel_other", "unread_other", "inbox_before", "inbox_other_account"):
         assert body["ok"] and trace == ["released", ("running", False)]
         followed.assert_awaited_once()
     else:
@@ -2078,4 +2096,6 @@ def test_his_line_keeps_the_inbox_seal_of_the_batch_it_came_in(world, monkeypatc
     _inbox_with_his_words(monkeypatch, T1)
     assert exit_claim._unread(line, row)                     # another entry in the same ms: held
     from nucleo.conversation_host import sessions
-    assert not sessions.words_entered_since(T1, {iv for iv, _s in sessions.runtimes()[0].conv.inbox.unaccounted()})
+    from observability import identity
+    assert not sessions.words_entered_since(T1, {iv for iv, _s in sessions.runtimes()[0].conv.inbox.unaccounted()},
+                                            identity.user_id())

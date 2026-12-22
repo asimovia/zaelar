@@ -39,10 +39,12 @@ def runtimes() -> list[ConversationRuntime]:
         return [rt for rt, _s in _live.values()]
 
 
-def words_entered_since(ms: int, own) -> list:
-    """His entries sealed at or after `ms`, not `own`, still unaccounted in a manager's inbox (CRIT-T13c)."""
-    return [iv for rt in runtimes() if getattr(rt.conv, "inbox", None)
-            for iv, s in rt.conv.inbox.unaccounted() if s >= ms and iv not in own]
+def words_entered_since(ms: int, own, account: str) -> list:
+    """His entries sealed at or after `ms`, not `own`, whose words reached no destination yet in the manager
+    inbox of `account` only, the send's own (CRIT-T13c)."""
+    rt = get(account)
+    inbox = getattr(getattr(rt, "conv", None), "inbox", None)
+    return [iv for iv, s in inbox.unresolved() if s >= ms and iv not in own] if inbox else []
 
 
 def decided_within_s() -> float:
@@ -52,10 +54,11 @@ def decided_within_s() -> float:
                default=0.0)
 
 
-async def routed(ivs) -> bool:
-    """Wait until the manager has decided where those entries go (each one accounted); False when it did not in time."""
+async def routed(ivs, account: str) -> bool:
+    """Wait until the manager has decided where those entries go — each one resolved, a failed turn's only by a later
+    entry of his resolved; False when that did not happen in time: what they held stays held."""
     deadline = time.monotonic() + decided_within_s()
-    while set(ivs) & set(words_entered_since(0, ())):
+    while set(ivs) & set(words_entered_since(0, (), account)):
         if time.monotonic() > deadline:
             return False
         await asyncio.sleep(0.25)

@@ -122,7 +122,7 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     first_ms = min((e.onset_ms or 0 for e in content), default=None)
     token = before_model.observation.set({"first_ms": first_ms, "origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
                                           "iv": iv, "words": words, "run": run_id, "calls": {},
-                                          "entered": {"ms": max((e.sealed_ms for e in content), default=0),
+                                          "entered": {"ms": max((e.sealed_ms for e in content), default=0), "account": conv.inbox.acct,
                                                       "ivs": [e.refs.intervention_id for e in content]}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did

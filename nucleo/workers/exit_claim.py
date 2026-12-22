@@ -83,13 +83,17 @@ async def routed_after(res) -> bool:
     True: routed, the act goes again (each new hold is newer words, each waited for) — words that change this task are on its row by then and hold it, any other
     words let it go with no new question (INI-103-T2)."""
     from nucleo.conversation_host import sessions
-    return isinstance(res, dict) and bool(res.get("his_words")) and await sessions.routed(res["his_words"])
+    return (isinstance(res, dict) and bool(res.get("his_words"))
+            and await sessions.routed(res["his_words"]["ivs"], res["his_words"]["account"]))
 
 
-def _unread(line, row) -> list:   # his words entered with or after the row's last ones, still in the manager's inbox
+def _unread(line, row) -> dict:   # his words entered with or after the row's last ones, unrouted in ITS account's inbox
     from nucleo.conversation_host import sessions
+    from observability import identity
     e = line.get("entered") or ((row.get("progress") or {}).get(ledger.CARD) or {}).get("entered") or {}
-    return sessions.words_entered_since(int(e.get("ms") or 0), set(e.get("ivs") or ()))
+    acct = str(e.get("account") or identity.user_id())
+    ivs = sessions.words_entered_since(int(e.get("ms") or 0), set(e.get("ivs") or ()), acct)
+    return {"ivs": ivs, "account": acct} if ivs else {}
 
 
 def _blocked(rec, row, line, expected, timed, terms):
@@ -124,7 +128,7 @@ class Claim:
         self.scheduling = bool(payload.get(later.RUN_AT)) or action == "schedule"
         if original and not self.scheduling:
             self.keys += self.terms  # due now: both the original clock and the immediate dispatch
-        self.effect, self.line, self.owner, self.unread = "", {}, runtime_ids.request_token(), []
+        self.effect, self.line, self.owner, self.unread = "", {}, runtime_ids.request_token(), {}
 
     def _move(self, stage):
         from nucleo.circuit import later

@@ -10,7 +10,7 @@ from nucleo.conversation_host import sessions
 from nucleo.request import consent_ask
 from nucleo.workers import task_files, taint
 
-HELD = {"ok": False, "error": "Nothing ran.", "outcome": "not_run", "his_words": ["iv_w"]}
+HELD = {"ok": False, "error": "Nothing ran.", "outcome": "not_run", "his_words": {"ivs": ["iv_w"], "account": "acct"}}
 
 
 @pytest.mark.parametrize("routed", [True, False])
@@ -27,8 +27,8 @@ def test_his_yes_waits_for_his_unrouted_words_then_runs_once(monkeypatch, routed
         ran.append(action)
         return {"ok": True}
 
-    async def decided(ivs):
-        assert ivs == ["iv_w"]
+    async def decided(ivs, account):
+        assert (ivs, account) == (["iv_w"], "acct")
         return routed
 
     async def written(*a, **k):
@@ -44,7 +44,7 @@ def test_his_yes_waits_for_his_unrouted_words_then_runs_once(monkeypatch, routed
     if routed:
         assert (len(tries), ran, got) == (2, ["schedule"], {"ok": True})
     else:
-        assert (len(tries), ran, got.get("his_words")) == (1, [], ["iv_w"])
+        assert (len(tries), ran, got.get("his_words")) == (1, [], {"ivs": ["iv_w"], "account": "acct"})
 
 
 def test_the_wait_is_bounded_by_the_managers_two_declared_transport_timeouts(monkeypatch):
