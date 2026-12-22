@@ -160,6 +160,16 @@ def stops_now(app) -> list[tuple[str, str, str]]:
     return out
 
 
+def ends(card: str, action: str) -> str:
+    """What `action` would end on `card` NOW by its declared stop (the map's route while `guiding`, a countdown while
+    `running`), '' for nothing: an act that undoes work in course runs on his words. Unreadable, a declared stop runs."""
+    app = decl.base(card)
+    try:
+        return ", ".join(now for inst, act, now in stops_now(app) if act == action and card in (app, inst))
+    except Exception:  # noqa: BLE001
+        return "unreadable" if any((st := decl.stop_of(sp)) and st[0] == action for sp in decl.report_fields(decl.of(app)).values()) else ""
+
+
 def in_use(silent_s: float = 0.0) -> list[tuple[str, str, str]]:
     """`(app, instance, "field=value")` the idle stop holds on (V2-969: awake unless provably static): a declared stop
     field on an open screen — or one silent for under `silent_s` — unless that screen REPORTED it (acked or not) away

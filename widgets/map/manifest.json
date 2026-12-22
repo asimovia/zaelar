@@ -10,7 +10,7 @@
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
-      "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle"},
+      "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle", "stop": {"act": "stop_navigation", "when": "guiding"}},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
       "fullscreen": {"type": "bool", "follows": "trip", "rest": false},
       "zoom": {"type": "int:1-18"}
