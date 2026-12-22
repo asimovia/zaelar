@@ -26,7 +26,8 @@ OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply ans
 HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
-                 "if they are about something else, answer that and leave {n} open; never say done without the act")
+                 "if they are about something else, answer that and leave {n} open; never say done without the act, "
+                 "and never ask him about it yourself: only its task asks")
 #: the source of an evidence built from his own entries
 HIS_WORDS = "his_words"
 NO_ORDER = "the answer is an order: reply or no_reply"

@@ -1,6 +1,6 @@
 """One digest per return: what finished, what runs, what waits on him — it INFORMS, never presents a question again
-(INI-103-T2). A question already asked keeps its id and its own presentation; the digest names its task, binds no reply,
-and its reminder is the question's own (`ask_remind`, the same question)."""
+(INI-103-T2). A question already asked keeps its id and its own presentation; the digest names its task and binds no
+reply. Nobody but its owner says a question again (INI-103-T14)."""
 from __future__ import annotations
 
 from loguru import logger

@@ -3239,3 +3239,4 @@ _raise("nucleo/cli", 1)  # INI-103-T14: the answer door stamps that his words ca
 _raise("nucleo/conversation_host", 20)  # INI-103-T14: words routed to a task whose question is not the last one he heard are not delivered; the model is told whose question he heard last (`acts_tasks._heard_later`, C13c), an explicit group aside.
 _raise("nucleo/circuit", 8)  # INI-103-T14: `asked_last.told_last` — typed with two questions open, the last one told is the one he answers (C13c)
 _raise("nucleo/cli", 0)  # INI-103-T14: the heard stamp also reads the last question told
+_raise("nucleo/conversation_host", 3)  # INI-103-T14: a group spares no worker question not told last; the hand-back names the last question told when no sealed reader names one (`HostRoute.heard_open`)

@@ -168,9 +168,8 @@ def current(detail, now):
     row, art = ledger.get(uid) or {}, asker.artefact(uid)
     if (row.get("state") == "waiting" and row.get("waiting_for") == ledger.USER_ANSWER
             and row.get("ask_id") == aid == art.get("ask_id") and art.get("state") == "pending"
-            and art.get("gen") == detail.get("relay_gen", detail.get("reminder_gen")) and not (art.get("claim") or {}).get("state")
-            and (not row.get("deadline") or row["deadline"] > now)
-            and ("reminder_round" not in detail or (art.get("reminder") or {}).get("enabled", True))):
+            and art.get("gen") == detail.get("relay_gen") and not (art.get("claim") or {}).get("state")
+            and (not row.get("deadline") or row["deadline"] > now)):
         return art
 
 

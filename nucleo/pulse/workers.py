@@ -161,7 +161,7 @@ class WorkersPulse:
             import nucleo.dispatch as dispatch, nucleo.cli.worker_api as worker_api
         except Exception:
             return
-        previous, self._reminder_tick = getattr(self, "_reminder_tick", now), now
+        self._reminder_tick = now
         # (1) coalesced projection RAM → STATE (source of truth = RAM; not per-event).
         try:
             dispatch.sync_state()
@@ -200,8 +200,7 @@ class WorkersPulse:
                 out = await self._deliver_keyed("zaelar", line, key, a["task_id"], ask_id=a["ask_id"], detail=detail)
                 if isinstance(out, dict) and (out.get("state") in ("spoken", "shown") or out.get("channel") in ("voice+push", "screen+push")):
                     notice_ask.delivered(detail)
-        from nucleo.pulse import ask_remind, still_on_it
-        await ask_remind.beat(now, self._say, since=previous)
+        from nucleo.pulse import still_on_it
         await still_on_it.beat(sessions, now, self._say)
         # (3) beat + report demand + stuck (silence, said). No age-based question and no budget kill (V2-852 R2).
         for s in sessions:

@@ -228,12 +228,13 @@ def _say_one(which: str, args: dict, *, changes: bool = False, group: bool = Fal
         routing.handed(row["id"], ok)
         out = {"task": f"#{row['num']}", "title": row.get("title"), "noted": ok}                      # a worker:
         return ToolResult("ok", {**out, "note": NOTED}) if ok else ToolResult("failed", out)          # noted on it
-    if p.get("ask_id") and not group and (later := _heard_later(p)):   # the last question he heard is another's
+    inline = bool(art.get("inline"))      # a group spares our own inline acts only: a worker's takes the last told's
+    if p.get("ask_id") and not (group and inline) and (later := _heard_later(p)):
         return ToolResult("failed", {"task": which, "delivered": False, "reason": "not_last",
                                      "heard_last": _num(later), "title": later.get("title"),
                                      "do": f"his words go to the question told last: task_say task {_num(later)}" if later.get("key")
                                      else "his words go to the question told last, which is no longer open: never this task"})
-    own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
+    own = inline and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
     proven = consent_ask.interpreted(p, art, routing.said())           # only his exact answer, only on our own act

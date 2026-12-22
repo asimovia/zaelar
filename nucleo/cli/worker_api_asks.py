@@ -124,7 +124,7 @@ def open_asks(*, ask_id: str = "") -> list[dict]:
                     "question": question, "title": str(r.get("title") or r.get("goal") or ""),
                     "since": int(r.get("waiting_since") or 0), "trace": str(r.get("trace_id") or ""), "gen": art.get("gen"),
                     "created": art.get("created"), "action": art.get("action") or "ask_user",
-                    "told_at": art.get("told_at"), "reminder": art.get("reminder") or {},
+                    "told_at": art.get("told_at"),
                     "candidates": [str(c) for c in (art.get("candidates") or [])], "said": bool(art.get("said"))})
     return out
 

@@ -247,7 +247,6 @@ def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None,
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
     ask_id = str(entry.get("ask_id") or "")
-    entry.setdefault("reminder", {"enabled": True, "round": 0})
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))

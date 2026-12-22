@@ -1381,7 +1381,7 @@ def test_only_a_proven_pre_queue_refusal_releases_the_worker_effect(world, monke
     queued.assert_called_once()
 
 
-@pytest.mark.parametrize("when", ["before", "after", "none", "mute_reminders", "again", "offline", "other"])
+@pytest.mark.parametrize("when", ["before", "after", "none", "offline", "other"])
 def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when):
     from nucleo.workers import exit_claim
     from tests.agent_headless.e2e.play_routing import bench, body
@@ -1429,12 +1429,10 @@ def test_a_reserved_send_can_still_be_stopped(world, monkeypatch, tmp_path, when
         monkeypatch.setattr(routing, "said", lambda: words)
         token = observation.set({"run": "run", "iv": "update", "words": words})
         try:
-            args = dict(task=target.uid, text="Different words", reads="changes")
-            if when != "offline":
-                args["again" if when == "again" else "mute_reminders"] = True
+            args = dict(task=target.uid, text="Different words")
             response = acts_tasks._say(args)
             assert response.status == "ok" and response.data["delivered"]
-            assert acts_tasks._say(dict(task=target.uid, reads="neither")).status == "ok"
+            assert acts_tasks._say(dict(task=target.uid)).status == "ok"
             line, = ts.artifact_read(target.uid, task_record.SAID_SLOT)
             assert line["text"] == words and line["seq"] == 1 and not line["delivered"]
         finally:

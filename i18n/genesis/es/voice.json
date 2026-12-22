@@ -194,7 +194,6 @@
  "acted_let_go": "Ahí lo he dejado.",
  "acted_not_done": "No he llegado a terminarlo.",
  "order_let_go": "He dejado «{what}».",
- "worker_ask_reminder": "Oye, aún no me has contestado esto — ¿seguimos? {question}",
  "return_head": "Mientras no estabas:",
  "return_done": "terminado — {what}.",
  "return_running": "sigue en marcha — {what}.",

@@ -45,8 +45,10 @@ class HostRoute:
 
     def heard_open(self, account: str) -> str:
         """Return the task number of the last presented consent question still waiting."""
-        from nucleo.circuit import ledger
-        p = _heard_last()
+        from nucleo.circuit import asked_last, ledger
+        from nucleo.switchboard import board
+        p = _heard_last() or next((q for q in board.open_processes() if q.get("state") == board.WAITING and q.get("ask_id")
+                                   and asked_last.told_last(q["ask_id"]) is True), None)   # typed, two open: the last told
         return f"#{ledger.number_of(p['key']) or p['key']}" if p else ""
 
     async def shortcut(self, account: str, text: str):

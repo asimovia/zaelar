@@ -194,7 +194,6 @@
  "acted_let_go": "I stopped there.",
  "acted_not_done": "I did not get to finish it.",
  "order_let_go": "I let «{what}» go.",
- "worker_ask_reminder": "Hey, you haven't answered this yet — shall we go on? {question}",
  "return_head": "While you were away:",
  "return_done": "finished — {what}.",
  "return_running": "still running — {what}.",

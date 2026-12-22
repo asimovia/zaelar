@@ -170,3 +170,42 @@ def test_typed_with_two_open_the_last_told_is_heard_and_its_exact_act_leaves(fre
                         asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
     assert acts_tasks._say({"task": "b0-8"}).data.get("delivered")
     assert consent_ask.released_by_his_words("b0-8", bruno) and not consent_ask.released_by_his_words("b0-7", SEND)
+
+
+def test_the_manager_is_handed_back_to_the_last_question_told_when_no_sealed_reader_names_one(fresh, monkeypatch):
+    """Typed with two open, the sealed reader names no question; the hand-back still names the last one told, so the
+    manager routes to it instead of asking him itself. Disarm: drop the `told_last` fallback in `heard_open` → "" → red."""
+    from nucleo.circuit import asked_last
+    from nucleo.conversation_host import routing
+    from tests.agent_headless.unit.heard import told
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
+    told(first)
+    told(second)
+    monkeypatch.setattr(asked_last, "last", lambda *a, **k: False)
+    assert routing.HostRoute.heard_open(object.__new__(routing.HostRoute), "acc") in ("#8", "#b0-8")
+
+
+def test_a_group_spares_no_worker_question_that_was_not_told_last(fresh, monkeypatch):
+    """The model sent «send it now» to «1, 2»: a group is no exemption for a worker's question — only the last told
+    takes his words; the other stays shown, nothing resumes it to ask again. Disarm: a group spares every row → red."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from tests.agent_headless.unit.heard import he_speaks, told
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
+    told(first)
+    told(second)
+    he_speaks()
+    monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
+    acts_tasks._say({"task": "b0-7, b0-8"})
+    assert [r[0] for r in fresh.resumed] == ["b0-8"] and asker.artefact("b0-7")["state"] == "pending", fresh.resumed
