@@ -3229,3 +3229,10 @@ _raise("nucleo/pulse", 16)  # INI-103-T2: a notice's question whose answer runs 
 _raise("nucleo/circuit", 9)  # INI-103-T2: every open row has an owner that can close it — a standalone question row carries the process that opened it (`asker.PROCESS`), and the reconciler closes a question whose owner process is gone (`ledger.reconciled` → `notice_ask.outlived`, why `no_receiver`).
 _raise("nucleo/pulse", 21)  # INI-103-T2: the owner process of a notice's question read off its row (`notice_ask.owner_process`); +4 of it so the merge with the parallel #988 fits its measured total (217037 against 217033).
 _raise("nucleo/cli", 8)  # INI-103-T2: the one relauncher writes the row's sign of life as it is published (`worker_api_resume._alive`), so the sweep never ends a row whose session is still starting.
+_raise("conversation", -31)  # INI-103-T14: no assessment of his answer rides with a call (`before_model.Answer`, `assess`, the call's `observe`) — the manager only routes.
+_raise("nucleo/conversation_host", -154)  # INI-103-T14: no reading, certainty or veto on `task_say` (`model._veto`, `_question`, the reading block), no «ask again» receipt (`routing.unresolved`, `trace_answer`), no mute or aside branch in `acts_tasks._say_one`.
+_raise("nucleo/circuit", -18)  # INI-103-T14: nothing but its worker asks a question again (`asked_last.again`, `told_since_he_began` gone).
+_raise("nucleo/request", -25)  # INI-103-T14: `consent_ask.interpreted` is exact-only on our own act; `revision_scope` and `vouched_taken` gone.
+_raise("nucleo/switchboard", -23)  # INI-103-T14: `act.deliver` hands his words over as he said them (no `reads`, no `_aside`).
+_raise("nucleo/workers", -4)  # INI-103-T14: `cites_instruction` gone with the revision judge; the send gate reads `released_by_his_words`.
+_raise("nucleo/cli", 1)  # INI-103-T14: the answer door stamps that his words came after the question he heard last (`heard`, C13c), what the send gate reads.

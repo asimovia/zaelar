@@ -1,7 +1,6 @@
 """Manager task actions. The manager selects the owner and hands over his original words."""
 from __future__ import annotations
 
-import logging
 import re
 
 from conversation.ports import COVER, ToolResult
@@ -186,54 +185,37 @@ def _note(args: dict) -> ToolResult:
 
 
 def _say(args: dict) -> ToolResult:
-    """Freeze the selected waits for a mute. Only an ordinary delivery may answer a question."""
+    """His words to the tasks he named, as he said them (INI-103-T14): the router names the task, its owner reads them."""
     from nucleo.switchboard import board
     asked = args.get("task")
     which = [str(w).strip() for w in (asked if isinstance(asked, list) else re.split(r"[\s,;]+", str(asked or ""))) if str(w).strip()]
-    selected = board.open_processes() if args.get("mute_reminders") else None
     batch = [w.lower() for w in which] in (["all"], ["*"])
     if batch:
-        which = [str(p["key"]) for p in (selected if selected is not None else board.open_processes()) if p.get("question")]
-    got = [_say_one(w, args, selected, single=not batch and len(which) == 1) for w in which] or [_not_open(str(asked or ""))]
+        which = [str(p["key"]) for p in board.open_processes() if p.get("question")]
+    got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
-    if args.get("mute_reminders"):
-        failed = [g.data for g in got if g not in ok]
-        return ToolResult("failed" if failed else "ok", {"muted": [g.data.get("muted") for g in ok], "not_taken": failed})
     out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
            **({"declined": True} if any(g.data.get("declined") for g in got) else {}),
            **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
 
 
-def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResult:
+def _say_one(which: str, args: dict, *, changes: bool = False) -> ToolResult:
     from nucleo.switchboard import act, board
     row = numbered(which)
     if row is not None and row.get("state") in __import__("nucleo.queue", fromlist=["x"]).ARCHIVED:
         return _ended_row(row)            # words to an ENDED task relaunch nothing: only `reopen` does (INI-083 N17/N18)
     key = str(row["id"]) if row else which.lstrip("#")  # Only the row survives a session or question change.
-    p = board.resolve(key, row, selected)
-    if not p and row and row.get("state") == board.WAITING and row.get("ask_id"):
-        return routing.unresolved(which, row, "retry")
+    p = board.resolve(key, row, None)
+    if row and row.get("state") == board.WAITING and row.get("ask_id") and (p or {}).get("ask_id") != row["ask_id"]:
+        return _not_open(which)           # a row that waits on his answer takes words only by that question's door
     uid = key if row or p else None
     if uid and uid in (observation.get() or {}).get("stopped_rows", ()):
         return ToolResult("refused", {"reason": "already_stopped", "task": which, "delivered": False})
     from nucleo.circuit import asker
     art = asker.artefact(str(p["key"])) if p and p.get("ask_id") else {}
-    # Question controls have no target on a running row. Preserve a directed revision, never a batch mute.
-    live = single and p and p.get("state") == board.RUNNING and p.get("dispatch") and not p.get("ask_id")
-    revision = live and args.get("reads") == act.CHANGES and routing.said().strip()
-    # a mute never swallows nor fails what the same call carries (`again`, his answer); with his answer it is moot
-    muted = not revision and args.get("mute_reminders") and not args.get("is") and bool(p and p.get("state") == board.WAITING and p.get("ask_id")
-            and p["ask_id"] == art.get("ask_id") and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
-            and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True))
-    if not revision and args.get("mute_reminders") and args.get("again") not in (True, "true") and not args.get("is"):
-        return ToolResult("ok", {"muted": p["ask_id"]}) if muted else ToolResult("failed", {"task": which, "delivered": False})
-    if not revision and args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
-        if not (p and p.get("question")):
-            return _not_open(which)
-        return ToolResult("ok", {"task": f"#{row['num']}" if row else which, **asked_last.again(p)})
     if uid and uid in (observation.get() or {}).get("recorded_rows", ()):
         return ToolResult("ok", {"task": which, "delivered": True, "says": COVER})
     if p is None:                        # his yes already ran its act: the row follows its receipt, nothing to pass on
@@ -249,33 +231,26 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     own = bool(art.get("inline")) and art.get("consent") == "ask_consent"      # a one-step act of ours that waits
     from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
-    proven = consent_ask.interpreted(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
-    if proven in ("separate", "retry", "taken"):
-        return routing.unresolved(which, p, proven)
+    proven = consent_ask.interpreted(p, art, routing.said())           # only his exact answer, only on our own act
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), observed=art, **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,
-                     **({"wait": act.ANSWER_S} if own else {}), reads=str(args.get("reads") or ""))
+                     changes=changes, **({"wait": act.ANSWER_S} if own else {}))   # as he said them: delivering closes it
     routing.handed(p["key"], ok)
     if (observed := receipts.get()) is not None and p.get("ask_id"):
         observed.append((p["ask_id"], (proven or ("no" if unsure else "delivered")) if ok else "refused"))
-    if ok and proven == "yes":                    # counted only once the answer door took it
-        consent_ask.vouched_taken(str(p.get("ask_id") or ""), routing.said())
     out = {"task": f"#{row['num']}" if row else p.get("key"), "title": p.get("title"), "delivered": ok}
     if not ok and p.get("ask_id") and routing.uncertain(p, art):
         return ToolResult("failed", {**out, "outcome": "unknown", "done": "unverifiable"})
     if ok and (unsure or (own and proven == "no")):                    # the act it held comes back to the model that drives it: never its question
         got = acts_widget.ran(str(p.get("key") or ""), art, "no")
-        # A change also closes the old question as "no". Only an answer declines it for this turn.
-        declined = got.get("answered") == "no" and args.get("reads") not in (act.CHANGES, act.NEITHER)
+        declined = got.get("answered") == "no"
         return ToolResult("ok", {**out, **got, **({"declined": True} if declined else {"note": UNCONFIRMED}),
                                  "not_done": {k: v for k, v in (art.get("retained") or {}).items()
                                               if k in ("widget", "action", "payload", "kind", "op") and v}})
-    if ok and own:                       # what ran, said by the reply: no cover; no decision or asked again → its question
+    if ok and own and (proven or changes):   # his exact answer, or `amends`: what ran, said by the reply
         got = acts_widget.ran(str(p.get("key") or ""), art)
         return ToolResult("failed" if got.get("asked") else "ok", {**out, **got})
-    if ok or not p.get("question"):
-        return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)
-    return ToolResult("failed", {**out, **asked_last.again(p)})     # still open: its gate says its question again, by its id
+    return ToolResult("ok", {**out, "says": COVER}) if ok else ToolResult("failed", out)   # never its question again here
 
 
 def _ended_row(row: dict) -> ToolResult:

@@ -121,7 +121,7 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     origin = (content[0].onset_ms, content[0].endpoint) if len(content) == 1 else None
     first_ms = min((e.onset_ms or 0 for e in content), default=None)
     token = before_model.observation.set({"first_ms": first_ms, "origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
-                                          "iv": iv, "words": words, "run": run_id, "calls": {},
+                                          "iv": iv, "words": words, "run": run_id,
                                           "entered": {"ms": max((e.sealed_ms for e in content), default=0), "account": conv.inbox.acct,
                                                       "ivs": [e.refs.intervention_id for e in content]}})
     try:
@@ -369,18 +369,12 @@ async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[li
 
 async def _invoke(conv, r, ev, over, last, alerted):
     """One tool invocation owns its evidence until dispatch returns, even on cancellation."""
-    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
     receipts = []
-    proof = await before_model.assess(ev.call_id, r.cut or over or alerted)
     _checkpoint(conv, r)
-    approval = before_model.answer.set(proof)
     token = before_model.receipts.set(receipts)
     try:
         result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
                   if over else await _tool(conv, r, ev))
     finally:
         before_model.receipts.reset(token)
-        before_model.answer.reset(approval)
-    if observe:
-        observe(result.status, receipts, r.cut)
     return result

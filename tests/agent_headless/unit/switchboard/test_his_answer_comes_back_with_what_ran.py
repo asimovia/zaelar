@@ -81,12 +81,11 @@ def test_anything_else_is_not_done_never_the_question_again(ran, monkeypatch, wi
     assert r.data["not_done"]["action"] == action and "asked" not in r.data and "says" not in r.data, r.data
 
 
-def test_task_say_is_is_a_veto_never_a_yes_maker():
-    """V2-950 P4 removed `is` as a yes-maker; INI-042 H2 brings it back as a no-only veto: it can say `yes` or `other`,
-    never `no`, and it decides nothing without his words (`consent_ask.vouched_yes`)."""
+def test_task_say_carries_his_words_and_no_reading():
+    """INI-103-T14: the manager names the task and hands over his words; no reading, veto or «ask again» rides along."""
     from nucleo.conversation_host.declared import declared
     ts = declared()["acts"]["task_say"]
-    assert ts["schema"]["properties"]["is"]["enum"] == ["yes", "other"], "the model's `is` can only agree or veto"
+    assert set(ts["schema"]["properties"]) == {"task", "text"}
     assert "task_say" in declared()["cover"]["never_before"], "no cover said before an answer"
     from nucleo.conversation_host import config
     assert "task_say" in config.build()[0].cover_never_before, "the manager reads it as data"

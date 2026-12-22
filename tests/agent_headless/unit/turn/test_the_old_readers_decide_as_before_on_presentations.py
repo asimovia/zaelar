@@ -2,7 +2,7 @@
 step 2: same decisions, a new source — this step changes who authorizes nothing).
 
 `asked_last` now keeps every delivered line as a presentation (conversation, endpoint, whole, start and end) and binds
-his entries to one. Its old readers — `last` (both modes), `told_at`, `told_since_he_began`, and through them `again`,
+his entries to one. Its old readers — `last` (both modes), `told_at`, and through them
 the answer door, the reminder — must not notice. The oracle below is the reader as it was on `main` before the
 change, line for line; both are fed the same seeded sequences of lines of ours (questions, other lines, cut lines,
 several endpoints, a line overlapping his onset) and of his entries, on one fake clock, and every reader is compared
@@ -50,9 +50,6 @@ class _Before:
         told = sorted((t for t in self.told if any_line or t[1]), key=lambda t: t[0])
         return bool(ask_id) and bool(told) and told[-1][1] == ask_id and self.began_at >= told[-1][2]
 
-    def told_since_he_began(self, ask_id):
-        return bool(ask_id) and any(t[1] == ask_id and t[2] >= self.began_at for t in self.told)
-
 
 ASKS = ("", "", "q1", "q2", "q3")
 ENDPOINTS = ("holder", "phone", "")
@@ -63,7 +60,6 @@ def _check(old: _Before) -> None:
         assert asked_last.last(a) == old.last(a), a
         assert asked_last.last(a, any_line=False) == old.last(a, any_line=False), a
         assert asked_last.told_at(a) == old.told_at(a), a
-        assert asked_last.told_since_he_began(a) == old.told_since_he_began(a), a
 
 
 @pytest.mark.parametrize("seed", range(40))
@@ -120,5 +116,5 @@ def test_the_cases_the_old_tests_name_decide_as_before(monkeypatch):
                 old = _Before(c)
             for a in ("a", "b", "m", "earlier"):
                 assert asked_last.last(a) == old.last(a) and asked_last.last(a, any_line=False) == old.last(
-                    a, any_line=False) and asked_last.told_since_he_began(a) == old.told_since_he_began(a), (seq, a)
+                    a, any_line=False), (seq, a)
     asked_last.reset()

@@ -49,7 +49,7 @@ def build(catalog: list[ToolSpec], *, native: str, name: str, agent: str = "", p
                   "gets at least a word or two; by voice only what he asked; older news only if asked or needed; "
                   f"{_said_done()}; "
                   "an entry to you that makes no sense (a broken transcription): ask what he meant, never repeat your last answer unless asked; "
-                  "a waiting task's question: recalled once, said again only by task_say again, never your words; "
+                  "a waiting task's question: recalled once, never said again by you; "
                   "his ask again or complaint about what did not happen («I hear nothing») is that act done whole, never a question; typed «can you "
                   "hear me?»: you read him, his voice does not reach you; an act held or refused, or a fact "
                   "missing: say so or ask for it; a fault or wish you can't fix: offer note_for_support, sent on his yes",

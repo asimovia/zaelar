@@ -3,8 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from conversation.manager.before_model import observation, receipts
-from conversation.ports import ToolResult
+from conversation.manager.before_model import observation
 
 _last = dict(said="")     # a record of the batch in course, never a table
 
@@ -70,8 +69,6 @@ def answered(text: str) -> str | None:
             return None
         if not act.deliver(p, text, proven=verdict, wait=act.ANSWER_S, observed=entry):
             return acts_widget.ran_line({"outcome": "unknown"}, entry, text) if uncertain(p, entry) else None
-        if state := observation.get():
-            trace_answer(state, "literal", binding(state), p["ask_id"], verdict)
         if (entry.get("retained") or {}).get("resumes"):
             return ""                        # a look-now question (INI-042 H5): taken, nothing to say — what sounds is his
         if verdict == "no":                  # his no, taken by the answer door: nothing runs — told at once, never
@@ -151,45 +148,3 @@ def binding(state):
     except Exception as exc:  # noqa: BLE001 — shadow cannot change a literal delivery
         logging.getLogger(__name__).debug("binding unavailable: %s", type(exc).__name__)
         return None
-
-
-def unresolved(which, p, verdict):
-    if (log := receipts.get()) is not None:
-        log.append((p["ask_id"], verdict))
-    if verdict == "taken":                    # his answer to this question is already taken and carried: nothing asked
-        return ToolResult("ok", {"task": which, "answer_taken": True})
-    if verdict == "separate":
-        return ToolResult("refused", {"reason": "independent_request", "delivered": False,
-                                      "note": "Handle independently. For a new task use start_task without amends."})
-    from nucleo.circuit import asked_last     # his answer is what could not be read — never WHICH: its door's own
-    door = asked_last.again(p) if str(p.get("question") or "").strip() else {}     # question again, same id and gen
-    return ToolResult("failed", {"task": which, "delivered": False, "reason": "uncertain_answer", "asks": "answer",
-                                 **door})
-
-
-def observe(state, bound, reading, judge, route="task_say", sure=False):
-    def receipt(status, rows, cut):
-        def report(task=None):
-            verdict, ms = "n/a", None
-            if task:
-                verdict, ms = ("unknown", None) if task.cancelled() or task.exception() else task.result()
-            for actual, outcome in rows or [(None, status)]:
-                trace_answer(state, route, bound, actual, outcome, reading=reading, judge=verdict,
-                             certainty="sure" if sure else "unsure",
-                             judge_ms=ms, cut=cut, presented="artefact", status=status)
-        if judge:
-            judge.add_done_callback(report)
-        else:
-            report()
-    return receipt
-
-
-def trace_answer(state, route, bound, actual, outcome, **fields):
-    """Only identities and closed vocabularies. Never include the question, his words or the action payload."""
-    try:
-        from voice import observer
-        observer.emit("task", "answer_shadow", role="system", extra={"run": state["run"], "iv": state["iv"],
-                      "route": route, "bound": bound, "actual": actual, "outcome": outcome,
-                      "reading": "n/a", "judge": "n/a", **fields})
-    except Exception as exc:  # noqa: BLE001 — telemetry cannot change a delivery
-        logging.getLogger(__name__).debug("answer trace unavailable: %s", type(exc).__name__)

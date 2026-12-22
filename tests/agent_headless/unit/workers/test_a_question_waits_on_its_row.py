@@ -235,13 +235,13 @@ def test_confirm_send_reads_the_receipt_without_dispatching_again(fresh, monkeyp
 
 
 @pytest.mark.parametrize("flag", ["undecided", "changes"])
-def test_confirm_send_without_approval_returns_to_the_question(fresh, monkeypatch, flag):
+def test_confirm_send_without_approval_hands_his_words_to_the_worker(fresh, monkeypatch, flag):
     from nucleo.cli import worker_api_retained
     entry = {"state": "answered", "answer": "Maybe", "retained": {"action": "sample"}, "result": {flag: True}}
     monkeypatch.setattr(worker_api_retained, "_artefact", lambda uid: entry)
     monkeypatch.setattr("nucleo.workers.exit_risk.his_own_words", lambda *args: True)
     result = asyncio.run(worker_api_retained.confirm_retained(_rec()))
-    assert not result["ok"] and result["outcome"] == "ask_again"
+    assert not result["ok"] and result["outcome"] == "his_words"   # the worker decides (INI-103-T14)
 
 
 @pytest.mark.parametrize("state,result,outcome", [

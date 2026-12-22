@@ -192,8 +192,10 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
         return Exit(out, refused="Could not verify the consent policy. Nothing ran.")
     if mandated:
         return Exit(go)
-    from nucleo.request.send_contact import deduced_among, shown    # a recipient only DEDUCED: nothing releases it
-    guessed = ", ".join(deduced_among(rec, wid, act, inner, channel))
+    from nucleo.request import consent_ask as _ca, send_contact as _sc    # a recipient only DEDUCED: nothing releases it
+    guessed = ", ".join(_sc.deduced_among(rec, wid, act, inner, channel))
+    if held and not guessed and _ca.released_by_his_words(uid, {"action": "widget_data", "payload": out}):
+        return Exit(go, released=True, why="his words to its question")     # (a)+(b): the worker decided on them
     eligible = not held and not guessed and not consent.always_asks(cls)
     if eligible and not his_rule(cls) and review.get("decision") == "waive":
         return Exit(go, released=True, why="reviewed waiver", review=review)
@@ -203,7 +205,7 @@ def gate(rec, payload: dict, *, answering: str = "") -> Exit:
     # what he is asked keeps the call unstamped; his yes to THIS question runs `on_yes`, its lane stamped (re-crossed
     # without it, his yes was held `unlabelled` at the card — measured in the sandbox, 2026-11-22)
     q = ready_question(wid, act, __import__("nucleo.circuit.later", fromlist=["x"]).timed(inner, out), cls)   # with the call's time (V2-953 #6); None: what it acts on cannot be named — «which?» (D-b)
-    q = shown(rec, wid, act, inner, channel, q)     # led by whom a deduction took his word to be (INI-084 E2)
+    q = _sc.shown(rec, wid, act, inner, channel, q)     # led by whom a deduction took his word to be (INI-084 E2)
     return Exit(out, **unnamed(wid, act, inner)) if q is None else Exit(out, question=q, on_yes=go, review=review, why=guessed and f"{guessed}: deduced")
 
 

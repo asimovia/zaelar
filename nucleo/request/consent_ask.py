@@ -37,46 +37,26 @@ def declared_answer(text: str, options=None) -> str | None:
     return dict(zip(labels, ("yes", "no"))).get(_label(text))
 
 
-def interpreted(p, art, said, declared, reads):
-    """The live question and the independent assessment must agree. Neither can grant by itself."""
-    from conversation.manager.before_model import answer, observation
-    from nucleo.circuit import asked_last, asker
-    aid, evidence = p.get("ask_id"), answer.get()
-    if not aid:
-        return ""
-    if (run := (art.get("claim") or {}).get("state") in ("accepted", "started")) or art.get("ask_id") != aid or art.get("state") != "pending":   # his answer to THIS is taken:
-        return "taken" if art.get("ask_id") == aid and (run or art.get("state") == "answered") and reads != "changes" and not (evidence and evidence.reading in ("changes", "no")) else "retry"   # words that change nothing ask nothing
-    start = (art.get("retained") or {}).get("kind") == "start"
-    if observation.get() is None and not evidence:
-        # Direct worker input has no model invocation. Rewriting a parked start always needs one.
-        return "retry" if start and reads == "changes" else ""
-    if (not evidence or not said or evidence.words != said or aid != evidence.ask_id
-            or not evidence.gen or evidence.gen != art.get("gen")):
-        return "retry"
-    scoped = reads in ("changes", "neither") or (evidence and evidence.reading == "changes")
-    if not scoped and not (asker.kind_of(art) == asker.KIND_CONSENT or art.get("decides")):
+def interpreted(p, art, said):
+    """No model reads his answer (INI-103-T14). A one-step act of ours (no worker drives it) takes only his exact
+    declared answer to the question he heard last (C13c); a row a worker drives gets his words, and the worker decides."""
+    from nucleo.circuit import asked_last
+    aid = p.get("ask_id")
+    if not aid or not art.get("inline") or art.get("ask_id") != aid or art.get("state") != "pending":
         return ""
     literal = declared_answer(said, art.get("options"))
-    if scoped and not literal:
-        if evidence.judge == "separate":
-            return "separate"
-        if reads == "neither" and not art.get("inline") and not start:
-            return "" if evidence.reading == "not_an_answer" and evidence.judge == "aside" else "retry"
-        return "" if reads == evidence.reading == "changes" and evidence.judge == "edit" else "retry"
-    # `reads` answers or omitted: the task named is the identity; the assessment below decides (INI-103-T2)
-    if (literal and literal != evidence.reading) or not asked_last.last(aid, any_line=bool(literal), gen=evidence.gen):
-        return "retry"
-    if evidence.reading == "no" and declared != "yes":
-        return "no"
-    return "yes" if evidence.reading == "yes" and declared in ("", "yes") and (evidence.sure or evidence.judge == "clear") else "retry"   # sure: no second verdict
+    return literal if literal and asked_last.last(aid, any_line=True, gen=art.get("gen")) else ""
 
 
-def revision_scope(text, result):
-    from nucleo.workers.exit_review import cites_instruction
-    if result == "separate":
-        return result
-    key, _, link = result.partition(":")
-    return key if key in ("edit", "aside") and cites_instruction(text, link.strip()) else "unknown"
+def released_by_his_words(uid: str, now: dict) -> bool:
+    """The send gate when his words, not a button or his exact yes, answered a worker's question (INI-103-T14). Two
+    fixed conditions, nothing interpreted: (a) his words entered for that task after its question was said and heard,
+    the last line of ours (`heard`, stamped at delivery: C13c); (b) the act called now is EXACTLY the one asked
+    (`same_act`: same recipient and text). Anything different is a new question; a no, or a decision, is never this."""
+    from nucleo.circuit import asker
+    e = asker.artefact(uid)
+    return bool(e.get("state") == "answered" and e.get("heard") and (e.get("result") or {}).get("undecided")
+                and not e.get("declined") and same_act(e.get("retained") or {}, now))
 
 
 def unconfirmed(art: dict, said: str) -> bool:
@@ -88,11 +68,6 @@ def unconfirmed(art: dict, said: str) -> bool:
     from nucleo.request import acts_of
     from widgets import effects
     return not (ret.get("widget") and any(effects.leaves(base(ret["widget"]), a) for a in acts_of(ret)))
-
-
-def vouched_taken(ask_id: str, said: str) -> None:
-    from voice.observer import emit
-    emit("task", "semantic approval delivered", role="system", extra={"cat": "conversation", "ask_id": ask_id})
 
 
 def _own_row(wid: str, action: str, text: str) -> str:

@@ -7,9 +7,9 @@ turn re-worded by the model («sigue esperando tu sí para borrar a …»), whic
   · only a class that DECLARES it (`EventType.asks_first`: money, whose act has no row) asks before it starts;
   · a worker's card act that needs his yes asks by the turn's one gate verdict (`confirm_gate.decide`): the act's own
     question, naming the row — or nothing is asked when no row is named (no such contact: the worker says so);
-  · a waiting question is said again by its id (`task_say again`): its door says it as it was asked, never re-worded.
+  · the manager never says a waiting question again (INI-103-T14): only its worker asks, with a new question.
 
-Disarm: `asks_first` reading the level alone, `exit_risk.card_ask` → None, or `task_say` without `again`, and these go red.
+Disarm: `asks_first` reading the level alone, or `exit_risk.card_ask` → None, and these go red.
 """
 from __future__ import annotations
 
@@ -69,42 +69,6 @@ def test_an_act_that_is_not_a_card_act_keeps_its_own_line():
 
 
 QUESTION = "¿Borro «Tony Ferrán» del directorio? Lo podrás recuperar."
-
-
-@pytest.fixture
-def waiting(monkeypatch):
-    from nucleo.circuit import asked_last, asker
-    from nucleo.conversation_host import acts_tasks
-    from nucleo.switchboard import act, board
-    procs = [{"key": "k_h5c", "question": QUESTION, "ask_id": "ask_h5c", "title": "w_remove"}]
-    monkeypatch.setattr(board, "open_processes", lambda: procs)
-    monkeypatch.setattr(acts_tasks, "numbered", lambda which: None)
-    monkeypatch.setattr(asker, "artefact", lambda key: {"options": ["sí", "no"]})
-    monkeypatch.setattr(asked_last, "told_since_he_began", lambda ask_id: False)
-    monkeypatch.setattr(act, "deliver", lambda *a, **k: pytest.fail("his words were handed over to be asked again"))
-    return procs
-
-
-def test_a_waiting_question_is_said_again_by_its_id_as_it_was_asked(waiting):
-    from nucleo.conversation_host import acts_tasks
-    r = acts_tasks._say_one("k_h5c", {"task": "k_h5c", "again": True})
-    assert r.status == "ok" and r.data["asked"] == QUESTION and r.data["ask_id"] == "ask_h5c", r.data
-    assert r.data.get("says") == "door" and r.data["answers"] == ["sí", "no"]
-
-
-def test_again_on_a_task_with_no_question_is_not_open(waiting):
-    from nucleo.conversation_host import acts_tasks
-    waiting.clear()
-    r = acts_tasks._say_one("k_h5c", {"task": "k_h5c", "again": True})
-    assert r.status == "failed" and r.data["reason"] == "not_open"
-
-
-def test_the_task_door_declares_again():
-    import json
-    from pathlib import Path
-    import nucleo.conversation_host as ch
-    spec = json.loads((Path(ch.__file__).parent / "declared.json").read_text())["acts"]["task_say"]
-    assert spec["schema"]["properties"]["again"]["type"] == "boolean"
 
 
 @pytest.mark.parametrize("own, refused", [("", False), (None, True)])

@@ -55,24 +55,17 @@ def _held(wid: str, action: str, payload: dict) -> dict:
     return p
 
 
-@pytest.mark.parametrize("declared", [{}, {"is": "other"}, {"is": "yes"}])
 @pytest.mark.parametrize("lang, i", [(lang, i) for lang in ("es", "en") for i in range(3)])
 @pytest.mark.parametrize("wid, action, payload", HELD)
-def test_his_words_close_it_unconfirmed_and_the_held_act_goes_back(real, monkeypatch, wid, action, payload, lang, i,
-                                                                    declared):
-    if i == 1 and declared.get("is") == "yes":
-        pytest.skip("a longer yes the model vouches IS his yes (INI-042 H2): its own test holds it")
+def test_his_words_close_it_unconfirmed_and_the_held_act_goes_back(real, monkeypatch, wid, action, payload, lang, i):
     _lang(monkeypatch, lang)
-    seen = []
-    monkeypatch.setattr(consent_ask, "vouched_taken", lambda a, s: seen.append(a))
     p = _held(wid, action, payload)
-    r = _say_to(p, NOT_A_YES[lang][i], monkeypatch, **declared)
+    r = _say_to(p, NOT_A_YES[lang][i], monkeypatch)
     assert real == [], "an act ran on words that were not his yes"
     assert ts.task_get(p["key"])["state"] == "cancelled" and asker.artefact(p["key"])["decision"] == "no"
     assert r.status == "ok" and (r.data["answered"], r.data["done"]) == ("no", "cancelled"), r.data
     assert r.data["not_done"] == {"widget": wid, "action": action, "payload": payload}, "the model is told what did not run"
     assert not {"asked", "says", "ask_id", "answers"} & set(r.data), "the question came back: the model would say it again"
-    assert seen == [], "counted as a yes the model vouched"
 
 
 @pytest.mark.parametrize("lang, yes", [("es", "Sí."), ("en", "Yes.")])
@@ -141,22 +134,13 @@ def test_the_screens_answer_door_is_untouched(real):
     assert ts.task_get(p["key"])["state"] == "waiting" and real == []
 
 
-@pytest.mark.parametrize("reads", ["answers", "changes"])
-def test_among_several_the_unconfirmed_one_is_named_never_covered(real, monkeypatch, reads):
+def test_among_several_the_unconfirmed_one_is_named_never_covered(real, monkeypatch):
     """«all»: a row closed unconfirmed is `not_taken` with its act, and the cover never speaks for it."""
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.switchboard import board
     a, b = _held(*HELD[0]), _held(*HELD[1])
     monkeypatch.setattr(board, "open_processes", lambda: [a, b])
     monkeypatch.setitem(routing._last, "said", "no, leave both")
-    r = acts_tasks._say({"task": "all", "reads": reads})
-    assert bool(r.data.get("declined")) is (reads == "answers")
+    r = acts_tasks._say({"task": "all"})
     assert real == [] and r.status == "failed" and "says" not in r.data, r.data
     assert [n["not_done"]["action"] for n in r.data["not_taken"]] == [HELD[0][1], HELD[1][1]]
-
-
-@pytest.mark.parametrize("reads,declined", [("answers", True), ("changes", False), ("neither", False)])
-def test_only_a_negative_answer_closes_the_turn_to_substitutes(real, monkeypatch, reads, declined):
-    result = _say_to(_held(*HELD[1]), "w_reply", monkeypatch, reads=reads)
-    assert real == [] and result.data["answered"] == "no"
-    assert bool(result.data.get("declined")) is declined

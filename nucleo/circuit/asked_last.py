@@ -209,27 +209,9 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     return bool(ask_id and told) and "reply_turn" not in told[-1] and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
 
 
-def told_since_he_began(ask_id: str) -> bool:
-    """Avoid repeating a question already delivered in the current turn."""
-    with _LOCK:
-        return bool(ask_id) and any(r["end"] >= _BEGAN[0] for r in _told(str(ask_id)))
-
-
 def reset() -> None:   # tests, and what a restart knows
     with _LOCK:
         _ROWS.clear()
         _HORIZON.clear()
         _ENTRY.clear()
         _BEGAN[0] = 0.0
-
-
-def again(p: dict) -> dict:
-    """Repeat the gate's own question and options once per turn, preserving presentation identity."""
-    from nucleo.circuit.asker import artefact
-    ask_id, art = str(p.get("ask_id") or ""), artefact(str(p.get("key") or ""))
-    if art.get("ask_id") == ask_id and ((art.get("claim") or {}).get("state") in ("accepted", "started")
-                                        or art.get("state") == "answered"):
-        return {"answer_taken": True}     # his answer to it is taken and carried: never said again (INI-103-T2)
-    return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),
-            **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
-            "answers": list(art.get("options") or [])}

@@ -120,8 +120,7 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
     from nucleo.circuit import answer_claim as claim
     if claim.holder(e.get("claim") or {}) != by:
         return False
-    # A prior side message may still be on the row after a failed worker launch.
-    e.update(answer=text or "", aside="", state="answered", answered_at=time.time())
+    e.update(answer=text or "", aside="", state="answered", answered_at=time.time())   # an old side message goes
     e["changes"] = bool(changes)               # what the manager's verdict took them as: kept on the row's record
     retained = e.get("retained") or {}
     said = reading[1] if reading else decision(str(e.get("question") or ""), text, choice, e.get("options"), corr_id, gen=e.get("gen")) if (
@@ -139,8 +138,9 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
         if not _declined(uid, retained, source=e):
             return False  # keep the wait: never resume or settle on an older decision
         _refused_goal(uid, retained, e)
-    elif retained.get("action") and said is None:      # the manager's verdict: his words change the act (`changes`)
-        e["result"] = {"ok": False, "changes": True} if changes else {"ok": False, "undecided": True}   # nothing runs; the worker that drives it redoes it with them
+    elif retained.get("action") and said is None:      # his words, not a decision: the worker reads them
+        e["result"] = {"ok": False, "changes": True} if changes else {"ok": False, "undecided": True}   # nothing runs: the worker decides
+        e["heard"] = __import__("nucleo.circuit.asked_last", fromlist=["x"]).last(corr_id, any_line=True, gen=e.get("gen"))   # (C13c)
     elif retained.get("action") and (moved := _moved(uid, corr_id, e, by=by)):
         if moved.get("stale"):                         # refused: nothing consumed, nothing resumed
             return False

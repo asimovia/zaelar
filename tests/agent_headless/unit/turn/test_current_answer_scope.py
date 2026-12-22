@@ -83,7 +83,7 @@ def test_model_cannot_redirect_a_literal_but_can_send_an_instruction(clock, lang
     try:
         assert not act.deliver(target, SAID[lang][answer], observed=entry, proven=("yes", "no")[answer])
         assert not door
-        assert act.deliver(target, "Change the first order", observed=entry, reads=act.CHANGES)
+        assert act.deliver(target, "Change the first order", observed=entry, changes=True)
         assert [x[0] for x in door] == [first]
     finally:
         observation.reset(token)
