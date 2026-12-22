@@ -330,6 +330,7 @@ def test_every_state_the_map_says_is_a_sentence_in_both_languages(lang):
         line = pack[f"widgets.map.{key}"]
         assert line and "_" not in line, (lang, key)
     assert "{options}" in pack["widgets.map.say_ambiguous"]
+    assert pack["widgets.map.router_down"] != pack["widgets.map.no_route"], "the service down is not «no route»"
 
 
 ROWS_TWINS = [{"lat": "37.8882", "lon": "-4.7794", "importance": 0.61, "name": "Córdoba",
@@ -387,10 +388,14 @@ def test_two_misses_wait_for_him_and_repeating_the_order_asks_again(card_page):
     mount(pg, "map", {"places": []}, "mobile:a")
     _guide(pg, "mobile:a")
     _routes(pg, ["{ok:false, error:'router_unreachable'}", "{ok:false, error:'router_unreachable'}", _ROUTE])
+    pg.evaluate("() => { window.reported = []; window.__ctx.state = p => { window.reported.push(p); }; }")
     pg.wait_for_function("() => !!window.fix", timeout=2000)
     pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
-    pg.wait_for_function("() => document.querySelector('.mapguide').dataset.phase === 'no_route'", timeout=4000)
+    pg.wait_for_function("() => document.querySelector('.mapguide').dataset.phase === 'router_down'", timeout=4000)
     assert pg.evaluate("() => window.asked") == 2, "once more by itself, never in a loop"
+    said = pg.evaluate("() => window.said")
+    assert [s["text"] for s in said] == ["The route service isn't answering. Ask me again to retry."], said
+    assert [p["navigation"] for p in pg.evaluate("() => window.reported") if "navigation" in p][-1] == "router_down"
     pg.evaluate("t => window.draw(t)", {**_TRIP, "dev": "mobile:a", "asked": 1})        # he says it again
     pg.wait_for_function("() => !!window.fix", timeout=2000)
     pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
@@ -405,7 +410,8 @@ def test_a_real_no_route_is_not_asked_again(card_page):
     pg.wait_for_function("() => !!window.fix", timeout=2000)
     pg.evaluate("() => window.fix({lat:2, lon:1, accuracy:4})")
     pg.wait_for_timeout(2600)
-    assert _phase(pg) == "no_route" and pg.evaluate("() => window.asked") == 1
+    assert _phase(pg) == "no_route" and pg.evaluate("() => window.asked") == 1, "a real «no route» is never re-asked"
+    assert not pg.evaluate("() => window.said"), "and it is no «service down»"
 
 
 def test_repeating_the_order_while_it_guides_keeps_the_guidance(card_page):

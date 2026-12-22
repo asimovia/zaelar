@@ -1957,6 +1957,7 @@
  "widgets.map.exit": "Salida {n}",
  "widgets.map.destination": "Destino",
  "widgets.map.no_route": "Ruta no disponible",
+ "widgets.map.router_down": "El servicio de rutas no responde. Pídemelo otra vez y lo reintento.",
  "widgets.map.stop_failed": "No se ha podido finalizar la ruta",
  "widgets.map.zoom_out": "Alejar",
  "widgets.map.zoom_in": "Acercar",

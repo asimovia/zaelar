@@ -70,7 +70,8 @@
   the turn says the state instead of the generic «the app didn't take it». The router tells «no route»
   (`no_route`) from «did not answer» (`router_unreachable`).
 - The screen asks a router that did not answer once more by itself; a second miss or a real «no route» waits
-  for him. Repeating the order (`guidance.asked`) re-arms a screen stuck short of guiding; one that guides
+  for him: a real «no route» is `no_route`, a service that missed twice is `router_down` on the report and
+  said once through the out-of-turn mouth (`widgets.map.router_down`). Repeating the order (`guidance.asked`) re-arms a screen stuck short of guiding; one that guides
   keeps on.
 - Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
   says more than the name they share.

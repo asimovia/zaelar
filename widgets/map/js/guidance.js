@@ -148,6 +148,13 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     resume.hidden = !driving;
   };
   const unavailable = () => wait("no_route",t("no_route",null,"Route unavailable"));
+  // The route service that missed twice is its own state, on the screen and said once: never «no route».
+  const down = () => {
+    const line = t("router_down",null,"The route service isn't answering. Ask me again to retry.");
+    wait("router_down",line);
+    Promise.resolve(ctx.action("announce", {trip:target.trip, route:`down:${lastRequest}`, step:0, dev:screen,
+      text:line})).catch(() => {});
+  };
   const fixNeeded = (error) => error === "denied"
     ? wait("no_permission",t("no_permission",null,"Location is not allowed for Zaelar on this device"))
     : wait("no_position",t("gps",null,"Location unavailable"));
@@ -157,7 +164,8 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   const failed = (error, run) => {
     pending = false;
     if(error === "location_off") return switchedOff();
-    if(error === "no_route" || retried) return unavailable();
+    if(error === "no_route") return unavailable();
+    if(retried) return down();
     retried = true; lastRequest = 0;
     setTimeout(() => { if(run === generation && latest) update(latest); }, 2000);
   };
