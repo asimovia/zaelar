@@ -94,8 +94,10 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
     effects = verify._clauses(rendered)[1]
     declaration = (spec._manifest(wid).get("actions") or {}).get(action) or {}
     # Only composed slots carry content. A recipient or channel cannot witness the message.
-    content = {rows._fold(payload[slot["key"]]) for slot in (declaration.get("slots") or {}).values()
-               if isinstance(slot, dict) and slot.get("from") == "composed" and slot.get("key") in payload}
+    composed = {slot["key"]: payload[slot["key"]] for slot in (declaration.get("slots") or {}).values()
+                if isinstance(slot, dict) and slot.get("from") == "composed" and slot.get("key") in payload}
+    content = {rows._fold(v) for v in composed.values()}
+    listed = lambda c: str(rows.spec(wid, c).get("key") or c)   # noqa: E731 — `sends` reads the `outbox` it records
 
     def covers(clause, effect):
         if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":
@@ -111,6 +113,8 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
         if not baseline.stated_values(clause).issubset(content | baseline.stated_values(effect)):
             return False
         for key, want in clause.items():
+            if key == "collection" and listed(want) == listed(effect.get(key)):
+                continue
             if key not in ("where", "with", "baseline_ids", "expect") and (key not in effect or effect[key] != want):
                 return False
         declared = effect.get("where") or {}
@@ -121,6 +125,8 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
             if key in declared and declared[key] == want:
                 continue
             field, op = rows._split(key)
+            if field in composed and rows.matches({field: composed[field]}, {key: want}):
+                continue   # what he asked said is the call's own composed text: the act carries it
             # A substring can find a row, but only the whole selector can withdraw its goal.
             match = field if op == "~" else key
             if not any(f in values for f in field.split("|")) or not rows.matches(values, {match: want}):

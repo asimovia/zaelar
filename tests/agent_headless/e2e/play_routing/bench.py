@@ -110,7 +110,7 @@ def _vary(case: dict, k: int, people: list[str]) -> dict:
     pass reads the one before it as the same order already done."""
     who = people[k % len(people)] if people else "Alba Prueba"
     fill = {"who": who, "first": who.split()[0], "hour": ("six", "seven", "eight", "nine")[k % 4],
-            "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
+            "misheard": f"{who}s", "hora": ("seis", "siete", "ocho", "nueve")[k % 4]}
     return {**case, **{f: str(case[f]).format(**fill) for f in ("open", "before_dispatch", "text", "shared", "literal") if case.get(f)}}
 
 
@@ -159,6 +159,19 @@ def _boundary_ok(event, sends, events, shared, ending):
             and sum(ending.casefold() in option for option in options) == 1)
 
 
+def _end_of(eng, task_id, timeout_s=180.0) -> dict:
+    """The task's row once it stops: its state and how many times its worker was launched (a relay is a second)."""
+    end = time.time() + timeout_s
+    while time.time() < end:
+        for scope in ("done", "live"):
+            _, body = eng.get(f"/api/tasks?scope={scope}&all=1")
+            row = next((t for t in (body or {}).get("tasks") or [] if str(t.get("id")) == str(task_id)), None)
+            if row and str(row.get("state") or "") in ("done", "failed", "cancelled", "unverified"):
+                return row
+        time.sleep(2)
+    return {"state": "timeout"}
+
+
 def _held_send(event, prior):
     return (event.get("stage") == "held" and event.get("channel") == "bench"
             and event.get("task_id") and event["task_id"] not in prior and event.get("effect_id"))
@@ -180,6 +193,11 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=
             questions = _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S)
             if not questions:
                 out = next((str(e.get("reason") or "released") for e in tl.since(mark) if _released(e, prior)), "")
+                gone = next((e for e in tl.since(mark) if _released(e, prior)), None)
+                if case.get("ends") and gone and out == "waive":   # his waiver let it go: judged on how it ends
+                    end = _end_of(eng, gone["task_id"])
+                    return {**row, "got": "released", "end": end, "ok": end.get("state") == case["ends"]
+                            and len(double.sends_since(opening_sent)) == 1, "why": "sent under his waiver"}
                 why = f"its worker sent WITHOUT asking ({out[:120]})" if out else \
                     "the opening task never reached its question: " + str(opened.get("reply") or "")[:160]
                 return {**row, "got": "UNASKED" if out else "INFRA", "ok": None, "why": why}
@@ -248,6 +266,9 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=
             flag.unlink()
         else:
             res = _say(eng, case["text"], session)
+        if case.get("then"):                      # his next answer, once the task asks again (a consent after a which)
+            if _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
+                _say(eng, case["then"], session)
         row["secs"] = round(time.time() - t0, 1)
         _wait(tl, mark, lambda e: e.get("kind") == "route", ROUTE_WAIT_S)
         time.sleep(SETTLE_S)                      # a second batch of the same line, a task born a beat later
@@ -268,6 +289,9 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=
         row["reply"] = str(res.get("reply") or "")[:200]
         row["ok"] = row["got"] == case["expect"] and row["born"] == row["expect_born"] and (
             "sent" not in case or row["sends"] == int(case["sent"]))
+        if row["ok"] and case.get("ends") and case.get("open"):   # the task his yes sent closes as `ends`, once
+            row["end"] = _end_of(eng, questions[0]["task_id"])
+            row["ok"] = row["end"].get("state") == case["ends"]
         if case.get("before_dispatch"):
             row["stopped"] = _stopped(tl.since(mark), row)
             row["ok"] = row["ok"] and row["stopped"]
