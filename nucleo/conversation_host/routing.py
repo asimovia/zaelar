@@ -156,6 +156,8 @@ def binding(state):
 def unresolved(which, p, verdict):
     if (log := receipts.get()) is not None:
         log.append((p["ask_id"], verdict))
+    if verdict == "taken":                    # his answer to this question is already taken and carried: nothing asked
+        return ToolResult("ok", {"task": which, "answer_taken": True})
     if verdict == "separate":
         return ToolResult("refused", {"reason": "independent_request", "delivered": False,
                                       "note": "Handle independently. For a new task use start_task without amends."})

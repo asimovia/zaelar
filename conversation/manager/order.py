@@ -24,17 +24,15 @@ SAY_THE_ACT = "an act held or refused is a reply that says so"
 EMPTY = "a reply is the words he hears: it has none"
 OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
 HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
-LATER = ("work is started only by its call. Match each request to its own receipt. Call only missing work, "
-         "never retry a submission or override a refusal. Check uncertain results. Explain a refusal or "
-         "ask for a missing prerequisite (needs_input=true).")
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
                  "if they are about something else, answer that and leave {n} open; never say done without the act")
 #: the source of an evidence built from his own entries
 HIS_WORDS = "his_words"
 NO_ORDER = "the answer is an order: reply or no_reply"
-NO_ACT = ("work=action, and no act landed: call the act it needs now, or reply as conversation saying what is missing "
-          "or what was refused")
+NO_ACT = ("work=action or later, and no act landed for it: work is started only by its call — call the act it needs "
+          "now, never retry a submission or override a refusal, or reply as conversation saying what is missing or what "
+          "was refused (needs_input=true)")
 UNREAD = "your order could not be read (its arguments were not valid JSON): send it again"
 SAY_WHAT_WAS_FOUND = "you read for his words: a reply says what was found, or what is missing to answer"
 #: the orders' names, as the model could write them in its text instead of calling them
@@ -148,13 +146,14 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
 
 
 def _no_act(conv: "Conversation", r: "Running", cmd, steps: list, last_try: bool) -> bool:
-    """`work=action` with no act landed is a content error: the one repair round «no order» has, with its reason
-    (INI-103-T2); a second time it is told and ends."""
-    if (not isinstance(cmd, commands.Reply) or cmd.work != "action" or cmd.later or last_try or r.facts
-            or r.asked_for_order):
+    """It did not act when it should — `work=action` with no act landed, or work promised for later with none started:
+    ONE class, one path, the one repair round «no order» has, with its reason (INI-103-T2); a second time it is told
+    and ends."""
+    if (not isinstance(cmd, commands.Reply) or last_try or r.asked_for_order
+            or not (cmd.later or cmd.work == "action" and not r.facts)):
         return False
     r.asked_for_order = True
-    _emit(conv, "command", r, command="action_without_act")
+    _emit(conv, "command", r, command="promise_unstarted" if cmd.later else "action_without_act", acted=len(r.facts))
     steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": NO_ACT})))
     return True
 
@@ -186,9 +185,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         elif not await _say_lost(conv, r, batch, steps, unsaid[0]):
             _silent(conv, r, unsaid[0], now)
         return True
-    if later and not last_try:
-        _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
-        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
+    if _no_act(conv, r, cmd, steps, last_try):
         return False
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
@@ -200,8 +197,6 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
     # A successful read can answer the factual part, never attest the missing action.
     read = owed and answer and _reads([(c, res) for c, res in repair if res.status == "ok"], conv)
     partial = _line(conv, "acted_not_done", r) if read else ""
-    if _no_act(conv, r, cmd, steps, last_try):
-        return False
     if later or report or (owed and not partial):
         await _fail(conv, r, "unverified_action" if report and not cmd.later else "promise_unstarted")
         return True

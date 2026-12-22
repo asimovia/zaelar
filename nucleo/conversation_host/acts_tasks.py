@@ -200,7 +200,7 @@ def _say(args: dict) -> ToolResult:
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
     if args.get("mute_reminders"):
         failed = [g.data for g in got if g not in ok]
-        return ToolResult("failed" if failed else "ok", {"muted": [g.data["muted"] for g in ok], "not_taken": failed})
+        return ToolResult("failed" if failed else "ok", {"muted": [g.data.get("muted") for g in ok], "not_taken": failed})
     out = {"tasks": [g.data.get("task") for g in ok], "delivered": bool(ok),
            **({"declined": True} if any(g.data.get("declined") for g in got) else {}),
            **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
@@ -224,12 +224,12 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     # Question controls have no target on a running row. Preserve a directed revision, never a batch mute.
     live = single and p and p.get("state") == board.RUNNING and p.get("dispatch") and not p.get("ask_id")
     revision = live and args.get("reads") == act.CHANGES and routing.said().strip()
-    if not revision and args.get("mute_reminders") and not (p and p.get("state") == board.WAITING and p.get("ask_id")
+    # a mute never swallows nor fails what the same call carries (`again`, his answer); with his answer it is moot
+    muted = not revision and args.get("mute_reminders") and not args.get("is") and bool(p and p.get("state") == board.WAITING and p.get("ask_id")
             and p["ask_id"] == art.get("ask_id") and (not row or p["key"] == row["id"]) and p.get("gen") == art.get("gen")
-            and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True)):
-        return ToolResult("failed", {"task": which, "delivered": False})
-    if not revision and args.get("mute_reminders") and args.get("again") not in (True, "true"):   # a mute never
-        return ToolResult("ok", {"muted": p["ask_id"]})                                         # swallows `again`
+            and asker.keep(p["key"], {**art, "reminder": {"enabled": False}}, waiting=True))
+    if not revision and args.get("mute_reminders") and args.get("again") not in (True, "true") and not args.get("is"):
+        return ToolResult("ok", {"muted": p["ask_id"]}) if muted else ToolResult("failed", {"task": which, "delivered": False})
     if not revision and args.get("again") in (True, "true"):     # its waiting question, said again by its door by its id (INI-083 H5c)
         if not (p and p.get("question")):
             return _not_open(which)
@@ -250,7 +250,7 @@ def _say_one(which: str, args: dict, selected=None, *, single=False) -> ToolResu
     from nucleo.conversation_host import acts_widget
     from nucleo.request import consent_ask
     proven = consent_ask.interpreted(p, art, routing.said(), str(args.get("is") or ""), str(args.get("reads") or ""))
-    if proven in ("separate", "retry"):
+    if proven in ("separate", "retry", "taken"):
         return routing.unresolved(which, p, proven)
     unsure = not proven and consent_ask.unconfirmed(art, routing.said())   # our own act, and no yes of his: a no
     ok = act.deliver(p, routing.said(), observed=art, **({"proven": proven or "no"} if proven or unsure else {}),   # HIS words,

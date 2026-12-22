@@ -37,7 +37,8 @@ def test_a_promise_is_repaired_once_into_a_question_for_missing_input(store):
     h.settle(2000)
     assert [o.text for o in h.mouth.orders] == ["w9"]                 # the promise was never said
     steps = h.model.calls[-1].prompt.steps
-    assert any(res.data.get("reason", "").startswith("work is started only by its call") for _c, res in steps)
+    from conversation.manager import order
+    assert any(res.data.get("reason") == order.NO_ACT for _c, res in steps)    # the one repair of «did not act»
 
 
 def test_a_promise_twice_is_never_closed_answered(store):

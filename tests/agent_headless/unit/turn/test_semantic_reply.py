@@ -325,12 +325,15 @@ def test_an_unread_answer_says_its_own_question_once_and_a_bare_row_says_none(mo
     assert bare["asks"] == "answer" and not {"says", "asked", "ask_id"} & set(bare), bare
 
 
+@pytest.mark.parametrize("carried", [{}, {"mute_reminders": "True", "again": "False"}])
 @pytest.mark.parametrize("certainty", ["sure", "unsure", None, "w_invalid"])
 def test_a_sure_reading_grants_without_the_judge_and_an_unsure_one_needs_its_clear(clock, lang, door, monkeypatch,
-                                                                                   certainty):
+                                                                                   certainty, carried):
     """The first reader declares its certainty (`answer_certainty`). A sure `yes` grants with no second verdict asked;
     an unsure one — absent or invalid count as unsure — still needs the judge's `clear`, and a veto is no grant: the
-    refusal says what is missing (`asks: answer`) and its door's same question. The trace carries both, closed values."""
+    refusal says what is missing (`asks: answer`) and its door's same question. The trace carries both, closed values.
+    `carried`: a control travelling with his answer in the same call (a mute, `again` false, sent as text) never skips
+    its reading (INI-103-T2). Disarm (seen red): any `again`/`mute_reminders` key skipping it → no reading, no yes."""
     import asyncio
     from conversation.ports import PromptParts, ToolCall, ToolSpec
     from conversation.types import EffectClass
@@ -351,7 +354,7 @@ def test_a_sure_reading_grants_without_the_judge_and_an_unsure_one_needs_its_cle
 
     class Client:
         async def stream(self, messages, *, on_tool_call, **kw):
-            on_tool_call("task_say", {"task": uid, "reads": "answers", "is": "yes", "reading": "yes",
+            on_tool_call("task_say", {"task": uid, "reads": "answers", "is": "yes", "reading": "yes", **carried,
                                       **({"certainty": certainty} if certainty else {})})
             yield ""
 

@@ -260,7 +260,9 @@ class FastModel:
                 if name == "task_say" or amendment:
                     value = "changes" if amendment else args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
                     sure = not amendment and args.pop("certainty", None) == "sure"   # absent or invalid: unsure
-                    if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
+                    on = {k for k in ("again", "mute_reminders") if str(args.get(k)).lower() == "true"}   # sent as text too
+                    if state and state["words"] and "again" not in on and not (on and not args.get("is")):   # a control
+                        # alone carries no answer to read; one that travels with his answer never skips its reading
                         reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
                         from nucleo.circuit import asked_last
                         seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}

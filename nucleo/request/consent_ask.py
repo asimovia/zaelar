@@ -44,8 +44,8 @@ def interpreted(p, art, said, declared, reads):
     aid, evidence = p.get("ask_id"), answer.get()
     if not aid:
         return ""
-    if art.get("ask_id") != aid or art.get("state") != "pending":
-        return "retry"
+    if (run := (art.get("claim") or {}).get("state") in ("accepted", "started")) or art.get("ask_id") != aid or art.get("state") != "pending":   # his answer to THIS is taken:
+        return "taken" if art.get("ask_id") == aid and (run or art.get("state") == "answered") and reads != "changes" and not (evidence and evidence.reading in ("changes", "no")) else "retry"   # words that change nothing ask nothing
     start = (art.get("retained") or {}).get("kind") == "start"
     if observation.get() is None and not evidence:
         # Direct worker input has no model invocation. Rewriting a parked start always needs one.

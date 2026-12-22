@@ -3222,3 +3222,5 @@ _raise("nucleo/cli", 5)  # INI-103-T2: the worker's act and the act his yes runs
 _raise("conversation", 10)  # INI-103-T2: the inbox says which of his entries reached no destination yet (`Mailbox.unresolved`: unaccounted, or failed/expired with no later entry of his resolved), so a failed turn never releases what his words held.
 _raise("nucleo/conversation_host", 3)  # INI-103-T2: his unrouted words are read in the send's OWN account's inbox (`sessions.words_entered_since(…, account)`, `routed(…, account)`) and no other.
 _raise("nucleo/workers", 4)  # INI-103-T2: the reservation carries the account its words belong to (`exit_claim._unread` → `his_words.account`).
+_raise("nucleo/conversation_host", 2)  # INI-103-T2: a control travelling with his answer in one `task_say` (a mute, `again` false, sent as text) never skips the reading of that answer (`model.FastModel.stream`).
+_raise("nucleo/conversation_host", 2)  # INI-103-T2: words after his taken yes that change nothing are no new answer and ask nothing (`consent_ask.interpreted` → `taken`, `routing.unresolved`).

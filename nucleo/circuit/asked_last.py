@@ -226,7 +226,10 @@ def reset() -> None:   # tests, and what a restart knows
 def again(p: dict) -> dict:
     """Repeat the gate's own question and options once per turn, preserving presentation identity."""
     from nucleo.circuit.asker import artefact
-    ask_id = str(p.get("ask_id") or "")
+    ask_id, art = str(p.get("ask_id") or ""), artefact(str(p.get("key") or ""))
+    if art.get("ask_id") == ask_id and ((art.get("claim") or {}).get("state") in ("accepted", "started")
+                                        or art.get("state") == "answered"):
+        return {"answer_taken": True}     # his answer to it is taken and carried: never said again (INI-103-T2)
     return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),
             **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
-            "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}
+            "answers": list(art.get("options") or [])}
