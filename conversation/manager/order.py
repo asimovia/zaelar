@@ -72,6 +72,13 @@ async def _question_open(conv, r, steps) -> bool:
     return True
 
 
+def _asked_after_hand_back(conv, r, cmd, steps) -> None:
+    """One repair round only (INI-103-T14): a reply after the hand-back that still asks him itself is counted."""
+    if isinstance(cmd, commands.Reply) and (cmd.needs_input or cmd.offers) and (n := next((res.data["question_open"]
+            for _c, res in steps if isinstance(res.data, dict) and res.data.get("question_open")), "")):
+        _emit(conv, "command", r, command="asked_after_hand_back", task=n)
+
+
 def _made_for_a_change(steps: list) -> bool:
     """Use receipt classes, never names. A creation after a failed edit is not a correction. A landed edit wins."""
     failed = made = False
@@ -202,6 +209,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         await _fail(conv, r, "unverified_action" if report and not cmd.later else "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
+    _asked_after_hand_back(conv, r, cmd, steps)
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))
         his = CL.his_words(conv, r)                 # his figures are evidence too: never ours

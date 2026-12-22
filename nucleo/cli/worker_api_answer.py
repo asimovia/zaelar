@@ -81,7 +81,7 @@ def _refusal(e, corr_id, text, choice, changes, addressed, reading=None):
 
 
 async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | None = None, changes: bool = False,
-                 addressed: bool = False, by: str = "words", observed=None) -> bool:
+                 addressed: bool = False, by: str = "words", observed=None, heard: bool | None = None) -> bool:
     """One durable answer per question. Another channel sees the holder and cannot repeat its act."""
     from nucleo.circuit import answer_claim
     uid = str((_entry(corr_id) or {}).get("uid") or "")
@@ -94,7 +94,7 @@ async def answer(corr_id: str, text: str, *, resume: bool = True, choice: int | 
     if not won:                                # «already answered» only once that generation's act is reserved or spent
         _refused(corr_id, ANSWERED, holder=holder.get("by"), say=holder.get("state") != answer_claim.ACCEPTED)
         return False
-    return await claimed(uid, corr_id, text, answer_claim.holder(holder), resume=resume, choice=choice, changes=changes, addressed=addressed)
+    return await claimed(uid, corr_id, text, answer_claim.holder(holder), resume=resume, choice=choice, changes=changes, addressed=addressed, heard=heard)
 
 
 async def claimed(uid, corr_id, text, mine, **options):
@@ -107,7 +107,7 @@ async def claimed(uid, corr_id, text, mine, **options):
         answer_claim.settle(uid, corr_id, mine, took)
 
 
-async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | None = None, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False) -> bool:
+async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | None = None, resume: bool = True, choice: int | None = None, changes: bool = False, addressed: bool = False, heard: bool | None = None) -> bool:
     """Only the holder may resume the row or run its inline act with the bound answer."""
     if not by:
         return await answer(corr_id, text, resume=resume, choice=choice, changes=changes, addressed=addressed)
@@ -140,7 +140,7 @@ async def _answer(corr_id: str, text: str, *, by: str = "", reading: tuple | Non
         _refused_goal(uid, retained, e)
     elif retained.get("action") and said is None:      # his words, not a decision: the worker reads them
         e["result"] = {"ok": False, "changes": True} if changes else {"ok": False, "undecided": True}   # nothing runs: the worker decides
-        e["heard"] = (_al := __import__("nucleo.circuit.asked_last", fromlist=["x"])).last(corr_id, gen=e.get("gen")) or _al.told_last(corr_id) is True  # (C13c)
+        e["heard"] = bool(heard) or __import__("nucleo.circuit.asked_last", fromlist=["x"]).last(corr_id, any_line=True, gen=e.get("gen"))   # (C13c): read where his words entered
     elif retained.get("action") and (moved := _moved(uid, corr_id, e, by=by)):
         if moved.get("stale"):                         # refused: nothing consumed, nothing resumed
             return False
@@ -242,7 +242,7 @@ async def answer_task(uid: str, ask_id: str, text: str) -> bool:
 
 
 @_consequence.door("worker.answer", neutral=False)
-def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False, observed=None) -> bool:
+def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: float = 0.0, changes: bool = False, observed=None, heard=None) -> bool:
     """Queue an addressed answer. Acceptance alone never proves that its act ran."""
     why = refusal(ask_id, text, choice, changes, addressed=True)
     if why:
@@ -253,7 +253,7 @@ def answer_soon(ask_id: str, text: str, choice: int | None = None, *, wait: floa
 
         from nucleo import dispatch
         loop = getattr(dispatch, "_LOOP", None)
-        reply = _m.answer(ask_id, text, choice=choice, changes=changes, addressed=True, **({"observed": observed} if observed else {}))
+        reply = _m.answer(ask_id, text, choice=choice, changes=changes, addressed=True, **({"heard": True} if heard else {}), **({"observed": observed} if observed else {}))
         if loop is not None:                   # `wait`: the turn that answers waits for what ran (P4), from its thread
             fut = asyncio.run_coroutine_threadsafe(reply, loop)
             late = bool(wait) and not concurrent.futures.wait([fut], wait).done

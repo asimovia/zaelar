@@ -32,7 +32,9 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", observed
                     and not asked_last.last(p["ask_id"], gen=observed.get("gen"))):
                 return False
             kw["observed"] = (p["key"], observed)
-        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text, observed)
+        heard = __import__("nucleo.circuit.asked_last", fromlist=["x"]).last(   # heard where his words ENTER, in this turn
+            p["ask_id"], any_line=True, gen=(observed or {}).get("gen", p.get("gen")))  # (C13c), never when the door runs
+        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **({"heard": True} if heard else {}), **kw)) or _absorbed(p, text, observed)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text, expected=p["key"]))     # THE door for his sentence into a running errand

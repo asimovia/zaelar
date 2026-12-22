@@ -1,4 +1,5 @@
-"""Authenticated text can answer a single complete question without trusting the device label."""
+"""Authenticated text answers the question that was the last complete line of ours before it — one open or several —
+without trusting the device label; any line of ours after it displaces it."""
 import pytest
 
 from nucleo.conversation_host.voice_session import ENDPOINT
@@ -18,7 +19,8 @@ def test_typed_question(store, clock, lang, door, source, case):
         _say(clock, "", endpoint="other")
     clock.t += -1 if case == "overlap" else 1
     _reply(store, clock, lang)
-    assert [r[0] for r in door] == ([aid] if case == "single" else [])
+    # several open: the one heard is the last line of ours before his input (INI-103-T14, C13c)
+    assert [r[0] for r in door] == ([aid] if case in ("single", "multiple") else [])
 
 
 def test_unreadable_owner_cannot_accept_a_typed_reply(store, clock, lang, door, monkeypatch):

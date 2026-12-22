@@ -201,9 +201,12 @@ async def confirm_retained(rec) -> dict:
     if e.get("declined"):
         return {"ok": False, "error": "he said no to this act: it is not sent — end saying so"}
     res = receipt(e)
+    from nucleo.request import consent_ask
+    if res.get("undecided") and consent_ask.released_by_his_words(rec.uid, e["retained"]):
+        return await _m._one_act(rec, e["retained"]["action"], e["retained"].get("payload") or {})   # EXACTLY the act asked
     if res.get("changes") or res.get("undecided"):
-        return {"ok": False, "outcome": "his_words", "error": "His words came to your question: decide by your playbook whether they answer "
-                "it. Only an approval of exactly this act lets you call it again unchanged; anything else approves nothing."}
+        return {"ok": False, "outcome": "his_words", "error": "His words do not release this act (he did not answer "
+                "this question last, or they change it): ask a NEW question if it is still owed."}
     return res
 
 

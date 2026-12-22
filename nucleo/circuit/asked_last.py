@@ -164,16 +164,17 @@ def bound(iv: str = "", *, origin=None, typed=False, questions=False) -> dict | 
 
 
 def _typed(ms, endpoint):
-    """Client labels cannot choose between tasks. Require one open question before crossing from voice."""
+    """Client labels cannot choose between tasks: with one or several open, the question heard is the last line of ours
+    before his input — any line counts, so one of ours in between displaces it (INI-103-T14, C13c)."""
     from nucleo.circuit import ledger
     from nucleo.conversation_host.voice_session import ENDPOINT
     try:
-        waiting = ledger.store().tasks_where(states=("waiting",), visible_only=False, limit=2,
+        waiting = ledger.store().tasks_where(states=("waiting",), visible_only=False, limit=50,
                                              waiting_for=ledger.USER_ANSWER, strict=True)
     except Exception as exc:  # noqa: BLE001 — no unique owner can be established
         __import__("logging").getLogger("zaelar.circuit").debug("Question lookup failed: %s", type(exc).__name__)
         return None
-    if len(waiting) != 1 or not waiting[0].get("ask_id"):
+    if not (asks := {w["ask_id"] for w in waiting if w.get("ask_id")}):
         return None
     conv, endpoints = _conv(), {"", endpoint or "", ENDPOINT}
     with _LOCK:
@@ -181,7 +182,7 @@ def _typed(ms, endpoint):
         # A client label cannot hide an intervening line on a different screen.
         horizon = max((value for (account, _), value in _HORIZON.items() if account == conv), default=0)
         seen = _bind(_ROWS, ms / 1000, None, conv, horizon)
-    return seen if seen and seen["endpoint"] in endpoints and seen["ask_id"] == waiting[0]["ask_id"] else None
+    return seen if seen and seen["endpoint"] in endpoints and seen["ask_id"] in asks else None
 
 
 def _told(ask_id: str = "") -> list:

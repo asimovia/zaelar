@@ -148,10 +148,9 @@ def test_with_two_sends_pending_his_words_go_only_to_the_question_he_heard_last(
     assert not again.data.get("delivered") and again.data["reason"] == "not_last" and asker.artefact("b0-7")["state"] == "pending"
 
 
-def test_typed_with_two_open_the_last_told_is_heard_and_its_exact_act_leaves(fresh, monkeypatch):
-    """Typed, two questions open: the sealed reader names no owner (`last` False), yet the last question told is the
-    one he answered, so its exact act is released. Disarm: `asked_last.told_last` → None → nothing leaves → red."""
-    from nucleo.circuit import asked_last
+def test_a_group_spares_no_worker_question_that_was_not_told_last(fresh, monkeypatch):
+    """The model sent «send it now» to «1, 2»: a group is no exemption for a worker's question — only the last told
+    takes his words; the other stays shown, nothing resumes it to ask again. Disarm: a group spares every row → red."""
     from nucleo.conversation_host import acts_tasks, routing
     from tests.agent_headless.unit.heard import he_speaks, told
     first = _ask()
@@ -159,17 +158,32 @@ def test_typed_with_two_open_the_last_told_is_heard_and_its_exact_act_leaves(fre
     ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
                  "created_at": now - 30, "started_at": now - 30})
     rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
-    bruno = _with(contact="Bruno Prueba")
-    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=bruno)
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
     told(first)
     told(second)
     he_speaks()
-    monkeypatch.setattr(asked_last, "last", lambda *a, **k: False)
     monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
     monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
                         asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
-    assert acts_tasks._say({"task": "b0-8"}).data.get("delivered")
-    assert consent_ask.released_by_his_words("b0-8", bruno) and not consent_ask.released_by_his_words("b0-7", SEND)
+    acts_tasks._say({"task": "b0-7, b0-8"})
+    assert [r[0] for r in fresh.resumed] == ["b0-8"] and asker.artefact("b0-7")["state"] == "pending", fresh.resumed
+
+
+def test_a_line_of_ours_between_the_question_and_his_yes_releases_nothing(fresh, monkeypatch):
+    """The worker asks «send it?», we then say another line, he says «yes» — to THAT line: his words are not the
+    question's answer, so the send never leaves; the last question told only decides where his words are routed.
+    Disarm: stamp `heard` also from `asked_last.told_last` (questions only) → the send leaves → red."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from tests.agent_headless.unit.heard import he_speaks, told
+    first = _ask()
+    told(first)
+    told("")                               # another line of ours, no question: it displaces the question
+    he_speaks()
+    monkeypatch.setitem(routing._last, "said", "Sí.")
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
+    acts_tasks._say({"task": "b0-7"})
+    assert not consent_ask.released_by_his_words("b0-7", SEND)
 
 
 def test_the_manager_is_handed_back_to_the_last_question_told_when_no_sealed_reader_names_one(fresh, monkeypatch):
@@ -190,22 +204,62 @@ def test_the_manager_is_handed_back_to_the_last_question_told_when_no_sealed_rea
     assert routing.HostRoute.heard_open(object.__new__(routing.HostRoute), "acc") in ("#8", "#b0-8")
 
 
-def test_a_group_spares_no_worker_question_that_was_not_told_last(fresh, monkeypatch):
-    """The model sent «send it now» to «1, 2»: a group is no exemption for a worker's question — only the last told
-    takes his words; the other stays shown, nothing resumes it to ask again. Disarm: a group spares every row → red."""
+def test_heard_is_read_where_his_words_enter_not_when_the_door_runs(fresh, monkeypatch):
+    """His words entered after the question; our cover line («on it…») sounds before the answer door runs: they were
+    still heard, so the exact act leaves. Disarm: `act.deliver` stops passing `heard` → the door reads it late, the
+    cover displaced the question → nothing leaves → red."""
     from nucleo.conversation_host import acts_tasks, routing
     from tests.agent_headless.unit.heard import he_speaks, told
     first = _ask()
-    now = int(time.time())
-    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
-                 "created_at": now - 30, "started_at": now - 30})
-    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
-    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=_with(contact="Bruno Prueba"))
     told(first)
-    told(second)
     he_speaks()
     monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
-                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True)))
-    acts_tasks._say({"task": "b0-7, b0-8"})
-    assert [r[0] for r in fresh.resumed] == ["b0-8"] and asker.artefact("b0-7")["state"] == "pending", fresh.resumed
+
+    def soon(a, t, choice=None, **k):
+        told("")                                   # our cover line, delivered before the door runs
+        k.pop("wait", None)
+        return asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True, heard=k.get("heard")))
+    monkeypatch.setattr(worker_api, "answer_soon", soon)
+    assert acts_tasks._say({"task": "b0-7"}).data.get("delivered")
+    assert consent_ask.released_by_his_words("b0-7", SEND)
+
+
+@pytest.mark.parametrize("heard_first", [True, False])
+def test_confirm_send_after_his_heard_words_runs_exactly_the_act_asked(fresh, monkeypatch, heard_first):
+    """«Yes, send it» is not the literal yes: the worker reads it as approval and calls `confirm_send`, which runs the
+    retained act EXACTLY as asked (never a call rebuilt by the worker) — only when his words were heard as that
+    question's answer; otherwise nothing runs and it asks anew. Disarm: drop the release branch of
+    `confirm_retained` → `his_words`, nothing runs → red."""
+    from nucleo.cli import worker_api_retained
+    from tests.agent_headless.unit.heard import heard
+    ask_id = _ask()
+    if heard_first:
+        heard(ask_id)
+    _answer(ask_id, "Yes, send it.")
+    calls = []
+
+    async def one(rec, action, payload):
+        calls.append((action, payload))
+        return {"ok": True, "status": "sent"}
+    monkeypatch.setattr(worker_api, "_one_act", one)
+    rec = SimpleNamespace(task_id="7", uid="b0-7")
+    got = asyncio.run(worker_api_retained.confirm_retained(rec))
+    if heard_first:
+        assert calls == [(SEND["action"], SEND["payload"])] and got["ok"], (calls, got)
+    else:
+        assert calls == [] and got["outcome"] == "his_words", got
+
+
+def test_the_resume_after_his_words_hands_the_held_act_to_confirm_send_not_to_an_external_event(fresh):
+    """A question's `event` is its consent class (`messaging.send_new`), not an event that satisfied the wait: the
+    resume after «Yes, send it» says the act did not run and that `confirm_send` runs it — never «an external event
+    satisfied this wait», which sent the worker off to verify a send that never happened. Disarm: drop the `ask_id`
+    condition in `worker_api_resume.rebrief` → the event branch answers first → red."""
+    from tests.agent_headless.unit.heard import heard
+    ask_id = _ask()
+    heard(ask_id)
+    _answer(ask_id, "Yes, send it.")
+    uid, e = fresh.resumed[-1]
+    brief = worker_api_resume.rebrief(ts.task_get(uid), e)
+    assert "confirm_send" in brief and "did NOT run" in brief and "external event" not in brief, brief
+    assert "event" not in worker_api_resume.context_for(ts.task_get(uid), e)
