@@ -186,6 +186,14 @@ def test_a_frame_only_slides_the_drawing_it_never_redraws_the_route(card_page):
                       " slid: window.__moved.filter(t => t.startsWith('translate')).length})")
     assert got["slid"] >= 3, f"the frames slide the layer: {got}"
     assert got["same"], "a frame never draws the route line again"
+    edge = pg.evaluate("""() => { const v = document.querySelector('.mapview'), a = v.querySelector(':scope > .mapattr');
+      const layer = document.querySelector('.maplayer'), svg = layer.querySelector('.maptrack');
+      const before = a.getBoundingClientRect().top;
+      layer.style.transform = 'translate(0px,-120px)';      // slid as a glide does, past the view's edge
+      return {line: getComputedStyle(svg).overflow, attrStays: a.getBoundingClientRect().top === before,
+              attrInLayer: !!layer.querySelector('.mapattr')}; }""")
+    assert edge["line"] == "visible", "a slid route line is not cut at the drawing's old edge"
+    assert edge["attrStays"] and not edge["attrInLayer"], "the attribution stays fixed on the view"
 
 
 def test_each_tap_of_his_zoom_moves_exactly_one_level(card_page):

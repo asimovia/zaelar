@@ -65,7 +65,7 @@ export function home(places, area, w, h){
 function drawMap(view, places, selected, ctx, cam, layer = view, pad = 0){
   // Retain every tile still in view. Use the unwrapped column because one world can appear twice.
   const tiles = new Map(Array.from(layer.querySelectorAll(".maptile"), img => [img.dataset.tile, img]));
-  layer.querySelectorAll(".mappin,.mapattr,.maptrack").forEach(n => n.remove());
+  layer.querySelectorAll(".mappin,.maptrack").forEach(n => n.remove());
   const w = view.clientWidth || 600, h = view.clientHeight || 360;
   const { z, cx, cy } = cam;
   const ox = cx - w / 2, oy = cy - h / 2;             // world pixel at the view's top-left
@@ -106,7 +106,8 @@ function drawMap(view, places, selected, ctx, cam, layer = view, pad = 0){
     pin.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { placeId: String(p.id || "") }); }catch(_){} };
     layer.appendChild(pin);
   });
-  layer.appendChild(txt("div", "mapattr", "© OpenStreetMap"));
+  // The attribution stays on the view, fixed and always visible, whatever the layer slides.
+  if(!view.querySelector(":scope > .mapattr")) view.appendChild(txt("div", "mapattr", "© OpenStreetMap"));
 }
 
 export function render(el, data, ctx){
