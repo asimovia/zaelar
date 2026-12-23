@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from . import data as _d
 from . import model
+from ..contract import ASKS_WHICH
 
 
 def relations() -> tuple[str, ...]:
@@ -46,7 +47,7 @@ def _a_set_alias(action, payload, q, db, contacts, now) -> dict:
         held = _held_by(db, c, alias, aliases=src == "learned")
         if held:
             return {"ok": False, "error": f"«{alias}» ya nombra a {held.get('name')} (contactId {held.get('id')}) — "
-                                          "una palabra nombra a una sola persona; no la guardo"}
+                                          "una palabra nombra a una sola persona; no la guardo", **ASKS_WHICH}   # he says which word
         # One person per word: it moves to this contact, as it would in his own head.
         for other in db.get("contacts") or []:
             if other is not c:
