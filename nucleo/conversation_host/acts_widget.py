@@ -231,8 +231,8 @@ def receipt(card: str, res: dict, ok: bool, *, reserved=()) -> dict:
         line = __import__("nucleo.request.refusal_line", fromlist=["x"]).speakable(card, res)   # its `error` is for the model
         out |= {"why": line, "says": "door"} if line else {"why": str(res.get("why") or res.get("error") or res.get(
             "message") or "refused")}                  # a door's declared reason (`why`) first
-        if res.get("asks"):
-            out["asks"] = res["asks"]          # a question to him holds the answer's acts: never cut with the fields
+    if res.get("asks"):
+        out["asks"] = res["asks"]              # a question to him holds the answer's acts: never cut with the fields
     return out
 
 

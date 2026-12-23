@@ -180,7 +180,7 @@
   "Sunday"
  ],
  "voice_not_open": "I couldn't open the conversation; your screen shows why.",
- "acted_navigation": "{card}: Screen action confirmed.",
+ "acted_navigation": "{card} is on your screen now.",
  "acted_step": "{card}: A step was completed.",
  "acted_done": "{card}: done.",
  "acted_removed": "{card}: removed.",

@@ -14,6 +14,7 @@ existed only there, so «pregunta a Unai si ha probado Zaelar» could never reac
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 
 import pytest
@@ -140,7 +141,7 @@ def test_asked_about_the_chat_name_the_record_says_it_is_the_same_person(ct):
                                                     "phoneNumber": "34600514378"})], source="whatsapp")
     d.store.save(d.WIDGET_ID, db)
     ans = lookup.read_query("Is there a contact named Unai Garmendia?")
-    assert "«Unai GT» · también se llama «Unai Garmendia»" in ans, "his name is shown; the chat's name says it is her"
+    assert re.search(r"«Unai GT» \[contactId [^\]]+\] · también se llama «Unai Garmendia»", ans), "his name is shown; the chat's name says it is her"
 
 
 def test_his_word_for_the_chat_names_the_contact_it_is_linked_to(ct):

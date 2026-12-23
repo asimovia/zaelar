@@ -46,7 +46,7 @@ def prompt_digest() -> str:
             lines.append("Vista filtrada en pantalla ahora: " + " · ".join(bits) + ".")
     contacts = [c for c in _dir.closest_first(contacts) if _dir.level(c) >= _dir.ACTIVE] or contacts
     for c in contacts[:15]:
-        row = ("⭐ " if c.get("favorite") else "· ") + str(c.get("name") or c.get("id"))
+        row = ("⭐ " if c.get("favorite") else "· ") + f"{c.get('name') or c.get('id')} {model.ref(c)}".rstrip()
         extra = [str(c.get("kind") or "")] if c.get("kind") not in (None, "", "person") else []
         extra += [str(c.get("city") or "")] if c.get("city") else []
         extra += [", ".join(c.get("groups") or [])] if c.get("groups") else []

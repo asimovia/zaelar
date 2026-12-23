@@ -21,15 +21,9 @@ from __future__ import annotations
 
 import re
 
-# ── ANSWERING A QUESTION ABOUT ONE PERSON (V2-704) ───────────────────────────────────────────────────────
-# `prompt_digest` above is the always-on summary: it rides EVERY turn while the card is open, so it is a first
-# page (fifteen rows) and it publishes platforms WITHOUT handles — a handle is personal data and has no business
-# in every prompt. Both decisions are right for what it is, and both are fatal when the same block is handed to
-# somebody who asked a question. Measured 2026-09-15: asked four times for Cryptonite's Telegram, the brain got
-# the digest four times and answered «there's no Telegram handle stored», while the row held `@northfund_demo`
-# and `directory.resolve("Kryptonite")` — misspelt as he said it — returned that row on the first try.
-# So: the summary stays exactly as it is, and a QUESTION gets its own door, through the resolver the sending
-# side already trusts. One directory, one judgement about who somebody is.
+from . import model
+
+# ── ANSWERING A QUESTION ABOUT ONE PERSON (V2-704) — why it is not the digest: the module docstring ──────────
 
 #: Words that are never a person here and would otherwise drag half a 2 686-row directory into an answer: the
 #: scaffolding a model wraps a question in. Kept SHORT on purpose — the real guard is `_MAX_HITS` below, which
@@ -75,10 +69,11 @@ _MAX_NAMED = 12
 
 
 def _brief_row(c: dict) -> str:
-    """One person of a long list: the name and by which platforms — never a handle."""
+    """One person of a long list: the name, the id its acts ask for and by which platforms — never a handle."""
     from .data import _reach
     plats = sorted({str(ch.get("platform") or "") for ch in _reach(c)} - {""})
-    return f"«{c.get('name')}»" + (f" ({', '.join(plats)})" if plats else " (sin canal)")
+    return f"«{c.get('name')}» {model.ref(c)}" + (f" ({', '.join(plats)})" if plats else " (sin canal)")
+
 
 
 def _spans(question: str) -> list[str]:
@@ -110,7 +105,7 @@ def _spans(question: str) -> list[str]:
 
 def _full_row(c: dict) -> str:
     """ONE contact, whole. This is the record, not the summary — so the handles ARE here: the operator asked."""
-    bits = [f"«{c.get('name') or c.get('id')}»"]
+    bits = [f"«{c.get('name') or c.get('id')}» {model.ref(c)}".strip()]
     from widgets import directory as _dir           # V2-850: the name his chat shows is the same person («Pablo Lastra»)
     by = {_dir._norm(r.get("name")): str(r.get("source") or "") for r in c.get("knownAs") or []}
     also = _dir.names(c)[1:]

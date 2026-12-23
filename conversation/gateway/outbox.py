@@ -72,7 +72,7 @@ HOLDS = {"which": ASKED_WHICH, "answer": ASKED_ANSWER}
 
 
 def asked(data) -> str | None:
-    """The hold a refused act's result declares by its `asks`, or None: anything outside the vocabulary holds nothing."""
+    """The hold an act's result (refused, or several to pick) declares by its `asks`, or None outside the vocabulary."""
     value = data.get(ASKS) if isinstance(data, dict) else None
     return HOLDS.get(value) if isinstance(value, str) else None
 

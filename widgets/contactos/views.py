@@ -37,9 +37,7 @@ def _a_show_contact_members(action, payload, q, db, contacts, now) -> dict:
 
 
 def _a_show_view(action, payload, q, db, contacts, now) -> dict:
-    # THE VIEW IS AN ACTION (V2-540's lesson, applied at birth instead of after the incident): filtering
-    # what is on screen has a NAME in the manifest, and the same call ANSWERS the query — the matches ride
-    # in `result` so «¿cuál es mi restaurante favorito en Barcelona?» is one call, not a promise.
+    # THE VIEW IS AN ACTION (V2-540): a named filter whose matches ride in `result` — one call, never a promise.
     sel = {}
     for k in ("group", "city", "query", "kind", "source"):
         v = str(payload.get(k) or "").strip()
@@ -55,9 +53,8 @@ def _a_show_view(action, payload, q, db, contacts, now) -> dict:
     fav = payload.get("favorites")
     if fav is not None and str(fav).strip() != "":
         sel["favorites"] = _d._truthy(fav)
-    # The HIDDEN shelf, by voice (V2-715). It is the one rail section that reads a different pool, and
-    # without this «enséñame los que oculté» had no answer at all — which is what makes hiding feel
-    # like a delete with a softer word.
+    # The HIDDEN shelf, by voice (V2-715): the one rail section that reads another pool; without it «enséñame los
+    # que oculté» had no answer, and hiding felt like a softer delete.
     hid = _d._truthy(payload.get("hidden"))
     if hid:
         sel["hidden"] = True
@@ -77,14 +74,15 @@ def _a_show_view(action, payload, q, db, contacts, now) -> dict:
     if sel.get("unclassified"):
         found = [c for c in found if _d.model.unclassified(c)]
     if sel.get("query"):
-        # The card shows the rows THIS answer found (2026-11-21): its own text filter is a substring, and a name said
-        # another way («Tony …» for «Antonio …») was found here and shown as nothing there.
+        # The card shows the rows THIS answer found: its substring filter showed nothing for «Tony» found as «Antonio»
         sel["ids"] = [str(c.get("id") or "") for c in found]
     _d._push_view(db, sel)
     _d.store.save(_d.WIDGET_ID, db)
     d = _d.view_data(q)
     d.update({"ok": True, "result": {"count": len(found), "matches": [_d._public(c) for c in found[:12]],
                                      **({"hidden": True} if hid else {})}})
+    if sel.get("query") and len(found) > 1:              # several answer to the name: he says which, no card opens
+        d.update({"asks": "which", "candidates": [str(c.get("name") or "") for c in found[:6]]})   # contract.ASKS_WHICH
     return d
 
 

@@ -70,6 +70,11 @@ _SOURCE_ALIASES = {"google-contacts": "google", "google contacts": "google", "go
                    "icloud": "icloud", "apple": "icloud", "carddav": "carddav"}
 
 
+def ref(c: dict) -> str:
+    """The id this widget's acts name a row by, as every read hands it over: a name alone the contract refuses."""
+    return f"[contactId {c['id']}]" if c.get("id") else ""
+
+
 def member_count(group: dict) -> int | None:
     """Unknown is distinct from a confirmed empty list. Legacy broadcast channels did not enumerate."""
     members = group.get("members")

@@ -59,6 +59,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     if result is None:
         standing = conv.gw.standing(claimed.effect_id)        # a repeat: where it stands, with its verdict
         result = ToolResult(dispatch.status_of(standing["state"]), data={**standing, "repeat": claimed.repeat})
+    if result.status == "ok" and result.evidence:   # what an act answered backs a figure, as a read's answer does
+        with conv.store.tx(conv.lease) as tx: CL.remember(tx, result.evidence, conv.clock.now_ms(), conv.cfg.evidence_ttl_ms)
     data = result.data if isinstance(result.data, dict) else {}
     if data.get(DECLINED) is True:
         r.actions_held = DECLINED
@@ -67,13 +69,12 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
     if data.get("says") == DOOR and data.get("asked"):   # it waits for his yes: the gate says ITS question, tied to its
         r.door_gen = str(data.get("ask_gen") or "")
         r.door_line, r.door_asks = str(data["asked"]).strip(), str(data.get("ask_id") or "")   # row — never the model
+    r.actions_held = asked(data) or r.actions_held   # it asks him (refused, or several to pick): only reads this answer
     if result.status != "ok":
         r.acts_refused.append(call.name)
         if data.get("says") == DOOR and data.get("verdict") == "asked" and str(data.get("why") or "").strip():
             r.door_line = str(data["why"]).strip()  # its door's own question, as is (H6: reworded, «it is set» was added
             # over nothing); a reason with no sentence of the card's is the model's to tell, never said raw
-        if held_by := asked(result.data):
-            r.actions_held = held_by         # a refusal that asks him (which · his answer): no other act this answer
     elif data.get("says") == DOOR and not data.get("asked") and met(data):   # its door's own (never over a question)
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     elif isinstance(result.data, dict) and result.data.get("says") == COVER:
