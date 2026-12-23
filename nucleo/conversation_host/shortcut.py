@@ -197,7 +197,11 @@ def ready(tool: str, args: dict, open_ids: list[str]) -> bool:
     w = str(args.get("widget") or "")
     if tool == "show_widget":
         return not _front_view(w)
-    if tool in ("show_panel", "agent_controls", "arrange_canvas") or w == "all":
+    if tool == "agent_controls":   # one the widget in front takes as its own is the model's, FRONT names it
+        from nucleo.conversation_host import memory_read
+        front = memory_read.front_card()
+        return str(args.get("act") or "") not in memory_read.taken_controls(front, memory_read.reported_screen(front))
+    if tool in ("show_panel", "arrange_canvas") or w == "all":
         return True
     if not w:
         return bool(open_ids)                    # «put it in full screen»: the card in front, so one is open

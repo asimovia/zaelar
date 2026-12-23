@@ -3254,3 +3254,4 @@ _raise("nucleo/conversation_host", 3)  # INI-103-T14: a group spares no worker q
 _raise("nucleo/switchboard", 1)  # INI-103-T14: `heard` is read where his words enter (`act.deliver`), never when the door runs
 _raise("nucleo/cli", 1)  # INI-103-T14: `confirm_send` runs the held act exactly as asked once his words released it
 _raise("nucleo/circuit", 2)  # merge of #987+#992: each branch kept its own circuit lines under its own ceiling; together they sum two more.
+_raise("nucleo/conversation_host", 4)  # INI-103-T7: a control of his the widget in front takes as its own (`"takes_control"` in its manifest, read by `widgets.actions.taken_controls`) is never the agent's shortcut, and FRONT names which action it is.
