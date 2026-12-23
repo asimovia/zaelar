@@ -29,8 +29,8 @@ function injectStyles() {
   #hb-upd-ver{position:fixed;right:calc(var(--chatdock-r,0px) + 14px);bottom:calc(var(--wrail-h,58px) + 3px);
     z-index:11;line-height:1}
   /* Phone: the foot of the ☰ page, centred under the last row, at a size he can read without squinting (operator,
-     2026-11-17: the 11px badge was too small on the phone). */
-  .zm-ver{display:block;text-align:center;padding:18px 16px 22px;font-size:14px;opacity:.9}
+     2026-11-17: the 11px badge was too small on the phone; 2026-12-22: 2px larger again). */
+  .zm-ver{display:block;text-align:center;padding:18px 16px 22px;font-size:16px;opacity:.9}
   `;
   document.head.appendChild(s);
 }

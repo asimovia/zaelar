@@ -63,7 +63,7 @@ def test_the_menu_ends_with_the_build_number_readable_and_live(phone):
     assert s["found"], "the ☰ page has no build number"
     assert s["visible"] and s["text"] == "v150", f"the ☰ page shows {s['text']!r}, the engine says v150: {s}"
     assert s["belowRows"], f"the build number must sit at the foot of the page, under every row: {s}"
-    assert s["fontPx"] >= 13 and s["opacity"] >= 0.85, f"the build number has to be readable on a phone: {s}"
+    assert s["fontPx"] >= 16 and s["opacity"] >= 0.85, f"the build number has to be readable on a phone (16px, 2026-12-22): {s}"
     assert not s["floatingBadge"], "the phone mounted the desktop's floating badge as well — one number per shell"
     shot(phone, "menu-build-number")
 
