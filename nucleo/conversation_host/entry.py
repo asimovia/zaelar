@@ -258,9 +258,9 @@ def voice_lost() -> None:
     if line:
         from nucleo.pulse import notices
         try:
-            asyncio.get_running_loop().create_task(notices.notify("zaelar", line, key=f"conv:lost:{int(time.time())}"))
+            asyncio.get_running_loop().create_task(notices.notify("zaelar", line, key=f"conv:lost:{int(time.time())}", asks_=False))
         except RuntimeError:
-            asyncio.run(notices.notify("zaelar", line, key=f"conv:lost:{int(time.time())}"))
+            asyncio.run(notices.notify("zaelar", line, key=f"conv:lost:{int(time.time())}", asks_=False))
 
 
 async def _closed(w: dict, timeout_s: float) -> str:

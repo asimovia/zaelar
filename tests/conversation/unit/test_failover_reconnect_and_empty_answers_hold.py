@@ -135,13 +135,13 @@ def test_his_voice_lost_is_told_once_and_the_session_answers_nothing_more_until_
     seen = []
 
     async def notify_seen(*a, **k):                                        # what the notice finds when it is made
-        seen.append(held.held_for_the_manager())
+        seen.append((held.held_for_the_manager(), k.get("asks_")))         # ours: never a task's question (INI-103-T3)
     monkeypatch.setattr(notices, "notify", notify_seen)
     owed.set_voice_live(True)                                              # the manager's voice, still up
     entry.reset()
     try:
         entry.voice_lost()
-        assert seen == [False], "the notice was made while the ending voice still claimed it"
+        assert seen == [(False, False)], "made while the ending voice still claimed it, or as a question of its own"
         assert posts == [] and entry.broken()                              # no old path to reconnect to: the session
         assert "could not open" in switch.refused()                           # stays, silent, with the reason shown
         assert not switch.on(rs._M["session"])
