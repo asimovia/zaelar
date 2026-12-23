@@ -6,7 +6,7 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"trip": "guidance.trip", "muted": "guidance.muted", "places": "places", "selected": "selected"},
+    "order": {"trip": "guidance.trip", "muted": "muted", "places": "places", "selected": "selected"},
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
@@ -135,7 +135,7 @@
       "direct": true,
       "takes_control": "mute",
       "on": ["route"],
-      "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute",
+      "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute. His setting: it stays for every trip and restart until unmute_guidance, and a turn already waiting is not said",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
     },
@@ -143,7 +143,7 @@
       "direct": true,
       "takes_control": "unmute",
       "on": ["route"],
-      "desc": "Speak the route's turns again after mute_guidance",
+      "desc": "Speak the route's turns again after mute_guidance («vuelve a hablar», «speak the directions again»), on this trip and the next",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
     },

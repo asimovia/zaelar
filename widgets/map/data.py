@@ -32,9 +32,10 @@ def _seed() -> dict:
     return {"title": "", "places": [], "selected": 0, "updated": 0.0, "misses": []}
 
 
-def _load() -> dict:
-    return {**_seed(), "mode": "driving", "origin": None, "saved": [], "providers": [],
-            "providers_checked_at": 0.0, **store.load(WID, {})}
+def _load() -> dict:            # `muted`: the route's voice is HIS setting, kept across trips (a trip's own, before)
+    kept = store.load(WID, {})
+    return {**_seed(), "mode": "driving", "origin": None, "saved": [], "providers": [], "providers_checked_at": 0.0,
+            **kept, "muted": bool(kept.get("muted") or (kept.get("guidance") or {}).get("muted"))}
 
 
 _MIN_CALL_S = 0.4          # below this there is no point asking: the answer cannot arrive in time
@@ -278,21 +279,27 @@ def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, b
     kind, kinds = str(p.get("kind") or "guidance"), ((runtime.get(WID) or {}).get("actions") or {}).get("announce", {}).get("kinds") or {}
     if kind not in kinds:
         return {"ok": False, "error": "unknown_kind", "kinds": sorted(kinds)}
-    if kinds[kind].get("silenced_by") == "muted" and g.get("muted"):   # his silence calls the turns, never an alert
+    silenced = kinds[kind].get("silenced_by") == "muted"
+    if silenced and db.get("muted"):                     # his silence calls the turns, never an alert
         return {"ok": True, "muted": True}
     from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
-    tag = "turn" if kind == "guidance" else kind
+    tag = "turn" if kind == "guidance" else kind         # a turn stands while his voice is on: it asserts so, and his
+    stands = {"detail": {"asserts": {"widget": WID, "at": time.time()}}} if silenced else {}   # mute withdraws it
     return {"ok": say_soon.notify_soon(text, key=f"map:{tag}:{g['trip']}:{p.get('route')}:{p.get('step')}",
-                                       title="map", kind="info", ephemeral=True, push_=False)}
+                                       title="map", kind="info", ephemeral=True, push_=False, **stands)}
 
 
-def _voice(db: dict, muted: bool) -> dict:    # the route's own voice; the route keeps guiding
-    if not db.get("guidance"):
-        return {"ok": False, "error": "no_route_guided"}
-    db["guidance"]["muted"] = muted
+def _voice(db: dict, muted: bool) -> dict:    # the route's own voice, HIS setting for every trip; the route keeps guiding
+    db["muted"] = muted
+    (db.get("guidance") or {}).pop("muted", None)
     db["updated"] = _stamp(db.get("updated"))
     store.save(WID, db)
-    return {"ok": True, "muted": muted}
+    if not muted:
+        return {"ok": True, "muted": False}
+    from widgets import late_report                      # a turn already waiting to be said no longer stands
+    late_report.retract(WID)
+    return {"ok": True, "muted": True, "status": "the route's turns are silent from now on, on every trip, a turn "
+            "already waiting included: say none of them; the route keeps guiding on screen"}
 
 
 def _not_reached(exc: Exception) -> dict:
