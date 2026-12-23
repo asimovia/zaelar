@@ -184,7 +184,9 @@ def test_the_whole_stretch_is_one_question_one_call_one_trash_entry_and_comes_ba
 
 def test_one_day_takes_that_day_only(ag, google):
     (row,) = _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "date": DAYS[4]})
+    asked = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "date": DAYS[4]})
+    assert asked.get("ok") is False and "stretch_is_one" in str(asked) and google.calls == [], asked   # V2-980-T10
+    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "date": DAYS[4], "whole": False})
     assert r.get("ok") is not False, r
     assert google.calls == [("delete", f"{M}_{DAYS[4].replace('-', '')}")]
     (left,) = _rows(ag)

@@ -401,9 +401,11 @@ the sync stored its sixteen instances as loose rows.
   one event), `series` (our rule; a day is a skip on our master) or `fold` (Google's; a day is its instance, the whole
   is its master). `reach.scope` reads the order as whole, one day, from a day on, or a question; our own series
   are read by it too. When several rows are named, ONE row the order does not settle stops the whole call before
-  anything is touched: a true series with no scope, or one day inside a plain stretch. A stretch is one event: that
-  day would split it, so the answer says so and names what can be done (the whole, `whole: true`; a shorter one,
-  `update_meeting` with `endDate`). Every fold is checked first (`gseries.check`: a cut Google would leave half done,
+  anything is touched: a true series with no scope, or one day of a run of days (a trip) with no `whole`. A run is
+  one event in either shape — a row with its end, or a Google series folded into days one after another — and a day
+  of it does not say whether he means the trip or that day, so both shapes give the SAME one question
+  (`stretch_is_one`): the whole is `whole: true`; that day alone is `whole: false` on the fold, and on the row a
+  shorter one (`update_meeting` with `endDate`), since that day would split it. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
   a day it does not have); a fold that fails after the others went is said as a failure of that one, never «nothing
   changed». `whole` and `all` have ONE reader, `reach.whole` (`reach.yes`: «false» is no) (V2-980-T10).
   - **Clear a window:** each row loses the days inside it. A fold loses those instances in Google, or goes with ONE

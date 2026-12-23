@@ -9,6 +9,8 @@ Four gaps the review of the one-row change found (asimovia/zaelar#1002):
 Every Google call goes to the fake provider of the one-row test."""
 from __future__ import annotations
 
+import pytest
+
 from tests.browser.unit.agenda.test_a_google_series_is_one_appointment import (  # noqa: F401 — fixtures
     DAYS, M, WK, _inst, _pull, _rows, _stored, ag, google)
 
@@ -70,3 +72,33 @@ def test_one_day_inside_a_plain_stretch_is_said_as_it_is_and_nothing_goes(ag, go
     assert "no cae" not in said and "is not on that day" not in said, said
     assert DAYS[0] in said and DAYS[-1] in said and "whole" in said and "endDate" in said, said
     assert len(_rows(ag)) == 1 and google.calls == []
+
+
+# ── a trip named by one of its days, in either shape (V2-980-T10, the Lisbon trip) ─────────────────────────────────
+def _trip(ag, shape):
+    if shape == "row":
+        _stored(ag, [{"title": "Viaje", "date": DAYS[0], "endDate": DAYS[4], "allDay": True, "meetingId": "trip"}])
+    else:
+        _stored(ag, pulled=_pull([_inst(M, d, "Viaje") for d in DAYS[:5]]))
+    (row,) = _rows(ag)
+    return row["meetingId"]
+
+
+@pytest.mark.parametrize("shape", ["row", "fold"])
+def test_a_trip_named_by_its_first_day_is_one_question_in_either_shape_and_goes_whole_on_yes(ag, google, shape):
+    tid = _trip(ag, shape)
+    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0]})
+    assert r.get("ok") is False and "stretch_is_one" in str(r), r
+    assert "whole" in str(r) and google.calls == [] and len(_rows(ag)) == 1, (r, google.calls)
+    assert ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0], "whole": True}).get("ok") is not False
+    assert _rows(ag) == [], "the whole trip goes on the yes"
+    assert google.calls == ([("delete", M)] if shape == "fold" else []), google.calls
+
+
+def test_only_one_day_of_a_folded_trip_is_said_as_such_and_takes_that_day(ag, google):
+    tid = _trip(ag, "fold")
+    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0], "whole": False})
+    assert r.get("ok") is not False, r
+    assert google.calls == [("delete", f"{M}_{DAYS[0].replace('-', '')}")], google.calls
+    (left,) = _rows(ag)
+    assert [d["date"] for d in left["googleDays"]] == DAYS[1:5]
