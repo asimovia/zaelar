@@ -227,7 +227,7 @@
         "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
         "meetingIds": "opcional: varias citas por sus ids en una sola llamada (una lista); un id que no existe rechaza la llamada entera",
         "date": "«thu 2026-12-10» (weekday code + date, as DAYS gives them) (opcional: en una que se repite, SOLO ese día)",
-        "whole": "true = la serie entera (opcional); para dejar UNA de varias duplicadas: dedupe_meetings",
+        "whole": "true = la serie entera (opcional); en una cita de varios días seguidos (un viaje) con `date`: sin `whole` se pregunta, `true` = la cita entera, `false` = solo ese día; para dejar UNA de varias duplicadas: dedupe_meetings",
         "from": "YYYY-MM-DD o «enero» — desde cuándo deja de repetirse (opcional)",
         "reason": "por qué se anula (opcional): si la cita es de una gestión con otra persona, se le dice a ella"
       },

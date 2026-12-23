@@ -102,3 +102,32 @@ def test_only_one_day_of_a_folded_trip_is_said_as_such_and_takes_that_day(ag, go
     assert google.calls == [("delete", f"{M}_{DAYS[0].replace('-', '')}")], google.calls
     (left,) = _rows(ag)
     assert [d["date"] for d in left["googleDays"]] == DAYS[1:5]
+
+
+@pytest.mark.parametrize("shape", ["row", "fold"])
+@pytest.mark.parametrize("day", [2, 4], ids=["inside", "last"])
+def test_any_day_of_a_trip_is_the_same_question_and_whole_true_then_takes_all_of_it(ag, google, shape, day):
+    tid = _trip(ag, shape)
+    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[day]})
+    assert r.get("ok") is False and "stretch_is_one" in str(r), r
+    assert google.calls == [] and len(_rows(ag)) == 1
+    done = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[day], "whole": True})
+    assert done.get("ok") is not False, done                  # what our own answer told it to send: never a dead end
+    assert _rows(ag) == [], "the whole trip goes"
+    assert google.calls == ([("delete", M)] if shape == "fold" else []), google.calls
+
+
+def test_a_trip_row_is_on_every_one_of_its_days():
+    from widgets.agenda import series
+    trip = {"title": "Viaje", "date": DAYS[0], "endDate": DAYS[4], "allDay": True}
+    assert [series.on(trip, d) for d in DAYS[:6]] == [True] * 5 + [False]
+
+
+def test_the_door_never_fills_an_absent_whole_so_a_day_of_a_trip_is_never_taken_in_silence(ag):
+    from widgets import field_types
+    from widgets.agenda import reach
+    for sent in ({}, {"whole": None}, {"whole": ""}):
+        got = field_types.coerce("agenda", "cancel_meeting", {"meetingId": "trip", "date": DAYS[2], **sent})
+        assert "whole" not in got and not reach.only_the_day(got), (sent, got)
+    got = field_types.coerce("agenda", "cancel_meeting", {"meetingId": "trip", "date": DAYS[2], "whole": "false"})
+    assert got["whole"] is False and reach.only_the_day(got)

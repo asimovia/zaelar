@@ -93,9 +93,11 @@ def weekday(date: str) -> int:
 
 
 def on(m: dict, date: str) -> bool:
-    """Does this row name `date` — its own day, or one its rule lands on? The selector every edit shares."""
-    return str(m.get("date") or "") == date or ((isinstance(m.get("repeat"), dict) or isinstance(m.get("googleDays"), list))
-                                                and _recur.occurs_on(m, date))
+    """Does this row name `date` — its own day, any day of its stretch (V2-980-T10: a trip is on all of them), or one
+    its rule lands on? The selector every edit shares."""
+    first = str(m.get("date") or "")
+    return first == date or bool(date and first < date <= (_recur.last_day(m) or first)) or (
+        (isinstance(m.get("repeat"), dict) or isinstance(m.get("googleDays"), list)) and _recur.occurs_on(m, date))
 
 
 # Measured in the live use case (2026-09-25, sandbox 20260925-125624): the model sees action NAMES, never their

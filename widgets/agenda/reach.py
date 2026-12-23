@@ -35,7 +35,8 @@ def from_of(payload: dict) -> str:
 
 def yes(v) -> bool:
     """The ONE reading of a flag the model sends (`whole`, `all`): True, or a word that says so; «false» is no."""
-    return v is True or str(v or "").strip().lower() in ("true", "1", "yes", "y", "si", "sí")
+    from widgets.field_types import as_bool
+    return as_bool(v) is True if v is not None else False      # the door's own reading of a declared bool
 
 
 def whole(payload: dict) -> bool:

@@ -405,7 +405,10 @@ the sync stored its sixteen instances as loose rows.
   one event in either shape — a row with its end, or a Google series folded into days one after another — and a day
   of it does not say whether he means the trip or that day, so both shapes give the SAME one question
   (`stretch_is_one`): the whole is `whole: true`; that day alone is `whole: false` on the fold, and on the row a
-  shorter one (`update_meeting` with `endDate`), since that day would split it. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
+  shorter one (`update_meeting` with `endDate`), since that day would split it. Any day of the run names it (`series.on` reads
+  every day of a stretch, not only its first), so `whole: true` with the day it was asked about takes all of it. The
+  manifest says the three readings of `whole` once; the door never fills an absent `whole` (`field_types.coerce`),
+  so a day of a trip is never taken in silence. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
   a day it does not have); a fold that fails after the others went is said as a failure of that one, never «nothing
   changed». `whole` and `all` have ONE reader, `reach.whole` (`reach.yes`: «false» is no) (V2-980-T10).
   - **Clear a window:** each row loses the days inside it. A fold loses those instances in Google, or goes with ONE
