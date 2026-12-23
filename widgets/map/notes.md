@@ -85,3 +85,18 @@
 - Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
   says more than the name they share.
 - «el navegador» / «el GPS» is this map (its `aliases`, the shortcut grid); the web widget is «navegador web».
+
+## 2026-12-23 — what he asks while driving has one owner (V2-980-T3)
+
+- `repeat_turn` is a read: the next turn from the reported fields (`turn_in`, `maneuver`), said because he asks,
+  with the route's voice off too; it never changes that voice. No trip says so (`say_no_route`); a trip with no
+  turn yet returns the state `report.navigation` holds (`say_turn_not_known`).
+- «How far is it» is read from `remaining_distance`, `remaining_time`, `arrival` and `road`, named in `usage`.
+- `stop_navigation` is the one act that ends a trip. `clear` takes his pins off and keeps the trip; its end state,
+  `report.places = 0`, counts his pins, never the destination a trip paints, so it is met over a trip.
+- Photon labels a place by its own name first, then street, town and region: a park asked «in Madrid» no
+  longer comes back as «Madrid». A town asked as a town still reads as the town.
+- The route's voice (`mute_guidance` / `unmute_guidance`) is offered on every screen, so his setting is reachable
+  before a trip; it takes his bare «mute»/«unmute» only on `route` (`takes_control: {"control", "on": ["route"]}`).
+  Limit: by text, with the map open and no route, a bare «silencia» / «mute» still reaches `mute_guidance`; the
+  manifest's words (desc, hint) did not move it — what decides is the front line of the prompt, in the core.

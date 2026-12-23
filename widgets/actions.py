@@ -119,15 +119,27 @@ def direct(spec: dict | None, name: str = "", acts: dict | None = None) -> bool:
     return False
 
 
+def control_of(spec) -> tuple[str, tuple[str, ...] | None]:
+    """The agent's control an action takes and the screens where it takes it: `"takes_control": "<act>"` takes it
+    wherever the action is offered (screens None); `{"control": "<act>", "on": [screens]}` only on those screens
+    of `state.report.screen` — where an act is OFFERED (`on`) and where it TAKES his control are two declarations."""
+    t = spec.get("takes_control") if isinstance(spec, dict) else None
+    if isinstance(t, dict):
+        on = t.get("on")
+        return str(t.get("control") or ""), tuple(str(x) for x in on) if isinstance(on, list) else None
+    return (t, None) if isinstance(t, str) and t else ("", None)
+
+
 def taken_controls(wid: str, screen: str | None = None) -> dict:
     """The agent's own controls (`agent_controls` acts) this widget's actions take while it is in front, control →
-    action (`"takes_control": "<act>"`), only those OFFERED on the screen it reports (`brief._offered_action_names`):
-    «unmute» over the map guiding is its route's voice; over the map with no route, his agent's."""
+    action (`control_of`), only those OFFERED on the screen it reports (`brief._offered_action_names`) and, when the
+    control names its screens, taken there: «unmute» over the map guiding is its route's voice; with no route, his
+    agent's, though «unmute the directions» is still offered there."""
     from widgets import brief, runtime
     acts = (runtime.get(str(wid or "").split("::", 1)[0]) or {}).get("actions") if wid else None
     offered = set(brief._offered_action_names(acts or {}, screen=brief.EVERY_SCREEN if screen is None else screen))
-    return {s["takes_control"]: n for n, s in (acts or {}).items() if isinstance(s, dict) and s.get("takes_control")
-            and n in offered}
+    taken = {n: control_of(s) for n, s in (acts or {}).items() if n in offered}
+    return {c: n for n, (c, on) in taken.items() if c and (screen is None or on is None or screen in on)}
 
 
 def declares_direct(acts: dict) -> bool:

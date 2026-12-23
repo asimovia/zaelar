@@ -275,3 +275,22 @@ def _validate_end_states(man: dict) -> str | None:
                 f"back — the card's report, its rows or fields) or `done_when_unreadable` with why it cannot be read")
     return None
 
+
+
+def _validate_controls(man: dict) -> str | None:
+    """A `takes_control` that names its screens (`{"control": …, "on": [...]}`) names screens the widget reports
+    (`state.report.screen`) where the action is offered: a screen it never reports, or one where the act is not
+    offered, would take his control nowhere — refused before the widget ships."""
+    from widgets import actions, brief, state_decl
+    typ = str(((state_decl.report_fields(man.get("state") or {}) or {}).get("screen") or {}).get("type") or "")
+    reported = set(typ.split(":", 1)[1].split("|")) if typ.startswith("enum:") else set()
+    for name, spec in (man.get("actions") or {}).items():
+        t = spec.get("takes_control") if isinstance(spec, dict) else None
+        if not isinstance(t, dict):
+            continue
+        control, on = actions.control_of(spec)
+        offered = set(brief.screens_of(spec)) or reported
+        if not control or not on or (bad := sorted(set(on) - (reported & offered))):
+            return (f"action {name!r}: `takes_control` is `{{\"control\": <act>, \"on\": [screens]}}` with screens of "
+                    f"state.report.screen where it is offered; not {bad if control and on else t}")
+    return None

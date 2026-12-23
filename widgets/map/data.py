@@ -299,6 +299,19 @@ def _voice(db: dict, muted: bool) -> dict:    # the route's own voice, HIS setti
             "already waiting included: say none of them; the route keeps guiding on screen"} if muted else {})}
 
 
+def _turn_now(db: dict) -> dict:
+    g = db.get("guidance") or {}
+    if not g:
+        return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route"}
+    from widgets import state_render
+    got = [x["fields"] for x in state_render.read(WID, dev=g.get("dev") or None)["surfaces"]]
+    if not (f := next((x for x in got if x.get("maneuver")), None)):     # why not: the state report.navigation holds
+        return {"ok": False, "error": "turn_not_known_yet", "navigation": next((x.get("navigation") for x in got), ""),
+                "say": "widgets.map.say_turn_not_known"}
+    return {"ok": True, "turn": ", ".join(x for x in (f.get("turn_in"), f["maneuver"]) if x),
+            "status": "he asked for it: say this turn to him now, as it is, even with the route's voice off"}
+
+
 def _not_reached(exc: Exception) -> dict:
     """A destination not reached, said as its state (`say`): which place, a service down, or no such place."""
     if isinstance(exc, navigation.Ambiguous):
@@ -434,9 +447,10 @@ def _apply(action: str, payload: dict = None) -> dict:
         sel = ps[idx - 1]
         return {"ok": True, "selected": idx, "name": sel["name"], "address": sel.get("address", ""),
                 "url": sel.get("url", "")}
-    if action == "clear":
-        db.update(_seed())
-        db.pop("guidance", None)
+    if action == "clear":                   # the pins only: ending the trip is stop_navigation's, never this
+        db.update({**_seed(), "updated": _stamp(db.get("updated"))})
         store.save(WID, db)
         return {"ok": True}
+    if action == "repeat_turn":             # he asked: the turn the panel shows, heard even with the route's voice off
+        return _turn_now(db)
     return {"ok": False, "error": f"unknown action '{action}'"}

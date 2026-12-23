@@ -58,8 +58,8 @@ def photon(query, timeout, get):
     feature = data["features"][0]
     lon, lat = feature["geometry"]["coordinates"][:2]
     props = feature.get("properties") or {}
-    parts = [props.get("street"), props.get("city") or props.get("locality"), props.get("state")]
-    return _hit(lat, lon, ", ".join(x for x in parts if x))
+    parts = [props.get("name"), props.get("street"), props.get("city") or props.get("locality"), props.get("state")]
+    return _hit(lat, lon, ", ".join(dict.fromkeys(x for x in parts if x)))   # the place's own name first, never its town alone
 
 
 _PROMINENCE_MARGIN = 0.1          # a candidate this close in prominence to the first is as likely
