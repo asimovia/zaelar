@@ -397,12 +397,14 @@ def follow(task_id, receipt, **act):
     declaration = (_manifest(act["widget"]).get("actions") or {}).get(act["action"]) or {}
     provisional = _fill(declaration.get("provisional_goal"), act["call"])
     live = [e for e in _OPEN if e.get("task_id") == task_id and _is_started(e)]
+    called = spec_receipt.matches_goal(task_id, act["widget"], act["action"], act["call"])   # its goal, this call's
     with ledger.store().artifact_edit(task_id, ARTIFACT_SLOT) as (row, slots):
         if not row:
             return
         old = slots.get(ARTIFACT_SLOT) or {}
         goal = old.get("done_when")
-        kept = goal and not (old.get("replaceable", True) and spec_receipt.provisional(goal, provisional))
+        kept = goal and not (old.get("replaceable", True) and (spec_receipt.provisional(goal, provisional)
+                    or called and old.get("source") != "send" and not old.get("act")))   # the receipt is exact
         receipts = spec_receipt.followed(old)
         if any(r.get("widget") == act["widget"] and (r.get("ref") == act["ref"] if act["ref"]
                else r.get("act") == act["act"]) for r in receipts):
