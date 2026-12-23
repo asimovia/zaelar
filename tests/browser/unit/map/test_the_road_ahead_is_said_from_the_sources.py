@@ -66,7 +66,7 @@ def test_each_kind_is_drawn_and_said_for_its_own_time():
     said = {k: v["said"] for k, v in got.items()}
     assert said == {"dgt:s-yours": True, "dgt:s-new": True, "dgt:a-fresh": True, "dgt:a-old": False,
                     "cam:GUID_CABINA_T1": True, "dgt:c-loose": True, "dgt:l-stale": False, "dgt:l-yours": True,
-                    "cam:GUID_CVM_T2": True, "dgt:c-long": True}, said
+                    "cam:GUID_CVM_T2": True, "dgt:c-long": True, "dgt:s-sure": True}, said
     assert got["dgt:c-loose"]["way"] == "unconfirmed" and got["cam:GUID_CABINA_T1"]["way"] == "unconfirmed"
     later = _ahead(now=NOW + 5 * 3600)
     assert "dgt:s-new" in later and not later["dgt:s-new"]["said"], "a stopped vehicle: said 2 h, drawn 6 h"
@@ -88,6 +88,8 @@ def test_a_fresh_item_is_not_hidden_by_an_old_one_beside_it():
     got = _ahead()
     assert "dgt:s-new" in got and got["dgt:s-new"]["said"], "12 min old, 85 m from one of 4 h: the one said wins"
     assert "dgt:s-old" not in got, "one place, one item"
+    assert "dgt:s-sure" in got and got["dgt:s-sure"]["said"] and "dgt:s-loose" not in got, \
+        "6 min old with no way, 85 m from one of 30 min his way: the one said (age AND way) wins"
 
 
 def test_a_source_that_hangs_is_unread_and_the_others_are_still_told():

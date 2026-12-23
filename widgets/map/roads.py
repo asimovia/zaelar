@@ -295,20 +295,19 @@ def ahead(route, at, sources, now=None):
     for source, got in sources:
         for it in got["items"]:
             drawn, said = _timing(it, now)
-            if drawn and (hit := _on_route(route, it)):
-                found.append((source, it, said, hit))
-    # One place, one item: of one kind within 300 m, the one that can be said wins, then the one whose source moved last.
+            if drawn and (hit := _on_route(route, it)):        # said: its age AND its way, but for a loose kind
+                found.append((source, it, said and (hit[0] != "unconfirmed" or bool(KINDS[it["kind"]].get("loose"))), hit))
+    # One place, one item: of one kind within 300 m, the one said wins, then the one whose source moved last.
     found.sort(key=lambda f: (not f[2], -(f[1]["since"] or 0)))
     items = []
     for source, it, said, (way, start, end, at) in found:
         if end > here or any(x["kind"] == it["kind"] and abs(x["left"] - min(start, here)) < 300 for x in items):
             continue                                     # all of it behind him, or that place already has its item
         inside = start > here                            # its start behind, its end ahead: he is in it
-        loose = KINDS[it["kind"]].get("loose")
         items.append({"id": it["id"], "kind": it["kind"], "road": it["road"], "way": way, "lat": at[0], "lon": at[1],
                       "left": round(min(start, here)), "end": round(end), "inside": inside,
                       "ahead": 0 if inside else round(here - start), "since": it["since"], "source": source["name"],
-                      "said": said and (way != "unconfirmed" or bool(loose))})
+                      "said": said})
     items.sort(key=lambda x: x["ahead"])
     return {"items": items, "gaps": gaps(route, sources, here), "read": [
         {"source": s["name"], "gives": s["gives"], "at": g["at"], "ok": g["ok"]} for s, g in sources]}
