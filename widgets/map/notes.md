@@ -45,7 +45,9 @@
   his mute reports the contrary, and so does a trip that ends or is replaced (`apply_action`, the one place that
   sees the trip change; the same trip kept withdraws nothing), so every door that re-reads a line before it is said (`notice_ask.moot`) drops it
   (V2-980-T2). Limit, in the core: a run that already read the turn among the lines that ARRIVED may still carry it
-  in its reply; the mute's receipt asks the model to say none. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  in its reply; the mute's receipt asks the model to say none. Limit: a slow act that starts on one trip and ends once another is under way may withdraw a
+  valid turn of the new trip; its next turn is said. Limit: `late_report.retract` marks the whole widget, so his mute also
+  withdraws a late report of the map still waiting; telling them apart needs the core, left as is. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
   against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
   with the phone locked the guidance pauses.
 - The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is
