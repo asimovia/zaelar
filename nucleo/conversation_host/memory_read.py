@@ -117,7 +117,7 @@ def _front() -> str:
         lines.append("He speaks about what he is looking at: a request this widget's actions or views can serve "
                      "goes to them, before an inactive widget with a matching name and before your own controls or "
                      "any act of the whole agent. SCREEN shows what is running or paused.")
-        lines += [f"your own control «{c}» is {n} here" for c, n in taken_controls(wid).items()]
+        lines += [f"your own control «{c}» is {n} here" for c, n in taken_controls(wid, reported_screen(wid)).items()]
     lines += [f"fields: {f['fields']}"] if f["fields"] else []
     return "\n".join(lines + ([f"holds: {f['holds']}"] if f["holds"] else []))
 

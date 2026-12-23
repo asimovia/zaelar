@@ -86,6 +86,7 @@ def test_the_panel_shows_and_reports_muted(mapa, card_page):
     assert pg.evaluate("() => document.querySelector('.mapvoice').textContent") == "🔇"
     fields = state_render.read("map", dev=DEV)["surfaces"][0]["fields"]
     assert fields["muted"] is True and fields["navigation"] == "guiding", fields
+    assert fields["screen"] == "route", "a trip on the panel is the route's screen, where its voice is offered"
 
 
 def test_front_puts_the_widget_in_front_before_the_agents_own_controls(monkeypatch):
@@ -99,8 +100,19 @@ def test_front_puts_the_widget_in_front_before_the_agents_own_controls(monkeypat
 
 def test_the_maps_voice_takes_the_agents_own_mute_and_unmute():
     from widgets import actions
-    assert actions.taken_controls("map") == {"mute": "mute_guidance", "unmute": "unmute_guidance"}
+    both = {"mute": "mute_guidance", "unmute": "unmute_guidance"}
+    assert actions.taken_controls("map", "route") == actions.taken_controls("map") == both
+    assert actions.taken_controls("map", "places") == {}, "with no route its voice is not offered: his agent's"
     assert actions.taken_controls("") == {}
+
+
+def test_every_control_a_widget_takes_is_one_of_the_agents_own():
+    """A `takes_control` names an act of `agent_controls` (`self_controls.ACTS`): a misspelt one takes nothing."""
+    from nucleo.acts import self_controls
+    from widgets import runtime
+    taken = {(w, n, s["takes_control"]) for w in (c["id"] for c in runtime.catalog()) for n, s in
+             ((runtime.get(w) or {}).get("actions") or {}).items() if isinstance(s, dict) and "takes_control" in s}
+    assert taken and all(c in self_controls.ACTS for _w, _n, c in taken), taken
 
 
 @pytest.mark.parametrize("front, act, ready", [("map", "unmute", False), ("map", "mute", False),
@@ -110,12 +122,21 @@ def test_a_control_the_widget_in_front_takes_is_never_a_shortcut_of_the_agent(mo
     taken verbatim; a control the map does not take, or no widget in front, stays the shortcut it was."""
     from nucleo.conversation_host import memory_read, shortcut
     monkeypatch.setattr(memory_read, "front_card", lambda: front)
+    monkeypatch.setattr(memory_read, "reported_screen", lambda wid: "route")
     assert shortcut.ready("agent_controls", {"act": act}, ["map"] if front else []) is ready
+
+
+def test_over_the_map_with_no_route_his_unmute_is_the_agents(monkeypatch):
+    from nucleo.conversation_host import memory_read, shortcut
+    monkeypatch.setattr(memory_read, "front_card", lambda: "map")
+    monkeypatch.setattr(memory_read, "reported_screen", lambda wid: "places")
+    assert shortcut.ready("agent_controls", {"act": "unmute"}, ["map"]) is True
 
 
 def test_front_names_the_widgets_action_that_is_his_own_control(monkeypatch):
     from nucleo.conversation_host import memory_read
     monkeypatch.setattr(memory_read, "front_card", lambda: "map")
+    monkeypatch.setattr(memory_read, "reported_screen", lambda wid: "route")
     monkeypatch.setattr(memory_read, "widget_facts", lambda wid, **k: {
         "actions": ["mute_guidance", "unmute_guidance"], "fields": "", "holds": ""})
     line = memory_read._front()

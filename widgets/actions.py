@@ -119,12 +119,15 @@ def direct(spec: dict | None, name: str = "", acts: dict | None = None) -> bool:
     return False
 
 
-def taken_controls(wid: str) -> dict:
+def taken_controls(wid: str, screen: str | None = None) -> dict:
     """The agent's own controls (`agent_controls` acts) this widget's actions take while it is in front, control →
-    action (`"takes_control": "<act>"`): «unmute» over the map is its route's voice, not his agent's."""
-    from widgets import runtime
+    action (`"takes_control": "<act>"`), only those OFFERED on the screen it reports (`brief._offered_action_names`):
+    «unmute» over the map guiding is its route's voice; over the map with no route, his agent's."""
+    from widgets import brief, runtime
     acts = (runtime.get(str(wid or "").split("::", 1)[0]) or {}).get("actions") if wid else None
-    return {s["takes_control"]: n for n, s in (acts or {}).items() if isinstance(s, dict) and s.get("takes_control")}
+    offered = set(brief._offered_action_names(acts or {}, screen=brief.EVERY_SCREEN if screen is None else screen))
+    return {s["takes_control"]: n for n, s in (acts or {}).items() if isinstance(s, dict) and s.get("takes_control")
+            and n in offered}
 
 
 def declares_direct(acts: dict) -> bool:

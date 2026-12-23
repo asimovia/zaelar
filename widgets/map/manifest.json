@@ -20,7 +20,7 @@
       "remaining_time": {"type": "text:60", "follows": "trip", "rest": ""},
       "arrival": {"type": "text:60", "follows": "trip", "rest": ""},
       "fullscreen": {"type": "bool", "follows": "trip", "rest": false},
-      "zoom": {"type": "int:1-18"}
+      "zoom": {"type": "int:1-18"}, "screen": {"type": "enum:places|route", "follows": "trip", "rest": "places"}
     }
   },
   "version": "0.1.0",
@@ -134,6 +134,7 @@
     "mute_guidance": {
       "direct": true,
       "takes_control": "mute",
+      "on": ["route"],
       "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
@@ -141,6 +142,7 @@
     "unmute_guidance": {
       "direct": true,
       "takes_control": "unmute",
+      "on": ["route"],
       "desc": "Speak the route's turns again after mute_guidance",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
@@ -259,7 +261,7 @@
         }
       }
     },
-    "internal": ["directions", "announce"],
+    "internal": ["directions", "announce"], "card_only": ["places", "route"],
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},

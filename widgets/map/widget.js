@@ -282,5 +282,5 @@ function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen 
   if(!ctx || typeof ctx.state !== "function") return;
   const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    navigation, maneuver, muted, fullscreen, ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
+    navigation, maneuver, muted, fullscreen, screen: trip.destination || navigation !== "idle" ? "route" : "places", ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }
