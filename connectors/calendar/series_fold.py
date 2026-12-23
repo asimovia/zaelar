@@ -21,12 +21,21 @@ from __future__ import annotations
 import datetime as _dt
 import time
 
-#: What a day of the fold keeps of its instance; everything else is the series' own.
-_DAY = ("date", "googleId", "googleUpdated")
-#: The notice of the fold: the nearest day's, carried by the row (the clock store reads it there).
-_NOTICE = ("reminder_id", "remindAt", "remindAsked", "remindFor")
-#: An instance's own bookkeeping, never the fold's.
-_OWN = ("googleOriginal", "endDate", "lastDay")
+
+def _day_of(inst: dict) -> dict:
+    """What a day of the fold keeps of its instance; everything else is the series' own."""
+    return {k: inst[k] for k in ("date", "googleId", "googleUpdated") if k in inst}
+
+
+def _notice_of(row: dict) -> dict:
+    """The notice of the fold: the nearest day's, carried by the row (the clock store reads it there)."""
+    return {k: row[k] for k in ("reminder_id", "remindAt", "remindAsked", "remindFor") if k in row}
+
+
+def _without(row: dict, *keys: str) -> dict:
+    """`row` less its notice and `keys` (an instance's own bookkeeping, never the fold's)."""
+    drop = {*keys, *_notice_of({k: 1 for k in row})}
+    return {k: v for k, v in row.items() if k not in drop}
 
 
 def unfold(row: dict) -> list[dict]:
@@ -34,12 +43,12 @@ def unfold(row: dict) -> list[dict]:
     days = row.get("googleDays")
     if not isinstance(days, list) or not days:
         return [row]
-    base = {k: v for k, v in row.items() if k not in ("googleDays", "endDate", "googleUpdated", *_NOTICE)}
+    base = _without(row, "googleDays", "endDate", "googleUpdated")
     out, held = [], str(row.get("remindFor") or str(row.get("remindAt") or "")[:10] or row.get("date") or "")
     for d in days:
-        inst = {**base, **{k: d[k] for k in _DAY if k in d}, "googleOriginal": _rule_slot(row, d)}
+        inst = {**base, **_day_of(d), "googleOriginal": _rule_slot(row, d)}
         if d.get("date") == held:                  # the one notice goes back to the day it rings for
-            inst.update({k: row[k] for k in _NOTICE if k in row})
+            inst.update(_notice_of(row))
         out.append(inst)
     return out
 
@@ -107,19 +116,19 @@ def fold(rows: list[dict], new_keys: list) -> tuple[list[dict], list]:
 def _one(inside: list[dict], sid: str, hosted: bool = False) -> dict:
     host, inside = (inside[0], inside[1:]) if hosted else (None, inside)
     first = inside[0]
-    row = {k: v for k, v in first.items() if k not in (*_NOTICE, *_OWN)}
+    row = _without(first, "googleOriginal", "endDate", "lastDay")
     row["googleId"] = row["googleSeriesId"] = sid
     row["meetingId"] = next((m["meetingId"] for m in ([host] if host else []) + inside if m.get("meetingId")), None)
     if row["meetingId"] is None:
         row.pop("meetingId")
-    row["googleDays"] = [{k: m[k] for k in _DAY if k in m} for m in inside]
+    row["googleDays"] = [_day_of(m) for m in inside]
     row["googleUpdated"] = max(str(m.get("googleUpdated") or "") for m in inside)
     if (end := stretch_end([str(m["date"]) for m in inside], bool(first.get("allDay")))):
         row["endDate"] = end
     today = time.strftime("%Y-%m-%d")
     noticed = [m for m in ([host] if host else []) + inside if m.get("reminder_id")]
     if (keep := next((m for m in noticed if str(m.get("date") or "") >= today), noticed[-1] if noticed else None)):
-        row.update({k: keep[k] for k in _NOTICE if k in keep})
+        row.update(_notice_of(keep))
         row["remindFor"] = str(keep.get("date") or "")
     return row
 

@@ -105,6 +105,9 @@ def _settle_rule(db: dict, twin: dict, new: dict) -> bool:
     vacation was a single day on the calendar. A rule the row already has is never overwritten here: that is
     `update_meeting`'s call, with the operator's words behind it. A stretch's end (`endDate`) is settled the same way:
     since V2-980-T1 that vacation is ONE row with its last day, never a daily series."""
+    from . import reach
+    if reach.by_rule(twin):                    # a series (ours or Google's) is not settled by a twin (V2-980-T1)
+        return False
     if new.get("endDate") and not twin.get("endDate") and not twin.get("repeat"):
         twin["endDate"] = new["endDate"]
         gcal.patch_google(twin)

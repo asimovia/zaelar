@@ -17,12 +17,29 @@ def _norm(s) -> str:
     return re.sub(r"\s+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip().lower()
 
 
-def put(db: dict, kind: str, rows: list, **extra) -> None:
-    """Keep the post-cancellation rows. A repeated cut must not mask the real undo."""
+def put(db: dict, kind: str, rows: list, *, into: list | None = None, **extra) -> None:
+    """Keep the post-cancellation rows. A repeated cut must not mask the real undo. `into`: a list gathering the
+    parts of ONE order over several rows (`put_parts` keeps them as one entry, V2-980-T1)."""
     if not rows or (kind == "cut" and rows[0]["repeat"].get("until") == extra.get("until_before")):
         return
     entry = {"at": time.time(), "kind": kind, "label": str(rows[0].get("title") or ""),
              "rows": [copy.deepcopy(r) for r in rows], **extra}
+    if into is not None:
+        into.append(entry)
+        return
+    _keep(db, entry)
+
+
+def put_parts(db: dict, parts: list[dict]) -> None:
+    """ONE entry for one order that touched several rows (a window cleared): the undo brings all of it back."""
+    if len(parts) == 1:
+        _keep(db, parts[0])
+    elif parts:
+        _keep(db, {"at": time.time(), "kind": "parts", "label": " · ".join(dict.fromkeys(p["label"] for p in parts)),
+                   "rows": [r for p in parts for r in p["rows"]], "parts": parts})
+
+
+def _keep(db: dict, entry: dict) -> None:
     bin_ = db.setdefault(_KEY, [])
     bin_.append(entry)
     del bin_[:-TRASH_MAX]
@@ -67,7 +84,6 @@ def _series_changes(db, entry):
 
 def restore(db: dict, payload: dict) -> dict:
     """Restore the latest matching entry. Its label selects an undo, never a live appointment."""
-    from . import data as _d
     if not (bin_ := db.get(_KEY)):
         return {"ok": False, "error": "the appointments trash is empty — nothing was cancelled that I can bring back"}
     want = _norm(payload.get("title") or payload.get("what") or "")
@@ -75,6 +91,23 @@ def restore(db: dict, payload: dict) -> dict:
     if idx is None:
         return {"ok": False, "error": f"nothing called that in the trash; the last one cancelled was «{bin_[-1].get('label')}»"}
     entry = bin_[idx]
+    kind, rows = entry.get("kind"), entry.get("rows") or []
+    if kind == "parts":
+        for part in reversed(entry.get("parts") or []):
+            if not (back := _undo(db, part)).get("ok"):
+                return back
+        bin_.pop(idx)
+        return {"ok": True, "restored": len(rows), "what": "parts", "title": entry.get("label") or ""}
+    if not (back := _undo(db, entry)).get("ok"):
+        return back
+    bin_.pop(idx)
+    return {"ok": True, "restored": len(rows), "what": kind, "title": entry.get("label") or "",
+            **({"day": entry["day"]} if entry.get("day") else {})}
+
+
+def _undo(db: dict, entry: dict) -> dict:
+    """Put back what ONE entry took."""
+    from . import data as _d
     kind, rows = entry.get("kind"), entry.get("rows") or []
     if not rows or kind not in ("delete", "skip", "cut", "gday", "gcut"):
         return {"ok": False, "error": "incomplete cancellation"}
@@ -98,6 +131,4 @@ def restore(db: dict, payload: dict) -> dict:
                 if jid:
                     fresh["reminder_id"], fresh["remindAt"] = jid, at
             _d.gcal.commit_meeting(db, fresh)
-    bin_.pop(idx)
-    return {"ok": True, "restored": len(rows), "what": kind, "title": entry.get("label") or "",
-            **({"day": entry["day"]} if entry.get("day") else {})}
+    return {"ok": True}

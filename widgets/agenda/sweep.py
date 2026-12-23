@@ -85,15 +85,6 @@ def in_window(db: dict, payload: dict) -> list[dict]:
     return [m for m in recur.expand(db.get("meetings", []), lo, hi) if lo <= str(m.get("date") or "") <= hi]
 
 
-def _series_of(db: dict, occ: dict) -> dict | None:
-    """The stored SERIES row an expanded occurrence came from, or None for a plain row."""
-    if not occ.get("seriesDate"):
-        return None
-    return next((m for m in db.get("meetings", []) if isinstance(m.get("repeat"), dict)
-                 and m.get("date") == occ["seriesDate"] and m.get("title") == occ.get("title")
-                 and m.get("startTime") == occ.get("startTime")), None)
-
-
 def unmatched(rows: list[dict], keep: list[dict]) -> list[dict]:
     """The keepers that match NOTHING in the window (V2-720).
 
@@ -167,18 +158,39 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                 "detail": (f"No he borrado nada: {names} no está en ese tramo, así que no podía conservarlo. "
                            f"Ahí hay: {'; '.join(have[:12]) or '(nada)'}.")}, []
     doomed = [m for m in rows if not kept(m, keep)]
-    # V2-769 — a series loses the DAYS inside the window, never the whole series: «vacía esta semana» must
-    # leave next week's piano where it is.
-    from . import meeting_trash, recur
-    from widgets.agenda import series as _series_m
-    skipped = 0
-    for occ in [m for m in doomed if m.get("seriesDate")]:
-        ser = _series_of(db, occ)
-        if ser is not None and recur.skip(ser, occ["date"]):
-            skipped += 1
-    doomed = [m for m in doomed if not m.get("seriesDate")]
-    gone, stuck = gcal.delete_many(doomed)
-    meeting_trash.put(db, "delete", gone)    # one trash entry for the sweep: `restore_meeting` brings the day back
+    # V2-769 / V2-980-T1 — a row with many days loses the DAYS inside the window, never the rest: «vacía esta semana»
+    # leaves next week's piano. WHICH row a drawn day is, and how Google takes losing it, is `reach`'s answer.
+    from . import gseries, meeting_trash, reach, recur
+    parts: list[dict] = []
+    days_of: dict[int, tuple[dict, list[str]]] = {}
+    plain = []
+    for occ in doomed:
+        row = reach.row_of(db, occ)
+        if row is None:
+            plain.append(occ)
+        else:
+            days_of.setdefault(id(row), (row, []))[1].append(str(occ["date"]))
+    skipped, stuck, partly = 0, [], []
+    for row, days in days_of.values():
+        what = reach.kind(row)
+        if what == reach.SERIES:
+            for d in sorted(set(days)):
+                if recur.skip(row, d):
+                    meeting_trash.put(db, "skip", [row], into=parts, day=d)
+                    skipped += 1
+            gcal.patch_google(row)                     # the skipped days leave Google too (V2-770)
+        elif what == reach.FOLD:
+            n, st = gseries.take_days(db, row, days, parts)
+            skipped += n
+            stuck += st
+        elif set(recur.occurrences(row, row.get("date") or "", recur.stretch(row) or row.get("date") or "")) <= set(days):
+            plain.append(row)                          # a stretch the window holds whole: ONE event goes
+        else:
+            partly.append(label(row))                  # part of a stretch: one event in Google, never cut in silence
+    gone, stuck_plain = gcal.delete_many(plain)
+    stuck += stuck_plain
+    meeting_trash.put(db, "delete", gone, into=parts)
+    meeting_trash.put_parts(db, parts)       # ONE trash entry for the sweep: `restore_meeting` brings all of it back
     db["meetings"] = [m for m in db.get("meetings", []) if m not in gone]
     with _rem.rows_in_hand(db):              # E0: a notice a surviving twin still carries stays
         for m in gone:
@@ -189,6 +201,8 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     res = {"removed": len(gone) + skipped, "from": lo, "to": hi,
            "kept": [m.get("title") for m in db.get("meetings", [])
                     if lo <= str(m.get("date") or "") <= hi and kept(m, keep)]}
+    if partly:                                 # said: the window holds only part of a stretch, and it stays whole
+        res["partly"] = partly
     if stuck:
         # NAMED, not counted: «no pude con 4» is a number he can do nothing with.
         res["failed"] = [m.get("title") for m in stuck]
@@ -242,7 +256,8 @@ def with_copies(db: dict, rows: list[dict]) -> list[dict]:
 def dup_key(m: dict) -> tuple:
     """The index, dedupe and cancellation share this identity. A detached day cannot be
     a copy of a different parent's day or of a standalone appointment at the same time."""
-    owner = ("series", m.get("meetingId")) if m.get("repeat") else (
+    from . import reach
+    owner = ("series", m.get("meetingId")) if reach.by_rule(m) else (
         m.get("fromSeriesId") or (m.get("meetingId") if m.get("fromSeries") else None))
     return (str(m.get("title") or "").strip().lower(), str(m.get("date") or ""),
             str(m.get("startTime") or ""), owner, m.get("googleCalendarId"))
@@ -302,7 +317,8 @@ def _flag(payload: dict, key: str) -> bool:
 def every(payload: dict, hits: list[dict]) -> bool:
     """EVERY match: `all: true`, or `whole: true` over SEPARATE appointments (no series) — «whole» is the whole of what the
     title names; the model reached for it in both languages (live 2026-10-28, «quítalas todas» / «kill all entries like this»)."""
-    return _flag(payload, "all") or (_flag(payload, "whole") and not any(isinstance(m.get("repeat"), dict) for m in hits))
+    from . import reach
+    return _flag(payload, "all") or (_flag(payload, "whole") and not any(reach.by_rule(m) for m in hits))
 
 
 def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[dict, list[dict]]:
@@ -338,7 +354,7 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
       · a SERIES with no day, no `whole` and no `from` → `series_needs_scope`.
     A row Google refuses to delete STAYS (the `clear_range` lesson: 42 reported gone, four still there).
     """
-    from . import data as _data, edit, gseries, meeting_trash, recur, series_days
+    from . import data as _data, edit, meeting_trash, reach, recur, series_days
     if not ids_of(payload):
         return {"ok": False, "error": "selector_missing",
                 "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
@@ -350,8 +366,12 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                 "detail": ("nothing was cancelled: " + (f"no appointment has the id {', '.join(unknown)}" if unknown
                            else f"{'; '.join(off)} is not on that day"))}, []
     _gday = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
-    if (_g := gseries.cancel(db, rows, payload, _gday)) is not None:   # a series born in Google: one row (V2-980-T1)
-        return _g
+    # WHICH days of each named row go is `reach`'s answer, row by row (V2-980-T1): one true series named with no day
+    # stops the whole call, before anything is touched.
+    if (_ask := reach.needs_scope(rows, payload, _gday)) is not None:
+        return _ask, []
+    if (_folds := [m for m in rows if reach.kind(m) == reach.FOLD]):
+        return _with_folds(db, payload, rows, _folds, _gday)
     if every(payload, hits):                               # the plural: the whole set it names, no question
         return cancel_every(db, hits, plural=True)
     _sers = [m for m in hits if isinstance(m.get("repeat"), dict)]
@@ -379,17 +399,8 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                     _data._cancel_reminder(m)
         return {"ok": True, "removed": 0, "title": str(_ser[0].get("title") or ""),
                 "until": _ser[0]["repeat"]["until"], "series_kept": True}, []
-    # A SERIES named with no day and no `whole` is a QUESTION, never the whole series (V2-769). Measured in the
-    # live use case: «el martes que viene no hay clase, quítamelo solo ese día» arrived as
-    # `cancel_meeting {title}` — no date — and every Tuesday until June went with it.
-    # A STRETCH stored as a daily series (whole days one after another, none skipped) is no question: it goes whole.
-    if not _day and not payload.get("whole") and any(isinstance(m.get("repeat"), dict) and not recur.stretch(m) for m in hits):
-        ser = next(m for m in hits if isinstance(m.get("repeat"), dict) and not recur.stretch(m))
-        why = (f"«{ser.get('title')}» se repite ({recur.describe(ser['repeat'])}): para quitar UN día vuelve a "
-               f"llamar con `date` (ese día, p.ej. «el martes que viene»); para borrar la serie entera, con "
-               f"`whole: true`; para dejarla de tener desde un día, con `from`. No he borrado nada.")
-        # `error` is what the model reads of the refusal: the sentence, not a code.
-        return {"ok": False, "code": "series_needs_scope", "error": why, "detail": why}, []
+    # A SERIES named with no day and no `whole` is a QUESTION, never the whole series (V2-769): `reach.needs_scope`
+    # above, for every named row, before anything was touched.
     if _day and not payload.get("whole"):
         once = [m for m in hits if isinstance(m.get("repeat"), dict)]
         if once and all(recur.skip(m, _day) for m in once):
@@ -403,4 +414,35 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     res, stuck = cancel_every(db, hits)
     if payload.get("whole") and _ser and (_left := series_days.left_behind(db, _ser)):
         res["left"] = [f"{m.get('title')} {m.get('date')}" for m in _left][:6]   # said as a failure upstream
+    return res, stuck
+
+
+def _with_folds(db: dict, payload: dict, rows: list[dict], folds: list[dict], day: str) -> tuple[dict, list[dict]]:
+    """Several named rows, some of them series born in Google: each fold as `reach.scope` reads it (`gseries`), the
+    others through the agenda's own path, in one answer."""
+    from . import gseries, reach
+    res: dict = {"ok": True, "removed": 0, "cancelled": [], "title": str(rows[0].get("title") or "")}
+    stuck: list[dict] = []
+    rest = [m for m in rows if reach.kind(m) != reach.FOLD]
+    if rest:
+        r, st = cancel_meeting(db, {**payload, ID: "", IDS: [str(m.get(ID) or "") for m in rest]})
+        if not r.get("ok"):
+            return r, st
+        res["removed"] += int(r.get("removed") or 0)
+        res["cancelled"] += list(r.get("cancelled") or [label(m) for m in rest])
+        res["failed"] = list(r.get("failed") or [])
+        stuck += st
+    for m in folds:
+        what, val = reach.scope(m, payload, day)
+        r, st = gseries.cancel_one(db, m, what, val)
+        if not r.get("ok"):
+            return r, stuck
+        res["removed"] += int(r.get("removed") or 0)
+        res["cancelled"].append(label(m))
+        res.setdefault("failed", []).extend(r.get("failed") or [])
+        stuck += st
+        if len(rows) == 1:
+            res = {**r, "cancelled": res["cancelled"]}
+    if not res.get("failed"):
+        res.pop("failed", None)
     return res, stuck

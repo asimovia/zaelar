@@ -38,7 +38,7 @@ def _pull(events=(), deleted=()):
 class _Google:
     """The provider as the agenda calls it: what it was asked, and the master's rule."""
     def __init__(self, rule=("RRULE:FREQ=DAILY;COUNT=16",)):
-        self.calls, self.rule = [], list(rule)
+        self.calls, self.rule, self.patched = [], list(rule), []
 
     def connected(self, *a, **k):
         return True
@@ -65,7 +65,14 @@ class _Google:
     def patch_event(self, m, changes):
         body = gc.meeting_to_event(changes)
         self.calls.append(("patch", body))
+        self.patched.append(m.get("googleId"))
         return {"ok": True, "meeting": {"googleUpdated": "u2"}}
+
+    def set_series_time(self, m, start, end):
+        self.calls.append(("series_time", m["googleId"], start, end))
+        return {"ok": True}
+
+    patched: list = []
 
 
 @pytest.fixture
@@ -286,3 +293,102 @@ def test_a_daily_series_stored_before_reads_as_a_stretch_and_goes_whole(ag, goog
     db["meetings"] = [skipped]
     store.save("agenda", db)
     assert "series_needs_scope" in str(ag.apply_action("cancel_meeting", {"meetingId": "o1"}))
+
+
+# ── every order asks `reach` which days of each row it touches (Architect's probe, ef8189e3e) ───────────────────────
+WK = [(_dt.date(2027, 1, 7) + _dt.timedelta(days=7 * i)).isoformat() for i in range(6)]
+
+
+def _class_and_dentist(ag, google):
+    """A weekly class born in Google (six Thursdays at 17:00) and a dentist of our own on its first Thursday."""
+    google.rule = ["RRULE:FREQ=WEEKLY;COUNT=6"]
+    _stored(ag, [{"title": "Dentista", "date": WK[0], "startTime": "10:00", "endTime": "11:00"}],
+            _pull([_inst("wk", d, "Ingles", timed="17:00") for d in WK]))
+    rows = _rows(ag)
+    return next(m for m in rows if m["title"] == "Ingles"), next(m for m in rows if m["title"] == "Dentista")
+
+
+def _days_of(ag, title):
+    return [[d["date"] for d in m.get("googleDays") or []] or [m["date"]] for m in _rows(ag) if m["title"] == title]
+
+
+def test_two_rows_and_a_true_series_without_a_scope_remove_nothing(ag, google):
+    s, d = _class_and_dentist(ag, google)
+    r = ag.apply_action("cancel_meeting", {"meetingIds": [s["meetingId"], d["meetingId"]]})
+    assert r.get("code") == "series_needs_scope" or "series_needs_scope" in str(r), r
+    assert google.calls == [] and len(_rows(ag)) == 2, "one series with no day stops the whole call"
+
+
+def test_two_rows_with_a_day_take_that_day_of_the_series_and_the_other(ag, google):
+    s, d = _class_and_dentist(ag, google)
+    r = ag.apply_action("cancel_meeting", {"meetingIds": [s["meetingId"], d["meetingId"]], "date": WK[0]})
+    assert r.get("ok") is not False, r
+    assert google.calls == [("delete", f"wk_{WK[0].replace('-', '')}")], google.calls
+    assert _days_of(ag, "Ingles") == [WK[1:]] and _days_of(ag, "Dentista") == []
+
+
+def test_clearing_a_day_takes_the_instance_in_google_and_one_trash_entry_brings_all_back(ag, google):
+    _class_and_dentist(ag, google)
+    r = ag.apply_action("clear_range", {"from": WK[0], "to": WK[0]})
+    assert r.get("ok") is not False, r
+    assert google.calls == [("delete", f"wk_{WK[0].replace('-', '')}")], google.calls
+    assert _days_of(ag, "Ingles") == [WK[1:]] and _days_of(ag, "Dentista") == []
+    assert len(ag.load_db()["meetingTrash"]) == 1
+    assert ag.apply_action("restore_meeting", {"title": ""}).get("ok") is not False
+    assert sorted(m["title"] for m in _rows(ag)) == ["Dentista", "Ingles", "Ingles"], "the dentist and that Thursday"
+
+
+@pytest.mark.parametrize("span,calls", [(DAYS, [("delete", M)]),
+                                        (DAYS[:3], [("delete", f"{M}_{d.replace('-', '')}") for d in DAYS[:3]])])
+def test_clearing_a_window_over_the_stretch_is_one_delete_when_it_holds_all_of_it(ag, google, span, calls):
+    _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
+    r = ag.apply_action("clear_range", {"from": span[0], "to": span[-1]})
+    assert r.get("ok") is not False, r
+    assert google.calls == calls, google.calls
+    assert _days_of(ag, "Ausencia") == ([] if span == DAYS else [DAYS[3:]])
+    assert len(ag.load_db()["meetingTrash"]) == 1
+
+
+def test_moving_one_day_moves_that_instance_and_it_becomes_its_own_row(ag, google):
+    s, _ = _class_and_dentist(ag, google)
+    r = ag.apply_action("move_meeting", {"meetingId": s["meetingId"], "date": WK[1], "newTime": "19:00"})
+    assert r.get("ok") is not False, r
+    assert google.patched == [f"wk_{WK[1].replace('-', '')}"], google.calls
+    one = next(m for m in _rows(ag) if m["title"] == "Ingles" and not m.get("googleDays"))
+    fold = next(m for m in _rows(ag) if m.get("googleDays"))
+    assert (one["date"], one["startTime"], one["fromSeriesId"]) == (WK[1], "19:00", fold["meetingId"])
+    assert WK[1] not in [d["date"] for d in fold["googleDays"]] and fold["startTime"] == "17:00"
+    db = ag.load_db()                                    # Google's next read of the moved instance: still one row
+    moved = _inst("wk", WK[1], "Ingles", timed="19:00", orig=WK[1])
+    moved["originalStartTime"] = {"dateTime": f"{WK[1]}T17:00:00+01:00"}
+    service.merge(db, _pull([moved]))
+    assert len([m for m in db["meetings"] if m["title"] == "Ingles"]) == 2
+
+
+def test_moving_the_whole_series_to_another_hour_is_its_master(ag, google):
+    s, _ = _class_and_dentist(ag, google)
+    r = ag.apply_action("move_meeting", {"meetingId": s["meetingId"], "newTime": "19:00"})
+    assert r.get("ok") is not False, r
+    assert google.calls == [("series_time", "wk", "19:00", "19:59")] or google.calls[0][:3] == ("series_time", "wk", "19:00")
+    assert google.patched == [] and next(m for m in _rows(ag) if m["title"] == "Ingles")["startTime"] == "19:00"
+
+
+@pytest.mark.parametrize("payload", [{"newDate": "2027-01-08"}, {"repeat": "daily"}])
+def test_what_google_has_to_change_is_refused_and_changes_nothing(ag, google, payload):
+    s, _ = _class_and_dentist(ag, google)
+    before = _rows(ag)
+    r = ag.apply_action("move_meeting" if "newDate" in payload else "update_meeting",
+                        {"meetingId": s["meetingId"], **payload})
+    assert r.get("ok") is False and "No he cambiado nada" in str(r), r
+    assert google.calls == [] and _rows(ag) == before
+
+
+def test_an_invitation_to_one_day_of_a_google_series_is_that_instance_and_the_next_one_is_a_day_of_it(ag, google):
+    s, _ = _class_and_dentist(ag, google)
+    from widgets.agenda import invite
+    db = ag.load_db()
+    assert invite.find_meeting(db, {"meetingId": s["meetingId"], "date": WK[2]})["googleId"] == f"wk_{WK[2].replace('-', '')}"
+    assert invite.find_meeting(db, {"meetingId": s["meetingId"]})["googleId"] == "wk", "the series, named whole"
+    db["meetings"] = [m for m in db["meetings"] if m.get("googleDays")]
+    nxt = invite.find_meeting(db, {})
+    assert (nxt["date"], nxt["googleId"]) == (WK[0], f"wk_{WK[0].replace('-', '')}"), "the next day, never the master"

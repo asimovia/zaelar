@@ -274,7 +274,29 @@ def series_rule(meeting: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
         res = _gc.get_event(client, p.api_base, tok, cid, gid)
     if not res.get("ok"):
         return res
-    return {"ok": True, "recurrence": list((res.get("event") or {}).get("recurrence") or [])}
+    ev = res.get("event") or {}
+    return {"ok": True, "recurrence": list(ev.get("recurrence") or []), "start": ev.get("start") or {}}
+
+
+def set_series_time(meeting: dict, start: str, end: str, provider_id: str = _DEFAULT_PROVIDER) -> dict:
+    """Every day of a Google series at a new hour: its MASTER keeps its first day and takes `start`-`end` (HH:MM, local
+    zone). One PATCH; the instances follow it in Google, and the next read brings them (V2-980-T1)."""
+    import httpx
+    rule = series_rule(meeting, provider_id)
+    if not rule.get("ok"):
+        return rule
+    first = str((rule.get("start") or {}).get("dateTime") or "")[:10]
+    if not first:
+        return {"ok": False, "error": "la serie de Google es de días enteros: no tiene hora"}
+    one = _gc.meeting_to_event({"date": first, "startTime": start, "endTime": end})
+    tz = _gc._local_tz_name()
+    body = {"start": {**one["start"], "timeZone": tz}, "end": {**one["end"], "timeZone": tz}}
+    p, tok, err = _prepared(provider_id)
+    if err:
+        return err
+    with httpx.Client() as client:
+        return _gc.patch_event(client, p.api_base, tok, meeting.get("googleCalendarId"),
+                               meeting.get("googleSeriesId") or meeting.get("googleId"), body)
 
 
 def set_series_rule(meeting: dict, recurrence: list, provider_id: str = _DEFAULT_PROVIDER) -> dict:

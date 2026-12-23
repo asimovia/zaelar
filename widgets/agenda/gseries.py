@@ -8,7 +8,11 @@
     it had. An RDATE past the cut would stay behind, so the cut is refused and said;
   · no scope on a TRUE series (days apart): `series_needs_scope`, as for the agenda's own series (V2-769 measured
     the model forgetting the day and the whole series going).
-A refusal from Google leaves the row as it was. V2-980-T1."""
+  · a window cleared over it (`take_days`): those days' instances, or ONE delete when the window holds all of them;
+  · a move: one day → that instance in Google, then a row of its own with `fromSeriesId`; every day at a new hour →
+    its master. A new day for the whole series is Google's to give: refused and said.
+WHICH of these an order means is `reach.scope`'s answer, never decided here. A refusal from Google leaves the row as
+it was. V2-980-T1."""
 from __future__ import annotations
 
 from connectors.calendar import series_fold as _fold
@@ -25,28 +29,90 @@ def _days(m: dict) -> list[str]:
     return [str(d.get("date") or "") for d in m.get("googleDays") or []]
 
 
-def _from(payload: dict) -> str:
-    from .edit import _FROM_KEYS
-    return next((str(payload[k]) for k in _FROM_KEYS if str(payload.get(k) or "").strip()), "")
+def cancel_one(db: dict, m: dict, what: str, val: str, into: list | None = None) -> tuple[dict, list[dict]]:
+    """Cancel what `reach.scope` read of this fold: the whole, one day, or from a day on."""
+    from . import reach
+    if what == reach.FROM:
+        return _cut(db, m, val, into)
+    if what == reach.DAY:
+        return _one_day(db, m, val, into)
+    return _whole(db, m, into)
 
 
-def cancel(db: dict, rows: list[dict], payload: dict, day: str) -> tuple[dict, list[dict]] | None:
-    """The cancellation when every row it names is a fold; None otherwise (the agenda's own path decides)."""
-    from . import recur
-    if not rows or not all(folded(m) for m in rows) or len(rows) != 1:
-        return None
-    m = rows[0]
-    if (raw := _from(payload)):
-        return _cut(db, m, raw)
-    if day and not payload.get("whole"):
-        return _one_day(db, m, day)
-    if payload.get("whole") or recur.stretch(m):
-        return _whole(db, m)
-    days = _days(m)
-    why = (f"«{m.get('title')}» se repite ({len(days)} días, del {days[0]} al {days[-1]}): para quitar UN día vuelve "
-           f"a llamar con `date`; para borrar la serie entera, con `whole: true`; para dejarla de tener desde un "
-           f"día, con `from`. No he borrado nada.")
-    return {"ok": False, "code": "series_needs_scope", "error": why, "detail": why}, []
+def take_days(db: dict, m: dict, days: list[str], into: list) -> tuple[int, list[dict]]:
+    """A window cleared over this fold: every day of it inside → ONE delete of the master; else each day's instance.
+    `(removed, stuck)`."""
+    have = set(_days(m))
+    if have and have <= set(days):
+        res, stuck = _whole(db, m, into)
+        return int(res.get("removed") or 0), stuck
+    gone, stuck = 0, []
+    for d in sorted(set(days) & have):
+        res, st = _one_day(db, m, d, into)
+        gone += int(res.get("removed") or 0) if res.get("ok") else 0
+        stuck += st
+    return gone, stuck
+
+
+def move(db: dict, m: dict, payload: dict, day: str, rawnew: str, rawtime: str) -> dict:
+    """Move one day of a fold (its instance in Google, then a row of its own with `fromSeriesId`) or every day of it
+    to a new hour (its master in Google). What Google cannot take from here is refused and said; nothing changes."""
+    from . import data as _d, edit
+    title = m.get("title")
+    whole = str(payload.get("whole") or "").strip().lower() in ("true", "1", "yes")
+    if day and not whole:
+        d = next((x for x in m["googleDays"] if str(x.get("date") or "") == day), None)
+        if d is None:
+            return {"ok": False, "error": f"«{title}» no cae el {day} — dime qué día es"}
+        new_date = _d._resolve_date(rawnew, at=_d._resolve_time(rawtime) if rawtime else "") if rawnew else day
+        if m.get("allDay") and rawtime:
+            return {"ok": False, "error": f"«{title}» es de días enteros: no le pongo hora a un día suyo. No he cambiado nada."}
+        start = "" if m.get("allDay") else (_d._resolve_time(rawtime) if rawtime else str(m.get("startTime") or ""))
+        end = "" if m.get("allDay") else edit.end_of(m, payload, start)
+        if (new_date, start, end) == (day, str(m.get("startTime") or "") if start else "", str(m.get("endTime") or "") if end else ""):
+            return edit.unchanged({**m, "date": day}, new_date, start, end) or {"ok": False, "error": "no_change"}
+        one = {k: v for k, v in m.items() if k not in ("googleDays", "endDate", "meetingId", "reminder_id", "remindAt",
+                                                       "remindAsked", "remindFor", "googleUpdated")}
+        one.update(date=new_date, googleId=d["googleId"], fromSeriesId=m.get("meetingId"),
+                   googleOriginal=day if m.get("allDay") else f"{day} {m.get('startTime') or ''}".strip())
+        if not m.get("allDay"):
+            one.update(startTime=start, endTime=end)
+        if not gcal.patch_google(one) or one.get("patchPending"):
+            return {"ok": False, "error": f"Google no ha aceptado mover ese día de «{title}». No he cambiado nada."}
+        if str(m.get("remindFor") or "") == day:
+            _cancel_notice(db, m)
+            for k in ("reminder_id", "remindAt", "remindAsked", "remindFor"):
+                m.pop(k, None)
+        m["googleDays"] = [x for x in m["googleDays"] if x is not d]
+        _settle(db, m)
+        if start:
+            jid, at = _d._schedule_reminder(str(title or "Cita"), new_date, start)
+            if jid:
+                one["reminder_id"], one["remindAt"] = jid, at
+        db.setdefault("meetings", []).append(one)
+        return {"ok": True, "row": one}
+    if rawnew:
+        return {"ok": False, "error": f"«{title}» se repite en Google: aquí muevo UN día suyo (con `date`) o la hora de "
+                                      f"todos; cambiarle los días a la serie se hace en Google. No he cambiado nada."}
+    if m.get("allDay"):
+        return {"ok": False, "error": f"«{title}» es de días enteros: no tiene hora que mover. No he cambiado nada."}
+    start = _d._resolve_time(rawtime) if rawtime else str(m.get("startTime") or "")
+    end = edit.end_of(m, payload, start)
+    if (_same := edit.unchanged(m, str(m.get("date") or ""), start, end)):
+        return _same
+    s = gcal.svc()
+    if s is None or not hasattr(s, "set_series_time") or not (s.set_series_time(m, start, end) or {}).get("ok"):
+        return {"ok": False, "error": f"Google no ha aceptado la hora nueva de «{title}». No he cambiado nada."}
+    edit.remember_where(m)
+    _cancel_notice(db, m)
+    for k in ("reminder_id", "remindAt", "remindAsked", "remindFor"):
+        m.pop(k, None)
+    m["startTime"], m["endTime"] = start, end
+    nxt = _rem.upcoming(m) or str(m.get("date") or "")
+    jid, at = _d._schedule_reminder(str(title or "Cita"), nxt, start)
+    if jid:
+        m["reminder_id"], m["remindAt"], m["remindFor"] = jid, at, nxt
+    return {"ok": True, "row": m}
 
 
 def _cancel_notice(db: dict, m: dict) -> None:
@@ -55,7 +121,7 @@ def _cancel_notice(db: dict, m: dict) -> None:
         _data._cancel_reminder(m)
 
 
-def _whole(db: dict, m: dict) -> tuple[dict, list[dict]]:
+def _whole(db: dict, m: dict, into: list | None = None) -> tuple[dict, list[dict]]:
     from . import meeting_trash, recur, sweep
     keep = dict(m)
     if not recur.stretch(m):                       # a true series: its rule, read before it goes, is the undo
@@ -68,7 +134,7 @@ def _whole(db: dict, m: dict) -> tuple[dict, list[dict]]:
         return {"ok": True, "removed": 0, "title": str(m.get("title") or ""), "failed": [m.get("title")]}, [m]
     moved = [x for x in db.get("meetings", []) if x is not m and x.get("source") == "google" and not folded(x)
              and x.get("googleSeriesId") == m.get("googleSeriesId") and x.get("googleCalendarId") == m.get("googleCalendarId")]
-    meeting_trash.put(db, "delete", [keep] + moved)        # ONE entry: the series and the days moved out of it
+    meeting_trash.put(db, "delete", [keep] + moved, into=into)   # ONE entry: the series and the days moved out of it
     gone = {id(m), *map(id, moved)}
     db["meetings"] = [x for x in db.get("meetings", []) if id(x) not in gone]
     for x in [m, *moved]:
@@ -93,7 +159,7 @@ def _settle(db: dict, m: dict) -> None:
         m.pop("endDate", None)
 
 
-def _one_day(db: dict, m: dict, day: str) -> tuple[dict, list[dict]]:
+def _one_day(db: dict, m: dict, day: str, into: list | None = None) -> tuple[dict, list[dict]]:
     from . import meeting_trash
     d = next((d for d in m["googleDays"] if str(d.get("date") or "") == day), None)
     if d is None:
@@ -101,7 +167,7 @@ def _one_day(db: dict, m: dict, day: str) -> tuple[dict, list[dict]]:
                 "detail": f"nothing was cancelled: «{m.get('title')}» is not on {day}"}, []
     if not gcal.delete_google({k: v for k, v in m.items() if k != "googleDays"} | {"googleId": d["googleId"]}):
         return {"ok": True, "removed": 0, "title": str(m.get("title") or ""), "failed": [m.get("title")]}, [m]
-    meeting_trash.put(db, "gday", [m], day=day)
+    meeting_trash.put(db, "gday", [m], into=into, day=day)
     if str(m.get("remindFor") or "") == day:
         _cancel_notice(db, m)
         for k in ("reminder_id", "remindAt", "remindAsked", "remindFor"):
@@ -111,7 +177,7 @@ def _one_day(db: dict, m: dict, day: str) -> tuple[dict, list[dict]]:
     return {"ok": True, "removed": 1, "title": str(m.get("title") or ""), "date": day, "series_kept": bool(m["googleDays"])}, []
 
 
-def _cut(db: dict, m: dict, raw: str) -> tuple[dict, list[dict]]:
+def _cut(db: dict, m: dict, raw: str, into: list | None = None) -> tuple[dict, list[dict]]:
     import datetime as _dt
     from . import data as _data, meeting_trash, recur
     first, ok = recur.parse_until(raw, _dt.date.fromisoformat(_data._today()))
@@ -129,7 +195,7 @@ def _cut(db: dict, m: dict, raw: str) -> tuple[dict, list[dict]]:
     res = s.set_series_rule(m, cut) or {}
     if not res.get("ok"):
         return {"ok": True, "removed": 0, "title": str(m.get("title") or ""), "failed": [m.get("title")]}, [m]
-    meeting_trash.put(db, "gcut", [m], rule_before=rule["recurrence"])
+    meeting_trash.put(db, "gcut", [m], into=into, rule_before=rule["recurrence"])
     if str(m.get("remindFor") or "") >= first:
         _cancel_notice(db, m)
         for k in ("reminder_id", "remindAt", "remindAsked", "remindFor"):

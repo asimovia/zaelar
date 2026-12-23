@@ -115,11 +115,13 @@ def find_meeting(db: dict, payload: dict) -> "dict | None":
     and neither is a meeting that has already ended."""
     from . import data as _data
     from .sweep import ids_of
+    from . import reach
     if ids_of(payload):
         hits = _hits(db, payload)
-        return hits[0] if hits else None
+        day = _data._resolve_date(str(payload["date"])) if str(payload.get("date") or "").strip() else ""
+        return reach.one_day(hits[0], day) if hits else None      # one day of a Google series: that instance
     today, now = _data._today(), _data._now()
-    ahead = [m for m in (db.get("meetings") or [])
+    ahead = [m for row in (db.get("meetings") or []) for m in reach.days_ahead(row)
              if m.get("date") and not m.get("allDay") and m.get("startTime")
              and (m["date"] > today or (m["date"] == today and str(m.get("endTime") or m["startTime"]) >= now))]
     return min(ahead, key=lambda m: (m.get("date") or "", m.get("startTime") or ""), default=None)
