@@ -2,7 +2,7 @@
   "id": "map",
   "template": true,
   "fullscreen": "native",
-  "uses": ["engine:memory", "engine:config", "engine:voice", "engine:nucleo", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
+  "uses": ["engine:memory", "engine:config", "engine:voice", "engine:nucleo", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com", "net:nap.dgt.es", "net:www.gencat.cat"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
@@ -164,6 +164,12 @@
       "payload": {},
       "done_when": {"door": "answer", "reads": "its answer is the product: the turn the panel reports, or why there is none"}
     },
+    "road_ahead": {
+      "direct": true, "on": ["route"], "view": true,
+      "hint": "what is on the road ahead: incidents and speed cameras",
+      "desc": "What is on the road ahead of the trip being guided («¿qué hay en la ruta?», «¿hay algo por delante?», «¿hay radares?», «what's ahead on the road?», «any accidents ahead?»): stopped vehicles, accidents, obstacles, congestion, closures, closed lanes, roadworks and fixed cameras on HIS road, from the public traffic sources, each with its distance, its way, its source and hour. Where no source covers the route, or one did not answer, it says so: never that the road is clear. With no trip under way it says so and starts none: a question never starts a trip. The guiding screen also calls it on its own with {trip, route, at, dev}",
+      "payload": {},
+      "done_when": {"door": "answer", "reads": "its answer is the product: what is ahead with its source and hour, and where there is no data"}},
     "directions": {
       "internal": true,
       "desc": "Calculate directions by car from the screen's GPS fix for the current trip",
@@ -282,7 +288,7 @@
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},
-      "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers", "turn": "repeat_turn"}},
+      "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers", "turn": "repeat_turn", "road": "road_ahead"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
       "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},

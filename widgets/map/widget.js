@@ -167,7 +167,7 @@ export function render(el, data, ctx){
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
-  let paint = () => {}, shownView = "", offset = 0, framed = false, level = null, drawn = null, frameId = 0;
+  let marks = [], paint = () => {}, shownView = "", offset = 0, framed = false, level = null, drawn = null, frameId = 0;
   const glide = glider();   // the view drawn now, and his +/- on top of the driving zoom (this trip, this screen)
   const toView = (next) => {        // driving follows him; overview frames the whole route, north up
     if(next === shownView) return;
@@ -203,7 +203,7 @@ export function render(el, data, ctx){
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
     drawMap(view, places, selected, ctx, c, layer, pad);
-    if(fix) overlay(layer, path || [], pixelAt(c));
+    if(fix) overlay(layer, path || [], pixelAt(c), marks);
     layer.style.transform = "";
     drawnCam = c;
     placeMark(c);
@@ -304,7 +304,8 @@ export function render(el, data, ctx){
       trip = shown;
       report();
     }, () => render(el, {...el._hbMapData, guidance:null}, ctx),
-    () => { full = el.offsetWidth >= innerWidth * 0.95 && el.offsetHeight >= innerHeight * 0.8; report(); });
+    () => { full = el.offsetWidth >= innerWidth * 0.95 && el.offsetHeight >= innerHeight * 0.8; report(); },
+    items => { marks = items; relayout(); });
   }else if(places.length){
     const results = txt("section", "mapresults");
     if(d.title) results.appendChild(txt("div","maptitle",String(d.title)));

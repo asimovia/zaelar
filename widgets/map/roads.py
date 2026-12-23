@@ -1,0 +1,335 @@
+"""What is on the road ahead of a guided trip: public traffic sources, one shape, matched to the route by road and distance.
+
+Each source is one row of `SOURCES` (url, area, period, what it gives, its reader); each kind is one row of `KINDS` (how
+long it is drawn, how long said, whether it is said with its direction unconfirmed). Another country is one more source
+row; nothing else changes. An item is kept only on the route's own road (its name among the refs of the steps it lies
+on) within `NEAR_M` of the route line, never on the other carriageway. Measured 2026-12-23 on six routes: the same
+road lay at 5-16 m (median), 61 m at most; service roads and crossings at 5-53 m, set apart by their name.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from math import atan2, cos, degrees, hypot, radians
+
+logger = logging.getLogger(__name__)
+
+NEAR_M = 100                       # the route line to an item on the same road (measured max 61 m)
+STALE_DAYS = 30                    # a closure or a closed lane this long without a new version: drawn only
+
+# Kind → {drawn: hours it is drawn (None: while the source says active), said: hours it is said (0: never; None: while
+# active), loose: said with its direction unconfirmed}. Age is counted from the source's last version of the item.
+KINDS = {
+    "stopped": {"drawn": 6, "said": 2},          # median age 0.5 h: one of 5 h has almost surely moved on
+    "accident": {"drawn": 24, "said": 6},        # one of 15 h said aloud discredits the rest
+    "obstacle": {"drawn": 24, "said": 6},
+    "congestion": {"drawn": 6, "said": 1},
+    "closure": {"drawn": None, "said": None, "loose": True},   # a closed road matters whichever way it is said
+    "lane_closed": {"drawn": None, "said": None},
+    "camera": {"drawn": None, "said": None, "loose": True},    # a fixed camera watches the road: «on this road»
+    "camera_section": {"drawn": None, "said": None},           # its way is its from → to
+    "works": {"drawn": None, "said": 0},
+    "weather": {"drawn": None, "said": 0},
+    "other": {"drawn": 24, "said": 0},
+}
+_ACTIVE_SAID = ("closure", "lane_closed")        # said while active, up to STALE_DAYS since their last version
+
+# Coarse outlines (lat, lon), ±10 km: what decides which source covers a stretch, and where no source does.
+_SPAIN = ((43.79, -7.70), (43.6, -5.8), (43.45, -3.5), (43.38, -1.79), (43.05, -1.3), (42.85, -0.3), (42.7, 0.7),
+          (42.45, 3.2), (41.9, 3.25), (41.2, 1.9), (40.5, 0.6), (39.6, -0.2), (38.8, 0.3), (37.6, -0.6), (36.7, -2.0),
+          (36.7, -4.4), (36.0, -5.6), (36.2, -6.3), (37.2, -7.45), (38.2, -7.1), (38.8, -7.3), (39.7, -7.5),
+          (40.2, -6.9), (41.0, -6.9), (41.6, -6.2), (42.0, -6.8), (41.85, -8.2), (42.1, -8.9), (42.9, -9.3),
+          (43.4, -8.4))
+_ISLANDS = (((38.6, 1.1), (40.1, 1.1), (40.1, 4.4), (38.6, 4.4)), ((27.6, -18.2), (29.5, -18.2), (29.5, -13.3), (27.6, -13.3)))
+_BASQUE = ((43.45, -3.45), (43.38, -1.79), (43.05, -1.75), (42.8, -2.3), (42.47, -2.6), (42.6, -3.3), (43.0, -3.45))
+_CATALONIA = ((42.85, 0.65), (42.45, 3.2), (41.9, 3.25), (41.2, 1.9), (40.52, 0.5), (40.6, 0.2), (41.3, 0.35),
+              (42.0, 0.4), (42.7, 0.65))
+AREAS = {"es-dgt": {"in": (_SPAIN,) + _ISLANDS, "out": (_BASQUE, _CATALONIA)}, "es-cat": {"in": (_CATALONIA,), "out": ()}}
+
+
+def _inside(lat, lon, poly):
+    hit = False
+    for (a, b), (c, d) in zip(poly, poly[1:] + poly[:1]):
+        if (a > lat) != (c > lat) and lon < (d - b) * (lat - a) / (c - a) + b:
+            hit = not hit
+    return hit
+
+
+def covers(area, lat, lon):
+    a = AREAS[area]
+    return any(_inside(lat, lon, p) for p in a["in"]) and not any(_inside(lat, lon, p) for p in a["out"])
+
+
+def _stamp(text):
+    try:
+        return datetime.fromisoformat(str(text).strip().replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        try:
+            return datetime.strptime(str(text).strip(), "%a, %d %b %Y %H:%M:%S %Z").timestamp()
+        except ValueError:
+            return None
+
+
+_NAMED = {"northBound": 0, "northEastBound": 45, "eastBound": 90, "southEastBound": 135, "southBound": 180,
+          "southWestBound": 225, "westBound": 270, "northWestBound": 315}
+
+
+def _bearing(a, b):
+    return (degrees(atan2((b[1] - a[1]) * cos(radians(a[0])), b[0] - a[0])) + 360) % 360
+
+
+def _records(text, tag, need="id"):
+    """Each `tag` element carrying the attribute `need` (a nested one of the same name is part of it) as
+    {field: [texts]} plus its attributes, the tree freed as it is read."""
+    parser = ET.XMLPullParser(("end",))
+    for i in range(0, len(text), 1 << 16):
+        parser.feed(text[i:i + (1 << 16)])
+        for _, el in parser.read_events():
+            if el.tag.rsplit("}", 1)[-1] != tag or need not in el.attrib:
+                continue
+            f = {"@": {k.rsplit("}", 1)[-1]: v for k, v in el.attrib.items()}}
+            for e in el.iter():
+                if e.text and e.text.strip():
+                    f.setdefault(e.tag.rsplit("}", 1)[-1], []).append(e.text.strip())
+            el.clear()
+            yield f
+
+
+def _first(f, *names):
+    return next((f[n][0] for n in names if f.get(n)), "")
+
+
+def _points(f):
+    return [(float(a), float(b)) for a, b in zip(f.get("latitude", []), f.get("longitude", []))]
+
+
+_DGT_KIND = {"vehicleStuck": "stopped", "brokenDownVehicle": "stopped", "vehicleOnFire": "accident",
+             "accident": "accident", "roadClosed": "closure", "carriagewayClosures": "closure",
+             "laneClosures": "lane_closed", "singleAlternateLineTraffic": "lane_closed", "narrowLanes": "lane_closed",
+             "doNotUseSpecifiedLanesOrCarriageways": "lane_closed", "lanesDeviated": "lane_closed",
+             "slowTraffic": "congestion", "queuingTraffic": "congestion", "stationaryTraffic": "congestion",
+             "heavyTraffic": "congestion", "roadworks": "works", "snowploughsInUse": "works", "poorEnvironment": "weather"}
+_DGT_FAMILY = (("Accident", "accident"), ("VehicleObstruction", "stopped"), ("AbnormalTraffic", "congestion"),
+               ("Obstruction", "obstacle"), ("Maintenance", "works"), ("Roadworks", "works"),
+               ("Environment", "weather"), ("Winter", "weather"), ("Weather", "weather"))
+
+
+def read_dgt(text):
+    """DGT situations (DATEX II v3). What he must know first: a closed road; works are works (a snowplough filed with
+    the cause «object on the road» included); else the cause (a lane closed by a stopped vehicle is a stopped vehicle),
+    then what it does to the lanes, then the rest."""
+    for f in _records(text, "situationRecord"):
+        manage = _first(f, "roadOrCarriagewayOrLaneManagementType")
+        cause = next((k for n in ("vehicleObstructionType", "accidentType", "obstructionType", "abnormalTrafficType")
+                      for d in f.get(n, []) if (k := _DGT_KIND.get(d, "obstacle" if n == "obstructionType" else None))
+                      in ("stopped", "accident", "obstacle", "congestion")), None)
+        detail = manage or _first(f, "vehicleObstructionType", "accidentType", "obstructionType", "abnormalTrafficType",
+                                  "roadMaintenanceType", "causeType")
+        general = _first(f, "causeType")              # the record's own detail first: a snowplough is works, though
+        family = f["@"].get("type", "")               # its general cause reads «obstruction»
+        works = "Maintenance" in family or "Roadworks" in family   # what the record IS: works carry their cause
+        kind = ("closure" if _DGT_KIND.get(manage) == "closure" else "works" if works else cause or _DGT_KIND.get(manage)
+                or _DGT_KIND.get(_first(f, "roadMaintenanceType")) or next((k for part, k in _DGT_FAMILY if part in family), None)
+                or _DGT_KIND.get(general) or ("obstacle" if "bstruction" in general else "other"))
+        until = _stamp(_first(f, "overallEndTime"))
+        named = _first(f, "tpegDirection")
+        yield {"id": "dgt:" + f["@"].get("id", ""), "kind": kind, "road": _first(f, "roadName"),
+               "way": "both" if _first(f, "tpegDirectionRoad") == "both" else _NAMED.get(named),
+               "points": _points(f), "since": _stamp(_first(f, "situationRecordVersionTime", "overallStartTime")),
+               "until": until, "active": _first(f, "validityStatus") != "suspended", "detail": detail}
+
+
+def read_cameras(text):
+    """DGT fixed cameras: points, and average-speed stretches whose way is their from → to."""
+    for f in _records(text, "predefinedLocation"):
+        ident = f["@"].get("id", "")
+        if not ident.startswith("GUID_"):
+            continue
+        pts = _points(f)
+        section = "VelocidadMedia" in ident or "CVM_" in ident or len(pts) > 1
+        road = _first(f, "roadNumber") or next((v for v in f.get("value", []) if v[:1].isalpha() and "-" in v), "")
+        yield {"id": "cam:" + ident, "kind": "camera_section" if section else "camera", "road": road,
+               "way": _bearing(pts[-1], pts[0]) if section and len(pts) > 1 and pts[0] != pts[-1] else None,
+               "points": pts[-1:] + pts[:1] if section else pts, "since": None, "until": None, "active": True,
+               "detail": "average speed" if section else "fixed"}
+
+
+_SCT_KIND = {"Retenció": "congestion", "Accident": "accident", "Obstacle": "obstacle"}
+
+
+def read_sct(text):
+    """Servei Català de Trànsit: one point per row, both ways or a way along the kilometre points."""
+    for f in _records(text, "mct2_v_afectacions_data", need="fid"):
+        lon, lat = (float(x) for x in _first(f, "coordinates").split(",")[:2])
+        sort, what = _first(f, "descripcio_tipus"), _first(f, "descripcio")
+        kind = "closure" if "tallada" in what.lower() else _SCT_KIND.get(sort, "works" if sort == "Obres" else "other")
+        yield {"id": "sct:" + _first(f, "identificador"), "kind": kind, "road": _first(f, "carretera"),
+               "way": "both" if _first(f, "sentit").startswith("Amb") else None, "points": [(lat, lon)],
+               "since": _stamp(_first(f, "data")), "until": None, "active": True, "detail": what}
+
+
+# One row per source: another country is another row. `gives` groups what one source can stand in for.
+SOURCES = (
+    {"id": "dgt", "name": "DGT", "url": "https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml",
+     "area": "es-dgt", "period": 180, "gives": "incidents", "read": read_dgt},
+    {"id": "dgt-cameras", "name": "DGT", "area": "es-dgt", "period": 86400, "gives": "cameras", "read": read_cameras,
+     "url": "https://nap.dgt.es/datex2/dgt/PredefinedLocationsPublication/radares/content.xml"},
+    {"id": "sct", "name": "Servei Català de Trànsit", "url": "https://www.gencat.cat/transit/opendata/incidenciesGML.xml",
+     "area": "es-cat", "period": 180, "gives": "incidents", "read": read_sct},
+)
+
+_cache: dict[str, dict] = {}
+_locks = {s["id"]: threading.Lock() for s in SOURCES}
+
+
+def fresh(source, fetch, now=None):
+    """The source's items, read at most once per its period, one read at a time: {"at", "ok", "items"}."""
+    now = now or time.time()
+    with _locks[source["id"]]:
+        kept = _cache.get(source["id"])
+        if kept and now - kept["at"] < (source["period"] if kept["ok"] else 30):
+            return kept
+        try:
+            got = fetch(source["url"], headers={"Accept": "application/xml"}, timeout=6)
+            if got["status"] >= 400 or got.get("truncated"):
+                raise OSError(f"HTTP {got['status']}" if got["status"] >= 400 else "answer cut")
+            kept = {"at": now, "ok": True, "items": [x for x in source["read"](got["text"]) if x["points"] and x["road"]]}
+        except (OSError, ValueError, ET.ParseError) as exc:   # unread is said as such: never «nothing ahead»
+            logger.info(f"map: road source {source['id']} unread ({type(exc).__name__})")
+            kept = {"at": now, "ok": False, "items": []}
+        _cache[source["id"]] = kept
+        return kept
+
+
+def _norm(road):
+    return "".join(ch for ch in str(road or "").upper() if ch.isalnum())
+
+
+_CELL = 0.02          # degrees: the grid a route's segments are filed under, so an item looks only at its own cell
+
+
+def prepare(steps):
+    """A route as its line, the steps' road refs, the metres left to its end from each point, and a grid of segments."""
+    pts, owner = [], []
+    for i, step in enumerate(steps[:-1]):
+        for lon, lat in step["points"]:
+            if not pts or pts[-1] != (lat, lon):
+                pts.append((lat, lon))
+                owner.append(i)
+    names = [{_norm(x) for x in str(s.get("ref") or "").replace("/", ";").split(";") if x.strip()} for s in steps]
+    left, grid = [0.0] * len(pts), {}
+    for k in range(len(pts) - 2, -1, -1):
+        left[k] = left[k + 1] + _metres(pts[k], pts[k + 1])
+    for k in range(len(pts) - 1):
+        (a, b), (c, d) = pts[k], pts[k + 1]
+        for x in range(int(min(a, c) // _CELL) - 1, int(max(a, c) // _CELL) + 2):
+            for y in range(int(min(b, d) // _CELL) - 1, int(max(b, d) // _CELL) + 2):
+                grid.setdefault((x, y), []).append(k)
+    return {"pts": pts, "owner": owner, "names": names, "left": left, "grid": grid}
+
+
+def _metres(p, q):
+    return hypot((q[1] - p[1]) * 111320 * cos(radians(p[0])), (q[0] - p[0]) * 111320)
+
+
+def _nearest(route, lat, lon):
+    """(metres off the line, segment, fraction along it) of a point, among the segments filed in its cell."""
+    best = None
+    for k in route["grid"].get((int(lat // _CELL), int(lon // _CELL)), ()):
+        (a, b), (c, d) = route["pts"][k], route["pts"][k + 1]
+        s = 111320 * cos(radians(a))
+        dx, dy, px, py = (d - b) * s, (c - a) * 111320, (lon - b) * s, (lat - a) * 111320
+        t = max(0.0, min(1.0, (px * dx + py * dy) / ((dx * dx + dy * dy) or 1)))
+        off = hypot(px - t * dx, py - t * dy)
+        if best is None or off < best[0]:
+            best = (off, k, t)
+    return best
+
+
+def _way(item, route, k):
+    if item["way"] == "both":
+        return "both"
+    if item["way"] is None:
+        return "unconfirmed"
+    turn = abs((item["way"] - _bearing(route["pts"][k], route["pts"][k + 1]) + 180) % 360 - 180)
+    return "yours" if turn <= 67.5 else "against" if turn >= 112.5 else "unconfirmed"
+
+
+def _timing(item, now):
+    """(drawn, said) for an item now, from its kind's row and its age since the source's last version."""
+    spec = KINDS[item["kind"]]
+    if not item["active"] or (item["until"] and item["until"] < now):
+        return False, False
+    age = (now - item["since"]) / 3600 if item["since"] else 0.0
+    drawn = spec["drawn"] is None or age <= spec["drawn"]
+    said = spec["said"] != 0 and (age <= spec["said"] if spec["said"] is not None else True)
+    if item["kind"] in _ACTIVE_SAID and item["since"] and age > STALE_DAYS * 24:
+        said = False
+    return drawn, said
+
+
+def ahead(route, at, sources, now=None):
+    """The items on this route ahead of `at` ((lat, lon) or None for the whole route), nearest first, and the
+    stretches where a kind of source is missing or unread: {"items", "gaps", "read"}."""
+    now = now or time.time()
+    mine = _nearest(route, *at) if at else None
+    here = route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
+    items, seen = [], set()
+    for source, got in sources:
+        for it in got["items"]:
+            drawn, said = _timing(it, now)
+            if not drawn:
+                continue
+            for lat, lon in it["points"]:
+                hit = _nearest(route, lat, lon)
+                if not hit or hit[0] > NEAR_M:
+                    continue
+                off, k, t = hit
+                step = route["owner"][k]
+                refs = set().union(*route["names"][max(0, step - 1):step + 2])
+                way = _way(it, route, k)
+                if _norm(it["road"]) not in refs or way == "against" or it["id"] in seen:
+                    continue
+                left = route["left"][k] - t * _metres(route["pts"][k], route["pts"][k + 1])
+                if left > here:
+                    continue
+                seen.add(it["id"])
+                if any(x["kind"] == it["kind"] and abs(x["left"] - left) < 300 for x in items):
+                    continue                     # one place, said once: the same kind again within 300 m
+                (a, b), (c, d) = route["pts"][k], route["pts"][k + 1]
+                loose = KINDS[it["kind"]].get("loose")
+                items.append({"id": it["id"], "kind": it["kind"], "road": it["road"], "way": way,
+                              "lat": round(a + (c - a) * t, 6), "lon": round(b + (d - b) * t, 6), "left": round(left),
+                              "ahead": round(here - left), "since": it["since"], "source": source["name"],
+                              "said": said and (way != "unconfirmed" or bool(loose))})
+                break
+    items.sort(key=lambda x: x["ahead"])
+    return {"items": items, "gaps": gaps(route, sources, here), "read": [
+        {"source": s["name"], "gives": s["gives"], "at": g["at"], "ok": g["ok"]} for s, g in sources]}
+
+
+def gaps(route, sources, here=None):
+    """The kilometres ahead, per kind of source, that no source of that kind covers or that its source left unread."""
+    out, pts, left = {}, route["pts"], route["left"]
+    stride = max(1, len(pts) // 400)                 # a sample every ~1/400 of the route, its stretch's length
+    for k in range(0, len(pts) - 1, stride):
+        if here is not None and left[k] > here:
+            continue
+        lat, lon = pts[k]
+        km = (left[k] - left[min(k + stride, len(pts) - 1)]) / 1000
+        for gives in {s["gives"] for s in SOURCES}:
+            mine = [g for s, g in sources if s["gives"] == gives and covers(s["area"], lat, lon)]
+            why = "no_source" if not mine else "unread" if not any(g["ok"] for g in mine) else ""
+            if why:
+                out[(gives, why)] = out.get((gives, why), 0.0) + km
+    return [{"gives": g, "why": w, "km": round(km)} for (g, w), km in out.items() if km >= 1]
+
+
+def for_route(route, fetch):
+    """The sources whose area the route crosses, each read fresh or from its cache: [(source, got)]."""
+    stride = max(1, len(route["pts"]) // 200)
+    sample = route["pts"][::stride] + route["pts"][-1:]
+    return [(s, fresh(s, fetch)) for s in SOURCES if any(covers(s["area"], lat, lon) for lat, lon in sample)]

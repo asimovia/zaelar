@@ -136,3 +136,34 @@
   he llevado al Museo del Prado» (es) as the trip started. The card reported `locating` then `guiding`, never
   `arrived`; the act was `met` on `guiding` and the line is the host's wording of that receipt (`said_by_receipt`,
   `conv.words.acted`), which reads «take me to X» + met as an arrival. Not the map's; left to its owner.
+
+## 2026-12-23 V2-980-T5 · what is on the road ahead
+
+- `roads.py` owns it. `SOURCES` is one row per public source (url, area, period, what it gives, its reader into ONE
+  shape `{id, kind, road, way, points, since, until, active}`): DGT situations (DATEX II v3, every 3 min), DGT
+  cameras (a day), Servei Català de Trànsit (every 3 min). Another country is one more row and its area.
+- `KINDS` is one row per kind: hours drawn, hours said, and `loose` (said with its way unconfirmed). Stopped vehicle
+  said 2 h / drawn 6 h; accident and obstacle 6 h / 24 h; congestion 1 h / 6 h; closure and closed lane while the
+  source says active, said up to 30 days since their last version, drawn after; works, weather and the rest drawn
+  only; fixed and section cameras said. Age is from the source's last version. `loose`: closure and fixed camera.
+- A DGT record is read for what he must know first: a closed road, then its cause (a lane closed by a stopped vehicle
+  is a stopped vehicle), then what it does to the lanes, then the rest.
+- Matching: his road (the item's road among the refs of the route's steps around it) AND within 100 m of the line.
+  Measured on six real routes: the same road at 5-16 m median, 61 m at most; service roads and crossings at 5-53 m,
+  set apart by their name. The other carriageway (its way against the route's bearing) is dropped. One kind within
+  300 m of another is one item.
+- Coverage: coarse outlines (±10 km). The DGT covers Spain except the Basque Country and Catalonia; the SCT covers
+  Catalonia's incidents; Catalonia's and the Basque Country's cameras, and anything outside Spain, have no source.
+  Each stretch without a source, or whose source did not answer, is a gap said as no data, never a clear road.
+- `road_ahead` is one act for two callers: the guiding screen's heartbeat `{trip, route, at, dev}` (at the start,
+  every 3 min, after a reroute; the position kept with the trip, gone when it ends) and his question (no `at`: the
+  last position, the list with its source and hour). With his location off it reads nothing. A route the process no
+  longer holds (a restart) makes the screen ask a new one.
+- The screen (`js/ahead.js`) draws the list and says each item once, about 2 km or a minute ahead whichever is
+  farther, everything within 1 km of the first as one warning, through `announce` kind `alert` (his mute keeps
+  alerts). A loose way is said as such («en tu carretera, sin sentido confirmado»); a fixed camera «en esta
+  carretera».
+- Measured live: DGT 3.2 MB read and parsed in ~1 s, cameras 2.1 MB in 0.6 s, SCT in 0.3 s; peak 10 MB; a route's
+  match 20-30 ms after a 60-200 ms preparation, once per route (here, by `tracemalloc`; not yet on a 2 GB machine).
+- Limits: SCT's «Creixent/Decreixent» needs the kilometre point along the route, which the router does not give: its
+  way stays unconfirmed. Mobile cameras: no official source. Waze and Google: not used.
