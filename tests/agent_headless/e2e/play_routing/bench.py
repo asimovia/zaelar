@@ -85,6 +85,21 @@ def _say(eng, text: str, session: str, *, timeout=180) -> dict:
     return res if isinstance(res, dict) else {"reply": str(res)}
 
 
+def _shown(tl: Timeline, mark: int, timeout_s: float) -> list[dict]:
+    """A question he can answer: asked AND on his screen — a person never answers a question not yet shown."""
+    def got():
+        ev = tl.since(mark)
+        i = next((k for k, e in enumerate(ev) if e.get("kind") == "ask"), None)
+        return [ev[i]] if i is not None and any(e.get("kind") == "notice" and e.get("state") == "shown"
+                                                 for e in ev[i:]) else []
+    end = time.time() + timeout_s
+    while time.time() < end:
+        if (g := got()):
+            return g
+        time.sleep(0.5)
+    return []
+
+
 def _wait(tl: Timeline, mark: int, want, timeout_s: float) -> list[dict]:
     end = time.time() + timeout_s
     while time.time() < end:
@@ -190,7 +205,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=
             prior, mark = _tasks(eng), tl.mark()
             opening_sent = len(double.sent) if double is not None else 0
             opened = _say(eng, case["open"], session)
-            questions = _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S)
+            questions = _shown(tl, mark, ASK_WAIT_S)
             if not questions:
                 out = next((str(e.get("reason") or "released") for e in tl.since(mark) if _released(e, prior)), "")
                 gone = next((e for e in tl.since(mark) if _released(e, prior)), None)
@@ -267,7 +282,7 @@ def run_pass(eng, tl: Timeline, case: dict, n: int, double, people=(), contacts=
         else:
             res = _say(eng, case["text"], session)
         if case.get("then"):                      # his next answer, once the task asks again (a consent after a which)
-            if _wait(tl, mark, lambda e: e.get("kind") == "ask", ASK_WAIT_S):
+            if _shown(tl, mark, ASK_WAIT_S):
                 _say(eng, case["then"], session)
         row["secs"] = round(time.time() - t0, 1)
         _wait(tl, mark, lambda e: e.get("kind") == "route", ROUTE_WAIT_S)
