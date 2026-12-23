@@ -66,8 +66,7 @@ def ref_index() -> list[dict]:
             label = f"{label} {m.get('date')}"         # a day moved off a series: the bare name is the series'
         # V2-778 F3-30 — the hints are SPOKEN (`widget_data_turn.named_ack` reads them back after an edit), so they
         # are in the agent's language: an English agent said «(cita … · todos los miércoles hasta el …)» live.
-        _rule = (f" · {recur.describe(m['repeat'], _langs.current_code())}"
-                 if isinstance(m.get("repeat"), dict) else "")
+        _rule = f" · {_said}" if (_said := recur.said(m, _langs.current_code())) else ""   # its days, said once
         _kind = _langs.words("hints.appointment", default="")
         out.append({"id": str(m["meetingId"]), "label": label, "field": "meetingId",
                     "hint": f"{_kind} {nxt} {m.get('startTime', '')}".strip() + _rule})
@@ -130,8 +129,10 @@ def prompt_digest() -> str:
         # V2-773 audit — the day SAID, not only written: with «2026-09-28 09:00 «ZAELAR weekly review»» in
         # front of it on a Saturday, the model told him there was «already a weekly review tomorrow at 9».
         row = f"  · {nxt}{_day_label(nxt, today)} {_hour} «{m.get('title', 'Cita')}»"
-        if isinstance(m.get("repeat"), dict):
-            row += f" · SE REPITE {recur.describe(m['repeat'])} (primera: {m.get('date')})"
+        if recur.stretch(m):                     # ONE appointment over several days: its first and last (V2-980)
+            row += f" · {recur.said(m)}"
+        elif (_said := recur.said(m)):
+            row += f" · SE REPITE {_said} (primera: {m.get('date')})"
         if m.get("location"):
             row += f" en {str(m['location'])[:60]}"
         # V2-643 — who is coming and whether they answered. «¿Cuántos somos el jueves?» and «¿me lo

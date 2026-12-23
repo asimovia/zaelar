@@ -36,6 +36,9 @@ def _meetings(action: str, payload: dict) -> dict:
         return {}
     day = str(payload.get("date") or "").strip()
     day = data._resolve_date(day) if day else ""
+    from . import recur
+    # a stretch is named ONCE, by its first and last day (V2-980-T1): never one question per day of it
     names = [f"{m.get('title') or '?'} ({_day(day or str(m.get('date') or ''))}"
+             f"{' – ' + _day(recur.stretch(m)) if recur.stretch(m) and not day else ''}"
              f"{'' if m.get('allDay') else ' ' + str(m.get('startTime') or '')})" for m in rows]
     return {"item": listed(names, cap=len(names))}

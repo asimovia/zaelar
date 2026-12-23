@@ -367,3 +367,49 @@ de 2027» was stored as one Tuesday. The model DID send `recurrence: "weekly", r
   (`googleSeriesId`); the sync skips its instances. Not mirrored yet: a skipped single day and later edits
   of the rule stay local.
 - 2026-11-11 V2-876 P-30…P-32 (phone, `.zm-scroll` only): one control row (switch · ‹ Today › · view picker), the range on its own line, the plug leaves the phone row; week/month titles wrap (never «De…»); first hour label below its line; Day/Week open on the EARLIER of the current hour and the first appointment on screen; «Now» without dashes when nothing is active; reminders via `fmtWhen` (never raw ISO); the BUILT-IN list hides its slug id (his lists keep theirs — operator wants ids shareable); list rows 44pt with the bell as a button.
+
+## An appointment over several days is ONE thing (V2-980-T1)
+
+Measured in the cloud (2026-12-23): «quítalas de todos los días en que estén puestas» over ONE daily all-day event
+born in Google became a question listing sixteen dates, asked twice, with nothing removed. Google keeps ONE master;
+the sync stored its sixteen instances as loose rows.
+
+- **A stretch** is whole days one after another: ONE row with `date` and `endDate` (its last day, INCLUSIVE),
+  timed («Friday 18:00 to Sunday 20:00», `endTime` on the last day) or all-day («I'm away from the 20th to the
+  4th»). `connectors/calendar/span.last_day` is the ONE reader of where it ends: `endDate`, and `lastDay` on rows
+  stored before (read, never written). The Google body, the ics file, `recur`, `day` and the card (`spanEnd` in
+  `js/shared.js`) all read it there. A stretch goes up as ONE event with its real end, so a rename or a move keeps
+  its length. `recur.stretch` also reads, as a stretch, an all-day daily series of interval 1, bounded, with no
+  skips (how a dictated stay was stored before). It is rewritten only when edited.
+- **`endDate` by place.** On a stored row with no rule it is the stretch's end. In a write with a rule or weekdays
+  beside it, it is the series' `until` (`recur.UNTIL_KEYS`). In a write with no rule it is a stretch: timed through
+  `series.SPAN_KEYS`, all-day through any end key (`series._span_end`). A dictated stay is never a daily series.
+- **A series born in Google is ONE row** (`connectors/calendar/series_fold`). The sync still reads instances
+  (`singleEvents`, so the sync token and the instance ids are Google's). `service.merge` unfolds what is stored,
+  applies the delta per instance, then folds by (`googleCalendarId`, `googleSeriesId`):
+  - the row takes the master's id as its `googleId`, `googleDays` lists each day with its own instance id, and
+    `endDate` is set only when its days form a stretch;
+  - a day deleted in Google leaves the list;
+  - a day moved or renamed there is its own row, keeping `googleSeriesId` and `fromSeriesId`;
+  - rows stored loose fold on the first pass, keeping the earliest `meetingId` and the notice of the nearest day.
+  The fold carries ONE notice, the next day's, like our own series (`reminders.roll_series`): the clock store keeps
+  only what a row carries (`drop_orphans`). Two series, or two loose events, with one title never join.
+  `recur.is_series` is a true series (days apart), and `recur.said` is the one phrase for the model: a rule, a
+  stretch's first and last day, or a Google series' days.
+- **Removing it** (`gseries`), one order:
+  - **Whole** (`whole`, or no scope on a stretch): ONE delete of the master, the days moved out of it with it, ONE
+    trash entry. The question names it once, with its first and last day (`confirm`). The trash keeps the
+    master's rule (read before), so the undo puts the same series back. A stretch comes back as ONE event, and the
+    next read folds onto it, never beside it.
+  - **One day** (`date`): that day's instance id, and the day leaves `googleDays`. `gcal.delete_google` targets the
+    master only for OUR series (`repeat`). Before, any row with a `googleSeriesId` took the master, so removing
+    one day of a Google series removed all of it.
+  - **From a day on** (`from`): the master's rule ends the day before (`series_fold.cut_rule`: COUNT and UNTIL
+    out, the new UNTIL in), and the trash keeps the rule it had. An RDATE on or after the cut would stay behind,
+    so the cut is refused and said.
+  - **No scope on a true series** answers `series_needs_scope`, as for ours (V2-769 measured the model losing the
+    day and the series going).
+  A patch of a fold edits its master's text, never its start and end: those are the rule's. The echo's first day
+  is not the fold's.
+- **Not covered yet:** lengthening or moving a Google daily series that is a stretch (its master's rule would
+  need rewriting), and restoring a removed day back into the master (it comes back as its own appointment).

@@ -157,6 +157,13 @@ export function hueOf(ev){
   if(!known && (ev.kind||"meeting") === "meeting") return ev.calHue || "var(--hb-accent,#AE90FF)";
   return HUES[known || ev.kind] || HUES.meeting;
 }
+// V2-980-T1 — where a stretch ends: `endDate` (inclusive); `lastDay` only on rows stored before. The one reader
+// of it here, as `connectors/calendar/span.last_day` is on the server.
+export function spanEnd(m){
+  const end = String((m && (m.endDate || m.lastDay)) || "").slice(0,10);
+  return end > String(m.date||"").slice(0,10) ? end : "";
+}
+
 export function eventsOf(data){
   const out = [];
   (data.meetings||[]).forEach((m,i)=>{
@@ -176,7 +183,7 @@ export function eventsOf(data){
       // import; nothing copied them here, so the detail card could not show what Google plainly knew.
       guests:Array.isArray(m.guests)?m.guests:[], organizer:m.organizer||"",
       myRsvp:m.myRsvp||"", meetLink:m.meetLink||"", htmlLink:m.htmlLink||"", source:m.source||"",
-      calHue: m.googleCalendarId ? calHue(m.googleCalendarId, data.calendarColors) : "", lastDay: allDay && m.lastDay > m.date ? String(m.lastDay) : "",
+      calHue: m.googleCalendarId ? calHue(m.googleCalendarId, data.calendarColors) : "", lastDay: allDay ? spanEnd(m) : "",
       // V2-769 — a repeating appointment arrives as its days; each one knows the rule it belongs to.
       repeat:(m.repeat && typeof m.repeat === "object") ? m.repeat : null});
   });

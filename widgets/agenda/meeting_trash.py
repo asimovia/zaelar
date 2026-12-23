@@ -9,7 +9,7 @@ import unicodedata
 
 TRASH_MAX = 20
 _KEY = "meetingTrash"
-_TIES = ("googleId", "googleSeriesId", "googlePopups", "remindInGoogle", "reminder_id", "remindAt", "remindFor", "source", "etag", "htmlLink")
+_TIES = ("googleId", "googleSeriesId", "googleDays", "googleOriginal", "googlePopups", "remindInGoogle", "reminder_id", "remindAt", "remindFor", "source", "etag", "htmlLink")
 
 
 def _norm(s) -> str:
@@ -76,9 +76,13 @@ def restore(db: dict, payload: dict) -> dict:
         return {"ok": False, "error": f"nothing called that in the trash; the last one cancelled was «{bin_[-1].get('label')}»"}
     entry = bin_[idx]
     kind, rows = entry.get("kind"), entry.get("rows") or []
-    if not rows or kind not in ("delete", "skip", "cut"):
+    if not rows or kind not in ("delete", "skip", "cut", "gday", "gcut"):
         return {"ok": False, "error": "incomplete cancellation"}
-    if kind != "delete":
+    from . import gseries
+    if (back := gseries.restore(db, entry)) is not None:      # a day of, or a cut of, a series born in Google
+        if not back.get("ok"):
+            return back
+    elif kind != "delete":
         changes = _series_changes(db, entry)
         if not changes:
             return {"ok": False, "error": "the original series or cancellation has changed"}

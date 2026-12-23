@@ -26,7 +26,7 @@ def attach(new: dict, payload: dict, today: str) -> str:
     The row's `date` becomes the first day the rule lands on, so «los martes» said on a Friday starts on a
     Tuesday."""
     if (end := _span_end(new, payload, today)):
-        new["endDate"] = end                 # a timed stretch is ONE row that ends on another day, never a series
+        new["endDate"] = end                 # a stretch is ONE row that ends on another day, never a series
         return ""
     rep, why = _recur.parse(payload, str(new.get("date") or today), _recur._date(today))
     if why:
@@ -37,19 +37,22 @@ def attach(new: dict, payload: dict, today: str) -> str:
     return ""
 
 
-#: The key that names where a TIMED stretch ends («from Friday 18:00 to Sunday 20:00»): `endDate`, with `endTime` the
-#: hour on that last day. With a rule or weekdays beside it, or on an all-day row (every day of it whole), it is still
-#: the end of a series (`recur.UNTIL_KEYS`).
+#: What `endDate` means, by where it is (V2-980-T1). On a STORED row with no rule: the last day of a stretch, inclusive
+#: (`connectors/calendar/span.last_day`, the one reader). In a WRITE: a timed stretch's end («from Friday 18:00 to
+#: Sunday 20:00», `endTime` the hour that day) through these keys; an all-day stretch's end («I'm away from the 20th to
+#: the 4th») through these or any end of `recur.UNTIL_KEYS`. With a rule or weekdays beside it, it is the series'
+#: `until` (`recur.UNTIL_KEYS`). A stretch is ONE row and ONE Google event — never a daily series (V2-771 stored it so).
 SPAN_KEYS = ("endDate", "end_date")
 
 
 def _span_end(new: dict, payload: dict, today: str) -> str:
-    """The last day of a timed stretch this write declares, or ""."""
+    """The last day of a stretch this write declares, or ""."""
     p = payload or {}
-    if new.get("allDay") or not new.get("startTime") or any(p.get(k) not in (None, "", [], False) for k in
-                                                           _recur.RULE_KEYS + _recur.DAYS_KEYS):
+    if any(p.get(k) not in (None, "", [], False) for k in _recur.RULE_KEYS + _recur.DAYS_KEYS):
         return ""
-    end, ok = _recur.parse_until(next((p[k] for k in SPAN_KEYS if p.get(k) not in (None, "")), ""), _recur._date(today))
+    whole = bool(new.get("allDay")) or not new.get("startTime")
+    keys = _recur.UNTIL_KEYS if whole else SPAN_KEYS
+    end, ok = _recur.parse_until(next((p[k] for k in keys if p.get(k) not in (None, "")), ""), _recur._date(today))
     return end if ok and end > str(new.get("date") or "") else ""
 
 
@@ -91,7 +94,8 @@ def weekday(date: str) -> int:
 
 def on(m: dict, date: str) -> bool:
     """Does this row name `date` — its own day, or one its rule lands on? The selector every edit shares."""
-    return str(m.get("date") or "") == date or (isinstance(m.get("repeat"), dict) and _recur.occurs_on(m, date))
+    return str(m.get("date") or "") == date or ((isinstance(m.get("repeat"), dict) or isinstance(m.get("googleDays"), list))
+                                                and _recur.occurs_on(m, date))
 
 
 # Measured in the live use case (2026-09-25, sandbox 20260925-125624): the model sees action NAMES, never their

@@ -226,8 +226,11 @@ def _matches(db: dict, payload: dict) -> list[dict]:
 
 
 def label(m: dict) -> str:
-    """«Dentist» thu 2026-12-10 17:00 — how a question or a refusal names one appointment."""
-    return f"«{m.get('title') or '?'}» {m.get('date', '')} {'' if m.get('allDay') else m.get('startTime', '')}".strip()
+    """«Dentist» thu 2026-12-10 17:00 — how a question or a refusal names one appointment. A stretch names its first
+    and last day once («Away» 2026-12-20–2027-01-04), never each day of it."""
+    from . import recur
+    day = f"{m.get('date', '')}–{recur.stretch(m)}" if recur.stretch(m) else m.get("date", "")
+    return f"«{m.get('title') or '?'}» {day} {'' if m.get('allDay') else m.get('startTime', '')}".strip()
 
 
 def with_copies(db: dict, rows: list[dict]) -> list[dict]:
@@ -335,7 +338,7 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
       · a SERIES with no day, no `whole` and no `from` → `series_needs_scope`.
     A row Google refuses to delete STAYS (the `clear_range` lesson: 42 reported gone, four still there).
     """
-    from . import data as _data, edit, meeting_trash, recur, series_days
+    from . import data as _data, edit, gseries, meeting_trash, recur, series_days
     if not ids_of(payload):
         return {"ok": False, "error": "selector_missing",
                 "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
@@ -346,6 +349,9 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
         return {"ok": False, "error": "not_found", "unknown": unknown,     # `actions` asks him which (V2-950 T3)
                 "detail": ("nothing was cancelled: " + (f"no appointment has the id {', '.join(unknown)}" if unknown
                            else f"{'; '.join(off)} is not on that day"))}, []
+    _gday = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
+    if (_g := gseries.cancel(db, rows, payload, _gday)) is not None:   # a series born in Google: one row (V2-980-T1)
+        return _g
     if every(payload, hits):                               # the plural: the whole set it names, no question
         return cancel_every(db, hits, plural=True)
     _sers = [m for m in hits if isinstance(m.get("repeat"), dict)]
@@ -376,8 +382,9 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     # A SERIES named with no day and no `whole` is a QUESTION, never the whole series (V2-769). Measured in the
     # live use case: «el martes que viene no hay clase, quítamelo solo ese día» arrived as
     # `cancel_meeting {title}` — no date — and every Tuesday until June went with it.
-    if not _day and not payload.get("whole") and any(isinstance(m.get("repeat"), dict) for m in hits):
-        ser = next(m for m in hits if isinstance(m.get("repeat"), dict))
+    # A STRETCH stored as a daily series (whole days one after another, none skipped) is no question: it goes whole.
+    if not _day and not payload.get("whole") and any(isinstance(m.get("repeat"), dict) and not recur.stretch(m) for m in hits):
+        ser = next(m for m in hits if isinstance(m.get("repeat"), dict) and not recur.stretch(m))
         why = (f"«{ser.get('title')}» se repite ({recur.describe(ser['repeat'])}): para quitar UN día vuelve a "
                f"llamar con `date` (ese día, p.ej. «el martes que viene»); para borrar la serie entera, con "
                f"`whole: true`; para dejarla de tener desde un día, con `from`. No he borrado nada.")

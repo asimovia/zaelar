@@ -228,7 +228,7 @@ def upcoming(m: dict, now: float | None = None) -> str:
     from . import recur
     now = _t.time() if now is None else now
     today, held = _t.strftime("%Y-%m-%d", _t.localtime(now)), str(m.get("remindFor") or "")
-    if not isinstance(m.get("repeat"), dict):
+    if not recur.is_series(m):
         return recur.next_occurrence(m, today)
     begun = lambda d: _t.mktime(_t.strptime(f"{d} {m.get('startTime') or '23:59'}", "%Y-%m-%d %H:%M")) <= now - 60  # noqa: E731
     nxt = recur.next_occurrence(m, held if held > today and recur.occurs_on(m, held) else today)
@@ -248,9 +248,10 @@ def roll_series(load, save) -> bool:
     an engine woken only for that notice may sleep long before then, and the series would then never ring again.
     Called from the agenda's tick, right after one of its notices rang, and when the pulse starts (`roll_notices`).
     `remindFor` marks which occurrence the stored notice belongs to (`upcoming`). True when something changed."""
+    from . import recur
     db, changed = load(), False
     for m in db.get("meetings", []):
-        if not isinstance(m.get("repeat"), dict) or m.get("allDay") or not m.get("startTime"):
+        if not recur.is_series(m) or m.get("allDay") or not m.get("startTime"):   # ours, or one born in Google
             continue
         nxt = upcoming(m)
         if not nxt or m.get("remindFor") == nxt:

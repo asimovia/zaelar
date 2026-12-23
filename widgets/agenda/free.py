@@ -165,11 +165,10 @@ def span_end(meetings: list, day: str, payload: dict) -> str:
         d0 = _dt.date.fromisoformat(str(day)[:10])
     except ValueError:
         return ""
-    for m in meetings or []:
-        rep = m.get("repeat") if isinstance(m.get("repeat"), dict) else {}
-        if (m.get("allDay") and rep.get("freq") == "daily" and int(rep.get("interval") or 1) == 1
-                and str(m.get("date") or "") <= str(d0) <= str(rep.get("until") or "")):
-            return str(rep["until"])
+    from . import recur
+    for m in meetings or []:                       # the stretch that covers it: ONE reader of what a stretch is
+        if m.get("allDay") and (end := recur.stretch(m)) and str(m.get("date") or "") <= str(d0) <= end:
+            return end
     return (d0 + _dt.timedelta(days=-(-need // (24 * 60)) - 1)).isoformat()
 
 

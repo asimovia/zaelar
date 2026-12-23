@@ -18,6 +18,8 @@ import datetime as _dt
 import logging
 import uuid as _uuid
 
+from connectors.calendar.span import last_day
+
 logger = logging.getLogger("zaelar.calendar.google")
 
 _TIMEOUT = 15
@@ -134,12 +136,12 @@ def event_to_meeting(ev: dict, calendar_id: str, calendar_color: str = "") -> di
     if "date" in start:                      # all-day
         m["date"], m["allDay"] = start["date"], True
         # Google's `end.date` is EXCLUSIVE (a one-day event ends «tomorrow»); what the calendar draws is the last
-        # day the event covers, so a trip from the 4th to the 6th arrives as one row with lastDay = the 6th.
+        # day the event covers, so a trip from the 4th to the 6th arrives as one row with endDate = the 6th (`span`).
         try:
             last = (_dt.date.fromisoformat(str(end.get("date") or "")) - _dt.timedelta(days=1)).isoformat()
         except ValueError:
             last = ""
-        if last > start["date"]: m["lastDay"] = last
+        if last > start["date"]: m["endDate"] = last
     elif "dateTime" in start:
         d, hh = _to_local_hhmm_date(start["dateTime"])
         if not d: return None
@@ -188,6 +190,9 @@ def event_to_meeting(ev: dict, calendar_id: str, calendar_color: str = "") -> di
         m["htmlLink"] = ev["htmlLink"]
     if ev.get("recurringEventId"):          # one instance of a series — the sync needs to know whose
         m["googleSeriesId"] = str(ev["recurringEventId"])
+        o = ev.get("originalStartTime") or {}  # where the rule put it: a day moved there is its own row (V2-980)
+        od, oh = (str(o["date"]), "") if o.get("date") else _to_local_hhmm_date(str(o.get("dateTime") or ""))
+        m["googleOriginal"] = f"{od} {oh}".strip()
     m["googleReminders"] = reminders_mode(ev)
     m["googlePopups"] = popup_minutes(ev)
     return m
@@ -232,19 +237,23 @@ def meeting_to_event(m: dict) -> dict:
     """Our meeting shape -> a Google event body, for insert/patch. Only the fields Google understands travel;
     our bookkeeping fields (googleId, source, reminder_id…) never leave this module."""
     body: dict = {"summary": str(m.get("title") or "Cita")[:1024]}
+    last = last_day(m) or m["date"]          # a stretch goes up as ONE event with its real end (V2-980-T1)
     if m.get("allDay"):
         body["start"] = {"date": m["date"]}
-        # Google's all-day `end.date` is EXCLUSIVE (the day after) — a single-day all-day event's end is
+        # Google's all-day `end.date` is EXCLUSIVE (the day after its last) — a single-day all-day event's end is
         # start+1, or the all-day band would render zero-length.
         try:
-            d = _dt.date.fromisoformat(m["date"]) + _dt.timedelta(days=1)
+            d = _dt.date.fromisoformat(last) + _dt.timedelta(days=1)
             body["end"] = {"date": d.isoformat()}
         except Exception:
             body["end"] = {"date": m["date"]}
     else:
         off = _local_offset()
         body["start"] = {"dateTime": f"{m['date']}T{m.get('startTime', '00:00')}:00{off}"}
-        body["end"] = {"dateTime": f"{m['date']}T{m.get('endTime') or m.get('startTime', '00:00')}:00{off}"}
+        body["end"] = {"dateTime": f"{last}T{m.get('endTime') or m.get('startTime', '00:00')}:00{off}"}
+    if isinstance(m.get("googleDays"), list):     # the fold of a series born in Google patches its MASTER: its days
+        body.pop("start", None)                   # are the rule's, never one row's first-to-last (V2-980-T1)
+        body.pop("end", None)
     if (mins := asked_minutes(m)) is not None:    # his asked notice rings from Google, once (V2-953)
         body["reminders"] = {"useDefault": False, "overrides": [{"method": "popup", "minutes": mins}]}
     elif m.get("remindInGoogle") is not None:      # the popup WE put there, no longer asked: Google's defaults again
@@ -260,6 +269,9 @@ def meeting_to_event(m: dict) -> dict:
         days = [str(d).replace("-", "") for d in (m.get("exdates") or []) if d]
         if days:                                         # the days the series skips (V2-770)
             body["recurrence"].append(f"EXDATE;TZID={_local_tz_name()}:" + ",".join(f"{d}T{hms}" for d in days))
+    elif isinstance(m.get("googleRecurrence"), list) and m["googleRecurrence"] and "start" in body:
+        body["recurrence"] = [str(x) for x in m["googleRecurrence"]]     # a series born in Google, put back whole
+        body["start"]["timeZone"] = body["end"]["timeZone"] = _local_tz_name()
     who = [w for w in (m.get("attendees") or []) if w and "@" in str(w)]  # Google needs an email per attendee;
     if who:                                                               # a bare name with no email cannot be
         body["attendees"] = [{"email": w} for w in who]                  # invited, so it is simply not sent.
