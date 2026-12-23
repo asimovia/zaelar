@@ -1962,6 +1962,8 @@
  "widgets.map.router_down": "The route service isn't answering. Ask me again and I'll retry.",
  "widgets.map.stop_failed": "Unable to end trip",
  "widgets.map.zoom_out": "Zoom out",
+ "widgets.map.view_overview": "Overview",
+ "widgets.map.view_driving": "Driving view",
  "widgets.map.zoom_in": "Zoom in",
  "widgets.map.name": "Map and navigation",
  "widgets.map.empty": "Search for a destination or ask by voice.",

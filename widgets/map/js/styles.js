@@ -64,7 +64,7 @@ export function injectStyles(){
   .hb-map .mapactions button:first-child,.hb-map .mapgo{background:var(--blue);color:var(--ground);flex:1}
   .hb-map .maplinks{margin-top:10px;gap:2px 14px;border-top:1px solid var(--rule)}
   .hb-map .maplinks a{color:var(--hb-accent2,#1FC6FF);font-size:.87rem;line-height:44px;text-decoration:none}
-  .hb-map .mapguide:not([data-phase=guiding]) .maparrival,.hb-map:not([data-phase=guiding]) .mapcenter,
+  .hb-map .mapguide:not([data-phase=guiding]) .maparrival,.hb-map:not([data-phase=guiding]) :is(.mapcenter,.mapview-switch),
   .hb-map[data-phase=guiding] :is(.maptools,.mapguide>small,.maplinks,.mapactions,.mapoptions){display:none}
   .hb-map[data-phase=guiding] .mapmaneuver{inset:0 auto auto 0;width:min(100%,425px);max-height:28%;overflow:auto;
           display:grid;grid-template-columns:58px 1fr;align-items:center;column-gap:13px;
@@ -97,6 +97,7 @@ export function injectStyles(){
   .hb-map .mapctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--rule);
           background:var(--paper);color:var(--ink);font:600 1.3rem var(--sans,system-ui);display:grid;place-items:center;padding:0}
   .hb-map .mapctl .mapcenter{color:var(--blue);border-radius:50%;margin-bottom:8px}
+  .hb-map .mapctl .mapview-switch{color:var(--blue)}
   .hb-map .mapctl button:nth-last-child(2){border-radius:15px 15px 5px 5px}
   .hb-map .mapctl button:last-child{border-radius:5px 5px 15px 15px}
   .hb-map.mapshort .mapctl{flex-direction:row;right:10px;top:42%}
@@ -123,10 +124,13 @@ export function injectStyles(){
     .hb-map .maparrival button{font-size:.82rem;padding:0 8px}
     .hb-map .mapnav{gap:4px;padding-left:9px}
   }
-  .hb-map .maptrack{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .hb-map .maptrack{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .hb-map .maplayer{position:absolute;inset:0;will-change:transform}
   .hb-map .maptrack polyline{fill:none;stroke:var(--hb-c-blue,#4C9AFF);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
   .hb-map .maptrack .maphalo{stroke:var(--canvas,#16191E);stroke-width:10}
   .hb-map .maptrack circle{fill:var(--hb-c-blue,#4C9AFF);stroke:var(--canvas,#16191E);stroke-width:3}
+  .hb-map .maptrack .maparrow{fill:#1546C2;stroke:#fff;stroke-width:3.5;stroke-linejoin:round;
+          paint-order:stroke;filter:drop-shadow(0 1px 3px #0008)}
   .hb-map .maptitle{font-size:var(--fs-title,1rem);font-weight:600;line-height:var(--hb-lh-tight,1.35)}
   .hb-map .maptile{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
   .hb-map .mappin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;
