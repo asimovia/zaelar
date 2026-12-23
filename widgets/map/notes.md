@@ -85,3 +85,27 @@
 - Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
   says more than the name they share.
 - «el navegador» / «el GPS» is this map (its `aliases`, the shortcut grid); the web widget is «navegador web».
+
+## 2026-12-23 — what he asks while driving has one owner (V2-980-T3)
+
+- `repeat_turn` is a read: the next turn from the reported fields (`turn_in`, `maneuver`), said because he asks,
+  with the route's voice off too; it never changes that voice. No trip says so (`say_no_route`); a trip with no
+  turn yet returns the state `report.navigation` holds (`say_turn_not_known`).
+- «How far is it» is read from `remaining_distance`, `remaining_time`, `arrival` and `road`, named in `usage`.
+- `stop_navigation` is the one act that ends a trip. `clear` takes his pins off and keeps the trip; its end state,
+  `report.places = 0`, counts his pins, never the destination a trip paints, so it is met over a trip.
+- Photon labels a place by its own name first, then street, town and region: a park asked «in Madrid» no
+  longer comes back as «Madrid». A town asked as a town still reads as the town.
+- Limit, in the core: the route's voice is offered on `route` only (`on`), so his setting is not reached before a
+  trip; offered everywhere, a bare «silencia» / «mute» with no route went to `mute_guidance` in es and en whatever the
+  manifest said (desc, hint): the prompt's front line names which control a widget takes, never that a bare mute
+  is his agent's. Once he mutes it on a route, it stays for every trip.
+- Limit, in the core: «Para la navegación» right after starting a trip does not end it: 0 of 8 runs, measured
+  twice (es, real model). The model calls `stop_navigation` (5/8; 8/8 when the stop named what it ends) and the stop
+  reader (`asked.read`, STOP) refuses each call «not_requested» — bare, «para» also reads «for». «Stop the
+  navigation» ended it 8/8, «Quita la navegación» 5/5; «¿se puede parar la navegación?» ended it 4/4, «esta
+  navegación va fatal» 0/4. A stop that names what it ends (`stop.what`) was tried and taken out: no change. The
+  panel's Stop is his hand and does not go by that reader. A second ask was not measured.
+- Limit: a new trip with his mute on once came with an `unmute_guidance` he did not ask for (es, in a long
+  conversation after a «vuelve a hablar»). Measured on a short one (go, «vuelve a hablar», «silencia», new trip):
+  8/8 kept it in es and 8/8 in en, with or without a receipt that says the setting — so that receipt was not kept.

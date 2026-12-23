@@ -131,7 +131,7 @@ def test_a_turn_claimed_for_the_mouth_is_not_handed_over_after_his_mute(tmp_path
 
 @pytest.mark.parametrize("ends, act, payload", [
     (True, "stop_navigation", {}),
-    (True, "clear", {}),
+    (False, "clear", {}),                                                    # the pins only: the trip stays (V2-980-T3)
     (True, "navigate", {"destination": "3.001,1.001", "dev": DEV}),
     (False, "navigate", {"destination": "2.001,1.001", "dev": DEV}),         # the same order repeated: the same trip
     (False, "navigate", {"destination": "2.001,1.001", "dev": "desktop:other"}),   # another screen takes it

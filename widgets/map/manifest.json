@@ -74,7 +74,7 @@
     "w": 400,
     "h": 320
   },
-  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. By car, navigate is the whole trip: the screen that asked opens the map full screen and starts guiding by itself, with no question and no tap; nothing else needs calling. Only report.navigation=guiding means guidance has started: never say you are taking him there before it. When the call ends unmet, say the state report.navigation holds as it is: locating (waiting for GPS), routing, no_permission (the phone does not let Zaelar read the location), no_position, no_route (no road leads there), router_down (the route service did not answer twice; repeating the order retries), location_off (his location switch in Zaelar is off). Repeating the same order keeps the trip under way. error ambiguous_destination lists options: ask him which one, naming them; with one clear place, say its name and locality. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen; the screen says each turn aloud itself. report.fullscreen says whether the map covers that screen: guiding proves the guidance, not the full screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
+  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. By car, navigate is the whole trip: the screen that asked opens the map full screen and starts guiding by itself, with no question and no tap; nothing else needs calling. Only report.navigation=guiding means guidance has started: never say you are taking him there before it. When the call ends unmet, say the state report.navigation holds as it is: locating (waiting for GPS), routing, no_permission (the phone does not let Zaelar read the location), no_position, no_route (no road leads there), router_down (the route service did not answer twice; repeating the order retries), location_off (his location switch in Zaelar is off). Repeating the same order keeps the trip under way. error ambiguous_destination lists options: ask him which one, naming them; with one clear place, say its name and locality. road_end means the road ends before the destination. While guiding, the report holds the trip: the next turn (maneuver), how far to it (turn_in), how far and how long to go (remaining_distance, remaining_time), when he arrives (arrival) and the road he is on (road) — answer «how far», «how long», «when do we arrive», «what road is this» from them, never from a guess. The screen says each turn aloud itself; «repeat that turn» is repeat_turn, said even with the route's voice off. report.fullscreen says whether the map covers that screen: guiding proves the guidance, not the full screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only empties the pins and keeps the trip. stop_navigation is the ONE act that ends the trip («quita la navegación», «stop navigating»). Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
   "collections": {
     "saved": {"prefix": "plc", "legacy": "saved-<uuid hex>", "id": "placeId", "label": "name", "from": "view", "ops": ["list"]},
     "places": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]}
@@ -126,26 +126,36 @@
     },
     "stop_navigation": {
       "direct": true,
-      "desc": "Stop GPS guidance and return to the saved pins",
+      "desc": "END the trip being guided («quita la navegación», «stop navigating», «cancel the route»): the one act that stops the guidance, back to the saved pins",
       "payload": {"trip": "Optional current trip id"},
       "view": true,
       "done_when": {"widget": "map", "field": "report.navigation", "is": "idle"}
     },
     "mute_guidance": {
       "direct": true,
+      "hint": "silence the route's spoken turns; his setting",
       "takes_control": "mute",
       "on": ["route"],
-      "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute. His setting: it stays for every trip and restart until unmute_guidance, and a turn already waiting is not said",
+      "desc": "Silence the route's spoken turns («silencia», «silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. His setting: kept on every trip and restart until unmute_guidance, and a turn already waiting is not said",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
     },
     "unmute_guidance": {
       "direct": true,
+      "hint": "speak the route's turns again",
       "takes_control": "unmute",
       "on": ["route"],
-      "desc": "Speak the route's turns again after mute_guidance («vuelve a hablar», «speak the directions again»), on this trip and the next",
+      "desc": "Speak the route's turns again («vuelve a hablar», «activa las instrucciones», «speak the directions again»), on this trip and the next. Only on his words: a new trip keeps his mute",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
+    },
+    "repeat_turn": {
+      "direct": true,
+      "on": ["route"],
+      "view": true,
+      "desc": "Say again the route's turn («repite el giro», «¿qué giro era?», «say that turn again», «what was that turn?»): the turn as the panel words it, said even with the route's voice off, because he asks — it never changes that voice: never call unmute_guidance for it; with no turn yet it returns the state report.navigation holds, to say as it is",
+      "payload": {},
+      "done_when": {"door": "answer", "reads": "its answer is the product: the turn the panel reports, or why there is none"}
     },
     "directions": {
       "internal": true,
@@ -227,8 +237,8 @@
     "clear": {
       "done_when": {"widget": "map", "field": "report.places", "is": "0"},
       "direct": true,
-      "desc": "Clear pins and stop navigation without deleting saved places",
-      "hint": "empties the map; the widget stays open",
+      "desc": "Take the pins off the map («quita los sitios del mapa», «clear the map»), keeping saved places and any trip under way: never his «stop the navigation», which is stop_navigation",
+      "hint": "takes the pins off; the trip and the widget stay",
       "payload": {}
     }
   },
@@ -265,7 +275,7 @@
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},
-      "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers"}},
+      "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers", "turn": "repeat_turn"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
       "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
