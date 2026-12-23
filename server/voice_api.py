@@ -109,7 +109,8 @@ async def test_voice(payload: dict):
 
 
 @router.get("/events")
-async def events(dev: str = "", wake: str = "", tz: str = "", client: str = "", auto: str = ""):
+async def events(dev: str = "", wake: str = "", tz: str = "", client: str = "", auto: str = "", at: str = "",
+                 tab: str = "", ui: str = "", b: str = "", shell: str = "", mode: str = ""):
     # V2-792 — the stream says WHICH SCREEN it feeds (`?dev=`, the frontend's `api.js::DEVICE`). It is how the server
     # knows a second screen is open; the events themselves stay the same for every surface (each one filters).
     # INI-042 #54 — and the zone that screen lives in (`?tz=`, IANA): his time zone, for every local time the engine says;
@@ -117,6 +118,8 @@ async def events(dev: str = "", wake: str = "", tz: str = "", client: str = "", 
     from config import settings as _settings
     from voice import screens as _screens
     _settings.note_zone(tz, client=client, automated=auto == "1")   # never raises: a zone it cannot read changes nothing
+    from update import client as _ui   # INI-102-T21: what this screen says it runs, at open or reconnect — or nothing
+    _ui.declared(at=at, dev=dev, tab=tab, ui=ui, b=b, shell=shell, mode=mode)
     q = subscribe()
 
     async def gen():

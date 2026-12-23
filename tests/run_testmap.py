@@ -2626,6 +2626,8 @@ DOMAINS: list[dict] = [
                                  "at once instead of showing the bar; the desktop keeps the bar; the same frontend reloads nothing. "
                                  "Disarm: the return no longer reloads",
             "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_a_phone_back_from_the_background_runs_the_new_screen.py"]},
+        {"id": "2.2000", "title": "A tab says the interface it really runs (INI-102-T21): each shell is stamped when served with the revision and build it is; the tab runs its OWN stamp, never the engine's first answer; at open, reconnect and coming back it says it with its shell and how it is installed, recorded once beside what is served (`behind`); a client that says nothing is `unknown`, never the served revision; a plain poll records nothing (disarmed: the baseline from the first answer → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/arranque/test_a_tab_says_the_interface_it_runs.py"]},
         {"id": "4.601", "title": "The chat wall is a component of its own (INI-042 #49, the wall plan §2): `frontend/chat-wall/` "
                                  "imports nothing from outside its folder and nothing imports it but its bridge (M10); its model "
                                  "keeps M1–M6 and M9 under thousands of random actions from four writers and refuses a forged owner; "

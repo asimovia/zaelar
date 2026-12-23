@@ -5,6 +5,8 @@ import os
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
+from update import client as update_client
+
 from .common import ZAELAR_DIR
 
 router = APIRouter()
@@ -18,8 +20,8 @@ def front(*parts: str) -> str:
 
 @router.get("/")
 async def home():
-    # no-store so a reload always gets the latest UI (avoids running stale cached JS)
-    return FileResponse(front("index.html"), headers={"Cache-Control": "no-store, max-age=0"})
+    # no-store so a reload always gets the latest UI; stamped with the revision it is (INI-102-T21)
+    return update_client.stamped(front("index.html"))
 
 
 @router.get("/healthz")
@@ -43,7 +45,7 @@ async def mobile():
 
     `no-store`, same as `/` and for the same reason: a reload must never execute stale JavaScript. The service
     worker is built around this too — it never caches the shell (frontend/mobile/sw.js)."""
-    return FileResponse(front("mobile", "index.html"), headers={"Cache-Control": "no-store, max-age=0"})
+    return update_client.stamped(front("mobile", "index.html"))
 
 
 @router.get("/manifest.webmanifest")

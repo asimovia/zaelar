@@ -18,13 +18,16 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from . import state
+from . import client, state
 
 router = APIRouter()
 
 
 @router.get("/api/update")
-async def update_state() -> JSONResponse:
+async def update_state(at: str = "", dev: str = "", tab: str = "", ui: str = "", b: str = "", shell: str = "",
+                       mode: str = "") -> JSONResponse:
+    if at:      # the tab came back to the foreground and says what it runs (INI-102-T21); a plain poll says nothing
+        client.declared(at=at, dev=dev, tab=tab, ui=ui, b=b, shell=shell, mode=mode)
     # `no-store`, same reason as the app shell: an answer about staleness that is itself served from a
     # cache is the one answer that can never be trusted.
     return JSONResponse(state(), headers={"Cache-Control": "no-store, max-age=0"})
