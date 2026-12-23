@@ -104,7 +104,7 @@ def matches_goal(uid: str, wid: str, action: str, payload: dict) -> bool:
     him = {directory.subject_id(str(payload[k])) for k in keys} - {""}
     names = {f for c in verify._clauses(spec.template_of(wid, action))[1] + verify._clauses(declaration.get(
         "provisional_goal"))[1] for k, v in (c.get("where") or {}).items() if v in {f"{{{x}}}" for x in keys}
-        | {f"{{{x}?}}" for x in keys} for f in rows._split(k)[0].split("|")}
+        | {f"{{{x}?}}" for x in keys} for f in rows._split(k)[0].split("|")} | set(keys)   # or the slot's own key
 
     def covers(clause, effect):
         if verify.kind_of(clause) != "rows" or verify.kind_of(effect) != "rows":

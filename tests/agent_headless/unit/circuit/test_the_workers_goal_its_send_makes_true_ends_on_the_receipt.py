@@ -114,9 +114,10 @@ def _resolved(uid, outbox, ref="r1", lands=True, earlier=False):
     send_receipt.record_end_state(uid, "mensajeria", "send_to", call, done_when=before, result={"ref": ref})
 
 
-def test_the_name_he_said_is_the_person_the_call_reaches(outbox, people):
+@pytest.mark.parametrize("field", ["title", "contact"])   # a row's field, or the recipient slot's own key
+def test_the_name_he_said_is_the_person_the_call_reaches(outbox, people, field):
     from nucleo.circuit import spec
-    uid = _task({"widget": "mensajeria", "collection": "sent", "where": {"title~": SAID}})
+    uid = _task({"widget": "mensajeria", "collection": "sent", "where": {f"{field}~": SAID}, "count": {"min": 1}})
     _resolved(uid, outbox)
     assert spec.of_task(uid)["done_when"]["where"]["ref"] == "r1"     # this call's receipt, and only it
     assert _verdict(uid) == "met"
