@@ -81,12 +81,11 @@ def test_anything_else_is_not_done_never_the_question_again(ran, monkeypatch, wi
     assert r.data["not_done"]["action"] == action and "asked" not in r.data and "says" not in r.data, r.data
 
 
-def test_task_say_is_is_a_veto_never_a_yes_maker():
-    """V2-950 P4 removed `is` as a yes-maker; INI-042 H2 brings it back as a no-only veto: it can say `yes` or `other`,
-    never `no`, and it decides nothing without his words (`consent_ask.vouched_yes`)."""
+def test_task_say_carries_his_words_and_no_reading():
+    """INI-103-T14: the manager names the task and hands over his words; no reading, veto or «ask again» rides along."""
     from nucleo.conversation_host.declared import declared
     ts = declared()["acts"]["task_say"]
-    assert ts["schema"]["properties"]["is"]["enum"] == ["yes", "other"], "the model's `is` can only agree or veto"
+    assert set(ts["schema"]["properties"]) == {"task", "text"}
     assert "task_say" in declared()["cover"]["never_before"], "no cover said before an answer"
     from nucleo.conversation_host import config
     assert "task_say" in config.build()[0].cover_never_before, "the manager reads it as data"
@@ -470,3 +469,23 @@ def test_fast_uncertain_answer(door, monkeypatch, route, lang):
         assert result.data.get("outcome") == "unknown" and "asked" not in result.data
         assert result.data["done"] == "unverifiable"
     assert calls == [True]
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_his_no_to_a_workers_held_act_is_told_at_once(door, monkeypatch, lang):
+    """INI-103-T2: «No.» to a worker's held send was taken by the answer door and the manager said nothing — the
+    worker's act was not recorded as done yet. Taken, his no runs nothing: it is told at once, in his language.
+    Disarm (seen red): the no told only once the claim is `done` → an empty line."""
+    from i18n import langs
+    from nucleo.circuit import asker
+    from nucleo.conversation_host import routing
+    from nucleo.request import consent_ask
+    from nucleo.switchboard import act
+    _lang(monkeypatch, lang)
+    monkeypatch.setattr(langs, "current_language", lambda: langs.spec(lang))
+    entry = {"ask_id": "w_q", "gen": "w_g", "state": "pending", "options": consent_ask.yes_no(),
+             "retained": {"widget": "mensajeria", "action": "send_to"}}
+    monkeypatch.setattr(routing, "_heard_last", lambda: {"key": "w_row", "ask_id": "w_q", "observed": entry})
+    monkeypatch.setattr(asker, "artefact", lambda uid: {**entry, "decision": "no"})     # no claim: nothing ran
+    monkeypatch.setattr(act, "deliver", lambda *a, **k: True)
+    assert routing.answered("No.") == langs.spec(lang).said_no

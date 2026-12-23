@@ -6,7 +6,8 @@ eligible while that voice is open — the same check runs again right before sea
 cap, on the sweep's ticks): with words, the continuation travels with the batch and the model hears the whole sentence
 in one prompt, nothing said before; a cough (no words) lets the batch run as it was. Another device, outside the
 window, or a run that already published: no hold. The hold is bounded (`resume_hold_max_ms` from the close of the
-batch's last entry, never reset by words), inside the request's liveness: no hold stalls a request.
+batch's last entry, never reset by words), inside the pulse's silence (`liveness_ms`): no hold is ever taken for a
+hang, and the pulse never revives a held run (INI-103-T2).
 """
 from __future__ import annotations
 
@@ -149,14 +150,9 @@ def test_a_continuation_longer_than_the_bound_is_never_spoken_over(store):
     assert "conv_close/stalled" not in h.tel.labels()
 
 
-def test_no_hold_can_outlast_a_request(store):
+def test_no_hold_can_outlast_the_pulses_silence(store):
     cfg = Config()
-    assert cfg.liveness_ms > cfg.resume_hold_max_ms + cfg.model_first_ms
-
-
-def test_the_window_is_never_shorter_than_the_models_first_deadline():
-    cfg = Config()
-    assert cfg.resume_window_ms >= cfg.model_first_ms
+    assert cfg.liveness_ms > cfg.resume_hold_max_ms
 
 
 @pytest.mark.parametrize("think_ms", [800, 1500])

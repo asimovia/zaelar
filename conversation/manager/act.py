@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from conversation import guard
 from conversation.gateway import dispatch
-from conversation.gateway.outbox import ASKED_WHICH, ASKS, DECLINED, PERSON_SPEAKING, WHY, Claimed, Read
+from conversation.gateway.outbox import DECLINED, PERSON_SPEAKING, WHY, Claimed, Read, asked
 from conversation.manager import claims as CL
 from conversation.manager import hold
 from conversation.ports import SOUND, ToolCall, ToolResult
@@ -72,8 +72,8 @@ async def _act(conv: "Conversation", r: "Running", call: ToolCall, claimed: Clai
         if data.get("says") == DOOR and data.get("verdict") == "asked" and str(data.get("why") or "").strip():
             r.door_line = str(data["why"]).strip()  # its door's own question, as is (H6: reworded, «it is set» was added
             # over nothing); a reason with no sentence of the card's is the model's to tell, never said raw
-        if isinstance(result.data, dict) and result.data.get(ASKS[0]) == ASKS[1]:
-            r.actions_held = ASKED_WHICH     # a refusal that asks him which: no other act this answer, only reads
+        if held_by := asked(result.data):
+            r.actions_held = held_by         # a refusal that asks him (which · his answer): no other act this answer
     elif data.get("says") == DOOR and not data.get("asked") and met(data):   # its door's own (never over a question)
         r.door_line = str(result.data.get("say") or "").strip()      # dialogue, never reworded — once its effect is met
     elif isinstance(result.data, dict) and result.data.get("says") == COVER:

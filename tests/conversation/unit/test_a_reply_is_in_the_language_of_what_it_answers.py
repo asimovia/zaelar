@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import pytest
 
-from conversation.ports import Failed
 from tests.conversation.unit.convkit import Harness
 
 
@@ -79,10 +78,16 @@ def test_the_manager_hands_his_words_to_the_fixed_line(store):
     class _Words:
         def line(self, key, near=""):
             seen.append((key, near))
-            return "w_lost"
+            return "w_honest"
+    from conversation.ports import Done, ToolCall, ToolResult
+    from conversation.testing.scripted_model import reply
+    from conversation.types import Evidence
+    bad = [{"entity": "", "period": "", "metric": "", "direction": "", "value": 999.0, "evidence_id": "ev_t"}]
     h = Harness(store, grace=False)
     h.conv.words = _Words()
-    h.model.default = lambda ids: [Failed("w_boom", "provider")]
+    h.tools.answers["market_data"] = ToolResult("ok", {}, (Evidence("ev_t", "search", numbers=(1.0,)),))
+    rounds = [[ToolCall("c1", "market_data", {}), Done()], [reply("w9 999", bad), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 1)]     # a figure it cannot back: the honest line
     h.typed("w1 w2", 10)
     h.settle(2000)
-    assert ("mute_lines", "w1 w2") in seen
+    assert ("unverified_fact", "w1 w2") in seen and [o.text for o in h.mouth.orders] == ["w_honest"]

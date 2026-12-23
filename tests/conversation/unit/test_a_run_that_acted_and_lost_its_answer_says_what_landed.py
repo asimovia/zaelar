@@ -2,7 +2,7 @@
 
 Measured on a hosted session: a run cleared a list, then read to its step cap and ended in the language's «I lost that,
 say it again» line — over an act that had already landed, so his repeat would have run it twice. `say_lost` now splits
-the two: nothing landed → `mute_lines`, as before; something landed → the host's line of what the receipts say
+the two: nothing landed → the line that it could not be done (`op_failed`, INI-103-T2); something landed → the host's line of what the receipts say
 (`Words.acted`), composed from declared data only — the card's name, whether its action is of the `remove` class its
 manifest declares, the verdict (`done`: only `met` is done) and «it can be undone» only when every act is confirmed and its
 receipt carries `undo`. The pack's line is the model's example and the last resort (C4w); offline here, it is the line.
@@ -44,16 +44,17 @@ def _to_the_cap(h, text: str, action: str, data: dict, *, reads_only: bool = Fal
     return [o.text for o in h.mouth.orders]
 
 
-def test_a_confirmed_removal_is_said_removed_never_the_lost_line(h):
+def test_a_confirmed_removal_is_said_removed_never_the_failure_line(h):
     es = langs.LANGUAGES["es"]
     said = _to_the_cap(h, ES, "wipe", {"done": "met", "undo": "restore"})
     assert said == [f"{es.acted_removed.replace('{card}', 'Probe')} {es.acted_undo}"], said
-    assert not any(line in said[0] for line in es.mute_lines)
+    assert es.op_failed not in said[0] and es.say_again not in said[0]
+    assert h.owed.rows == {}                                             # what landed is the answer
 
 
-def test_only_reads_is_the_lost_line(h):
+def test_only_reads_is_told_it_could_not_be_done(h):
     said = _to_the_cap(h, ES, "", {}, reads_only=True)
-    assert said == [langs.LANGUAGES["es"].mute_lines[0]], said
+    assert said == [langs.LANGUAGES["es"].op_failed], said              # once, in place; never «say it again»
 
 
 def test_an_unconfirmed_act_is_said_not_confirmed_and_never_undoable(h):

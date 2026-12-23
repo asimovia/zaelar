@@ -36,7 +36,7 @@ class _Stops:
 
 class _Words:
     def line(self, key, near=""):
-        return {"stopped": "w_stopped", "mute_lines": "w_lost"}.get(key, "")
+        return {"stopped": "w_stopped", "op_failed": "w_lost"}.get(key, "")
 
 
 def _h(store, rounds):

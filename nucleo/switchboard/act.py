@@ -10,13 +10,13 @@ STOP_S = 2.0
 ANSWER_S = 8.0
 #: The manager's ONE verdict on his words to a process that waits on his answer (`task_say` `reads`, INI-083 N14):
 #: they ANSWER its question, they CHANGE what it does, or neither — the worker receives the words without a grant.
-ANSWERS, CHANGES, NEITHER = "answers", "changes", "neither"
 
 
-def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: str = "", observed: dict | None = None) -> bool:
-    """Deliver to the named owner. Only the answer door can authorize a held act."""
+def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", observed: dict | None = None,
+            changes: bool = False) -> bool:
+    """Deliver his words to the named owner, as he said them. Only the answer door can authorize a held act.
+    `changes`: the call that carries them is `start_task{amends}` (an act, never a reading of his words)."""
     if p["state"] == _board.WAITING and p.get("ask_id"):
-        changes = reads == CHANGES
         from nucleo.cli import worker_api      # words its question does not take: an errand parked on his yes keeps them
         kw = {**({"wait": wait} if wait else {}), **({"choice": ("yes", "no").index(proven)} if proven in ("yes", "no") else {})}
         if observed is not None:
@@ -32,33 +32,12 @@ def deliver(p: dict, text: str, *, wait: float = 0.0, proven: str = "", reads: s
                     and not asked_last.last(p["ask_id"], gen=observed.get("gen"))):
                 return False
             kw["observed"] = (p["key"], observed)
-        if reads == NEITHER and not proven and (sent := _aside(p, text)) is not None:
-            return sent
-        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **kw)) or _absorbed(p, text, observed)
+        heard = __import__("nucleo.circuit.asked_last", fromlist=["x"]).last(   # heard where his words ENTER, in this turn
+            p["ask_id"], any_line=True, gen=(observed or {}).get("gen", p.get("gen")))  # (C13c), never when the door runs
+        return bool(worker_api.answer_soon(p["ask_id"], text, changes=changes, **({"heard": True} if heard else {}), **kw)) or _absorbed(p, text, observed)
     if p.get("dispatch"):
         from nucleo import dispatch as _d
         return bool(_d.relay_his_words(p["dispatch"], text, expected=p["key"]))     # THE door for his sentence into a running errand
-    return False
-
-
-def _aside(p: dict, text: str) -> bool | None:
-    """Only inline questions have no waiting worker. A failed delivery leaves the question unspent."""
-    from nucleo.circuit import asker, ledger
-    from nucleo.cli import worker_api_answer as _a, worker_api_resume as _res
-    uid, aid = p["key"], p["ask_id"]
-    e = _a._entry(aid) or {}
-    if e.get("uid") != uid or not text.strip() or not e.get("gen") or p.get("gen", e["gen"]) != e["gen"]:
-        return False
-    if e.get("inline") or (e.get("retained") or {}).get("kind") == "start":
-        return None
-    row = ledger.get(uid)
-    e["aside"] = text.strip()[:600]
-    if not row or not _a._keep(uid, e, waiting=True) or not ledger.resumed(uid, receipt=e):
-        return False
-    if _res.resume_soon(uid, {**e, "answer": ""}):
-        return True
-    ledger.waiting(uid, ledger.USER_ANSWER, aid, e.get("question", ""), deadline=row.get("deadline"),
-                   now=row.get("waiting_since"), source=(asker.ASK_SLOT, "", e["gen"], e["rev"]))
     return False
 
 

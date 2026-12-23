@@ -24,15 +24,16 @@ SAY_THE_ACT = "an act held or refused is a reply that says so"
 EMPTY = "a reply is the words he hears: it has none"
 OWES_AN_ANSWER = "an entry in this batch was waiting for its answer: a reply answers it, or says what is missing"
 HIS_TURN = "his words in this batch are addressed to you: reply to them, or no_reply with not_his if they are not his"
-LATER = ("work is started only by its call. Match each request to its own receipt. Call only missing work, "
-         "never retry a submission or override a refusal. Check uncertain results. Explain a refusal or "
-         "ask for a missing prerequisite (needs_input=true).")
 #: the task whose consent question he heard last still waits, and the run neither acted nor asked (V2-965)
 QUESTION_OPEN = ("{n} is still waiting on the question he heard last: if his words answer it, task_say {n} with them; "
-                 "if they are about something else, answer that and leave {n} open; never say done without the act")
+                 "if they are about something else, answer that and leave {n} open; never say done without the act, "
+                 "and never ask him about it yourself: only its task asks")
 #: the source of an evidence built from his own entries
 HIS_WORDS = "his_words"
 NO_ORDER = "the answer is an order: reply or no_reply"
+NO_ACT = ("work=action or later, and no act landed for it: work is started only by its call — call the act it needs "
+          "now, never retry a submission or override a refusal, or reply as conversation saying what is missing or what "
+          "was refused (needs_input=true)")
 UNREAD = "your order could not be read (its arguments were not valid JSON): send it again"
 SAY_WHAT_WAS_FOUND = "you read for his words: a reply says what was found, or what is missing to answer"
 #: the orders' names, as the model could write them in its text instead of calling them
@@ -69,6 +70,13 @@ async def _question_open(conv, r, steps) -> bool:
     _emit(conv, "command", r, command="question_open", task=n)
     steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": QUESTION_OPEN.format(n=n), "question_open": n})))
     return True
+
+
+def _asked_after_hand_back(conv, r, cmd, steps) -> None:
+    """One repair round only (INI-103-T14): a reply after the hand-back that still asks him itself is counted."""
+    if isinstance(cmd, commands.Reply) and (cmd.needs_input or cmd.offers) and (n := next((res.data["question_open"]
+            for _c, res in steps if isinstance(res.data, dict) and res.data.get("question_open")), "")):
+        _emit(conv, "command", r, command="asked_after_hand_back", task=n)
 
 
 def _made_for_a_change(steps: list) -> bool:
@@ -145,6 +153,19 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
     return False
 
 
+def _no_act(conv: "Conversation", r: "Running", cmd, steps: list, last_try: bool) -> bool:
+    """It did not act when it should — `work=action` with no act landed, or work promised for later with none started:
+    ONE class, one path, the one repair round «no order» has, with its reason (INI-103-T2); a second time it is told
+    and ends."""
+    if (not isinstance(cmd, commands.Reply) or last_try or r.asked_for_order
+            or not (cmd.later or cmd.work == "action" and not r.facts)):
+        return False
+    r.asked_for_order = True
+    _emit(conv, "command", r, command="promise_unstarted" if cmd.later else "action_without_act", acted=len(r.facts))
+    steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": NO_ACT})))
+    return True
+
+
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Return False to repair the order or True to end the run."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
@@ -172,9 +193,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         elif not await _say_lost(conv, r, batch, steps, unsaid[0]):
             _silent(conv, r, unsaid[0], now)
         return True
-    if later and not last_try:
-        _emit(conv, "command", r, command="promise_unstarted", acted=len(r.facts))
-        steps.append((ToolCall("orders", "orders_check", {}), ToolResult("refused", data={"reason": LATER})))
+    if _no_act(conv, r, cmd, steps, last_try):
         return False
     if isinstance(cmd, commands.Reply) and await _by_receipt(conv, r, batch, steps, now, report=report):
         return True
@@ -190,6 +209,7 @@ async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps:
         await _fail(conv, r, "unverified_action" if report and not cmd.later else "promise_unstarted")
         return True
     if isinstance(cmd, commands.Reply) and not r.cut and not last_try and await _question_open(conv, r, steps): return False  # noqa: E701
+    _asked_after_hand_back(conv, r, cmd, steps)
     if isinstance(cmd, commands.Reply):
         this_run = frozenset(e.id for _call, res in steps for e in getattr(res, "evidence", ()))
         his = CL.his_words(conv, r)                 # his figures are evidence too: never ours

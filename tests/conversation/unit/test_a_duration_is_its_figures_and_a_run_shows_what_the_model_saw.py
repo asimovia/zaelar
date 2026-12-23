@@ -51,7 +51,7 @@ def test_a_derived_result_said_rounded_matches_and_a_wrong_one_does_not():
 
 class _Words:
     def __init__(self, alt=True):
-        self.lines = {"mute_lines": "w_lost", "unverified_fact": "w_honest"}
+        self.lines = {"op_failed": "w_lost", "unverified_fact": "w_honest"}
         if alt:
             self.lines["unverified_fact_alt"] = "w_honest_alt"
 

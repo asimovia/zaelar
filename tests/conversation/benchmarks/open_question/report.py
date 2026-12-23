@@ -45,25 +45,6 @@ def markdown(rows: list[dict], secs: int) -> str:
     infra = [f"- {r['lang']} {r['id']}: {r.get('why')}" for r in rows if r.get("infra")]
     if infra:
         out += ["", "INFRA (the setup was lost, not a result):", *infra]
-    out += ["", "| case | route | bound | actual | reading | judge | ms | today | comparison |",
-            "|---|---|---|---|---|---|---|---|---|"]
-    counts = dict(agree=0, disagree=0, shared_error=0, binding_mismatch=0, unscored=0)
-    for r in rows:
-        for x in r["score"].get("shadow") or [{}]:
-            match = ("agree" if x["agreement"] else "disagree") if "agreement" in x else "—"
-            if not r.get("infra") and not r.get("seeded"):
-                if match in counts:
-                    counts[match] += 1
-                    counts["unscored"] += int("shared_error" not in x)
-                counts["shared_error"] += int(bool(x.get("shared_error")))
-                counts["binding_mismatch"] += int(bool(x.get("mismatch")))
-            if x.get("http") is not None:
-                match = f"{x['requested']} / HTTP {x['http']}"
-            flags = [match] + [k for k in ("shared_error", "mismatch", "cut") if x.get(k)]
-            values = [r["lang"] + " " + r["id"], *(x.get(k) for k in ("route", "bound", "actual", "reading", "judge",
-                                                                          "judge_ms", "outcome")), " ".join(flags)]
-            out.append("| " + " | ".join(str(v) if v is not None else "—" for v in values) + " |")
-    out += ["", "Shadow (question from the artefact, playback wording unverified): " + ", ".join(f"{k}={v}" for k, v in counts.items())]
     return "\n".join(out) + "\n"
 
 

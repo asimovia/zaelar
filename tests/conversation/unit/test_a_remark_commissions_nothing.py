@@ -53,6 +53,13 @@ def test_a_task_he_did_not_ask_for_goes_back_to_the_model_and_its_own_offer_park
                                                                                           kind, cls):
     from nucleo.cli import worker_api
     _say(monkeypatch, lang)
+    if not _kind.judged({_kind.KEY: {"choice": kind, "confidence": 1.0}}):
+        # INI-103-T2: only the work no later question protects (CRIT-C4, a widget built or changed) is read before it
+        # starts; any other kind's act on the world asks his yes at its own door — the model's call decides
+        _reader(monkeypatch, asked.NOT_REQUESTED)
+        got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls})
+        assert got.status == "ok", got.data
+        return
     for verdict in NOT_HIS:
         _reader(monkeypatch, verdict)
         got = acts_tasks._start({"request": "w_find a place for dinner", "kind": kind, "class": cls,
@@ -84,7 +91,10 @@ def test_his_order_starts_the_task_unasked_and_the_reader_never_sees_the_models_
     else:
         assert len(started) == 1
         assert _kind.sure_order(started[0]) is (kind in (_kind.BUILD, _kind.CHANGE)), "a widget's work he asked for: unasked"
-    assert seen and SAID[lang] in seen[0] and "w_SECRET" not in seen[0], "the reader reads HIS words, never the model's"
+    if _kind.judged({_kind.KEY: {"choice": kind, "confidence": 1.0}}):     # read only where nothing asks him later
+        assert seen and SAID[lang] in seen[0] and "w_SECRET" not in seen[0], "the reader reads HIS words, never the model's"
+    else:
+        assert not seen, "a kind whose act asks him at its own door is not read before it starts (INI-103-T2)"
 
 
 def test_a_reader_with_no_words_of_his_starts_nothing(started, monkeypatch):
@@ -206,16 +216,18 @@ def test_an_acceptance_starts_the_suggestion_itself_never_another_work_the_call_
 
 @pytest.mark.parametrize("lang", sorted(OFFERED))
 def test_a_reply_that_does_not_accept_is_judged_by_his_words_alone(launched, monkeypatch, lang):
-    """No acceptance: the call is a start like any other — his words alone decide, and the suggestion is spent.
-    Disarm: an unaccepted suggestion still stands in for his order → the first call starts → red."""
+    """No acceptance: the call is a start like any other, and the suggestion is spent — a widget's work (CRIT-C4) is
+    read against his words alone; any other kind is the model's call (INI-103-T2), its own task, never the offer.
+    Disarm: an unaccepted suggestion still stands in for his order → the offer starts → red."""
     offer, _words = OFFERED[lang]
     seen = _replying_to(monkeypatch, lang, {True: asked.NOT_REQUESTED, False: asked.NOT_REQUESTED})
-    got = acts_tasks._start({"request": "w_compare the trains", "kind": "web", "class": "none"})
+    got = acts_tasks._start({"request": "w_compare the trains", "kind": "build_card", "class": "none"})
     assert got.status == "refused" and launched == [] and len(seen) == 2, (got.data, seen)
     monkeypatch.setitem(routing._last, "suggestion", offer)          # his own order in the same breath: «no, book a hotel»
-    seen = _replying_to(monkeypatch, lang, {True: asked.NOT_REQUESTED, False: asked.REQUESTED})
+    seen = _replying_to(monkeypatch, lang, {True: asked.NOT_REQUESTED, False: asked.NOT_REQUESTED})
     got = acts_tasks._start({"request": "w_book a hotel", "kind": "web", "class": "none"})
     assert got.status == "ok" and [r for r, _c in launched] == ["w_book a hotel"], "his own order is the call's task"
+    assert len(seen) == 1, "only the acceptance was read: the call of a kind that asks at its door decides"
 
 
 @pytest.mark.parametrize("lang", sorted(OFFERED))

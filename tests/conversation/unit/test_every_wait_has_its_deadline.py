@@ -41,14 +41,16 @@ WAITS: dict[str, tuple[tuple[str, ...], str]] = {
                                     "test_x10_past_the_hold_cap_the_text_runs_alone_and_the_voice_comes_later"),
     "the collect window of texts": (("collect_ms",), U + "test_the_mailbox_accounts_for_every_envelope::"
                                     "test_two_texts_inside_the_collect_window_are_one_batch"),
-    "the model's first event": (("model_first_ms",), U + "test_every_request_closes_once::"
-                                "test_b3_a_hung_model_times_out_and_the_request_recovers_visibly"),
-    "the model's next event": (("model_gap_ms",), HERE + "::test_a_model_silent_between_events_fails_the_run"),
+    "a model request": (("model_base_ms",), HERE + "::test_a_model_request_past_its_transport_timeout_is_an_error"),
     "a tool read": (("tool_ms",), HERE + "::test_a_slow_read_comes_back_to_the_model_as_failed"),
+    "the cap of a model request": (("model_timeout_max_ms",), U + "test_a_model_request_ends_in_data_or_an_error::"
+                                   "test_the_timeout_is_sized_by_what_is_sent_and_what_that_request_may_write_never_"
+                                   "past_its_cap"),
     "the steps of a run": (("max_steps",), HERE + "::test_a_run_past_its_steps_fails_and_the_person_is_told"),
     "a memory read": (("memory_ms",), HERE + "::test_a_slow_memory_read_leaves_the_state_without_memory"),
-    "an open request": (("liveness_ms",), U + "test_every_request_closes_once::"
-                        "test_b3_the_sweep_closes_the_request_of_a_run_in_course_and_stops_it"),
+    "a model request hung past its timeout": (("liveness_ms",), U + "test_a_model_request_ends_in_data_or_an_error::"
+                                              "test_the_pulse_cuts_only_a_request_hung_past_its_timeout_and_the_"
+                                              "stand_in_takes_the_step"),
     "the order to the mouth": (("mouth_ms",), HERE + "::test_an_order_the_mouth_never_answers_ends_the_line_unknown"),
     "the end of a line": (("say_end_ms",), U + "test_the_mouth_knows_what_was_heard::"
                           "test_b2_a_line_nobody_acknowledges_ends_unknown_and_what_comes_next_runs"),
@@ -135,16 +137,48 @@ def test_every_threshold_of_the_manager_is_a_wait_or_says_why_not():
 
 # ── the waits no other node crosses: one test each, on both sides of the deadline ─────────────────────────────────
 
+class _GoesQuiet:
+    """The titular sends one event and then waits `pause_s` before its answer (for ever: None); the stand-in answers."""
+
+    def __init__(self, pause_s) -> None:
+        self.calls: list[str] = []
+        self.pause_s = pause_s
+
+    async def stream(self, prompt, tools, *, run_id, model_id):
+        self.calls.append(model_id)
+        if len(self.calls) == 1:
+            yield TextDelta("w8")
+            await (asyncio.Event().wait() if self.pause_s is None else asyncio.sleep(self.pause_s))
+            yield reply("w8")
+            yield Done()
+            return
+        yield reply("w9")
+        yield Done()
+
+
+#: a transport timeout of ~100 ms whatever the prompt (`guard.model_timeout_ms`: HEADROOM of the base)
+QUICK = Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens_voice=1, model_out_tokens_text=1, model_out_tokens_per_s=10**6)
+
+
 @pytest.mark.parametrize("slow", [False, True])
-def test_a_model_silent_between_events_fails_the_run(store, slow):
-    h = Harness(store, grace=False, config=Config(model_gap_ms=150))
-    h.model.script["iv_000001"] = [[TextDelta("w8"), asyncio.sleep(1 if slow else 0.01), reply("w9"), Done()]]
+def test_a_model_request_past_its_transport_timeout_is_an_error(store, slow):
+    """A request returns data or an error (INI-103-T2): one that answers inside its transport timeout is read, however
+    long it paused; past it the request is an ERROR — the stand-in takes the step and the request is answered once."""
+    h = Harness(store, grace=False, config=QUICK)
+    h.conv.model = _GoesQuiet(None if slow else 0.02)
+    h.live = False
     h.utter([(["w1"], 0)])
+    h.at(h.clock.mono + 1000)
+
+    async def scenario():
+        await asyncio.wait_for(h.conv.pump(), 2)
+
+    asyncio.run(scenario())
     if not slow:
-        assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
+        assert h.conv.model.calls == [""] and [o.text for o in h.mouth.orders] == ["w8"]
         return
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:timeout")]
-    assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]      # the person is told, not retried
+    assert h.conv.model.calls == ["", "relay"]
+    assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
 
 
 @pytest.mark.parametrize("slow", [False, True])
@@ -160,6 +194,8 @@ def test_a_slow_read_comes_back_to_the_model_as_failed(store, slow):
 
 @pytest.mark.parametrize("over", [False, True])
 def test_a_run_past_its_steps_fails_and_the_person_is_told(store, over):
+    """Past its steps with nothing out, the run fails (INI-103-T2): its request closes `recovered` once, the person is
+    owed ONE line, and nothing tries it again."""
     h = Harness(store, grace=False, config=Config(max_steps=3))
     tools = 3 if over else 2
     h.model.default = lambda ids: ([ToolCall(f"c{len(h.model.calls)}", "search", {"q": "w1"}), Done()]
@@ -171,6 +207,8 @@ def test_a_run_past_its_steps_fails_and_the_person_is_told(store, over):
         return
     assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "max_steps")]
     assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]
+    h.settle(h.conv.cfg.liveness_ms * 10)
+    assert len(h.model.calls) == 3 and len(h.closes()) == 1                  # never tried again
 
 
 class _SlowMemory:

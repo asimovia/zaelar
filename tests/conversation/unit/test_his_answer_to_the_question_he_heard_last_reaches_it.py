@@ -84,3 +84,26 @@ def test_words_about_something_else_are_answered_and_the_question_stays_open(sto
     (why,) = [r for r in reasons if r.startswith("#79")]
     assert "something else, answer that and leave #79 open" in why, why
     assert said == ["w_other"], said                                   # said after the one hand-back, no act forced
+
+
+
+def test_a_reply_that_asks_him_itself_is_handed_back_saying_only_its_task_asks(store):
+    """INI-103-T14: with a task's question open the manager never asks him about it itself: its own question (no act)
+    is handed back saying the question is its task's, and the reply that follows is said."""
+    said, reasons = _run(store, [[reply("w_ask_it_myself", needs_input=True), Done()], [reply("w9"), Done()]], _Route())
+    assert said == ["w9"], said
+    (why,) = [r for r in reasons if r.startswith("#79")]
+    assert "only its task asks" in why, why
+
+
+def test_a_second_reply_that_still_asks_him_is_counted(store):
+    """One repair round only: when the reply after the hand-back still asks him itself, an event says so, so the
+    observability counts it. Disarm: drop the `asked_after_hand_back` emit in `order._command` → red."""
+    h = Harness(store, grace=False)
+    h.conv.route = _Route()
+    rounds = [[reply("w_ask", needs_input=True), Done()], [reply("w_ask_again", needs_input=True), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    got = [p for _k, _lab, p in h.tel.events if isinstance(p, dict) and p.get("command") == "asked_after_hand_back"]
+    assert got and got[0].get("task") == "#79", got

@@ -164,16 +164,17 @@ def bound(iv: str = "", *, origin=None, typed=False, questions=False) -> dict | 
 
 
 def _typed(ms, endpoint):
-    """Client labels cannot choose between tasks. Require one open question before crossing from voice."""
+    """Client labels cannot choose between tasks: with one or several open, the question heard is the last line of ours
+    before his input — any line counts, so one of ours in between displaces it (INI-103-T14, C13c)."""
     from nucleo.circuit import ledger
     from nucleo.conversation_host.voice_session import ENDPOINT
     try:
-        waiting = ledger.store().tasks_where(states=("waiting",), visible_only=False, limit=2,
+        waiting = ledger.store().tasks_where(states=("waiting",), visible_only=False, limit=50,
                                              waiting_for=ledger.USER_ANSWER, strict=True)
     except Exception as exc:  # noqa: BLE001 — no unique owner can be established
         __import__("logging").getLogger("zaelar.circuit").debug("Question lookup failed: %s", type(exc).__name__)
         return None
-    if len(waiting) != 1 or not waiting[0].get("ask_id"):
+    if not (asks := {w["ask_id"] for w in waiting if w.get("ask_id")}):
         return None
     conv, endpoints = _conv(), {"", endpoint or "", ENDPOINT}
     with _LOCK:
@@ -181,12 +182,20 @@ def _typed(ms, endpoint):
         # A client label cannot hide an intervening line on a different screen.
         horizon = max((value for (account, _), value in _HORIZON.items() if account == conv), default=0)
         seen = _bind(_ROWS, ms / 1000, None, conv, horizon)
-    return seen if seen and seen["endpoint"] in endpoints and seen["ask_id"] == waiting[0]["ask_id"] else None
+    return seen if seen and seen["endpoint"] in endpoints and seen["ask_id"] in asks else None
 
 
 def _told(ask_id: str = "") -> list:
     """Closed attempts with possible delivery, optionally for one question. Caller holds the lock."""
     return [r for r in _ROWS if r["end"] is not None and r["outcome"] != NONE and (not ask_id or r["ask_id"] == ask_id)]
+
+
+def told_last(ask_id: str) -> bool | None:
+    """No other question was told after this one (C13c), open or not: None when this one was never told either."""
+    with _LOCK:
+        t = max((r["end"] for r in _told(str(ask_id))), default=0.0) if ask_id else 0.0
+        later = any(r["end"] > t for r in _told() if r["ask_id"] and r["ask_id"] != ask_id)
+    return False if later else (True if t else None)
 
 
 def told_at(ask_id: str, *, since: float = 0) -> float:
@@ -209,24 +218,9 @@ def last(ask_id: str, *, any_line: bool = True, gen=None) -> bool:
     return bool(ask_id and told) and "reply_turn" not in told[-1] and told[-1]["ask_id"] == ask_id and began_at >= told[-1]["end"]
 
 
-def told_since_he_began(ask_id: str) -> bool:
-    """Avoid repeating a question already delivered in the current turn."""
-    with _LOCK:
-        return bool(ask_id) and any(r["end"] >= _BEGAN[0] for r in _told(str(ask_id)))
-
-
 def reset() -> None:   # tests, and what a restart knows
     with _LOCK:
         _ROWS.clear()
         _HORIZON.clear()
         _ENTRY.clear()
         _BEGAN[0] = 0.0
-
-
-def again(p: dict) -> dict:
-    """Repeat the gate's own question and options once per turn, preserving presentation identity."""
-    from nucleo.circuit.asker import artefact
-    ask_id = str(p.get("ask_id") or "")
-    return {"asked": str(p.get("question") or ""), "ask_id": ask_id, "ask_gen": p.get("gen"),
-            **({"already_asked": True} if told_since_he_began(ask_id) else {"says": "door"}),
-            "answers": list(artefact(str(p.get("key") or "")).get("options") or [])}

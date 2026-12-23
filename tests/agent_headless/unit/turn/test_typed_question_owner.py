@@ -1,4 +1,5 @@
-"""Authenticated text can answer a single complete question without trusting the device label."""
+"""Authenticated text answers the question that was the last complete line of ours before it — one open or several —
+without trusting the device label; any line of ours after it displaces it."""
 import pytest
 
 from nucleo.conversation_host.voice_session import ENDPOINT
@@ -18,7 +19,8 @@ def test_typed_question(store, clock, lang, door, source, case):
         _say(clock, "", endpoint="other")
     clock.t += -1 if case == "overlap" else 1
     _reply(store, clock, lang)
-    assert [r[0] for r in door] == ([aid] if case == "single" else [])
+    # several open: the one heard is the last line of ours before his input (INI-103-T14, C13c)
+    assert [r[0] for r in door] == ([aid] if case in ("single", "multiple") else [])
 
 
 def test_unreadable_owner_cannot_accept_a_typed_reply(store, clock, lang, door, monkeypatch):
@@ -38,34 +40,8 @@ def test_unreadable_owner_cannot_accept_a_typed_reply(store, clock, lang, door, 
     assert not door
 
 
-@pytest.mark.parametrize("multiple", [True, False])
-def test_model_choice_needs_the_same_typed_owner(clock, lang, door, multiple):
-    from conversation.manager.before_model import observation, answer, Answer
-    from nucleo.circuit import asked_last, asker
-    from nucleo.request import consent_ask
-    from nucleo.switchboard import act, board
-    if multiple:
-        _asked(*ASKED[1], told=False)
-    row, aid = consent_ask.ask_consent(*ASKED[0], {}, "First?")
-    _say(clock, aid, endpoint=ENDPOINT)
-    clock.t += 1
-    asked_last.began(clock.t)
-    entry = asker.artefact(row)
-    target = dict(key=row, state=board.WAITING, ask_id=aid)
-    text = "Sí, adelante" if lang == "es" else "Yes, go ahead"
-    token = observation.set({"origin": (round(clock.t * 1000), "left"), "typed": True})
-    approval = answer.set(Answer(aid, entry["gen"], text, "yes", "clear"))
-    try:
-        assert consent_ask.interpreted(target, entry, text, "yes", "answers") == ("retry" if multiple else "yes")
-        assert act.deliver(target, text, observed=entry, proven="yes") is not multiple
-        assert bool(door) is not multiple
-    finally:
-        answer.reset(approval)
-        observation.reset(token)
-
-
 def test_grouped_text_never_inherits_a_global_question(store, clock, lang, door):
-    from conversation.manager.before_model import observation, answer, Answer
+    from conversation.manager.before_model import observation
     from conversation.ports import Done
     from conversation.testing.scripted_model import reply
     from tests.conversation.unit.convkit import Config, Harness
@@ -84,7 +60,7 @@ def test_grouped_text_never_inherits_a_global_question(store, clock, lang, door)
     def choose(ids):
         run = observation.get()
         text = run["words"]
-        results.append((run["origin"], consent_ask.interpreted(target, entry, text, "yes", "answers"),
+        results.append((run["origin"], consent_ask.interpreted(target, entry, text),
                         act.deliver(target, text, observed=entry, proven="yes")))
         return [reply("Which one?"), Done()]
 
@@ -93,5 +69,5 @@ def test_grouped_text_never_inherits_a_global_question(store, clock, lang, door)
     h.typed("Sí," if lang == "es" else "Yes,", round(clock.t * 1000))
     h.typed("adelante" if lang == "es" else "go ahead", round(clock.t * 1000) + 10)
     h.settle(3000)
-    assert results == [(None, "retry", False)]
+    assert results == [(None, "", False)]
     assert not door

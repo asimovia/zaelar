@@ -103,6 +103,7 @@ REASONS = {
     "no_end_state": "no end state could be read for this act",
     "paused_closed": "closed: it stayed paused past its wait",
     "no_answer": "closed: no answer to its question within its wait",
+    "no_receiver": "closed: the process that would receive its answer is gone",
     "turn_ended": "closed when the turn ended; what it stopped came back",
     "never_sounded": "closed: its line never sounded",
     "out_of_energy": "cut: the account ran out of energy before it finished",

@@ -5,8 +5,14 @@ his real WhatsApp by itself. A refused act whose result carries the question mar
 there, or is several) is a question to him: the rest of that answer only reads — every other act is refused with that
 reason (`asked_which`), never reaching its door, and his voice ending does not lift it. His next words are another
 answer, and there the act runs.
+
+`asks` is a closed vocabulary, each value its own hold and its own explanation (INI-103-T2): `which` (the target
+cannot be named) and `answer` (his answer to an open question could not be read). An unread answer once became a
+«which person?» with no new evidence: the two doubts shared one value.
 """
 from __future__ import annotations
+
+import pytest
 
 from conversation.ports import Done, ToolCall, ToolResult
 from conversation.testing.scripted_model import reply
@@ -53,19 +59,20 @@ def test_his_voice_ending_lifts_only_its_own_hold():
         assert conv.current.actions_held == after
 
 
-def test_a_shortcut_refused_asking_which_holds_nothing_the_model_never_read_it(store):
+@pytest.mark.parametrize("value", ["which", "answer"])
+def test_a_shortcut_refused_asking_which_holds_nothing_the_model_never_read_it(store, value):
     """The act tried before the model (`before_model._shortcut`) is dropped with its refusal when it misses: the model
-    never reads that question, so it holds none of the model's acts."""
+    never reads that question, so it holds none of the model's acts — whatever the refusal asks."""
     from tests.conversation.unit.test_a_shortcut_is_a_declared_fast_call import _Route
     h = Harness(store, grace=False)
     h.conv.route = _Route(ToolCall("s1", "agenda_add", {"n": "w99"}))
-    h.tools.answers["agenda_add"] = ASKS
+    h.tools.answers["agenda_add"] = ToolResult("rejected", data={**ASKS.data, "asks": value})
     h.model.default = lambda ids: ([ToolCall("c1", "delete_all", {"n": "w3"}), Done()] if len(h.model.calls) == 1
                                    else [reply("w_done"), Done()])
     h.typed("w0", 100)
     h.settle(3000)
     assert [c[0] for c in h.tools.calls] == ["agenda_add", "delete_all"]
-    assert not [p for _k, lab, p in h.tel.events if lab == "refused" and p.get("reason") == "asked_which"]
+    assert not [p for _k, lab, p in h.tel.events if lab == "refused" and p.get("reason", "").startswith("asked_")]
 
 
 def test_a_new_voice_never_lifts_a_question_he_was_asked(monkeypatch):
@@ -98,3 +105,45 @@ def test_a_declined_confirmation_holds_substitutes_only_until_the_next_order(sto
     h.typed("w_new_order", 4000)
     h.settle(3000)
     assert [c[0] for c in h.tools.calls] == ["agenda_add", "search", "delete_all"]
+
+
+@pytest.mark.parametrize("value,reason", [("which", "asked_which"), ("answer", "asked_answer")])
+def test_each_value_of_asks_holds_the_answers_acts_by_its_own_reason_and_says_what_it_means(store, value, reason):
+    from conversation.gateway.outbox import WHY
+    h = Harness(store, grace=False)
+    h.tools.answers["agenda_add"] = ToolResult("failed", data={"asks": value})
+    steps = iter([[ToolCall("c1", "agenda_add", {}), ToolCall("c2", "delete_all", {"n": "w1"}), Done()],
+                  [ToolCall("c3", "search", {}), Done()], [reply("w_asked"), Done()],
+                  [ToolCall("c4", "delete_all", {"n": "w2"}), Done()]])
+    h.model.default = lambda ids: next(steps, [reply("w_done"), Done()])
+    h.typed("w0", 0)
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "search"]           # acts held, reads pass
+    assert [p["reason"] for _k, lab, p in h.tel.events if lab == "refused"] == [reason]
+    assert any(WHY[reason] in str(c.prompt) for c in h.model.calls[1:]), "the model was never told what the hold means"
+    h.typed("w_next", 4000)                                                    # his next words lift it
+    h.settle(3000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add", "search", "delete_all"]
+
+
+def test_a_value_outside_the_vocabulary_holds_nothing():
+    """`asks` carried as anything else (a dict of fields a remote agent needs, an unknown word) is no question to him."""
+    from conversation.gateway.outbox import asked
+    assert [asked({"asks": v}) for v in ({"which": "w_one"}, "w_other", None)] == [None, None, None]
+    assert (asked({"asks": "which"}), asked({"asks": "answer"})) == ("asked_which", "asked_answer")
+
+
+def test_an_unread_answer_sounds_its_doors_same_question_and_holds_the_rest(store):
+    """The refusal `routing.unresolved` returns for an unread answer: failed, `asks: answer`, and its door's own
+    question (`asked_last.again`). What he hears is THAT question with its id and gen — never a new «which?» — and no
+    other act of that answer runs."""
+    h = Harness(store, grace=False)
+    h.tools.answers["task.start"] = ToolResult("failed", data={"reason": "uncertain_answer", "asks": "answer",
+                                                             "asked": "w_send it?", "ask_id": "w_a1", "ask_gen": "g1",
+                                                             "says": "door", "delivered": False})
+    h.model.default = lambda ids: ([ToolCall("c1", "task.start", {"task": "#7"}), ToolCall("c2", "agenda_add", {}),
+                                    Done()] if len(h.model.calls) == 1 else [reply("w_which person?"), Done()])
+    h.typed("w_mm", 0)
+    h.settle(3000)
+    assert [(o.text, o.asks, o.ask_gen) for o in h.mouth.orders] == [("w_send it?", "w_a1", "g1")]
+    assert [c[0] for c in h.tools.calls] == ["task.start"]

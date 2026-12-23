@@ -6,8 +6,8 @@ Two readings, one sweep, one writer of the ending (`circuit.settle`, whose `task
     carried lane lives by its beat: `cancelled`, with its owner's `ON_EXPIRY` line;
   · its CARRIER is gone — a row of a lane a live session carries (`CARRIED`), running or pending, that no session holds
     and no owner waits a turn for, with no sign of life (its beat `heartbeat_at`, its start, its birth, this process's
-    boot) within `orphan_after_s`: an ORPHAN. Said once (`queue/orphaned`); ended only while the rule `orphans_end`
-    says so — off for its first release, which only logs, then the flag goes. An orphan that did its job before its
+    boot) within `orphan_after_s`: an ORPHAN. Said once (`queue/orphaned`); ended while the rule `orphans_end`
+    says so (on: INI-103-T2). An orphan that did its job before its
     carrier died is judged by its end state first (`ledger.settle_unclaimed`), so a sent message is not a failure.
 The pulse says the line each end owes (`pulse/workers.lives_over`). Nothing else here: no new state, no new table."""
 from __future__ import annotations
@@ -22,7 +22,7 @@ from nucleo import queue as _q
 CARRIED = ("worker",)
 #: how long a row nobody carries may go without a sign of life before it is an orphan (a rule: genesis `tasks`)
 ORPHAN_KEY, ORPHAN_S = "orphan_after_s", 120.0
-#: whether the sweep ENDS an orphan or only says it (Q1 ships it off for one release; then the flag is removed)
+#: whether the sweep ENDS an orphan or only says it (on since INI-103-T2: nothing without a live owner stays open)
 ORPHANS_END = "orphans_end"
 #: the mark an ended orphan carries back to the pulse, and what its row says it ended with
 ORPHANED, ORPHAN_OUTCOME = "orphaned", "ended: nothing was carrying it any more"

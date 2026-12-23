@@ -47,6 +47,12 @@ def _said(t: dict) -> str:
     return "" if heard is None else " ".join(str(t["text"])[:heard].split())
 
 
+def _asks(t: dict) -> str:
+    """Our line that put a task's question to him carries its id, as OPEN shows it ASKED: his next words answer THAT
+    question (INI-103-T2) — the model reads the binding, never guesses it."""
+    return f" [question {t['asks']}]" if t.get("asks") else ""
+
+
 def episodes(turns: list[dict], gap_ms: int, max_turns: int, tz_offset_min: int) -> list[dict]:
     """The turns folded into episode lines: [{at, end, text, key, his, ours}], oldest first — `his` and `ours` are what
     the line quotes of each side, kept apart as it is built; an episode with no words of his is none."""
@@ -124,7 +130,7 @@ def layer(entries: list[dict], until_ms: int, turns: list[dict], ended: list[dic
         if kind:
             out.append(Turn("system", "", _line(x, tz_offset_min)))
         elif text := _said(x):
-            text = f"[{_clock(x['at'], tz_offset_min)}] {text}" if x["role"] == "user" else text
+            text = f"[{_clock(x['at'], tz_offset_min)}] {text}" if x["role"] == "user" else text + _asks(x)
             out.append(Turn(x["role"], x.get("channel", ""), text, x.get("ref", "")))
     return tuple(out)
 

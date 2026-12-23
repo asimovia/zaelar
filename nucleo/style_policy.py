@@ -86,15 +86,6 @@ def progress_every_min() -> float:
         return 5.0
 
 
-def remind_after_s() -> float:
-    """Minimum delay before fresh user activity can prompt the newest pending question again
-    (`nucleo/pulse/ask_remind.py`), doubling each round; 0: never. His to change: «remind me sooner», «don't remind me»."""
-    try:
-        return max(0.0, float(policy().get("remind_after_s", 90)))
-    except (TypeError, ValueError):
-        return 90.0
-
-
 #: The kinds «smart» never covers: an ORDER (V2-633, the operator's literal complaint about «one second» before a
 #: song) and a SOCIAL turn (A7, 2026-11-12: a complaint, a comment or a greeting has no work behind it to cover,
 #: and the social pool's openers read as the start of an excuse when they answer a complaint — measured on his

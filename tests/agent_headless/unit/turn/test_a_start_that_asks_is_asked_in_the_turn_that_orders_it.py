@@ -39,7 +39,7 @@ def launched(monkeypatch):
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: got.append((req, context)) or 1)
     monkeypatch.setattr(asked, "read", lambda said, tool: asked.REQUESTED)      # his words ordered it: not an offer
-    monkeypatch.setattr(routing, "said", lambda: "")
+    monkeypatch.setattr(routing, "said", lambda: "w_his order")           # a turn of his: a call with no words is none
     return got
 
 

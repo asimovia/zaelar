@@ -3,10 +3,14 @@
 The provider closes the sentence at a pause and the person goes on while the model is already running: the run is
 superseded at its checkpoint, the request stays OPEN, and the next run receives it — with the whole sentence, in one
 entry — and answers it: one `conv_close/answered`, not two. Every way a request can end says so once (answered, a
-deliberate silence, a provider failure, a stop); a request nobody ran past the liveness budget is closed `stalled`
-by the sweep, once, however many sweeps follow.
+deliberate silence, a stop, a provider that fails on the titular and on its stand-in). A model request that hangs ends
+at its transport timeout as an error and the stand-in takes the step; a failure closes its request `recovered` once,
+with ONE line, and nothing tries it again later (INI-103-T2). Neither the sweep nor the pulse ever closes a request
+nobody ran: the pulse only cuts a model request hung past its timeout.
 """
 from __future__ import annotations
+
+import asyncio
 
 from conversation.config import Config
 from conversation.ear import signals as S
@@ -51,8 +55,9 @@ def test_every_way_a_request_ends_says_so_once(store):
     h = Harness(store)
     stop = control(ControlOp.STOP, 0, "k1", endpoint="d1")
     quiet = [Command("no_reply", {"reason": "nothing_to_add"}), Done()]       # a typed line is asked once (13.103)
+    failed = [Failed("timeout", "provider")]                                   # the titular, then its stand-in
     plan = [[reply("w1"), Done()], quiet, quiet,
-            [Failed("timeout", "provider")], [lambda: h.conv.give(stop), reply("w4"), Done()]]
+            [lambda: h.conv.give(stop), reply("w3"), Done()], failed, failed]
     # a run on a recovery entry (no intervention of the person) just tells it; the plan is for his entries
     h.model.default = lambda ids: plan.pop(0) if ids and ids[0].startswith("iv") else [reply("w-told"), Done()]
     for n in range(1, 5):
@@ -60,25 +65,28 @@ def test_every_way_a_request_ends_says_so_once(store):
         h.at(h.clock.mono + 1000)
         h.pump()
     assert [(lab, p.get("reason")) for lab, p in h.closes()] == [
-        ("answered", None), ("silent", "nothing_to_add"), ("recovered", "provider:timeout"), ("silent", "stopped")]
+        ("answered", None), ("silent", "nothing_to_add"), ("silent", "stopped"), ("recovered", "provider:timeout")]
     assert len({p["refs"]["req"] for _lab, p in h.closes()}) == 4
+    h.settle(h.conv.cfg.liveness_ms * 10)                   # nothing closes again, nothing is tried again
+    assert len(h.closes()) == 4 and plan == []
 
 
-def test_a_request_nobody_ran_is_closed_stalled_once(store):
+def test_neither_the_sweep_nor_the_pulse_closes_a_request_nobody_ran(store):
+    """The liveness close is gone (INI-103-T2): the pulse only cuts a hung model request; it never closes one."""
     h = Harness(store, config=Config(liveness_ms=5000))
     with h.conv.book.tx() as b:
         b.open(ItemKind.REQUEST, "r_orphan", data={"req": "r_orphan"})
-    h.at(4999)
-    h.pump()
-    assert h.closes() == []
-    for t in (5000, 6000, 60_000):
+    for t in (4999, 5000, 6000, 60_000):
         h.at(t)
+        h.conv.sweep()
+        h.conv.cut_hung()
         h.pump()
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("stalled", "stalled")]
+    assert h.closes() == []
+    assert h.conv.store.view("acct-test").get("items", "r_orphan")["state"] == "open"
 
 
 def test_m7_a_request_is_opened_when_its_entry_is_accepted(store):
-    """Liveness counts from acceptance: a sentence that never got a run is still a request the sweep closes."""
+    """A sentence that never got a run is still a request: the clocks leave it open, and its run answers it once."""
     h = Harness(store, config=Config(liveness_ms=5000))
     h.live = False
     h.utter([(["w1"], 0)])
@@ -86,50 +94,64 @@ def test_m7_a_request_is_opened_when_its_entry_is_accepted(store):
     assert req is not None and req["state"] == "open" and h.model.calls == []
     h.at(h.clock.mono + 5000)
     h.conv.sweep()
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("stalled", "stalled")]
+    h.conv.cut_hung()
+    assert h.closes() == []
+    h.live = True
+    h.pump()
+    assert [lab for lab, _ in h.closes()] == ["answered"]
 
 
-def test_b3_a_hung_model_times_out_and_the_request_recovers_visibly(store):
-    import asyncio
-
-    from conversation.ports import Done
-
+def test_b3_a_hung_model_request_ends_at_its_transport_timeout_and_the_stand_in_answers(store):
+    """A model request returns data or an error (INI-103-T2): one that hangs ends at its transport timeout
+    (`guard.model_timeout_ms`) as an error, the stand-in takes the same step, and the request closes once."""
     class Hung:
-        calls: list = []
+        def __init__(self):
+            self.calls: list = []
 
         async def stream(self, prompt, tools, *, run_id, model_id):
             self.calls.append(model_id)
-            if len(self.calls) <= 2:                            # the titular and its stand-in hold the stream and
-                await asyncio.sleep(10)                         # send nothing
+            if len(self.calls) == 1:                            # the titular holds the stream and sends nothing
+                await asyncio.Event().wait()
             yield reply("w-recovery")
             yield Done()
 
-    h = Harness(store, config=Config(model_first_ms=30))
+    h = Harness(store, config=Config(model_base_ms=50, model_in_tokens_per_s=10**9, model_out_tokens_voice=1, model_out_tokens_text=1,
+                                     model_out_tokens_per_s=10**6))
     h.conv.model = Hung()
+    h.live = False
     h.utter([(["w1"], 0)])
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:timeout")]
-    assert "conv_run/port_slow" in h.tel.labels()
-    said = [(o.text, o.notice_key, tuple(sorted(o.channels))) for o in h.mouth.orders]
-    assert said == [("failed:provider:timeout", "conv:failed:r_iv_000001", ("voice",))]   # owed, said as it is
-    assert h.conv.model.calls == ["", "relay"]                      # the stand-in once; no model words the failure
-    assert h.owed.rows["conv:failed:r_iv_000001"]["state"] == "spoken"
+
+    async def scenario():
+        pumping = asyncio.ensure_future(h.conv.pump())
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert h.conv.model.calls == [""]
+        await asyncio.wait_for(pumping, 2)
+
+    h.at(h.clock.mono + 6000)
+    asyncio.run(scenario())
+    assert h.conv.model.calls == ["", "relay"]                      # the stand-in once
+    assert [lab for lab, _ in h.closes()] == ["answered"]
+    assert [o.text for o in h.mouth.orders] == ["w-recovery"]
 
 
-def test_b3_the_sweep_closes_the_request_of_a_run_in_course_and_stops_it(store):
+def test_b3_the_sweep_leaves_the_request_of_a_run_in_course_open(store):
+    """The sweep no longer touches requests: a run in course past `liveness_ms` with its model talking answers."""
     h = Harness(store, config=Config(liveness_ms=5000))
 
-    def stall():
+    def late():
         h.at(h.clock.mono + 6000)
         h.conv.sweep()                                          # the sweep runs on its own timer, not inside pump
 
-    h.model.script["iv_000001"] = [[stall, reply("w9"), Done()]]
+    h.model.script["iv_000001"] = [[late, reply("w9"), Done()]]
     h.utter([(["w1"], 0)])
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("stalled", "stalled")]
-    assert "w9" not in [o.text for o in h.mouth.orders]                     # the stopped run says nothing of its own
-    assert [o.notice_key for o in h.mouth.orders] == ["conv:failed:r_iv_000001"]   # …and he is owed the line (TF-1)
+    assert [lab for lab, _ in h.closes()] == ["answered"]
+    assert [o.text for o in h.mouth.orders] == ["w9"]
 
 
 def test_b6_a_tool_that_raises_ends_the_run_visibly_and_accounts_its_batch(store):
+    """Nothing of the run went out: its batch is accounted `failed`, its request closes `recovered` once, ONE line is
+    owed, and nothing runs it again (INI-103-T2)."""
     from conversation.inbox.accounting import audit
     from conversation.ports import ToolCall
     h = Harness(store)
@@ -141,13 +163,16 @@ def test_b6_a_tool_that_raises_ends_the_run_visibly_and_accounts_its_batch(store
     rows = [r for _k, r in store.snapshot("acct-test").scan("inbox") if r["kind"] == "user.utterance"]
     assert [r["outcome"] for r in rows] == ["failed"]
     assert audit(store.snapshot("acct-test"), h.clock.now_ms(), h.conv.cfg, drained=True) == []
-    assert [o.text for o in h.mouth.orders] == ["failed:ValueError"]
+    assert [(o.text, o.notice_key) for o in h.mouth.orders] == [("failed:ValueError", "conv:failed:r_iv_000001")]
+    n = len(h.model.calls)
+    h.settle(h.conv.cfg.liveness_ms * 10)
+    assert len(h.model.calls) == n and len(h.closes()) == 1                 # never tried again
 
 
 def test_a_model_that_stays_down_still_tells_the_person_and_the_line_is_owed_not_retried(store):
-    """The run fails: its request closes `recovered` and the person is owed a line in the ledger of what is owed —
-    worded by the host, said as it is by voice when the manager is free, never by the model that failed. A line that
-    does not sound goes back to that ledger, for its other ways (a push, the next screen)."""
+    """The run fails: its request closes `recovered` once and the person is owed ONE line in the ledger of what is owed
+    — worded by the host, said as it is by voice when the manager is free, never by the model that failed; nothing
+    retries it (INI-103-T2). A line that does not sound goes back to that ledger, for its other ways."""
     from tests.conversation.unit.convkit import Harness
 
     def boom():
@@ -169,11 +194,12 @@ def test_a_model_that_stays_down_still_tells_the_person_and_the_line_is_owed_not
 
 
 def test_minor1_keep_time_sweeps_on_its_own_timer_and_a_hung_run_cannot_stop_it(store):
-    """`keep_time` is the sweep beside the loop: a run it started that hangs does not stop it — the request past its
-    liveness is closed `stalled` by the timer alone (and the fake clock's sleep yields, so it never starves the loop)."""
+    """`keep_time` is the sweep beside the loop: a run it started that hangs does not stop it, and the sweep never closes
+    its request — a hung request ends at its own timeout or the pulse's cut (INI-103-T2). The fake clock's sleep
+    yields, so it never starves the loop."""
     import asyncio as aio
     from tests.conversation.unit.convkit import Harness
-    h = Harness(store, config=Config(model_first_ms=10 ** 9))
+    h = Harness(store)
     h.live = False
     h.model.script["iv_000001"] = [[aio.sleep(10 ** 6), reply("w9"), Done()]]     # a provider that never answers
     h.utter([(["w1"], 0)])                                    # accepted, never pumped: keep_time starts its run
@@ -190,7 +216,7 @@ def test_minor1_keep_time_sweeps_on_its_own_timer_and_a_hung_run_cannot_stop_it(
         return h.clock.mono
 
     assert aio.run(tick_for_a_while()) >= 40_000
-    assert [lab for lab, _ in h.closes()] == ["stalled"] and h.model.calls
+    assert h.closes() == [] and h.model.calls
 
 
 def test_keep_time_pumps_what_became_ready_with_nobody_speaking(store):

@@ -20,7 +20,7 @@ from tests.conversation.unit.convkit import Harness
 
 class _Words:
     def line(self, key, near=""):
-        return "w_lost" if key == "mute_lines" else ""
+        return "w_lost" if key == "op_failed" else ""
 
 
 def _failing(h):

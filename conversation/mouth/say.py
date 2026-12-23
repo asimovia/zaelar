@@ -64,7 +64,7 @@ class Speaker:
         row = {"say_id": say_id, "run": run_id, "req": request_id, "text": text, "channels": sorted(channels),
                "endpoint": endpoint, "state": "ordered", "heard_chars": None, "heard_source": "unknown",
                "outcome": None, "t_ms": self.clock.now_ms(), "notice_key": notice_key, "trace": trace, "iv": iv,
-               "resumes": resumes, "origin": "notice" if notice_key else origin}
+               "resumes": resumes, "origin": "notice" if notice_key else origin, "asks": asks or ""}
         with self.store.tx(self.lease()) as tx:
             tx.put(SAYS, say_id, row)
         self.em.emit("conv_mouth", "say", owner="mouth", cause={"kind": "run", "ref": run_id}, refs=self._refs(row),

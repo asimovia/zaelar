@@ -79,12 +79,6 @@ def instructions(text):
         yield text[right+1:]
 
 
-def cites_instruction(text, phrase):
-    import regex
-    span = regex.compile(r"(?w)(?:\b|(?<!\w))" + regex.escape(phrase) + r"(?:\b|(?!\w))")
-    return any(c.isalnum() for c in phrase) and any(span.search(part) for part in instructions(text))
-
-
 def _source(uid, text, at, decision):
     # Old proofs stored only the source digest. They cannot establish which side of a quote was cited.
     bound = decision == "waive" and list(instructions(text)) != [text]

@@ -220,37 +220,8 @@ def test_a_parked_detail_needs_its_own_wait(fresh_db, monkeypatch, race):
     assert not receipt
 
 
-@pytest.mark.parametrize("verdict", ["separate", "unknown", "missing", "stale", "no_turn"])
-def test_an_unrelated_order_cannot_restate_a_parked_start(fresh_db, monkeypatch, verdict):
-    from conversation.manager import before_model as bm
-    from nucleo.circuit import asker
-    from nucleo.conversation_host import acts_amend, acts_tasks, routing
-    dispatch.remember_confirm("3", HIS_WORDS, _Task(context={"initial": True}))
-    uid = _only()["uid"]
-    old = asker.artefact(uid)
-    aid = old["ask_id"]
-    monkeypatch.setattr(routing, "said", lambda: "w_new")
-    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: pytest.fail("unverified amendment"))
-    proof = bm.Answer(aid, "old" if verdict == "stale" else old["gen"], "w_new", "changes",
-                      "edit" if verdict == "stale" else verdict)
-    token = bm.answer.set(None if verdict in ("missing", "no_turn") else proof)
-    scope = bm.observation.set(None if verdict == "no_turn" else {"words": "w_new"})
-    log = bm.receipts.set([])
-    try:
-        result = acts_amend.amend(uid, {}, "w_new")
-        separate = verdict == "separate"
-        assert result.status == ("refused" if separate else "failed")
-        assert bm.receipts.get() == [(aid, "separate" if separate else "retry")]
-        assert asker.artefact(uid) == old
-    finally:
-        bm.receipts.reset(log)
-        bm.observation.reset(scope)
-        bm.answer.reset(token)
-
-
 @pytest.mark.parametrize("view", ["missing", "running", "bounded"])
 def test_a_hidden_question_never_falls_through_to_worker_input(fresh_db, monkeypatch, view):
-    from conversation.manager import before_model as bm
     from nucleo.circuit import asker, ledger
     from nucleo.conversation_host import acts_tasks, routing
     from nucleo.switchboard import board
@@ -268,29 +239,18 @@ def test_a_hidden_question_never_falls_through_to_worker_input(fresh_db, monkeyp
     monkeypatch.setattr(board, "open_processes", listing)
     monkeypatch.setattr(dispatch, "relay_his_words", lambda *a, **k: pytest.fail("unvalidated input"))
     monkeypatch.setattr(routing, "said", lambda: OTHER)
-    token = bm.answer.set(bm.Answer(aid, old["gen"], OTHER, "changes", "separate"))
-    try:
-        result = acts_tasks.run("say", {"task": uid, "reads": "changes"})
-        assert result.data["delivered"] is False
-        assert result.data["reason"] == ("independent_request" if view == "bounded" else "uncertain_answer")
-        assert asker.artefact(uid) == old
-    finally:
-        bm.answer.reset(token)
+    result = acts_tasks.run("say", {"task": uid})
+    assert "asked" not in result.data, "the manager never says its question again"
+    assert bool(result.data.get("delivered")) is (view == "bounded"), "only by that question's door"
+    assert asker.artefact(uid)["ask_id"] == aid and asker.artefact(uid)["gen"] == old["gen"]
 
 
 @pytest.fixture
 def verified_edit(monkeypatch):
-    from conversation.manager import before_model as bm
-    from nucleo.circuit import asker
+    """His words with the model's `amends` (INI-103-T14: the call is the change; nothing reads them)."""
     from nucleo.conversation_host import routing
     monkeypatch.setattr(routing, "said", lambda: "w_detail")
-    tokens = []
-    def bind(uid):
-        art = asker.artefact(uid)
-        tokens.append(bm.answer.set(bm.Answer(art["ask_id"], art["gen"], "w_detail", "changes", "edit")))
-    yield bind
-    for token in reversed(tokens):
-        bm.answer.reset(token)
+    yield lambda uid: None
 
 
 def test_failed_context_update_does_not_forward_an_amendment(fresh_db, monkeypatch, verified_edit):
@@ -311,7 +271,7 @@ def test_a_parked_context_is_saved_before_delivery(fresh_db, monkeypatch, verifi
     uid = _only()["uid"]
     verified_edit(uid)
     monkeypatch.setattr(acts_tasks, "errand_context", lambda args: {"detail": "w_new"})
-    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: _only()["context"])
+    monkeypatch.setattr(acts_tasks, "_say_one", lambda *a, **k: _only()["context"])
     context = acts_amend.amend(uid, {}, "w_detail")
     assert context["initial"] and context["detail"] == "w_new"
 
@@ -333,7 +293,7 @@ def test_a_known_wait_never_loses_its_context_to_a_missing_listing(fresh_db, mon
         monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: pytest.fail("unreadable wait"))
         assert acts_amend.amend("#3", {}, "w_detail").status == "failed"
     else:
-        monkeypatch.setattr(acts_tasks, "_say_one", lambda *a: asker.artefact(uid)["retained"]["pending"])
+        monkeypatch.setattr(acts_tasks, "_say_one", lambda *a, **k: asker.artefact(uid)["retained"]["pending"])
         assert acts_amend.amend("#3", {}, "w_detail")["context"]["detail"] == "w_new"
 
 
@@ -364,20 +324,6 @@ def test_verified_amendment_delivers_the_revised_context_once(fresh_db, monkeypa
         bm.receipts.reset(log)
 
 
-def test_an_edit_bound_to_another_parked_start_leaves_both_intact(fresh_db, verified_edit):
-    from nucleo.circuit import asker
-    from nucleo.conversation_host import acts_amend
-    dispatch.remember_confirm("3", HIS_WORDS, _Task())
-    first = _only()["uid"]
-    dispatch.remember_confirm("4", OTHER, _Task())
-    second = _parked_of("4")["uid"]
-    assert first != second
-    verified_edit(second)
-    before = [asker.artefact(uid) for uid in (first, second)]
-    assert acts_amend.amend(first, {}, "w_detail").data["reason"] == "uncertain_answer"
-    assert before == [asker.artefact(uid) for uid in (first, second)]
-
-
 def test_a_replacement_cannot_absorb_an_earlier_answer(fresh_db, monkeypatch):
     from nucleo.circuit import asker
     from nucleo.cli import worker_api
@@ -394,5 +340,5 @@ def test_a_replacement_cannot_absorb_an_earlier_answer(fresh_db, monkeypatch):
         return False
 
     monkeypatch.setattr(worker_api, "answer_soon", replace)
-    assert not act.deliver(p, "w_detail", observed=observed, reads=act.CHANGES)
+    assert not act.deliver(p, "w_detail", observed=observed, changes=True)
     assert not asker.artefact(uid)["retained"]["pending"].get("refinements")

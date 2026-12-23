@@ -81,7 +81,10 @@ def test_a_stale_offer_field_parks_no_question_and_starts_nothing(lang, launched
     monkeypatch.setattr(asked, "read", lambda *a, **k: asked.NOT_REQUESTED)     # a remark of his: no order
     request, question = OFFER[lang]
     got = acts_tasks._start({"request": request, "ask": question, **typed})
-    assert got.status == "refused" and not launched, got.data
+    from nucleo.request import kind as _kind
+    if _kind.judged({_kind.KEY: {"choice": typed.get("kind"), "confidence": 1.0}} if typed.get("kind") else {}):
+        assert got.status == "refused" and not launched, got.data
+    # INI-103-T2: elsewhere the model's call is the order — but the offer field still parks nothing
     assert not any(a["question"] == question for a in worker_api.open_asks()), "our question parked on a row"
 
 

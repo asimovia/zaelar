@@ -149,8 +149,11 @@ async def _run_held(e: dict, rec) -> dict:
                 review = {**(review or {}), "held_effective": retained["effective"]}
             if owner.get("answering") and e.get("origin_ask"):
                 review = {**(review or {}), "answered": e["origin_ask"]}
-            _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
-                                                  "asked", e.get("requested", ""), review)
+            while True:                        # held by his words not routed yet: their decision, then again
+                _parked, payload, claim = _m._prepare(rec, str(retained["action"]), payload, expected if _ex else None,
+                                                      "asked", e.get("requested", ""), review)
+                if not await exit_claim.routed_after(_parked):
+                    break
         if refused:
             result = {"ok": False, "error": refused, "outcome": "not_run"}
         elif _parked is not None:
@@ -194,12 +197,16 @@ async def confirm_retained(rec) -> dict:
     """Bridge act `confirm_send` reads the receipt. Only the answer door executes the held act."""
     e = _artefact(str(getattr(rec, "uid", "") or ""))
     if not (e.get("retained") or {}).get("action") or e.get("state") not in ("answered", waits.APPROVED):
-        return {"ok": False, "error": "No answered confirmation on this task. Check its current question."}
+        return {"ok": False, "error": "No answered confirmation on this task: if the act is still owed, call it again unchanged."}
     if e.get("declined"):
         return {"ok": False, "error": "he said no to this act: it is not sent — end saying so"}
     res = receipt(e)
+    from nucleo.request import consent_ask
+    if res.get("undecided") and consent_ask.released_by_his_words(rec.uid, e["retained"]):
+        return await _m._one_act(rec, e["retained"]["action"], e["retained"].get("payload") or {})   # EXACTLY the act asked
     if res.get("changes") or res.get("undecided"):
-        return {"ok": False, "outcome": "ask_again", "error": "No approval. Ask again through the exit gate."}
+        return {"ok": False, "outcome": "his_words", "error": "Not released (not his answer to this question last, or "
+                "a change): if it is still owed, call the act again unchanged — never a plain question about it."}
     return res
 
 

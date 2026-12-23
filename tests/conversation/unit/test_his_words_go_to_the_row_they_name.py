@@ -8,7 +8,7 @@ a cloud session: three workers for one order, and the same question asked after 
 Now the model names the row: `start_task{amends: #n or a question key from OPEN}` hands his words to that row by its
 existing doors (a running worker's next words, a queued row's note, a waiting question's answer door), and opens
 nothing; an ended row answers how it ended and names `reopen_task`; an unknown id gives OPEN back. A parked START
-takes words that change it (`task_say{reads: changes}`, or `amends`) as its new order ON ITS OWN ROW: its start is
+takes words that change it (`amends`: the call is the change, never a reading of them) as its new order ON ITS OWN ROW: its start is
 judged again by the start door's class (`errand.asks_first`) — it starts, or asks ONCE with the new wording — and the
 old question is closed as superseded, never said again. Without `amends`, `start_task` opens a new row as before:
 nothing is folded by his words (D: «flights to Rome» then «and a hotel in Rome» are two rows).
@@ -63,7 +63,7 @@ def launched(monkeypatch, tmp_path):
     monkeypatch.setattr("nucleo.acts.errand.escalate_to_slowbrain",
                         lambda req, context=None: got.append((req, dict(context or {}))) or 1)
     monkeypatch.setattr(asked, "read", lambda said, tool: asked.REQUESTED)
-    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, wait=0.0, changes=False, observed=None:
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, wait=0.0, changes=False, observed=None, heard=None:
                         asyncio.run(worker_api.answer(a, t, choice=choice, changes=changes, addressed=True, observed=observed)))
     monkeypatch.setattr(dispatch, "_SESSIONS", {}, raising=False)
     monkeypatch.setattr("nucleo.conversation_host.route.asked_once", lambda: ("", 0.0))
@@ -140,36 +140,10 @@ def test_u2_a_queued_row_not_started_gets_his_words_noted_on_it(launched, monkey
 
 # ── U3 · U4: a parked start offer takes his change as its new order, on its own row ────────────────────────────────
 @contextmanager
-def _edit(key, old, change, *, fault=None):
-    """Supply the assessment for this invocation only. The real answer door checks its identity."""
-    from conversation.manager import before_model as bm
-    art = asker.artefact(key)
-    assert art["ask_id"] == old
-    proof = bm.Answer(ask_id=old, gen=art["gen"], words=change, reading="changes", judge="edit")
-    if fault:
-        proof = proof._replace(**{fault: "unrelated"})
-    scope = bm.observation.set({"words": change})
-    token = bm.answer.set(proof)
-    try:
-        yield
-    finally:
-        bm.answer.reset(token)
-        bm.observation.reset(scope)
-
-
-@pytest.mark.parametrize("lang", sorted(OFFERS))
-@pytest.mark.parametrize("fault", ["gen", "ask_id", "words"])
-def test_missing_or_mismatched_evidence_keeps_the_original_question(launched, monkeypatch, lang, fault):
-    _lang(monkeypatch, lang)
-    key, old, change = _offer(monkeypatch, lang, 0)
-    _said(monkeypatch, change)
-    args = {"request": change, "amends": key, "kind": "web"}
-    missing = acts_tasks._start(args)
-    with _edit(key, old, change, fault=fault):
-        stale = acts_tasks._start(args)
-    for result in (missing, stale):
-        assert result.status == "failed" and result.data["reason"] == "uncertain_answer"
-    assert not launched and _asks_on(key) == [old]
+def _edit(key, old, change):
+    """His change with the model's `amends` (INI-103-T14: the call is the change; no assessment rides along)."""
+    assert asker.artefact(key)["ask_id"] == old
+    yield
 
 
 def _started_on_its_row(launched, key: str, old: str, change: str) -> None:
@@ -190,18 +164,6 @@ def test_u3_amends_a_parked_offer_starts_the_same_row_and_its_question_closes(la
     with _edit(key, old, change):
         got = acts_tasks._start({"request": change, "amends": key, "kind": "web"})
     assert got.status == "ok" and "asked" not in got.data and got.data.get("done") == "started", got.data
-    _started_on_its_row(launched, key, old, change)
-
-
-@pytest.mark.parametrize("lang, i", CASES)
-def test_u4_task_say_that_changes_a_parked_offer_does_the_same(launched, monkeypatch, lang, i):
-    """Disarm: as U3 — the question comes back (`asked`) and the row keeps waiting → red."""
-    _lang(monkeypatch, lang)
-    key, old, change = _offer(monkeypatch, lang, i)
-    _said(monkeypatch, change)
-    with _edit(key, old, change):
-        got = acts_tasks._say({"task": key, "reads": "changes"})
-    assert got.status == "ok" and "asked" not in got.data, got.data
     _started_on_its_row(launched, key, old, change)
 
 

@@ -133,3 +133,24 @@ def test_with_the_wording_model_down_the_fallback_still_says_it_did_not_finish(m
     assert w.line("acted_not_done") and w.acted(acts).endswith(w.line("acted_not_done"))
     assert w.line("acted_let_go") and w.acted(acts, rest="let_go").endswith(w.line("acted_let_go"))
     assert not w.acted(acts, rest="").endswith((w.line("acted_not_done"), w.line("acted_let_go")))
+
+
+def test_a_line_the_conversation_owes_never_opens_a_question_and_a_scheduled_one_still_does(channels, monkeypatch):
+    """INI-103-T3 — a line of ours that ends in «?» («Sorry, say that again?», a failure line, what landed) is owed by
+    the conversation, not asked by a task: it opens no task question, so the worker's question stays the last one he
+    was told. Negative: a scheduled reminder that ends in «?» still opens its own. Disarm (seen red): drop `asks_=False`
+    in `owed.NoticesOwed.owe` → the line opens a question of its own."""
+    from nucleo.conversation_host import words
+    from nucleo.pulse import notice_ask
+    opened = []
+    monkeypatch.setattr(notice_ask, "open_question", lambda title, text, detail, identity="": opened.append(text) or "q1")
+    monkeypatch.setattr(words.PackWords, "acted", lambda self, acts, near="", rest="not_done": "w_sent, w_what?")
+    owed.set_voice_live(True)
+    owed.NoticesOwed().owe("acct", "conv:failed:r_iv_000010", "failed:no_words")
+    owed.NoticesOwed().owe("acct", "conv:failed:r_iv_000011", "failed:stalled", what="w_order",
+                           acts=({"act": "agenda_add", "args": {}, "data": {"done": "met"}},))
+    assert store.by_key("conv:failed:r_iv_000010")["body"].rstrip().endswith("?")
+    assert opened == [], opened
+    assert "ask_id" not in str(store.by_key("conv:failed:r_iv_000010").get("detail") or "")
+    _notify("sched:1", "w_did you take the pill?")
+    assert opened == ["w_did you take the pill?"]

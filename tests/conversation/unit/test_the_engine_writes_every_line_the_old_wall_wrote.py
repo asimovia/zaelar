@@ -72,7 +72,7 @@ def test_a_notice_painted_apart_from_the_mouth_is_its_bell_line(ops, cards):
 def test_an_owed_notice_drained_to_a_screen_is_its_bell_line(ops, cards, monkeypatch):
     from nucleo.pulse import notices
     monkeypatch.setattr(notices._store, "owed_all", lambda: [{"id": 7, "title": "w0", "body": "w5", "dedupe_key": "k5"}])
-    monkeypatch.setattr(notices, "_set", lambda *a, **k: None)
+    monkeypatch.setattr(notices._store, "move", lambda *a, **k: True)        # counted once its row moved to `shown`
     monkeypatch.setattr(notices._ask, "closed_answered", lambda r: False)
     assert notices.drain_to_screen("desktop:x") == 1
     assert [(w, op["id"], op["text"]) for w, op in ops] == [("notice", "notice_k5", "🔔 w5")]

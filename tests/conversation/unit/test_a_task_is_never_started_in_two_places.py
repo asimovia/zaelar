@@ -126,9 +126,11 @@ def test_start_task_on_a_direct_action_hands_it_back_and_on_work_opens_it(monkey
 
 def test_disarmed_a_direct_action_asked_as_a_task_starts_a_worker(monkeypatch):
     """With the direct door out of the way, an order HE asked for reaches the worker: the errand door is CALLED (not only
-    an `ok` that a refusal or a no-task answer could also carry)."""
+    an `ok` that a refusal or a no-task answer could also carry). His words of this turn are there: with none there is no
+    order to start (INI-103-T2)."""
     from nucleo.acts import errand
-    from nucleo.conversation_host import acts_tasks
+    from nucleo.conversation_host import acts_tasks, routing
+    monkeypatch.setitem(routing._last, "said", "w")                     # his order of this turn
     sent = []
     monkeypatch.setattr(errand, "escalate_to_slowbrain", lambda request, context=None: sent.append(request) or "t-1")
     monkeypatch.setattr(acts_tasks, "direct_instead", lambda args: None)

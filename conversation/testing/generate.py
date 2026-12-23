@@ -75,7 +75,8 @@ class Case:
     def __init__(self, seed: int, cfg: Config | None = None, sql_store=None) -> None:
         self.rng = random.Random(seed)
         self.seed = seed
-        self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], model_first_ms=40, model_gap_ms=40, tool_ms=40,
+        self.cfg = cfg or Config(liveness_ms=SPEC["liveness_ms"], model_base_ms=40, model_in_tokens_per_s=10**9,
+                                 model_out_tokens_voice=1, model_out_tokens_text=1, model_out_tokens_per_s=10**6, tool_ms=40,
                                  say_end_ms=8000)
         self.on_sqlite = sql_store is not None and seed % 10 == 3   # chosen by the seed, not the rng
         self.store = sql_store() if self.on_sqlite else AuditedStore()

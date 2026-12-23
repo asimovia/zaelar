@@ -11,7 +11,7 @@ from nucleo.cli import worker_api, worker_api_resume
 from nucleo.queue import handoff
 
 
-@pytest.mark.parametrize("event", ["early", "stop_failure", "late", "silence", "replacement", "boot", "retry", "declined", "aside"])
+@pytest.mark.parametrize("event", ["early", "stop_failure", "late", "silence", "replacement", "boot", "retry", "declined"])
 def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
     uid = queue.add("worker", "research", playbook="research", session_id="native", cwd=str(tmp_path))
     assert queue.signal(uid, "start", by="owner")
@@ -57,10 +57,7 @@ def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
                 handoff.reconcile_exits(dispatch._SESSIONS)
             assert not dispatch._SESSIONS
     else:
-        if event == "aside":
-            art["aside"] = "How far?"
-        else:
-            art.update(state="answered", answer="second", claim={"state": "done"})
+        art.update(state="answered", answer="second", claim={"state": "done"})
         if event == "declined":
             art.update(declined=True, answer="no", retained={"action": "widget_data"})
         if event == "replacement":
@@ -76,9 +73,7 @@ def test_resume_at_the_answered_step(monkeypatch, tmp_path, event):
     resume = sent[0]["resume"]
     assert resume["checkpoint"]["done"] == 1 and "compared" in resume["rebrief"]
     assert ("native_sid" in resume) == (event != "boot")
-    if event == "aside":
-        assert not resume["answer"] and "How far?" in resume["rebrief"]
-    elif event == "declined":
+    if event == "declined":
         assert "did NOT run" in resume["rebrief"]
     else:
         assert resume["answer"] == "second" and "second" in resume["rebrief"]

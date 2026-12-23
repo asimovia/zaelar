@@ -5,9 +5,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import json
-import logging
 import os
-import time
 from decimal import Decimal
 from typing import Any, AsyncIterator
 
@@ -71,9 +69,6 @@ def _measured(args: dict) -> dict:
 
 
 def _fn(name: str, schema: dict, about: str = "") -> dict:
-    if name == "task_say":  # The cached tool prefix is identical for every question.
-        schema = {**schema, "properties": {**schema.get("properties", {}), "reading": declared()["answer_reading"]},
-                  "required": [*schema.get("required", ()), "reading"]}
     fn = {"name": name, "parameters": schema or {"type": "object", "properties": {}}}
     if about:
         fn["description"] = about
@@ -124,9 +119,9 @@ def messages(p: PromptParts) -> list[dict]:
     return out
 
 
-#: a provider cut mid-body with nothing yielded yet is re-sent this many times (the guard's deadline still bounds it)
+#: a provider cut mid-body with nothing yielded yet is re-sent this many times (a call that hangs ends at its transport timeout)
 RESENDS = 1
-#: Sandbox only. Hold the primary stream until the deadline triggers the real relay.
+#: Sandbox only. Hold the titular's stream: its transport timeout ends it as an error and the stand-in takes the step.
 HANG_TITULAR = "ZAELAR_CONVERSATION_HANG_TITULAR"
 
 
@@ -144,41 +139,6 @@ def max_tokens(channel: str) -> int | None:
 
 #: the least a call may write: an order carries its text AND its claims — a ceiling below this cuts the order itself
 ORDER_ROOM = 512
-
-
-def _question(ask_id, gen=None):
-    """The artefact is a proxy for the presentation. Never substitute the task the model selected."""
-    from nucleo.circuit import asker
-    from nucleo.cli.worker_api_asks import open_asks
-    for row in open_asks(**({"ask_id": ask_id} if gen else {})):
-        if row["ask_id"] == ask_id:
-            art = asker.artefact(row["task_id"])
-            if art.get("ask_id") == ask_id and (not gen or art.get("gen") == gen):
-                held = art.get("retained") or {}
-                act = art.get("event") or held.get("kind") or held.get("action") or art.get("decides")
-                return art.get("question") or "", act if (held and asker.kind_of(art) == asker.KIND_CONSENT) or art.get("decides") else None
-    return "", None
-
-
-async def _veto(client, spec, question, words, act, revision=False):
-    start = time.monotonic()
-    from nucleo.workers.exit_review import instructions
-    data = {"words": words} if revision else dict(question=question, words=words, act=act)
-    if revision and (parts := list(instructions(words))) != [words]:
-        data["evidence"] = parts
-    messages = [{"role": "system", "content": declared()["revision_scope" if revision else "answer_veto"]},
-                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
-    try:
-        answer = await asyncio.wait_for(client.complete(messages, spec=spec, max_tokens=64 if revision else 8, no_thinking=True), 8)
-        from nucleo.request.consent_ask import revision_scope
-        verdict = revision_scope(words, answer.strip()) if revision else answer.strip() if answer.strip() in ("clear", "veto") else "unknown"
-    except Exception as exc:  # noqa: BLE001 — a failed check grants nothing
-        logging.getLogger(__name__).warning("Answer check unavailable: %s", type(exc).__name__)
-        verdict = "unknown"
-    return verdict, round((time.monotonic() - start) * 1000)
-
-
-_judges = set()
 
 
 class FastModel:
@@ -199,9 +159,6 @@ class FastModel:
 
     async def stream(self, prompt: PromptParts, tools: list[ToolSpec], *, run_id: str,
                      model_id: str) -> AsyncIterator[Any]:
-        from conversation.manager.before_model import observation
-        from nucleo.conversation_host import routing
-        state = observation.get()
         calls: list[tuple[str, dict]] = []
         metrics: dict = {}
         for attempt in range(1 + RESENDS):
@@ -211,8 +168,8 @@ class FastModel:
             try:
                 client, spec = self._parts()
                 if model_id != RELAY and _hangs():
-                    await asyncio.sleep(3600)       # cut by the run's own deadline, never by this
-                if model_id == RELAY:               # the run's deadline passed on the titular: its stand-in, or none
+                    await asyncio.sleep(3600)       # ended by its transport timeout (`guard.model_timeout_ms`)
+                if model_id == RELAY:               # the titular erred: its stand-in, or none
                     from nucleo.llm.fast_client import relay_spec_for
                     spec = relay_spec_for(spec, "voice")
                     if spec is None:
@@ -255,37 +212,4 @@ class FastModel:
             else:
                 call_id = f"{run_id}:c{next(self._ids)}"
                 args = dict(args) if isinstance(args, dict) else {}
-                amendment = name == "start_task" and args.get("amends")
-                if name == "task_say" or amendment:
-                    value = "changes" if amendment else args.pop("reading", None)   # gone before the gateway, tool, replay and idempotency key
-                    if state and state["words"] and not args.get("again") and not args.get("mute_reminders"):
-                        reading = value if value in declared()["answer_reading"]["enum"] else "not_an_answer"
-                        from nucleo.circuit import asked_last
-                        seen = asked_last.bound(origin=state.get("origin"), typed=state.get("typed"), questions=True) or {}
-                        gen, bound, judge = seen.get("gen"), seen.get("ask_id") or routing.binding(state), None
-                        if not amendment and reading == "changes" and args.get("is", "other") == "other":
-                            args.setdefault("reads", reading)  # Only an edit can supply an omitted route.
-                        scope = reading == "changes" or args.get("reads") == "neither"
-                        if (not bound and scope) or (not scope and reading == "gives"):
-                            from nucleo.workers.exit_review import instructions
-                            import regex
-                            key = str(amendment or args.get("task") or "").removeprefix("#")
-                            refs = set() if scope else {n for part in instructions(state["words"])
-                                                        for n in regex.findall(r"(?<!\w)#([0-9]+)(?!\w)", part)}
-                            candidate = state.get("data_targets" if refs else "revisions", {}).get(key)
-                            if refs and refs != {key}:
-                                candidate = bound = gen = None
-                            if candidate and not bound and candidate[1] in prompt.state.splitlines():
-                                bound, gen = candidate[0]
-                        try:
-                            question, act = await asyncio.to_thread(_question, bound, *([gen] if gen else [])) if bound else ("", None)
-                        except Exception:  # noqa: BLE001 — unverified answers and revisions require clarification
-                            question, act = "", None
-                        if question and (scope or (act and reading == "yes")):
-                            judge = asyncio.create_task(_veto(client, spec, question, state["words"], act, scope))
-                            _judges.add(judge)
-                            judge.add_done_callback(_judges.discard)
-                        if gen and bound and state["run"] == run_id and args.get("input_complete", True) is True:
-                            state.setdefault("assessments", {})[call_id] = (bound, gen, reading, judge)
-                        state["calls"][call_id] = routing.observe(state, bound, reading, judge, name)
                 yield ToolCall(call_id, name, args)

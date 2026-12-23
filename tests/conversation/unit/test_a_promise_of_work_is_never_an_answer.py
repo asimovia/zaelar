@@ -25,7 +25,7 @@ class _Words:
         return " ".join(a["act"] + ":" + str(a["data"].get("done", "unknown")) for a in acts)
 
     def line(self, key, near=""):
-        return "w_lost" if key == "mute_lines" else ""
+        return "w_lost" if key == "op_failed" else ""
 
 
 def test_a_promise_is_repaired_once_into_a_question_for_missing_input(store):
@@ -37,7 +37,8 @@ def test_a_promise_is_repaired_once_into_a_question_for_missing_input(store):
     h.settle(2000)
     assert [o.text for o in h.mouth.orders] == ["w9"]                 # the promise was never said
     steps = h.model.calls[-1].prompt.steps
-    assert any(res.data.get("reason", "").startswith("work is started only by its call") for _c, res in steps)
+    from conversation.manager import order
+    assert any(res.data.get("reason") == order.NO_ACT for _c, res in steps)    # the one repair of «did not act»
 
 
 def test_a_promise_twice_is_never_closed_answered(store):
@@ -223,15 +224,6 @@ def test_a_widget_name_cannot_disambiguate_two_orders_even_after_a_reread(store,
     end = h.utter([(request.split(), 0)])
     h.at(end + 20).pump()
     assert len(h.tools.calls) == count and not [o for o in h.mouth.orders if o.origin != COVER]
-    from conversation.manager import run
-    if not rephrased:
-        with monkeypatch.context() as parked:
-            from conversation.testing.fakes import FakeOwed
-            parked.setattr(h.conv, "owed", FakeOwed())
-            parked.setattr(h.conv, "waiting", h.conv.waiting or h.conv.current)
-            req = h.conv.waiting.requests[0]
-            run._owe_stalled(h.conv, {"id": req})
-            assert "rest:partial" in h.conv.owed.rows[f"conv:failed:{req}"]["text"]
     if moved:
         h.tools.now[h.tools.calls[-1][2]] = "unmet"
     h.settle()
@@ -323,10 +315,27 @@ def test_an_action_report_needs_evidence_even_without_a_promise(store, args):
     h.model.default = lambda ids: [Command("reply", {"text": "unsupported", **args}), Done()]
     h.typed("w1", 10)
     h.settle(2000)
-    assert len(h.model.calls) == (1 if args.get("work") == "action" else 2)
+    assert len(h.model.calls) == 2, "one repair round, then told once and ended (INI-103-T2)"
     assert not h.tools.calls
     assert "unsupported" not in [o.text for o in h.mouth.orders]
     assert "answered" not in [lab for lab, _ in h.closes()]
+
+
+def test_an_action_report_with_no_act_gets_the_one_repair_round_and_then_acts(store):
+    """INI-103-T2 — `work=action` with no act landed is a content error, not an end: the run takes the one repair
+    round «no order» has, with its reason (`order.NO_ACT`), and the model then calls the act. Disarm (seen red): drop
+    the `action_without_act` round in `order._command` → «I couldn't get that done» with nothing tried."""
+    h = Harness(store, grace=False)
+    h.conv.words = _Words()
+    h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
+    rounds = [[reply("w_sent", work="action", later=False), Done()], [ToolCall("a", "agenda_add", {"what": "w1"})],
+              [reply("w_sent", work="action", later=False), Done()]]
+    h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, 2)]
+    h.typed("w1 w2", 10)
+    h.settle(2000)
+    assert [c[0] for c in h.tools.calls] == ["agenda_add"], h.tools.calls
+    assert [o.text for o in h.mouth.orders] == ["agenda_add:met"], [o.text for o in h.mouth.orders]
+    assert any(p.get("command") == "action_without_act" for k, lab, p in h.tel.events if lab == "command")
 
 
 def test_an_action_report_only_says_its_own_turn_receipts(store):
@@ -490,7 +499,7 @@ def test_a_promise_repair_uses_the_turn_outcome(store, kind):
     h = Harness(store, grace=False)
     h.conv.words = _Words()
     h.conv.stops = _Stops(1)
-    h.conv.words.line = lambda key, near="": {"acted_not_done": "w_partial", "mute_lines": "w_lost"}.get(key, "")
+    h.conv.words.line = lambda key, near="": {"acted_not_done": "w_partial", "op_failed": "w_lost"}.get(key, "")
     h.tools.answers["search"] = ToolResult("ok", data={"result": "w9"})
     h.tools.answers["agenda_add"] = ToolResult("ok", data={"done": "met"})
     rounds = [[reply("w8", later=True, work="mixed" if "read" in kind else "action"), Done()]]

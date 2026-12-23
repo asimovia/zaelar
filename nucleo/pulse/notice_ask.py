@@ -64,6 +64,39 @@ def open_resume_question(question: str, key: str) -> tuple[str, str]:
         return "", ""
 
 
+def owner_process(row: dict) -> str:
+    """The boot of the process that opened a standalone row: stamped on it (`asker.PROCESS`), else read off its id
+    (`<boot>-a<seq>`); "" when neither says (a row opened under an identity before the stamp)."""
+    import re
+    from nucleo.circuit import asker
+    m = re.match(r"^([0-9a-f]{6})-a\d+$", str(row.get("id") or ""))
+    return str((row.get("progress") or {}).get(asker.PROCESS) or (m.group(1) if m else ""))
+
+
+def outlived(uid: str, art: dict, row: dict | None = None) -> bool:
+    """A notice's question whose answer runs nothing (no act, no worker, no resume) has one owner: the process that
+    opened its row (`owner_process`). Once that process is gone nothing receives the answer: closed here, never
+    shown again nor taking his words. A question that holds an act, a worker or a resume is never this."""
+    from nucleo.circuit import ledger
+    from nucleo.runtime_ids import boot_id, boot_wall
+    retained = art.get("retained") or {}
+    if not art.get("inline") or retained.get("kind") != "notice" or retained.get("resumes"):
+        return False
+    owner = owner_process(row if row is not None else (ledger.store().task_get(uid) or {}))
+    if owner == boot_id() or (not owner and float(art.get("created") or 0) >= boot_wall()):   # unstamped: by its clock
+        return False
+    try:
+        from nucleo import circuit
+        from nucleo.request.inline_ask import take
+        if not take(uid, str(art.get("ask_id") or "")):
+            return False                         # an answer holds it now: it is being received
+        circuit.settle(row=uid, state="cancelled", by="pulse", why="no_receiver")
+        return True
+    except Exception as e:  # noqa: BLE001 — unclosed, it stays as it was
+        logger.debug(f"notice_ask: an outlived question did not close ({e!r})")
+        return False
+
+
 def close_quietly(ask_id: str, uid: str, *, why: str, said: str = "", by: str = "") -> None:
     """Retire a resume offer silently. Keep only the decision and its reason on the row."""
     try:
@@ -135,9 +168,8 @@ def current(detail, now):
     row, art = ledger.get(uid) or {}, asker.artefact(uid)
     if (row.get("state") == "waiting" and row.get("waiting_for") == ledger.USER_ANSWER
             and row.get("ask_id") == aid == art.get("ask_id") and art.get("state") == "pending"
-            and art.get("gen") == detail.get("relay_gen", detail.get("reminder_gen")) and not (art.get("claim") or {}).get("state")
-            and (not row.get("deadline") or row["deadline"] > now)
-            and ("reminder_round" not in detail or (art.get("reminder") or {}).get("enabled", True))):
+            and art.get("gen") == detail.get("relay_gen") and not (art.get("claim") or {}).get("state")
+            and (not row.get("deadline") or row["deadline"] > now)):
         return art
 
 
@@ -156,10 +188,6 @@ def delivered(detail):
 
 
 def valid(detail, ask):
-    if "return_asks" in detail:
-        from nucleo.pulse import notice_return
-        refs = detail["return_asks"]
-        return refs == [ref for _, ref in notice_return.waiting()][-len(refs):]
     if "relay_gen" in detail or "reminder_round" in detail:
         return bool(current(detail, time.time()))
     return still_asked(ask)

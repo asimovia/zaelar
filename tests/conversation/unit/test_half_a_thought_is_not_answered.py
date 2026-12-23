@@ -410,15 +410,19 @@ def test_a_text_during_the_grace_supersedes_the_reply_waiting_for_it(store):
     assert "«w1»" in h.model.calls[-1].prompt.input and "«w2»" in h.model.calls[-1].prompt.input
 
 
-def test_the_liveness_ends_a_reply_still_waiting_and_it_is_never_said(store):
+def test_the_pulse_never_touches_a_reply_still_waiting_and_it_is_said_at_its_grace(store):
+    """A reply parked for its grace is no silence of the model (INI-103-T2): past `liveness_ms` the sweep and the pulse
+    leave it, and it goes out once at its grace — never closed `stalled`, never given back."""
     h = Harness(store, config=Config(complete_grace_ms=8000, liveness_ms=5000))
     closed = h.utter([(["w1"], 0)], terminal=True)
     assert _parked(h)
     h.at(closed + 5500)
-    h.conv.sweep()                                                         # the liveness sweep, on its own timer
+    h.conv.sweep()                                                         # the sweep, on its own timer
+    h.conv.cut_hung()                                                        # …and the pulse's beat
+    assert _parked(h) and h.conv.current.interrupt is None
     _run_clock(h, closed + 9000)
-    assert [lab for lab, _ in h.closes()] == ["stalled"]
-    assert all(o.notice_key for o in h.mouth.orders)                      # never the reply: only the line he is owed
+    assert [lab for lab, _ in h.closes()] == ["answered"]
+    assert [o.text for o in h.mouth.orders] == ["ok iv_000001"] and len(h.model.calls) == 1
 
 
 def test_a_line_owed_waits_while_a_reply_waits_for_its_grace(store):
@@ -520,8 +524,8 @@ def test_no_reply_read_as_incomplete_and_he_goes_on_closes_nothing_and_both_trav
 # ── the review of A9: a long thought, the silent close's look, the order of the graces ──────────────────────────────
 
 def test_a_long_thought_in_pieces_is_answered_once_and_never_stalls(store):
-    """Ten pieces with no mark, 4 s apart, read as incomplete: 40 s in all, past the liveness. The budget of a request
-    counts from the close of the last piece of his that travels with it, so waiting for him is never stalling."""
+    """Ten pieces with no mark, 4 s apart, read as incomplete: 40 s in all, past `liveness_ms`. Nothing closes a
+    request by its age, so waiting for him is never stalling."""
     h = Harness(store, grace=True)
     _silent_incomplete(h)
     t = 10
@@ -536,19 +540,22 @@ def test_a_long_thought_in_pieces_is_answered_once_and_never_stalls(store):
     assert all(f"«w{i}a w{i}b»" in h.model.calls[-1].prompt.input for i in range(10))
 
 
-def test_when_he_stops_the_budget_runs_from_his_last_piece(store):
-    """A budget shorter than the grace, to see it fire: it runs from his last piece, never from the first one's close."""
+def test_waiting_for_his_pieces_is_never_cut_by_the_pulse(store):
+    """A silence shorter than the grace, to see that it never fires: the pulse beats through his pieces and the silent
+    close waiting for his rest, and cuts nothing — it closes silent at its grace (INI-103-T2)."""
     h = Harness(store, config=Config(liveness_ms=5000), grace=True)
-    _silent_incomplete(h)                                              # the close waits 6 s: the budget comes first
+    _silent_incomplete(h)                                              # the close waits 6 s: longer than the silence
     t = 10
     for i in range(3):
         t = h.utter([([f"w{i}"], 0)], terminal=False, at=t) + 3000
         _run_clock(h, t)
+        h.conv.cut_hung()
     last = t - 3000
-    _run_clock(h, last + 9000)
-    stalled = [p["t_ms"] for k, lab, p in h.tel.events if k == "conv_close" and lab == "stalled"]
-    assert stalled and min(stalled) >= last + 5000 - 100, (stalled, last)
-    assert all(o.notice_key for o in h.mouth.orders)                      # never the reply: only the line he is owed
+    for beat in range(last, last + 9000, 1000):
+        _run_clock(h, beat)
+        h.conv.cut_hung()
+    assert "conv_close/stalled" not in h.tel.labels()
+    assert set(lab for lab, _ in h.closes()) == {"silent"} and h.mouth.orders == []
 
 
 @pytest.mark.parametrize("order", ["no_reply", "reply"])
