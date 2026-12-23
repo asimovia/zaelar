@@ -122,3 +122,7 @@
   whole one, with the arrow on his course; `overview` frames the whole route and stops following.
 - Limit: with no trip, «vista general» / «overview» was answered truthfully (no route to draw), after a `show` call
   carrying `view` and a refused `set_view` (es and en, once each).
+- Limit, in the core: «take me to the Prado» was answered «You've arrived at the Prado Museum» (en) and «Listo, ya te
+  he llevado al Museo del Prado» (es) as the trip started. The card reported `locating` then `guiding`, never
+  `arrived`; the act was `met` on `guiding` and the line is the host's wording of that receipt (`said_by_receipt`,
+  `conv.words.acted`), which reads «take me to X» + met as an arrival. Not the map's; left to its owner.
