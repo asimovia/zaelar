@@ -54,11 +54,12 @@ def acted(name: str, args: dict, status: str, data=None) -> None:
                                    "status": f"{status}:{why}" if why else str(status or "")})
 
 
-def suggestion(run: str) -> str:
-    """A model flag alone is insufficient. Its run must have produced the latest line."""
+def suggestion(run: str | None) -> str:
+    """Our last line inside `BEFORE_S`: what his next words answer (None), flagged or not; with a flagged `run`, only
+    when that run said it — what an acceptance STARTS: a model flag alone is insufficient."""
     from nucleo.request.asked import BEFORE_S
     with _lock:
-        if run and _last_said.get("run") == run and time.time() - _last_said["at"] < BEFORE_S:
+        if (run is None or run and _last_said.get("run") == run) and time.time() - _last_said["at"] < BEFORE_S:
             return _last_said["text"]
         return ""
 

@@ -65,6 +65,8 @@ WHY[PERSON_SPEAKING] = ("HELD, not refused by the widget: he said something more
 WHY[ASKED_ANSWER] = ("his answer to the open question could not be read: nothing changed — the authorization is "
                      "neither granted nor refused, and the same question stays open. Say only that question again; "
                      "never ask who, what or which unless a read in this answer brought new evidence; never pick or act")
+#: the "did he ask?" reader found no order for this change: said for what it is, never «the widget refused it» (INI-103-T4)
+WHY["unclear"] = WHY["not_requested"] = "he did not ask for this change: nothing changed. Ask him whether he wants it"
 #: a refusal that asks declares WHAT is missing under `asks`, a closed vocabulary — each value its own hold:
 #: `which` (what he named is not there, or is several) · `answer` (his answer to an open question could not be read)
 ASKS = "asks"

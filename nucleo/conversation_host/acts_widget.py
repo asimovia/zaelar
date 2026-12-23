@@ -110,7 +110,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     if not kind:
         return ToolResult("failed", {"reason": "unclassified_action", "action": action})
     if (ends := await asyncio.to_thread(state_render.ends, card, action)) or kind in asked.CHANGES:   # undoes his work: his words
-        scope = await asyncio.to_thread(asked.read, routing.said(), asked.STOP if ends else kind, suggestion=routing.take_suggestion(),
+        scope = await asyncio.to_thread(asked.read, routing.said(), asked.STOP if ends else kind, suggestion=routing.take_suggestion() if ends else routing.ours(),
                                         target=f"{card}: {ends}" if ends else f"{card.split('::')[0]}.{action}")
         if scope != asked.REQUESTED:
             return ToolResult("failed", {"reason": scope, "action": action})

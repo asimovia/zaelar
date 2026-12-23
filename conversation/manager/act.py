@@ -36,6 +36,8 @@ async def _tool(conv: "Conversation", r: "Running", call: ToolCall) -> ToolResul
             result = await _act(conv, r, call, decision, deadline)
         finally:
             r.effect_open = False
+        if isinstance(result.data, dict) and (why := WHY.get(result.data.get("reason"))):
+            result.data.setdefault("why", why)      # its door's refusal, said what it means: the one table
         if dispatch.went(result.status):
             r.claimed = True                        # it went out — landed, or we cannot tell: the run is never
         return result                               # restarted, and his next words FOLLOW it

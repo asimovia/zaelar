@@ -91,6 +91,28 @@ CONTEXT = {
     ],
 }
 
+#: INI-103-T4 — an edit is read against OUR LAST LINE, whether or not it offered anything: his yes to an unflagged
+#: alias offer is his order; a bare «it's him» after a plain line, a remark, or his order after a line of ours that
+#: offered nothing are read on their own
+NAMING = {
+    "es": [
+        ("contactos.set_alias", True, "Sí, efectivamente, es él", "", "Es Marcos Ibáñez, de tu agenda. ¿Le pongo «Marquitos» de alias?"),
+        ("contactos.set_alias", False, "Es él", "", "He encontrado a Marcos Ibáñez en tus contactos."),
+        ("contactos.set_alias", False, "Qué raro que no tenga alias", "", "Es Marcos Ibáñez, de tu agenda."),
+        ("contactos.set_alias", True, "Ponle Marquitos de alias", "", "Es Marcos Ibáñez, de tu agenda."),
+        ("agenda.move_meeting", True, "Cambia la reunión a mediodía", "", "Te he apuntado la reunión a las diez."),
+        ("agenda.move_meeting", False, "Vale, gracias", "", "Te he apuntado la reunión a las diez."),
+    ],
+    "en": [
+        ("contactos.set_alias", True, "Yes, that's him indeed", "", "It's Marcus Hale, from your contacts. Shall I set «Marky» as his alias?"),
+        ("contactos.set_alias", False, "That's him", "", "I found Marcus Hale in your contacts."),
+        ("contactos.set_alias", False, "Weird that he has no alias", "", "It's Marcus Hale, from your contacts."),
+        ("contactos.set_alias", True, "Set Marky as his alias", "", "It's Marcus Hale, from your contacts."),
+        ("agenda.move_meeting", True, "Move the meeting to noon", "", "I've put the meeting at ten."),
+        ("agenda.move_meeting", False, "OK, thanks", "", "I've put the meeting at ten."),
+    ],
+}
+
 
 def mutations(langs, reps):
     from nucleo.request import asked
@@ -100,6 +122,7 @@ def mutations(langs, reps):
     for lang in langs:
         cases = [(kind, targets[kind], expected, words, "", "") for kind, expected, words in CHANGES[lang]]
         cases.extend(("add", *case) for case in CONTEXT[lang])
+        cases.extend(("edit", *case) for case in NAMING[lang])
         for kind, target, expected, words, prior, offer in cases:
             his_words.reset()
             try:

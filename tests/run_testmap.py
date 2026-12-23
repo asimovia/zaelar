@@ -2722,6 +2722,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/map/test_a_trip_says_all_its_panel_shows.py"]},
         {"id": "2.1998", "title": "Silencing the route's instructions silences the route, not the agent (INI-103): the map declares its route's own voice (mute_guidance / unmute_guidance) and which announcements it silences; a muted route keeps guiding without saying its turns, the panel shows and reports `muted`, and FRONT puts the widget in front before the agent's own controls (disarmed: the announcement ignores muted; FRONT without the agent's controls → red)",
             "ch": UNIT, "paths": ["tests/browser/unit/map/test_the_routes_voice_is_the_maps.py"]},
+        {"id": "2.1999", "title": "His yes to our alias offer writes the alias (INI-103-T4): an edit is read against our last line said before his words, whole, whether or not the model flagged it as an offer; a line older than the window is no offer; a refusal by the \"did he ask?\" reader tells the model to ask him, never that a widget refused it (`outbox.WHY`); and how he names a person points to `contactos.set_alias`, never a rule (disarmed: the edit read against the flagged suggestion; the refusal without its why → red)",
+            "ch": UNIT, "paths": ["tests/conversation/unit/test_his_yes_to_our_alias_offer_writes_the_alias.py"]},
         {"id": "4.219", "title": "MAPA: los sitios por nombre y ciudad se geolocalizan aquí (con relevo), uno que "
                                  "nadie encuentra se DICE en vez de inventarlo, todas las chinchetas caben en la "
                                  "vista y la app RENDERIZADA elige por la misma puerta que la voz",
