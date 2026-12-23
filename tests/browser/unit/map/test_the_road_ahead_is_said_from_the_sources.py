@@ -10,7 +10,10 @@ synthetic road, the A-9 north of 40.000,-3.000, at fixed times (now: 2026-12-23 
 - A stretch (the DGT gives `to` before `from`) is told by its start, the nearest point ahead of him; inside it (its
   start behind, its end ahead) it is said as inside; with no named way it runs from → to. Of one kind within 300 m,
   the one that can be said wins, then the one whose source moved last: an old one only drawn never hides a fresh one.
-- The sources are read at once within one budget: one that hangs is unread, the others are still told.
+- The sources are read at once within one budget, one read under way per source that nobody waits for: one that
+  hangs is told by its last good read with its own hour while its row keeps it, else unread; the others still told.
+- An average speed camera with one end off the route is not his. A position with no beat for 15 min answers
+  nothing and leaves the store on the next read of the map.
 - Where no source covers the route, or its source did not answer, the answer says there is no data: never «clear».
 - The act is the trip's heartbeat (the screen's position, kept with the trip, gone when it ends, when he arrives and
   when his location switch is off) and his question; with his location switch off nothing is read.
@@ -92,9 +95,66 @@ def test_a_fresh_item_is_not_hidden_by_an_old_one_beside_it():
         "6 min old with no way, 85 m from one of 30 min his way: the one said (age AND way) wins"
 
 
+def test_an_average_speed_camera_whose_start_is_off_the_route_is_not_his():
+    got = _ahead()                                       # the route joins its section past its first camera
+    assert "cam:GUID_CVM_T4" not in got, "a section he enters midway never measures him: no distance, no mark"
+    assert _ahead()["cam:GUID_CVM_T2"]["said"], "both its ends on the route: said"
+
+
+def _settled():
+    import time as clock
+    while any(lock.locked() for lock in roads._locks.values()):   # a read left running in its thread ends first
+        clock.sleep(0.02)
+    roads._cache.clear(), roads._failed.clear()
+
+
+def _slow(gate, calls):
+    def fetch(url, **_):
+        calls.append(url)
+        if "SituationPublication" in url and len(calls) > 1:
+            gate.wait(5)                                   # the DGT drips past every budget
+        return {"status": 200, "text": (HERE / TEXT[next(s["id"] for s in roads.SOURCES if s["url"] == url)]).read_text()}
+    return fetch
+
+
+def test_a_late_source_is_told_by_its_last_good_read_with_its_own_hour(monkeypatch):
+    import threading
+    _settled()
+    clock, gate, calls = [NOW], threading.Event(), []
+    monkeypatch.setattr(roads.time, "time", lambda: clock[0])
+    dgt = next(s for s in roads.SOURCES if s["id"] == "dgt")
+    assert roads.fresh(dgt, _slow(gate, calls))["ok"]
+    monkeypatch.setattr(roads, "BUDGET_S", roads.BUDGET_S)        # (a failing assertion still frees the read below)
+    import atexit; atexit.register(gate.set)
+    clock[0] = NOW + dgt["period"] + 20                   # stale: a new read, and it is late
+    got = {s["id"]: g for s, g in roads.for_route(roads.prepare(STEPS), _slow(gate, calls), budget=0.3)}
+    assert got["dgt"]["ok"] and got["dgt"]["at"] == NOW and got["dgt"]["items"], "late: the last good read, with ITS hour"
+    clock[0] = NOW + dgt["keep"] + 1                       # too old to tell
+    assert not {s["id"]: g for s, g in roads.for_route(roads.prepare(STEPS), _slow(gate, calls), budget=0.3)}["dgt"]["ok"]
+    gate.set()
+    _settled()
+
+
+def test_one_read_at_a_time_per_source_and_nobody_waits_for_it(monkeypatch):
+    import threading, time as clock
+    roads._cache.clear(), roads._failed.clear()
+    gate, calls = threading.Event(), []
+    dgt = next(s for s in roads.SOURCES if s["id"] == "dgt")
+    roads.fresh(dgt, _slow(gate, calls))
+    roads._cache[dgt["id"]]["at"] -= dgt["period"] + 1                # stale
+    threading.Thread(target=roads.fresh, args=(dgt, _slow(gate, calls)), daemon=True).start()
+    clock.sleep(0.1)
+    start = clock.time()
+    again = roads.fresh(dgt, _slow(gate, calls))                       # a read is under way
+    assert clock.time() - start < 0.2, "nobody waits for a read under way"
+    assert again["ok"] and len(calls) == 2, "it gets the last good read; no second read starts"
+    gate.set()
+    _settled()
+
+
 def test_a_source_that_hangs_is_unread_and_the_others_are_still_told():
     import time
-    roads._cache.clear()
+    roads._cache.clear(), roads._failed.clear()
     def fetch(url, **_):
         if "SituationPublication" in url:
             time.sleep(3)                                   # the DGT hangs past the shared budget
@@ -104,7 +164,7 @@ def test_a_source_that_hangs_is_unread_and_the_others_are_still_told():
     assert time.time() - start < 1.6, "the sources are read at once, within one budget"
     state = {s["id"]: g["ok"] for s, g in got}
     assert state == {"dgt": False, "dgt-cameras": True}, state
-    roads._cache.clear()
+    _settled()
 
 
 def test_where_no_source_covers_or_answers_it_is_said_never_a_clear_road():
@@ -120,7 +180,7 @@ def test_where_no_source_covers_or_answers_it_is_said_never_a_clear_road():
 
 @pytest.fixture
 def trip(monkeypatch):
-    roads._cache.clear()
+    roads._cache.clear(), roads._failed.clear()
     monkeypatch.setattr(roads.time, "time", lambda: NOW)
     fetch = lambda url, **_: {"status": 200, "text": (HERE / TEXT[next(s["id"] for s in roads.SOURCES  # noqa: E731
                                                                          if s["url"] == url)]).read_text()}
@@ -129,7 +189,7 @@ def trip(monkeypatch):
     act = lambda p, on=True: navigation.trip_act("road_beat" if p else "road_ahead", db, p, get=None, stamp=lambda x: 1,  # noqa: E731
                                                  save=lambda _: None, location_on=lambda: on, fetch=fetch)
     yield db, act
-    roads._cache.clear()
+    roads._cache.clear(), roads._failed.clear()
 
 
 def test_the_act_is_the_trips_heartbeat_and_his_question(trip):
@@ -145,6 +205,22 @@ def test_the_act_is_the_trips_heartbeat_and_his_question(trip):
     navigation.trip_act("stop_navigation", db, {"trip": "t1"}, get=None, stamp=lambda x: 1, save=lambda _: None,
                         location_on=lambda: True)
     assert "guidance" not in db and act({})["error"] == "no_route_guided", "the trip's end takes its position"
+
+
+def test_a_position_with_no_beat_for_a_while_is_not_used_and_goes(trip, monkeypatch):
+    db, act = trip
+    act({"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}})
+    later = NOW + navigation.POSITION_S + 1                 # his card closed, his phone died: no beat since
+    monkeypatch.setattr(roads.time, "time", lambda: later)
+    assert act({})["error"] == "no_position_yet", "an old position does not answer"
+    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "and it goes"
+    from widgets.map import data
+    kept = {"guidance": {"trip": "t1", "at": {"lat": 40.0, "lon": -3.0, "t": NOW}, "ahead": {"items": []}}}
+    saved = []
+    monkeypatch.setattr(data.store, "load", lambda wid, default: kept)
+    monkeypatch.setattr(data.store, "save", lambda wid, row: saved.append(row))
+    assert "at" not in data._load()["guidance"] and saved and "at" not in saved[-1]["guidance"], \
+        "any read of the map (each turn's digest, the card) takes it off the store"
 
 
 def test_his_position_goes_when_he_arrives_and_when_his_location_is_off(trip):

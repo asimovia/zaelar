@@ -266,6 +266,18 @@ def _clock(t):
     return time.strftime("%H:%M", time.localtime(t)) if t else ""
 
 
+POSITION_S = 900      # a position with no beat for 15 min (his card closed, his phone dead) answers nothing and goes
+
+
+def expire(db, now=None):
+    """His position leaves the trip once no beat has come for POSITION_S: True when it went (the caller saves)."""
+    g = db.get("guidance") or {}
+    if (g.get("at") or {}).get("t", 0) < (now or time.time()) - POSITION_S and "at" in g:
+        g.pop("at", None), g.pop("ahead", None)
+        return True
+    return False
+
+
 def _road_ahead(db, p, fetch, save):
     """The trip's heartbeat (the guiding screen's `at`, kept with the trip until it ends) and his question (no `at`):
     what lies ahead on the route, by the public sources that cover it, and where none covers it or answered."""
@@ -273,6 +285,8 @@ def _road_ahead(db, p, fetch, save):
     if not g:
         return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route",
                 "status": "no trip is under way: say so; his question starts no trip"}
+    if expire(db):
+        save(db)
     if (heard := "at" in p) or p.get("ended"):
         if g["trip"] != p.get("trip") or (g.get("dev") and p.get("dev") != g["dev"]):
             return {"ok": False, "error": "Not the trip this screen guides"}
@@ -316,7 +330,8 @@ def _told(ahead):
     no_data = [f"{g['km']} km without {g['gives']} data" + (" (its source did not answer)" if g["why"] == "unread"
                else "") for g in ahead["gaps"]]
     return {"ok": True, "no_data": no_data, "unread": unread, "ahead": items,
-            "as_of": _clock(ahead["t"]), "sources": sorted({r["source"] for r in ahead["read"] if r["ok"]}),
+            "as_of": _clock(min([r["at"] for r in ahead["read"] if r["ok"]] or [ahead["t"]])),   # its oldest read
+            "sources": sorted({r["source"] for r in ahead["read"] if r["ok"]}),
             "status": ("first say where there is no data (no_data, unread): there, nothing is known, which is never "
                        "«nothing listed»; then " if no_data or unread else "") +
                       "say what is ahead as listed, nearest first, each with its source and hour; a way not confirmed "

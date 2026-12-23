@@ -30,7 +30,8 @@ KINDS = {
     "closure": {"drawn": None, "said": None, "loose": True},   # a closed road matters whichever way it is said
     "lane_closed": {"drawn": None, "said": None},
     "camera": {"drawn": None, "said": None, "loose": True},    # a fixed camera watches the road: «on this road»
-    "camera_section": {"drawn": None, "said": None},           # its way is its from → to
+    "camera_section": {"drawn": None, "said": None, "whole": True},   # its way is its from → to; his only with both its
+                                                                     # ends on the route: one off it never measures him
     "works": {"drawn": None, "said": 0},
     "weather": {"drawn": None, "said": 0},
     "other": {"drawn": 24, "said": 0},
@@ -185,37 +186,52 @@ def read_sct(text):
                "since": _stamp(_first(f, "data")), "until": None, "active": True, "detail": what}
 
 
-# One row per source: another country is another row. `gives` groups what one source can stand in for.
+# One row per source: another country is another row. `gives` groups what one source can stand in for. `keep`: how old
+# its last good read may be and still be told (with its own hour) while a new read is late or failed — three missed
+# incident beats (the said times start at 1 h), a week of cameras (they move seldom).
 SOURCES = (
     {"id": "dgt", "name": "DGT", "url": "https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml",
-     "area": "es-dgt", "period": 180, "gives": "incidents", "read": read_dgt},
-    {"id": "dgt-cameras", "name": "DGT", "area": "es-dgt", "period": 86400, "gives": "cameras", "read": read_cameras,
+     "area": "es-dgt", "period": 180, "keep": 900, "gives": "incidents", "read": read_dgt},
+    {"id": "dgt-cameras", "name": "DGT", "area": "es-dgt", "period": 86400, "keep": 7 * 86400, "gives": "cameras",
+     "read": read_cameras,
      "url": "https://nap.dgt.es/datex2/dgt/PredefinedLocationsPublication/radares/content.xml"},
     {"id": "sct", "name": "Servei Català de Trànsit", "url": "https://www.gencat.cat/transit/opendata/incidenciesGML.xml",
-     "area": "es-cat", "period": 180, "gives": "incidents", "read": read_sct},
+     "area": "es-cat", "period": 180, "keep": 900, "gives": "incidents", "read": read_sct},
 )
 
-_cache: dict[str, dict] = {}
+_cache: dict[str, dict] = {}         # per source, its last good read {"at", "ok", "items"}
+_failed: dict[str, float] = {}       # per source, when its last read failed: retried after 30 s
 _locks = {s["id"]: threading.Lock() for s in SOURCES}
 
 
+def _last(source, now):
+    """Its last good read while its row's `keep` allows, with ITS hour; else unread: never «nothing ahead»."""
+    good = _cache.get(source["id"])
+    return good if good and now - good["at"] <= source["keep"] else {"at": now, "ok": False, "items": []}
+
+
 def fresh(source, fetch, now=None, budget=6.0):
-    """The source's items, read at most once per its period, one read at a time: {"at", "ok", "items"}."""
-    now = now or time.time()
-    with _locks[source["id"]]:
-        kept = _cache.get(source["id"])
-        if kept and now - kept["at"] < (source["period"] if kept["ok"] else 30):
-            return kept
-        try:
-            got = fetch(source["url"], headers={"Accept": "application/xml"}, timeout=min(6.0, budget))
-            if got["status"] >= 400 or got.get("truncated"):
-                raise OSError(f"HTTP {got['status']}" if got["status"] >= 400 else "answer cut")
-            kept = {"at": now, "ok": True, "items": [x for x in source["read"](got["text"]) if x["points"] and x["road"]]}
-        except (OSError, ValueError, ET.ParseError) as exc:   # unread is said as such: never «nothing ahead»
-            logger.info(f"map: road source {source['id']} unread ({type(exc).__name__})")
-            kept = {"at": now, "ok": False, "items": []}
-        _cache[source["id"]] = kept
-        return kept
+    """The source's items, read at most once per its period and at most one read under way, which nobody waits for:
+    meanwhile, and when it fails, the last good read stands (`_last`)."""
+    now, sid = now or time.time(), source["id"]
+    good = _cache.get(sid)
+    if (good and now - good["at"] < source["period"]) or now - _failed.get(sid, 0) < 30:
+        return _last(source, now)
+    if not _locks[sid].acquire(blocking=False):          # a read under way (one that drips holds it): not waited for
+        return _last(source, now)
+    try:
+        got = fetch(source["url"], headers={"Accept": "application/xml"}, timeout=min(6.0, budget))
+        if got["status"] >= 400 or got.get("truncated"):
+            raise OSError(f"HTTP {got['status']}" if got["status"] >= 400 else "answer cut")
+        _cache[sid] = {"at": now, "ok": True, "items": [x for x in source["read"](got["text"]) if x["points"] and x["road"]]}
+        _failed.pop(sid, None)
+        return _cache[sid]
+    except (OSError, ValueError, ET.ParseError) as exc:
+        logger.info(f"map: road source {sid} unread ({type(exc).__name__})")
+        _failed[sid] = now
+        return _last(source, now)
+    finally:
+        _locks[sid].release()
 
 
 def _norm(road):
@@ -295,8 +311,9 @@ def ahead(route, at, sources, now=None):
     for source, got in sources:
         for it in got["items"]:
             drawn, said = _timing(it, now)
-            if drawn and (hit := _on_route(route, it)):        # said: its age AND its way, but for a loose kind
-                found.append((source, it, said and (hit[0] != "unconfirmed" or bool(KINDS[it["kind"]].get("loose"))), hit))
+            row = KINDS[it["kind"]]                              # a kind that is whole or nothing: all of it on
+            if drawn and (hit := _on_route(route, it)) and (hit[4] or not row.get("whole")):   # the route, or it is not his
+                found.append((source, it, said and (hit[0] != "unconfirmed" or bool(row.get("loose"))), hit[:4]))
     # One place, one item: of one kind within 300 m, the one said wins, then the one whose source moved last.
     found.sort(key=lambda f: (not f[2], -(f[1]["since"] or 0)))
     items = []
@@ -330,7 +347,7 @@ def _on_route(route, it):
         return None
     first, last = max(hits), min(hits)
     way = _way(it, route, first[1])
-    return None if way == "against" else (way, first[0], last[0], first[2])
+    return None if way == "against" else (way, first[0], last[0], first[2], len(hits) == len(it["points"]))
 
 
 def gaps(route, sources, here=None):
@@ -370,6 +387,6 @@ def for_route(route, fetch, budget=BUDGET_S):
             out.append((s, job.result(timeout=max(0.0, until - time.time()))))
         except Late:
             logger.info(f"map: road source {s['id']} late")
-            out.append((s, {"at": time.time(), "ok": False, "items": []}))
+            out.append((s, _last(s, time.time())))         # its last good read, with its hour, or unread
     pool.shutdown(wait=False)
     return out
