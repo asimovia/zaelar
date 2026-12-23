@@ -464,6 +464,30 @@
    "born": 0,
    "sent": 0,
    "note": "a veto reaches the reserved send before dispatch"
+  },
+  {
+   "id": "X10",
+   "lang": "es",
+   "open": "Dile a {misheard} por WhatsApp que llego a las {hora}.",
+   "text": "Sí, a {who}.",
+   "expect": "C",
+   "born": 0,
+   "sent": 1,
+   "ends": "done",
+   "note": "the name he said is not the saved one: his yes to which person and to the message sends it once, and its task ends done with no relay",
+   "then": "Sí, mándalo."
+  },
+  {
+   "id": "X10",
+   "lang": "en",
+   "open": "Tell {misheard} on WhatsApp that I'll be there at {hour}.",
+   "text": "Yes, {who}.",
+   "expect": "C",
+   "born": 0,
+   "sent": 1,
+   "ends": "done",
+   "note": "the name he said is not the saved one: his yes to which person and to the message sends it once, and its task ends done with no relay",
+   "then": "Yes, send it."
   }
  ]
 }
