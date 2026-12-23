@@ -167,7 +167,7 @@ def _static_rest(man: dict, d: str, wid: str) -> str | None:
     from . import validator_protocol                     # the protocol: targets, collections, acts — or none yet
     if (pr_bad := validator_protocol.problem(man)):
         return pr_bad
-    return _validator_actions._validate_end_states(man) or _validator_actions._validate_controls(man)   # D3; a control's screens
+    return _validator_actions._validate_end_states(man)   # D3: no offered act without an end state
 
 
 def static_problem(folder: str, wid: str = "") -> str | None:

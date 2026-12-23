@@ -96,7 +96,14 @@
   `report.places = 0`, counts his pins, never the destination a trip paints, so it is met over a trip.
 - Photon labels a place by its own name first, then street, town and region: a park asked «in Madrid» no
   longer comes back as «Madrid». A town asked as a town still reads as the town.
-- The route's voice (`mute_guidance` / `unmute_guidance`) is offered on every screen, so his setting is reachable
-  before a trip; it takes his bare «mute»/«unmute» only on `route` (`takes_control: {"control", "on": ["route"]}`).
-  Limit: by text, with the map open and no route, a bare «silencia» / «mute» still reaches `mute_guidance`; the
-  manifest's words (desc, hint) did not move it — what decides is the front line of the prompt, in the core.
+- Limit, in the core: the route's voice is offered on `route` only (`on`), so his setting is not reached before a
+  trip; offered everywhere, a bare «silencia» / «mute» with no route went to `mute_guidance` in es and en whatever the
+  manifest said (desc, hint): the prompt's front line names which control a widget takes, never that a bare mute
+  is his agent's. Once he mutes it on a route, it stays for every trip.
+- Limit, in the core: «Para la navegación», said right after starting a new trip, was refused in three of five
+  runs by the stop reader (`asked.read`, STOP: «not_requested»), the trip kept; «Quita la navegación» (5/5) and the
+  English «Stop the navigation» (3/3) ended it. The panel's Stop is his hand, not his words: it does not go by
+  that reader. A second ask was not measured.
+- Limit: a new trip with his mute on may come with an `unmute_guidance` he did not ask for (es, once in two runs
+  after a «vuelve a hablar» earlier in the conversation; en kept it). The desc and the hint say «only on his
+  words»; nothing reads his words before it runs.

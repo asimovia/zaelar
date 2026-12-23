@@ -134,7 +134,8 @@
     "mute_guidance": {
       "direct": true,
       "hint": "route turns he names; a bare mute with no route is yours",
-      "takes_control": {"control": "mute", "on": ["route"]},
+      "takes_control": "mute",
+      "on": ["route"],
       "desc": "Silence the route's spoken turns when he names them («silencia las instrucciones de navegación», «mute the directions»); a bare «silencia» with no route guided is your own mute. His setting: kept on every trip and restart until unmute_guidance; the route still guides on screen and a turn already waiting is not said",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
@@ -142,7 +143,8 @@
     "unmute_guidance": {
       "direct": true,
       "hint": "route turns he names; bare unmute with no route is yours",
-      "takes_control": {"control": "unmute", "on": ["route"]},
+      "takes_control": "unmute",
+      "on": ["route"],
       "desc": "Speak the route's turns again when he names them («activa las instrucciones», «speak the directions again»); a bare «vuelve a hablar» with no route guided is your own unmute. Only on his words: a new trip keeps his mute",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}

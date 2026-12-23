@@ -109,8 +109,8 @@ def test_the_maps_voice_takes_the_agents_own_mute_and_unmute():
 def test_every_control_a_widget_takes_is_one_of_the_agents_own():
     """A `takes_control` names an act of `agent_controls` (`self_controls.ACTS`): a misspelt one takes nothing."""
     from nucleo.acts import self_controls
-    from widgets import actions, runtime
-    taken = {(w, n, actions.control_of(s)[0]) for w in (c["id"] for c in runtime.catalog()) for n, s in
+    from widgets import runtime
+    taken = {(w, n, s["takes_control"]) for w in (c["id"] for c in runtime.catalog()) for n, s in
              ((runtime.get(w) or {}).get("actions") or {}).items() if isinstance(s, dict) and "takes_control" in s}
     assert taken and all(c in self_controls.ACTS for _w, _n, c in taken), taken
 
