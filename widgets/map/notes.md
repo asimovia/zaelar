@@ -42,7 +42,8 @@
   `mute_guidance` / `unmute_guidance` — his words and the panel's 🔊 button take the same act — keep it across stop, a
   new destination, a reroute and a restart; an alert on the road (`kind: alert`) is never silenced. A turn handed to
   the mouth asserts it stands while his voice is on (`detail.asserts`, the card's own tell, `widgets/late_report`);
-  his mute reports the contrary, so every door that re-reads a line before it is said (`notice_ask.moot`) drops it
+  his mute reports the contrary, and so does a trip that ends or is replaced (`apply_action`, the one place that
+  sees the trip change; the same trip kept withdraws nothing), so every door that re-reads a line before it is said (`notice_ask.moot`) drops it
   (V2-980-T2). Limit, in the core: a run that already read the turn among the lines that ARRIVED may still carry it
   in its reply; the mute's receipt asks the model to say none. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
   against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:

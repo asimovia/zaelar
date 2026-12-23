@@ -127,3 +127,25 @@ def test_a_turn_claimed_for_the_mouth_is_not_handed_over_after_his_mute(tmp_path
             assert arrived == ["w_turn right"] and line is not None and line.text == "w_turn right"
     finally:
         memdb.reset_db()
+
+
+@pytest.mark.parametrize("ends, act, payload", [
+    (True, "stop_navigation", {}),
+    (True, "clear", {}),
+    (True, "navigate", {"destination": "3.001,1.001", "dev": DEV}),
+    (False, "navigate", {"destination": "2.001,1.001", "dev": DEV}),         # the same order repeated: the same trip
+    (False, "navigate", {"destination": "2.001,1.001", "dev": "desktop:other"}),   # another screen takes it
+    (False, "add", {"places": [{"name": "w_pin", "lat": 2.5, "lon": 1.5}]}),
+])
+def test_a_trip_that_ends_or_is_replaced_withdraws_its_waiting_turn(mapa, ends, act, payload):
+    """A turn stands while ITS trip is guided: stop, clear or another destination withdraw it, in the one place that
+    sees the trip change (`apply_action`); the same trip kept withdraws nothing."""
+    assert mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": DEV})["ok"]
+    trip = store.load("map")["guidance"]["trip"]
+    assert _turn(mapa, 1)["ok"]
+    (_text, k), = mapa.armed
+    mapa.apply_action(act, payload)
+    kept = (store.load("map").get("guidance") or {}).get("trip") == trip
+    assert kept is not ends, (act, payload)
+    why = "left the old trip's turn standing" if ends else "withdrew the turn of the trip kept"
+    assert _stands(k) is not ends, f"THE BUG: {act} {why}"

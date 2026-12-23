@@ -279,8 +279,7 @@ def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, b
     kind, kinds = str(p.get("kind") or "guidance"), ((runtime.get(WID) or {}).get("actions") or {}).get("announce", {}).get("kinds") or {}
     if kind not in kinds:
         return {"ok": False, "error": "unknown_kind", "kinds": sorted(kinds)}
-    silenced = kinds[kind].get("silenced_by") == "muted"
-    if silenced and db.get("muted"):                     # his silence calls the turns, never an alert
+    if (silenced := kinds[kind].get("silenced_by") == "muted") and db.get("muted"):                     # his silence calls the turns, never an alert
         return {"ok": True, "muted": True}
     from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
     tag = "turn" if kind == "guidance" else kind         # a turn stands while his voice is on: it asserts so, and his
@@ -294,12 +293,10 @@ def _voice(db: dict, muted: bool) -> dict:    # the route's own voice, HIS setti
     (db.get("guidance") or {}).pop("muted", None)
     db["updated"] = _stamp(db.get("updated"))
     store.save(WID, db)
-    if not muted:
-        return {"ok": True, "muted": False}
-    from widgets import late_report                      # a turn already waiting to be said no longer stands
-    late_report.retract(WID)
-    return {"ok": True, "muted": True, "status": "the route's turns are silent from now on, on every trip, a turn "
-            "already waiting included: say none of them; the route keeps guiding on screen"}
+    if muted:
+        __import__("widgets.late_report", fromlist=["_"]).retract(WID)   # a turn already waiting no longer stands
+    return {"ok": True, "muted": muted, **({"status": "the route's turns are silent from now on, on every trip, a turn "
+            "already waiting included: say none of them; the route keeps guiding on screen"} if muted else {})}
 
 
 def _not_reached(exc: Exception) -> dict:
@@ -313,6 +310,18 @@ def _not_reached(exc: Exception) -> dict:
 
 
 def apply_action(action: str, payload: dict = None) -> dict:
+    """Every act, and the ONE place that sees the trip change: one that ended (stop, clear) or was replaced (destination,
+    mode, origin) withdraws its turns still waiting; the same trip kept (repeated, another screen) withdraws nothing."""
+    trip = lambda: str((store.load(WID, {}).get("guidance") or {}).get("trip") or "")   # noqa: E731
+    was = trip()
+    try:
+        return _apply(action, payload)
+    finally:
+        if was and was != trip():
+            __import__("widgets.late_report", fromlist=["_"]).retract(WID)   # the card reports the contrary of its tell
+
+
+def _apply(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()
     deadline = time.time() + _TIMEOUT_S
