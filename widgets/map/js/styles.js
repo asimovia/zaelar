@@ -128,6 +128,8 @@ export function injectStyles(){
   .hb-map .maptrack polyline{fill:none;stroke:var(--hb-c-blue,#4C9AFF);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
   .hb-map .maptrack .maphalo{stroke:var(--canvas,#16191E);stroke-width:10}
   .hb-map .maptrack circle{fill:var(--hb-c-blue,#4C9AFF);stroke:var(--canvas,#16191E);stroke-width:3}
+  .hb-map .maptrack .maparrow{fill:#1546C2;stroke:#fff;stroke-width:3.5;stroke-linejoin:round;
+          paint-order:stroke;filter:drop-shadow(0 1px 3px #0008)}
   .hb-map .maptitle{font-size:var(--fs-title,1rem);font-weight:600;line-height:var(--hb-lh-tight,1.35)}
   .hb-map .maptile{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
   .hb-map .mappin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;

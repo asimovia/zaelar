@@ -6,8 +6,11 @@
 - The card draws `overview` with the whole route in view and stops following; `driving` follows him again, with a
   zoom set by speed and the turn ahead and his +/- on top. It reports the view it draws (`report.view`).
 - The camera's numbers (`js/drive.js`): his GPS course while moving, else the road's bearing, never the compass; a
-  closer zoom in town and near a turn; the arrow glides between fixes and never jumps a short way.
-Disarms (named in the tests): a view the map does not have; a view with no trip; a trip changed by a view.
+  closer zoom in town and near a turn.
+- On the card: his arrow glides between two fixes and turns the short way, a speed wavering around a zoom level's
+  middle does not flip the raster's zoom, and the arrow is filled, edged and at least the size of the dot.
+Disarms (named in the tests): a view the map does not have; a view with no trip; a trip changed by a view; the zoom
+rounded with no margin (it flips with the speed); the arrow drawn at once on each fix.
 """
 from __future__ import annotations
 
@@ -67,22 +70,6 @@ def test_the_camera_reads_his_course_the_road_and_the_turn(card_page):
     assert got["plus"] == pytest.approx(got["town"] + 1), "his +/- is an offset on the driving zoom"
 
 
-def test_the_arrow_glides_between_fixes_and_turns_the_short_way(card_page):
-    pg = card_page
-    mount(pg, "map", {"places": []}, DEV)
-    _drive(pg)
-    got = pg.evaluate("""() => { const g = window.__drive.glider();
-      g.fix({lat: 2, lon: 1, course: 350}, 0);
-      g.fix({lat: 2.0001, lon: 1, course: 10}, 1000);          // ~11 m and 20° later, one second on
-      const mid = g.at(1500), end = g.at(2000);
-      const far = window.__drive.glider(); far.fix({lat: 2, lon: 1, course: 0}, 0); far.fix({lat: 2.01, lon: 1, course: 0}, 1000);
-      return {mid, end, jump: far.at(1000)}; }""")
-    assert 2 < got["mid"]["lat"] < 2.0001 and not got["mid"]["done"], "between two fixes the arrow is between them"
-    assert got["mid"]["course"] > 350 or got["mid"]["course"] < 10, "350° to 10° turns through north"
-    assert got["end"]["lat"] == pytest.approx(2.0001) and got["end"]["done"]
-    assert got["jump"]["lat"] == pytest.approx(2.01), "a fix a kilometre away is a new place: drawn there at once"
-
-
 _TRIP = {"name": "Garden", "lat": 2.03, "lon": 1.01, "trip": "t1", "dev": DEV}
 _ROUTE = """{ok:true, route:'r1', distance:4500, duration:400, steps:[
   {type:'depart', name:'Road', points:[[1,2],[1,2.03]]},
@@ -121,3 +108,64 @@ def test_the_card_draws_the_view_he_chose_and_reports_it(card_page):
     pg.evaluate("() => window.draw('driving')")
     pg.wait_for_timeout(200)
     assert seen()["view"] == "driving" and seen()["zoom"] >= 15, "back to following, at a driving zoom"
+
+
+def _guided(pg, view="driving"):
+    """The card guiding the long route on its own screen, fixes fed by the test (`window.fix`)."""
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""([trip, route, view]) => {
+      window.reports = [];
+      window.__ctx.state = patch => { window.reports.push(patch); };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name) => name === 'directions' ? eval('(' + route + ')') : {ok: true};
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {...trip, view}}, window.__ctx);
+    }""", [_TRIP, _ROUTE, view])
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+
+
+_ARROW = """() => { const a = document.querySelector('.maptrack .maparrow'); if(!a) return null;
+  const m = /translate\\(([-\\d.]+) ([-\\d.]+)\\) rotate\\(([-\\d.]+)\\)/.exec(a.getAttribute('transform'));
+  const b = a.getBoundingClientRect(), c = getComputedStyle(a);
+  return {x: +m[1], y: +m[2], up: +m[3], w: b.width, h: b.height, fill: c.fill, stroke: c.stroke}; }"""
+
+
+def test_his_arrow_glides_between_fixes_on_the_card_and_turns_the_short_way(card_page):
+    pg = card_page
+    _guided(pg, "overview")                                  # the camera stays: the arrow is what moves
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 12, heading: 350})")
+    pg.wait_for_timeout(1200)
+    a = pg.evaluate(_ARROW)
+    pg.evaluate("() => window.fix({lat: 2.0021, lon: 1, accuracy: 4, speed: 12, heading: 10})")   # ~220 m on
+    pg.wait_for_timeout(250)
+    mid = pg.evaluate(_ARROW)
+    pg.wait_for_timeout(1500)
+    b = pg.evaluate(_ARROW)
+    assert b["y"] < mid["y"] < a["y"], f"between two fixes the arrow is between them: {a} {mid} {b}"
+    assert mid["up"] > 350 or mid["up"] < 10, "350° to 10° turns through north"
+    assert b["up"] == pytest.approx(10)
+
+
+def test_a_wavering_speed_does_not_flip_the_zoom(card_page):
+    pg = card_page
+    _guided(pg)
+    zooms = []
+    for i in range(10):                                      # around 36 km/h, where the driving zoom is 16.5
+        pg.evaluate("s => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: s, heading: 0})", 9.6 if i % 2 else 10.4)
+        pg.wait_for_timeout(120)
+        zooms.append(pg.evaluate("() => document.getElementById('w')._hbMapCam.z"))
+    assert sum(a != b for a, b in zip(zooms, zooms[1:])) == 0, f"the zoom held its level: {zooms}"
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 33, heading: 0})")   # a motorway: it moves
+    pg.wait_for_timeout(150)
+    assert pg.evaluate("() => document.getElementById('w')._hbMapCam.z") < zooms[-1]
+
+
+def test_his_arrow_reads_at_a_glance(card_page):
+    pg = card_page
+    _guided(pg)
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 12, heading: 0})")
+    pg.wait_for_timeout(300)
+    a = pg.evaluate(_ARROW)
+    assert a and min(a["w"], a["h"]) >= 22, f"filled and at least the dot's size: {a}"
+    assert a["stroke"] in ("rgb(255, 255, 255)", "#fff"), "a light edge over any tile"
+    assert not pg.evaluate("() => !!document.querySelector('.maptrack circle:not(.mapzone)')"), "the arrow, not a dot"

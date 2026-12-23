@@ -8,7 +8,7 @@
 import {injectStyles} from "./js/styles.js";
 import {glyph, planner} from "./js/planner.js";
 import {follow, overlay} from "./js/guidance.js";
-import {zoomFor} from "./js/drive.js";
+import {course, glider, steadyZoom, zoomFor} from "./js/drive.js";
 
 const TILE = 256;
 // The view switch shows the view it goes to: the whole route (a path between two ends) or the driving arrow.
@@ -161,7 +161,8 @@ export function render(el, data, ctx){
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
-  let paint = () => {}, shownView = "", offset = 0, framed = false;   // the view drawn now, and his +/- on top of the driving zoom (this trip, this screen)
+  let paint = () => {}, shownView = "", offset = 0, framed = false, zoomNow = null, drawn = null, frameId = 0;
+  const glide = glider();   // the view drawn now, and his +/- on top of the driving zoom (this trip, this screen)
   const toView = (next) => {        // driving follows him; overview frames the whole route, north up
     if(next === shownView) return;
     shownView = next; following = next === "driving";
@@ -192,7 +193,7 @@ export function render(el, data, ctx){
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
     drawMap(view, places, selected, ctx, c);
-    overlay(view, fix, path, (lat,lon) => {
+    overlay(view, drawn && fix ? {...fix, lat: drawn.lat, lon: drawn.lon, up: drawn.course} : fix, path, (lat,lon) => {
       const p = project(lat,lon,c.z);
       return [p.x - c.cx + view.clientWidth/2, p.y - c.cy + view.clientHeight/2];
     });
@@ -230,14 +231,28 @@ export function render(el, data, ctx){
   view.onpointerup = view.onpointercancel = () => { drag = null; view.classList.remove("is-drag"); };
 
   if(d.guidance){
+    const frameAt = (pose) => {     // one frame: the arrow where its glide is, the camera on it while it follows him
+      if(shownView === "overview"){ if(!framed && path && path.length > 1) frameRoute(); }
+      else if(following){   // the raster draws whole zooms: the driving zoom, held until it is clearly another level
+        zoomNow = steadyZoom(zoomNow, zoomFor(fix.speed, fix.toTurn, offset));
+        const p = project(pose.lat, pose.lon, zoomNow);
+        el._hbMapCam = {z: zoomNow, cx: p.x, cy: p.y};
+      }
+      drawn = pose;
+      relayout();
+      if(pose.done) report();         // the camera it settled on is what the state says (its zoom), once per glide
+    };
+    const step = (now) => {         // frames only while it glides, the card is on screen and the trip is drawn
+      frameId = 0;
+      const pose = glide.at(now);
+      if(!pose || !view.isConnected) return;
+      frameAt(pose);
+      if(!pose.done && !document.hidden) frameId = requestAnimationFrame(step);
+    };
     paint = (position, points) => {
       fix = position; path = points;
-      if(shownView === "overview"){ if(!framed && path && path.length > 1) frameRoute(); }
-      else if(following){   // the raster draws whole zooms: the driving zoom, rounded
-        const z = Math.round(zoomFor(fix.speed, fix.toTurn, offset)), p = project(fix.lat,fix.lon,z);
-        el._hbMapCam = {z, cx:p.x, cy:p.y};
-      }
-      relayout();
+      glide.fix({lat: fix.lat, lon: fix.lon, course: course(fix, fix.road)}, performance.now());
+      if(!frameId) frameId = requestAnimationFrame(step);
     };
     const center = txt("button","mapcenter");
     center.append(glyph("M12 2v3M12 19v3M2 12h3M19 12h3M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14M12 10a2 2 0 1 1 0 4a2 2 0 1 1 0-4"));

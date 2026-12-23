@@ -117,7 +117,12 @@
   how he travels; each description names the other. The card reports `report.view` and its switch takes the same act.
 - `js/drive.js` holds the camera as numbers: his GPS course while moving (≥ 2.5 m/s), else the road's bearing at his
   projected point (`position().bearing`), never the compass; the zoom by speed and the turn ahead, his +/- an offset
-  on top (this screen, this trip, not stored); the arrow's glide between fixes, a fix over 250 m away drawn at once.
+  on top (this screen, this trip, not stored); the arrow's glide between fixes, a fix over 250 m away drawn at once,
+  the same place again drawn at once. The card draws the glide frame by frame (`requestAnimationFrame`) only while
+  it glides and the card is on screen; it reports the camera once each glide settles.
+- The raster's zoom is a whole level held until the driving zoom is clearly past the next level's middle
+  (`steadyZoom`, margin 0.25): a speed wavering at a level's edge does not repaint every tile.
+- His arrow is filled, edged in white, about 26 px; with no course yet it is the dot.
 - On the raster view the map stays north up (its tiles do not turn): `driving` follows him at that zoom, rounded to a
   whole one, with the arrow on his course; `overview` frames the whole route and stops following.
 - Limit: with no trip, «vista general» / «overview» was answered truthfully (no route to draw), after a `show` call

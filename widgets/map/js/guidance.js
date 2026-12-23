@@ -324,11 +324,14 @@ export function overlay(view, fix, path, pixel){
   const zone = dot.cloneNode(false);
   zone.setAttribute("class","mapzone");
   zone.setAttribute("r",22);
-  svg.append(halo,line,zone,dot);
-  const up = course(fix, fix.road);     // his course while moving, else the road's: never the compass
-  if(up !== null){
+  svg.append(halo,line,zone);
+  // His arrow, filled and edged, pointing his course while moving, else the road's: never the compass. No course: a dot.
+  const up = "up" in fix ? fix.up : course(fix, fix.road);
+  if(up === null || up === undefined) svg.append(dot);
+  else{
     const arrow = document.createElementNS(ns,"path");
-    arrow.setAttribute("d","M0 -23L-6 -13L0 -15L6 -13Z");
+    arrow.setAttribute("class","maparrow");
+    arrow.setAttribute("d","M0 -17L13 14L0 7L-13 14Z");
     arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+up+")");
     svg.append(arrow);
   }
