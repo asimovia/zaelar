@@ -2715,6 +2715,12 @@ DOMAINS: list[dict] = [
                                  "declarado («table», «side_by_side») es esa forma para el acto y su estado final "
                                  "(demo sandbox 2026-11-17, S2, `results.spec_call`)",
             "ch": UNIT, "paths": ["tests/browser/unit/results/test_a_sheet_on_screen_can_change_its_shape.py"]},
+        {"id": "2.1996", "title": "A running route ends only when he asks (INI-103): a widget declares what its stop ends (`state.report.<field>.stop`, the map's navigation → stop_navigation while guiding), and the one reader of it serves both doors — the act that IS that stop runs only when the bounded reader of his words says he asked (`asked.STOP`), a close over that work is refused `live_work`, nothing running asks nobody, unreadable is taken as running (disarmed: the declaration gone; the reader not asked → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/map/test_a_running_route_ends_only_when_he_asks.py"]},
+        {"id": "2.1997", "title": "A trip says everything its panel shows (INI-103): the panel's trip is ONE object (`guidance.show`) that paints the panel and is the state the map reports, so `read_widget map` carries the destination, next turn and how far, road, distance and time left and arrival (disarmed: the object not reported → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/map/test_a_trip_says_all_its_panel_shows.py"]},
+        {"id": "2.1998", "title": "Silencing the route's instructions silences the route, not the agent (INI-103): the map declares its route's own voice (mute_guidance / unmute_guidance) and which announcements it silences; a muted route keeps guiding without saying its turns, the panel shows and reports `muted`, and FRONT puts the widget in front before the agent's own controls (disarmed: the announcement ignores muted; FRONT without the agent's controls → red)",
+            "ch": UNIT, "paths": ["tests/browser/unit/map/test_the_routes_voice_is_the_maps.py"]},
         {"id": "4.219", "title": "MAPA: los sitios por nombre y ciudad se geolocalizan aquí (con relevo), uno que "
                                  "nadie encuentra se DICE en vez de inventarlo, todas las chinchetas caben en la "
                                  "vista y la app RENDERIZADA elige por la misma puerta que la voz",
@@ -2722,6 +2728,7 @@ DOMAINS: list[dict] = [
                 "tests/browser/unit/map/test_places_are_located_and_pinned.py",
                 "tests/browser/unit/map/test_travel_modes_and_provider_checks.py",
                 "tests/browser/unit/map/test_a_bare_name_is_the_prominent_place.py",
+                "tests/browser/unit/map/test_take_me_there_guides_on_the_screen_that_asked.py",
                 "tests/browser/e2e/widgets/test_map_render.py"]},
         {"id": "4.218", "title": "MERCADOS: una gráfica de precio por nombre o ticker, el cambio contra el cierre "
                                  "de ayer («hoy») o contra el inicio del periodo, las palabras del periodo, el "

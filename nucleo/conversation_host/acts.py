@@ -107,7 +107,7 @@ def _front(open_ids: list[str]) -> str:
 
 def _catalogue_ids() -> list[str]:
     from widgets import runtime
-    return sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id"))
+    return sorted(str(w.get("id")) for w in runtime.catalog() if w.get("id") and not runtime.workers_only(w))
 
 
 def _not_found(name: str) -> ToolResult:

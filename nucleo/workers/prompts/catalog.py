@@ -130,7 +130,7 @@ def _sites() -> str:
 def _widgets() -> str:
     try:   # the ONE index the conversation reads too (`widgets.brief.index`): each card, its mission, every action
         from widgets import brief
-        lines = [f"  · {line}" for line in brief.index(_MISSION_CAP)]
+        lines = [f"  · {line}" for line in brief.index(_MISSION_CAP, workers=True)]
     except Exception as e:  # noqa: BLE001
         _note("widgets", e)
         lines = []

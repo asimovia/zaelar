@@ -888,7 +888,7 @@ export class Desktop {
         // through this ONE synchronous, in-memory lookup — never a network call, never an import of frontend
         // internals from inside widget.js (that boundary stays `ctx`-only, like `action`/`close`/`running`).
         // Falls back to English, then to the literal key, so an untranslated string is visible rather than blank.
-        t:tr, device:_sensors,
+        t:tr, device:_sensors, screen:_device, fullscreen:(on)=>this.fullscreen(id, on !== false),   // INI-103-T7: this screen, taking it
         // The raw active code (e.g. "es"), for the rarer widget whose need is a native `Intl`/`Date`/`Number`
         // FORMAT (day/month names, date order, currency) rather than a custom string — `t()` alone cannot
         // reorder "January 5, 2026" into "5 de enero de 2026", but `new Intl.DateTimeFormat(ctx.lang, …)` can.
@@ -1008,7 +1008,7 @@ export class Desktop {
       const ctx={ state:(patch, o)=>rep.report(patch, o), action:async(name,payload)=>{ try{return await fetch(`/widgets/${id}/action`,{method:"POST",
           headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload:{...(payload||{}),...(q?{q}:{})}})}).then(r=>r.json());}catch(_){return null;} },
         close:()=>this.close(id),                            // the one close: it ends the rail's reporter too
-        t:tr, device:_sensors, get lang(){ return store.lang(); },             // V2-613: same contract as on a normal card
+        t:tr, device:_sensors, screen:_device, fullscreen:()=>false, get lang(){ return store.lang(); },   // V2-613/INI-103-T7: same contract as a card
         // The rest of a normal card's members: a member this host forgot was a TypeError inside the card on tap.
         // The rail has no scroller of its own and no window to watch a login from, so those are honest no-ops.
         top:()=>{}, scroll:()=>{},

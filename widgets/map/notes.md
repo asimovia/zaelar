@@ -21,11 +21,36 @@
   refused with what the sheet holds, nothing painted. `fills: [rows, places]` lets the one funnel
   (`widgets/empty_act.py`) judge a call that carries only modifiers (`title`, `near`) as filling nothing.
 - Navigation by car accepts an existing pin id, an address, coordinates or a shared map link. A link's camera
-  centre is never a pin. The canvas owns full screen. Navigation opens on the destination and requires a per-trip routing provider opt-in and Start GPS
-  on the device that should guide. The shared store holds the destination and trip id alongside the previous pins.
-  Only the requesting screen follows the live position. It sends a fix through the widget action for OSRM routing
-  at departure or off route. Progress between requests is computed on the screen. Arrival, stop, hiding the map
-  and leaving the card release the watcher. Returning to the same visible trip resumes its local watcher automatically. A new trip rejects requests for the previous one.
+  centre is never a pin. The canvas owns full screen. 2026-12-21 INI-103-T7: `navigate` is the whole trip. The trip
+  records the screen that asked (`guidance.dev`: the screen that tapped names itself through `ctx.screen`, a voice turn
+  is the turn's screen); that screen takes its screen (`ctx.fullscreen`) and starts guiding by itself — no per-trip
+  consent box, no Start tap. Another screen showing the same trip guides only on a tap there («Guide here»). The act is
+  done when the asking screen reports `navigation=guiding` (`links` for walking, cycling and transit); `ready` no longer
+  exists, so a prepared destination can never read as a trip under way. What stops it is reported as it is:
+  `no_permission` (the platform refused), `no_position`, `no_route`, `location_off` (his `privacy.location` switch,
+  checked in the engine in `directions` before any fix reaches a router). Repeating the order to the same destination,
+  mode and origin keeps the trip and its id, and the trip moves to the screen asking now: the card repaints when
+  `guidance.dev` changes, so the screen that no longer guides releases its GPS. The shared store holds the destination, trip id and asking screen
+  alongside the previous pins. The screen sends a fix through the widget action at departure or off route; progress
+  between requests is computed on the screen. Arrival, stop, hiding the map and leaving the card release the watcher.
+  Returning to the same visible trip resumes its local watcher automatically. A new trip rejects requests for the
+  previous one. Each turn is said once per step as he nears it (250 m, or as guidance starts): the screen words it
+  and the internal `announce` action hands it to the out-of-turn mouth (`nucleo/pulse/say_soon`, ephemeral, never
+  pushed or owed), keyed by trip, the route id the engine mints per calculation and step (a reroute's
+  step 1, or another screen's, is another turn); a turn from a screen that no longer owns the trip is refused, and «Guide here» claims the
+  trip by the same order. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
+  with the phone locked the guidance pauses.
+- The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is
+  ignored), the rest in their declared order as the fallback (CRIT-K46). Today only the public OSRM demo is declared.
+- «Which one?» comes from the geocoder, never from his words: Nominatim returns up to five candidates with their
+  prominence; a candidate that is another resolved place («name, locality») within 0.1 of the first's prominence is
+  materially another destination, however near (no distance decides it), and `navigate` answers `ambiguous_destination` with the options as «name, locality». With one clear place
+  the trip starts and the receipt says its name and locality. A geocoder that states no prominence (Photon, the city
+  fallback) gives its first answer.
+- The route starts at the road point nearest the fix it was asked from. A first fix off the road (indoors, a car
+  park) guides from there: only moving away from that fix while off the road asks a new route, so snapping to the
+  road never holds the start in «routing».
 - The route ends at the last accessible road point. If it is more than 20 metres from the requested destination,
   the screen reports road_end and the straight-line gap instead of claiming arrival. Time and distance estimates
   cover the road only. GPS fixes used by the planner travel as structured points outside scalar action summaries.
@@ -34,3 +59,20 @@
   calls (`travel.GEOCODERS`, Nominatim 1 s); one whose interval is running is skipped, never waited for, so a burst of
   places falls to Photon inside the deadline. Open: homonyms of similar prominence («Plaza Mayor») need proximity,
   which would send his area to a third party — not decided.
+
+## 2026-12-22 — services in a busy engine, said states, one owner of «navegador» (INI-103-T7)
+
+- A provider call may use the action's whole budget (`_TIMEOUT_S`, the widget pool's 8 s less a margin): each
+  call opens a new TLS connection, and its handshake in a loaded engine measured 3.6–6.5 s while the same host
+  answered a shell in 0.2 s. A cap of 2.5 s read a working service as down.
+- A place service that never answered raises `navigation.Unreachable` (`places_unreachable`), never «no such
+  place»; an empty answer is `unknown_place`. Each refusal carries `say` (`widgets.map.say_*`, ES and EN), so
+  the turn says the state instead of the generic «the app didn't take it». The router tells «no route»
+  (`no_route`) from «did not answer» (`router_unreachable`).
+- The screen asks a router that did not answer once more by itself; a second miss or a real «no route» waits
+  for him: a real «no route» is `no_route`, a service that missed twice is `router_down` on the report and
+  said once through the out-of-turn mouth (`widgets.map.router_down`). Repeating the order (`guidance.asked`) re-arms a screen stuck short of guiding; one that guides
+  keeps on.
+- Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
+  says more than the name they share.
+- «el navegador» / «el GPS» is this map (its `aliases`, the shortcut grid); the web widget is «navegador web».

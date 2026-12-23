@@ -70,6 +70,7 @@ export function injectStyles(){
           display:grid;grid-template-columns:58px 1fr;align-items:center;column-gap:13px;
           padding:14px 16px;background:color-mix(in srgb,var(--paper) 91%,var(--hb-ok,#36D89C));
           border-radius:20px;font-variant-numeric:tabular-nums}
+  .hb-map .mapguide[data-muted=true] .mapmaneuver::after{content:"🔇";position:absolute;right:10px;top:8px;font-size:18px}
   .hb-map .mapmaneuver span{grid-row:1/3;background:var(--hb-ok,#36D89C);color:var(--ground);
           border-radius:16px;display:grid;place-items:center;aspect-ratio:1}
   .hb-map .mapmaneuver .mapglyph{width:38px;height:38px;stroke-width:2.7}

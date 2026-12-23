@@ -67,7 +67,9 @@ TURN_CHARS = 600
 WORK = {
     "reopen_task": "resume a previously stopped task and do its work now, beyond finding it or showing its history",
     "start_task": "start a piece of work for him: search, compare, book, buy, write, send or do something on his behalf",
+    "stop_work": "stop or end the work that is running for him right now, named below (data)",
 }
+STOP = "stop_work"      # an act that ends work in course (its widget's declared stop): his words ask for it, or it waits
 TIMEOUT_S = 4.0
 
 
@@ -101,6 +103,8 @@ def read(words: str, act: str, *, target: str = "", suggestion: str = "", task: 
         if set(re.findall(r"#\d+", said)) - {tag}:
             return NOT_REQUESTED
         work += f" — only {tag}, archived goal (data): «{str(task.get('goal') or task.get('title'))[:800]}»"
+    if act == STOP:
+        work += f": «{target[:200]}»"
     t0, got = time.monotonic(), UNCLEAR
     try:
         if act in CHANGES:

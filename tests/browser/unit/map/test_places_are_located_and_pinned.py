@@ -104,16 +104,18 @@ def test_a_slow_geocoder_gets_only_the_time_that_is_left(monkeypatch):
         now[0] += timeout                                  # the service uses every second it is given
         raise TimeoutError("slow")
     monkeypatch.setattr(mp, "_get", get)
-    assert mp._geocode("Griffith Observatory", deadline=1003.0) is None
-    assert seen == [2.5, 0.5], "the first got the full cap, the stand-in only the half second that was left"
+    with pytest.raises(mp.navigation.Unreachable):             # asked and none answered: never «no such place»
+        mp._geocode("Griffith Observatory", deadline=1007.5)
+    assert seen == [7.0, 0.5], "the first got the full cap, the stand-in only the half second that was left"
     seen.clear()
     assert mp._geocode("Somewhere", deadline=1000.2) is None
     assert seen == [], "no time left: no call is made"
     seen.clear()
     now[0] = 1000.0
     mp.travel._LAST_CALL.clear()
-    mp._geocode("Anywhere")                                # no deadline: one cap per provider
-    assert seen == [2.5, 2.5, 2.5]
+    with pytest.raises(mp.navigation.Unreachable):
+        mp._geocode("Anywhere")                            # no deadline: one cap per provider
+    assert seen == [7.0, 7.0, 7.0]
 
 
 def test_a_select_declares_which_key_names_the_row():
@@ -198,12 +200,11 @@ def test_navigation_routes_only_the_current_target_without_saving_gps(fake, monk
              "geometry": {"coordinates": [[-118.35, 34.112]]}}]}]}]}
 
     monkeypatch.setattr(mp, "_get", route)
-    for provider in (None, "other"):
-        assert not mp.apply_action("directions", dict(payload, provider=provider))["ok"]
-        assert not calls
-    payload["provider"] = "osrm"
+    monkeypatch.setattr(mp, "_location_on", lambda: False)      # his switch off: no fix leaves for a router
+    assert mp.apply_action("directions", payload) == {"ok": False, "error": "location_off"} and not calls
+    monkeypatch.setattr(mp, "_location_on", lambda: True)
     result = mp.apply_action("directions", payload)
-    assert result["ok"] and result["steps"][1]["type"] == "arrive"
+    assert result["ok"] and result["steps"][1]["type"] == "arrive" and result["provider"] == "osrm"
     assert "-118.32,34.11;-118.35,34.112" in calls[0]
     assert mp.view_data() == before
     assert mp.apply_action("navigate", {"destination": "Griffith Observatory"})["ok"]

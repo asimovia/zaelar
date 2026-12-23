@@ -2,16 +2,24 @@
   "id": "map",
   "template": true,
   "fullscreen": "native",
-  "uses": ["engine:memory", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
+  "uses": ["engine:memory", "engine:config", "engine:voice", "engine:nucleo", "net:photon.komoot.io", "net:nominatim.openstreetmap.org", "net:geocoding-api.open-meteo.com", "net:tile.openstreetmap.org", "net:router.project-osrm.org", "net:maps.app.goo.gl", "net:goo.gl", "net:www.google.com", "net:google.com", "net:maps.google.com"],
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"trip": "guidance.trip", "places": "places", "selected": "selected"},
+    "order": {"trip": "guidance.trip", "muted": "guidance.muted", "places": "places", "selected": "selected"},
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
-      "navigation": {"type": "enum:idle|ready|locating|routing|guiding|arrived|road_end|unavailable", "follows": "trip", "rest": "idle"},
+      "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle", "stop": {"act": "stop_navigation", "when": "guiding"}},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
+      "muted": {"type": "bool", "follows": "muted", "rest": false},
+      "destination": {"type": "text:60", "follows": "trip", "rest": ""},
+      "turn_in": {"type": "text:60", "follows": "trip", "rest": ""},
+      "road": {"type": "text:60", "follows": "trip", "rest": ""},
+      "remaining_distance": {"type": "text:60", "follows": "trip", "rest": ""},
+      "remaining_time": {"type": "text:60", "follows": "trip", "rest": ""},
+      "arrival": {"type": "text:60", "follows": "trip", "rest": ""},
+      "fullscreen": {"type": "bool", "follows": "trip", "rest": false},
       "zoom": {"type": "int:1-18"}
     }
   },
@@ -22,7 +30,7 @@
   "title": "Map and navigation",
   "name": "Map and navigation",
   "description": "Live driving guidance, saved places, travel links and numbered pins — the results of a search, the stops of a plan, the options of a trip — and the list beside it.",
-  "whenToUse": "Navigate to a destination, saved name or shared map URL («llévame a», «drive me to»). Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
+  "whenToUse": "Car GPS: «el navegador», «el GPS», «llévame». Navigate to a destination, saved name or shared map URL. Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
   "keywords": [
     "map",
     "maps",
@@ -50,7 +58,12 @@
     "navegación",
     "navegación por carretera",
     "mapa y navegación",
-    "map and navigation"
+    "map and navigation",
+    "navegador",
+    "el navegador",
+    "gps",
+    "el gps",
+    "sat nav"
   ],
   "entry": "widget.js",
   "size": {
@@ -61,7 +74,7 @@
     "w": 400,
     "h": 320
   },
-  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. Use mode driving for GPS, then call fullscreen_widget with widget map and mode on. External links are available by default. For experimental foreground guidance without spoken turns, he must opt into OSRM and tap Start GPS on his device. Only report.navigation=guiding means guidance has started. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
+  "usage": "Call navigate with the original map link, address, saved name or alias in destination, or one placeId. By car, navigate is the whole trip: the screen that asked opens the map full screen and starts guiding by itself, with no question and no tap; nothing else needs calling. Only report.navigation=guiding means guidance has started: never say you are taking him there before it. When the call ends unmet, say the state report.navigation holds as it is: locating (waiting for GPS), routing, no_permission (the phone does not let Zaelar read the location), no_position, no_route (no road leads there), router_down (the route service did not answer twice; repeating the order retries), location_off (his location switch in Zaelar is off). Repeating the same order keeps the trip under way. error ambiguous_destination lists options: ask him which one, naming them; with one clear place, say its name and locality. road_end means the road ends before the destination. Read report.maneuver for the next turn on that screen; the screen says each turn aloud itself. report.fullscreen says whether the map covers that screen: guiding proves the guidance, not the full screen. Walking, bicycling and transit offer external links only. Use set_origin for those links, never as a live GPS fix. learn saves places only on request, resolve_place reads them offline. Inspect collections saved and places for ids. forget removes a saved id, clear only clears the map. stop_navigation returns to the pins. Places on the results sheet («put those on the map», «show them on a map») go as 'rows': their numbers or titles on the sheet, or \"all\" — they are read from the sheet here, never retyped. A place he names himself («show me Retiro on the map») goes in 'places': a list of {name, address, note, url} — the address may be just the city; 'near' adds a city to every place that has none. Places of your own are never a stand-in for rows the sheet does not have yet: the map refuses them and says what the sheet holds. 'show' replaces what is on the map, 'add' adds to it. 'select' with a pin placeId highlights one. Places are geocoded here: never invent coordinates. The result lists the numbered places painted and any that could not be found. Say source 'google' only when he names Google Maps: each place then carries its Google Maps link.",
   "collections": {
     "saved": {"prefix": "plc", "legacy": "saved-<uuid hex>", "id": "placeId", "label": "name", "from": "view", "ops": ["list"]},
     "places": {"id": "placeId", "label": "name", "from": "view", "ops": ["list"]}
@@ -105,11 +118,11 @@
     "navigate": {
       "ref": {"key": "placeId", "optional": true},
       "direct": true,
-      "desc": "Start live route guidance by car («take me to», «llévame a»), including shared map links. Show the map full screen.",
-      "payload": {"destination": "One saved name, address, lat,lon or original map URL", "placeId": "Alternatively, one pin or saved id", "mode": "Optional driving, walking, bicycling or transit"},
+      "desc": "Take him there («take me to», «llévame a»), including shared map links: by car the map opens full screen on the screen that asked and guides by itself.",
+      "payload": {"destination": "One saved name, address, lat,lon or original map URL", "placeId": "Alternatively, one pin or saved id", "mode": "Optional driving, walking, bicycling or transit", "dev": "Internal: the screen that tapped its own «Guide here»; never set by the agent"},
       "view": true,
       "effects": ["present.mount"],
-      "done_when": {"widget": "map", "field": "report.navigation", "is": "ready"}
+      "done_when": {"any": [{"widget": "map", "field": "report.navigation", "is": "guiding"}, {"widget": "map", "field": "report.navigation", "is": "links"}]}
     },
     "stop_navigation": {
       "direct": true,
@@ -118,10 +131,28 @@
       "view": true,
       "done_when": {"widget": "map", "field": "report.navigation", "is": "idle"}
     },
+    "mute_guidance": {
+      "direct": true,
+      "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute",
+      "payload": {},
+      "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
+    },
+    "unmute_guidance": {
+      "direct": true,
+      "desc": "Speak the route's turns again after mute_guidance",
+      "payload": {},
+      "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
+    },
     "directions": {
       "internal": true,
       "desc": "Calculate directions by car from the screen's GPS fix for the current trip",
-      "payload": {"origin": "{lat, lon}", "trip": "Trip id", "provider": "Routing provider explicitly selected on this device for this trip (osrm), disabled by default"}
+      "payload": {"origin": "{lat, lon}", "trip": "Trip id"}
+    },
+    "announce": {
+      "internal": true,
+      "desc": "Say the guiding screen's next turn aloud, once per step of the current trip, or an alert on the road",
+      "payload": {"trip": "Trip id", "route": "The route id the engine gave that calculation", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it", "kind": "guidance (default) or alert"},
+      "kinds": {"guidance": {"silenced_by": "muted"}, "alert": {}}
     },
     "show": {
       "direct": true,
@@ -226,13 +257,14 @@
         }
       }
     },
-    "internal": ["directions"],
+    "internal": ["directions", "announce"],
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},
       "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
+      "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
       "show": {
         "class": "read",
         "by": "as",

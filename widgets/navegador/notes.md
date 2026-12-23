@@ -67,3 +67,11 @@ from system Chrome because they are Keychain-encrypted and fragile.
 - `tasks.set_sheet` re-stamps a REUSED tab (`find_continuation`) with the new errand's sheet — a stale stamp
   routes findings and refreshes to the predecessor's box (the V2-434 «sello rancio»). Never blanks a stamp.
 - The `browse_web` singleton card and sheetless task cards are untouched.
+
+## 2026-12-22 · only workers drive it (INI-103-T7, the operator's decision)
+
+The manifest declares `used_by: workers`, once. `widgets.runtime.workers_only` reads it, and every surface the
+manager sees leaves it out: his words (`runtime.identify`), the manager's index (`brief.index()`), the shortcut
+rows, `widget_action` and `read_widget`. The workers' index (`brief.index(workers=True)`, the workers' «widgets»
+family) and their own bridge (`naming.resolve`, the nav CLI) still offer it. So «el navegador» names the map's GPS
+and nothing else. Guarded in `tests/browser/unit/map/test_take_me_there_guides_on_the_screen_that_asked.py`.

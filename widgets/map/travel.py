@@ -62,13 +62,46 @@ def photon(query, timeout, get):
     return _hit(lat, lon, ", ".join(x for x in parts if x))
 
 
+_PROMINENCE_MARGIN = 0.1          # a candidate this close in prominence to the first is as likely
+
+
+#: What tells two places of one name apart, coarse to fine: the town, then the province or region, then the country.
+_LEVELS = (("city", "town", "village", "municipality"), ("county", "province", "state_district", "state"), ("country",))
+
+
+def _label(row, depth=len(_LEVELS)):
+    """«Name, town, province, country» to `depth` levels — what the voice says back so he hears which place it took."""
+    address, name = row.get("address") or {}, row.get("name") or str(row.get("display_name") or "").partition(",")[0]
+    parts = [name] + [next((address[k] for k in keys if address.get(k)), "") for keys in _LEVELS[:depth]]
+    return ", ".join(dict.fromkeys(x for x in parts if x))[:120]
+
+
+def _distinct(rows):
+    """Places as prominent as the first, each named deep enough to tell apart; one returned twice is one."""
+    rank = [r.get("importance") if isinstance(r.get("importance"), (int, float)) else None for r in rows]
+    near = [r for r, x in zip(rows, rank) if rank[0] is not None and x is not None and x >= rank[0] - _PROMINENCE_MARGIN]
+    places = list({_label(r): r for r in reversed(near)}.values())[::-1]
+    if len(places) < 2:
+        return []
+    named = []
+    for depth in range(1, len(_LEVELS) + 1):     # each one says more than the name they share, and no two alike
+        named = [_label(r, depth) for r in places]
+        if len(set(named)) == len(places) and all(x != _label(r, 0) for x, r in zip(named, places)):
+            break
+    return named
+
+
 def nominatim(query, timeout, get):
     data = get("https://nominatim.openstreetmap.org/search?" + urlencode(
-        {"q": query, "format": "json", "limit": 1}), timeout)
+        {"q": query, "format": "json", "limit": 5, "addressdetails": 1}), timeout)
     if not data:
         return None
     row = data[0]
-    return _hit(row["lat"], row["lon"], row.get("display_name"))
+    hit = _hit(row["lat"], row["lon"], row.get("display_name"))
+    hit["label"] = _label(row, 1)
+    if named := _distinct(data):
+        hit["others"] = named[:4]
+    return hit
 
 
 def city(query, timeout, get):
@@ -107,13 +140,14 @@ def _drive_probe(query, timeout, get):
     def bounded(url, **kwargs):
         return get(url, timeout=timeout)
 
-    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded, "osrm")
+    return navigation.directions({"lat": 52.5163, "lon": 13.3777}, {"lat": 52.52, "lon": 13.405}, bounded,
+                                 navigation.routers()[0])
 
 
 def check_providers(get):
     """Exercise each live adapter independently within the action budget."""
     report = []
-    for provider, probe, *_ in (*GEOCODERS, ("osrm", _drive_probe)):
+    for provider, probe, *_ in (*GEOCODERS, (navigation.routers()[0], _drive_probe)):
         started = monotonic()
         try:
             status = "ok" if probe("Berlin", 1.5, get) else "empty"

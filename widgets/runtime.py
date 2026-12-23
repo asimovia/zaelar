@@ -233,12 +233,18 @@ def _aliases_of(w: dict) -> list[str]:
     return out
 
 
+def workers_only(w: dict | None) -> bool:
+    """A widget its manifest declares `used_by: workers` (the web browser): only workers drive it, so his words never
+    name it, and the manager's index, words and acts never offer it (INI-103-T7, the operator's decision)."""
+    return str((w or {}).get("used_by") or "") == "workers"
+
+
 def _identify_index() -> list[dict]:
     sig = (_signature(), _lang())
     if sig == _index["sig"]:
         return _index["rows"]
     rows = []
-    for w in catalog():
+    for w in (w for w in catalog() if not workers_only(w)):
         aliases = _aliases_of(w)
         rows.append({"w": w, "aliases": aliases,
                      "alias_tokens": {t for a in aliases for t in a.split() if t not in _STOP}})

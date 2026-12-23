@@ -18,8 +18,8 @@ from widgets import actions, brief, runtime
 
 
 def _catalogue() -> list[tuple[str, str, dict]]:
-    return [(str(m.get("id")), n, s) for m in runtime.catalog() for n, s in sorted((m.get("actions") or {}).items())
-            if isinstance(s, dict) and s.get("internal") is not True and s.get("row_verb") is not True]
+    return [(str(m.get("id")), n, s) for m in runtime.catalog() if not runtime.workers_only(m)    # the manager's
+            for n, s in sorted((m.get("actions") or {}).items()) if isinstance(s, dict) and s.get("internal") is not True and s.get("row_verb") is not True]
 
 
 WORK = [(w, a) for w, a, s in _catalogue() if not actions.direct(s, a)]

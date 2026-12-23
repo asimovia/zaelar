@@ -92,14 +92,21 @@ def _learn(db, p, current, locate):
     return {"place": entry}
 
 
-def _route(db, target):
+def _route(db, target, screen=""):
+    """One trip: its destination, its links and the screen that asked, which is the one that guides it."""
     plan = travel.plan(target, db["mode"], db["origin"])
-    db["guidance"] = {**{k: target[k] for k in ("name", "lat", "lon")}, **plan, "trip": str(db["updated"])}
-    return {"destination": target["name"], "mode": db["mode"], "links": plan["links"],
-            "status": "ready — opt into a routing provider and tap Start GPS on this device" if db["mode"] == "driving" else "external directions"}
+    db["guidance"] = {**{k: target[k] for k in ("name", "lat", "lon")}, **plan, "trip": str(db["updated"]),
+                      "dev": screen or (db.get("guidance") or {}).get("dev", "")}
+    return _trip(db["guidance"])
 
 
-def change(action, db, p, identify, locate, get, stamp):
+def _trip(g):
+    return {"destination": g["name"], "trip": g["trip"], "mode": g["mode"], "links": g["links"],
+            "status": "guidance starts by itself on the screen that asked" if g["mode"] == "driving"
+            else "external directions"}
+
+
+def change(action, db, p, identify, locate, get, stamp, screen=""):
     """Return a receipt for a handled action or None to let the map handle its own pins."""
     saved, pid = db.get("saved", []), p.get("placeId")
     if action == "check_providers":
@@ -132,13 +139,19 @@ def change(action, db, p, identify, locate, get, stamp):
         return None
     if action != "navigate" and before == (db["mode"], db["origin"]):
         return {"mode": db["mode"], "origin": db["origin"]}
-    db["updated"] = stamp(db["updated"])
     if action == "navigate":
         name = str(p.get("destination") or "").strip()
         if bool(pid) == bool(name):
             raise Refusal("missing_destination")
         target = _by_id(saved + pins(db, identify), pid) if pid else named(saved, name) or locate(name)
-        return _route(db, target)
+        g = db.get("guidance") or {}       # the same destination, mode and origin: repeating the order keeps the trip
+        if g and (g["lat"], g["lon"], g["mode"], g["origin"]) == (target["lat"], target["lon"], db["mode"], db["origin"]):
+            g["dev"] = screen or g.get("dev", "")    # the trip stays; the screen asking now is the one that guides it
+            g["asked"] = g.get("asked", 0) + 1       # and a screen stuck short of guiding tries again
+            return _trip(g)
+        db["updated"] = stamp(db["updated"])
+        return _route(db, target, screen)
+    db["updated"] = stamp(db["updated"])
     if db.get("guidance"):
         _route(db, db["guidance"])
     return {"mode": db["mode"], "origin": db["origin"]}

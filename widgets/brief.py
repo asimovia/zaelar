@@ -130,7 +130,7 @@ INDEX_MISSION = 70
 INDEX_MAX_TOKENS = 1_443   # +103 2026-12-18 measured: stories +71 (a new widget, #810) and map +35 (road navigation, #809; `check_providers` stays offered: «Check services» and by voice); +30 2026-12-10 (V2-952 T4): video lists as collections, 7 new acts
 
 
-def index(mission_chars: int = INDEX_MISSION) -> list[str]:
+def index(mission_chars: int = INDEX_MISSION, *, workers: bool = False) -> list[str]:
     """THE index of what the widgets can do, one line per widget of the catalogue, by id: «id — mission · actions:
     <every GLOBAL action it OFFERS>» — the names `_offered_action_names(screen=None)` gives (never an internal op,
     never a row's verb, never one declared `on` a screen: those reach the model with the widget in front, FRONT, or
@@ -138,7 +138,8 @@ def index(mission_chars: int = INDEX_MISSION) -> list[str]:
     the conversation's prefix and the worker's widgets family. Byte-stable while no widget changes (sorted by id, and
     no screen read), so the provider caches it."""
     out = []
-    for w in sorted((w for w in runtime.catalog() if w.get("id")), key=lambda w: str(w["id"])):
+    for w in sorted((w for w in runtime.catalog() if w.get("id") and (workers or not runtime.workers_only(w))),
+                    key=lambda w: str(w["id"])):        # a workers-only widget is in the workers' index alone
         wid = str(w["id"])
         mission = _purpose(str(w.get("whenToUse") or w.get("title") or "").strip().replace("\n", " "), mission_chars)
         acts = (runtime.get(wid) or {}).get("actions")

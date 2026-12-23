@@ -1,4 +1,6 @@
-// The live track belongs to this screen. Only the fix used to ask for a route leaves it.
+// The live track belongs to the screen that asked for the trip: it opens the map full screen and guides by itself
+// (INI-103-T7). Another screen showing the same trip guides only on a tap there. Only the fix used to ask for a
+// route leaves the screen, and the engine refuses it while his location switch is off.
 import {glyph, routeLinks} from "./planner.js";
 
 const metres = 111320;
@@ -17,11 +19,12 @@ function road(result) {
     for(let j = line.length-2; j >= 0; j--){
       const s = segment(line[j], line[j+1], line[j][1]);
       if(!s.length) continue;
-      segments.push({...s, remaining, end, next:result.steps[i+1]});
+      segments.push({...s, remaining, end, next:result.steps[i+1], step:i+1});
       remaining += s.length;
     }
   }
   return {segments:segments.reverse(), total:remaining, duration:result.duration, gap:result.road_end_gap_m,
+          roads:result.steps.map(step => step.name || ""),
           path:result.steps.flatMap(step => step.points)};
 }
 
@@ -40,7 +43,7 @@ function position(route, fix) {
     const score = distance + backward + (prior ? Math.abs(left-prior.left)*0.001 : 0);
     if(score >= nearest) continue;
     nearest = score;
-    at = {distance, left, turn:left-s.end, next:s.next};
+    at = {distance, left, turn:left-s.end, next:s.next, step:s.step};
   }
   return at;
 }
@@ -88,7 +91,7 @@ function metric(parent,tag,label){
   return value;
 }
 
-export function follow(view, target, ctx, t, paint, report, stopped){
+export function follow(view, target, ctx, t, paint, report, stopped, covered){
   const panel = document.createElement("section"), line = document.createElement("strong");
   panel.className = "mapguide";
   line.setAttribute("role","status");
@@ -110,7 +113,8 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     b.className = "hb-btn hb-btn--secondary"; b.type = "button"; b.textContent = label; b.onclick = action; actions.append(b);
     return b;
   };
-  let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0;
+  let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0, retried;
+  const told = new Set(); let revision = "", screen = "";   // the steps said on THIS route (the engine's id): a reroute starts anew
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -119,7 +123,7 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     clearInterval(watcher);
     pending = false;
   };
-  // Keep the route and the local opt-in only while this same trip remains mounted.
+  // Keep the route only while this same trip remains mounted.
   const pause = () => {
     halt();
     locate();
@@ -129,32 +133,57 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     }, 500);
   };
   const dispose = () => { closed = true; halt(); };
-  const show = (phase, title, summary = "", maneuver = "") => {
+  // What the screen shows of the trip is ONE object: it paints the panel and it is the state the engine reads.
+  const show = (phase, title, summary = "", maneuver = "", trip = {}) => {
     panel.dataset.phase = phase;
     view.parentElement.dataset.phase = phase;
-    if(phase === "guiding") arrival.append(stop);
-    else actions.append(stop);
+    if(phase === "guiding") arrival.append(voice,stop);
+    else actions.append(voice,stop);
     if(line.textContent !== title) line.textContent = title;
-    detail.textContent = [phase === "ready" ? "" : target.name, summary].filter(Boolean).join(" · ");
-    report(phase,maneuver);
+    detail.textContent = [title === target.name ? "" : target.name, summary].filter(Boolean).join(" · ");
+    const named = String(target.name || "");      // a destination given as coordinates has no name: never a position
+    report(phase,maneuver,{destination:/^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*$/.test(named) ? "" : named, ...trip});
   };
-  const wait = (label) => {
+  // Each state the voice says as it is: without permission, without a position, without a route, switch off.
+  const wait = (phase, label) => {
     halt();
-    show("unavailable",label);
-    resume.textContent = t("resume",null,"Resume");
+    show(phase,label);
     resume.hidden = !driving;
   };
-  const unavailable = () => wait(t("no_route",null,"Route unavailable"));
-  const fixNeeded = () => wait(t("gps",null,"Location unavailable"));
+  const unavailable = () => wait("no_route",t("no_route",null,"Route unavailable"));
+  // The route service that missed twice is its own state, on the screen and said once: never «no route».
+  const down = () => {
+    const line = t("router_down",null,"The route service isn't answering. Ask me again to retry.");
+    wait("router_down",line);
+    Promise.resolve(ctx.action("announce", {trip:target.trip, route:`down:${lastRequest}`, step:0, dev:screen,
+      text:line})).catch(() => {});
+  };
+  const fixNeeded = (error) => error === "denied"
+    ? wait("no_permission",t("no_permission",null,"Location is not allowed for Zaelar on this device"))
+    : wait("no_position",t("gps",null,"Location unavailable"));
+  const switchedOff = () => wait("location_off",t("location_off",null,"Location is off in Zaelar's privacy settings"));
   const locate = () => show("locating",t("locating",null,"Waiting for GPS"));
+  // A router that never answered is asked once more by itself; a second miss, or a real «no route», waits for him.
+  const failed = (error, run) => {
+    pending = false;
+    if(error === "location_off") return switchedOff();
+    if(error === "no_route") return unavailable();
+    if(retried) return down();
+    retried = true; lastRequest = 0;
+    setTimeout(() => { if(run === generation && latest) update(latest); }, 2000);
+  };
   const update = async (fix) => {
     if(!live()) return;
-    if(!fix || fix.error) return fixNeeded();
+    if(!fix || fix.error) return fixNeeded(fix && fix.error);
     latest = fix;
     if(fix.accuracy > 50) return locate();
     if(pending) return;
-    const at = route && position(route,fix);
-    if(!at || at.distance > Math.max(45,(fix.accuracy || 0)*2)){
+    const at = route && position(route,fix), off = Math.max(45,(fix.accuracy || 0)*2);
+    // Off the road at the fix the route was asked from (a building, a car park): the route starts at the nearest
+    // road point, so guidance starts there; only moving away from that fix while off the road asks a new one.
+    const moved = !route?.from || Math.hypot((fix.lon-route.from.lon)*metres*Math.cos(fix.lat*Math.PI/180),
+      (fix.lat-route.from.lat)*metres) > off;
+    if(!at || (at.distance > off && moved)){
       show("routing",t("routing",null,"Finding a route"));
       paint(fix, []);
       if(Date.now() - lastRequest < 12000) return;
@@ -162,17 +191,19 @@ export function follow(view, target, ctx, t, paint, report, stopped){
       pending = true;
       const run = generation;
       try{
-        const result = await ctx.action("directions", {trip:target.trip, provider:choice.value, origin:{lat:fix.lat,lon:fix.lon}});
+        const result = await ctx.action("directions", {trip:target.trip, origin:{lat:fix.lat,lon:fix.lon}});
         if(run !== generation) return;
         if(!live()) return pause();
         pending = false;
-        if(!result || !result.ok) return unavailable();
+        if(!result || !result.ok) return failed(result?.error, run);
+        retried = false;
         route = road(result);
+        route.from = {lat:fix.lat, lon:fix.lon};
+        revision = result.route; told.clear();
         if(!route.total) return unavailable();
         if(latest.accuracy > 50) return locate();
-        if(position(route,latest).distance > 100) return unavailable();
         return update(latest);
-      }catch(error){ if(run === generation) live() ? unavailable() : pause(); }
+      }catch(error){ if(run === generation) live() ? failed("", run) : pause(); }
       return;
     }
     // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
@@ -192,21 +223,29 @@ export function follow(view, target, ctx, t, paint, report, stopped){
       sign.dataset.arrow = arrow;
       sign.replaceChildren(glyph(paths[arrow]));
     }
-    range.textContent = distance(at.turn, ctx.lang);
     const arrivalTime = new Date(Date.now() + route.duration * at.left / route.total * 1000);
+    const trip = {turn_in:distance(at.turn, ctx.lang), remaining_distance:distance(at.left,ctx.lang),
+      remaining_time:minutes < 60 ? t("minutes",{n:minutes},"{n} min")
+        : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min"),
+      arrival:arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"}),
+      road:route.roads[at.step-1] || ""};
+    range.textContent = trip.turn_in;
     eta.dateTime = arrivalTime.toISOString();
-    eta.textContent = arrivalTime.toLocaleTimeString(ctx.lang, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    remaining.textContent = minutes < 60 ? t("minutes",{n:minutes},"{n} min")
-      : t("hours",{hours:Math.floor(minutes/60),minutes:minutes%60},"{hours} h {minutes} min");
-    length.textContent = distance(at.left,ctx.lang);
-    show("guiding",maneuver,"",maneuver);
+    eta.textContent = trip.arrival;
+    remaining.textContent = trip.remaining_time;
+    length.textContent = trip.remaining_distance;
+    show("guiding",maneuver,"",maneuver,trip);
+    // Each turn is said once, as he nears it (or as guidance starts), through the engine's out-of-turn mouth.
+    if(!told.has(at.step) && (at.turn <= 250 || !told.size)){
+      told.add(at.step);
+      Promise.resolve(ctx.action("announce", {trip:target.trip, step:at.step, route:revision, dev:screen,
+        text:t("in",{distance:distance(at.turn,ctx.lang)},"In {distance}") + ", " + maneuver})).catch(() => {});
+    }
   };
   async function start(){
     halt();
-    if(!choice.checked) return;
-    consent.hidden = true;
-    resume.hidden = true;
-    lastRequest = 0;
+    resume.hidden = here.hidden = true;
+    lastRequest = 0; retried = false;
     locate();
     const run = generation;
     try{
@@ -220,22 +259,18 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     }catch(error){ if(run === generation) fixNeeded(); }
   }
   const driving = !target.mode || target.mode === "driving";
-  const resume = button(t("start",null,"Start GPS"), start);
-  resume.hidden = !driving;
-  const consent = document.createElement("label"), choice = document.createElement("input");
-  if(driving){
-    choice.type = "checkbox";
-    choice.value = "osrm";
-    choice.autocomplete = "off";
-    consent.append(choice,t("allow",null,"Share GPS and destination with the public OSRM demo for this trip"));
-    actions.before(consent);
-    resume.disabled = true;
-    choice.onchange = () => { resume.disabled = !choice.checked; };
-  }
+  const resume = button(t("resume",null,"Resume"), start);
+  const here = button(t("here",null,"Guide here"), () => {   // his tap claims the trip here, by the same order
+    Promise.resolve(ctx.action("navigate", {destination:`${target.lat},${target.lon}`, dev:screen})).catch(() => {}); start(); });
+  resume.hidden = here.hidden = true;
+  // The route's voice: his tap takes the same door as his words (`mute_guidance`), the label follows `muted`.
+  const voice = button("🔊", () => Promise.resolve(ctx.action(panel.dataset.muted === "true" ? "unmute_guidance"
+    : "mute_guidance", {})).catch(() => {}));
+  voice.classList.add("mapvoice");
   const stop = button(t("stop",null,"Stop"), async () => {
     halt();
     // GPS is off locally. Only the matching trip's confirmed removal can report idle.
-    stop.disabled = resume.hidden = true;
+    stop.disabled = resume.hidden = here.hidden = true;
     show("unavailable", "…");
     let result;
     try{ result = await ctx.action("stop_navigation", {trip:target.trip}); }
@@ -243,24 +278,35 @@ export function follow(view, target, ctx, t, paint, report, stopped){
     if(closed) return;
     if(result?.ok) return stopped();
     stop.disabled = false;
-    wait(t("stop_failed", null, "Unable to end trip"));
+    wait("unavailable",t("stop_failed", null, "Unable to end trip"));
   });
-  // A shared map may be open on several devices. Only the local tap starts a watcher.
   const origin = target.origin?.name;
-  const summary = driving ? t("provider",null,"Experimental. Keep the map visible. No spoken turns.") : t("external",null,"Open directions in a map service");
-  show("ready",target.name,
-    [origin ? t("links_from",{name:origin},"Links from {name}") : "",summary].filter(Boolean).join(" · "));
-  if(driving){
-    const options = document.createElement("details"), label = document.createElement("summary");
-    label.textContent = t("options",null,"Other options");
-    options.className = "mapoptions";
-    options.append(label);
-    const service = document.createElement("small");
-    service.textContent = t("routing_service",null,"Route calculation") + " · OSRM";
-    options.append(service);
-    routeLinks(options,target);
-    panel.append(options);
-  }else routeLinks(panel,target);
+  if(!driving){
+    show("links",target.name,
+      [origin ? t("links_from",{name:origin},"Links from {name}") : "",t("external",null,"Open directions in a map service")]
+        .filter(Boolean).join(" · "));
+    routeLinks(panel,target);
+    return dispose;
+  }
+  const options = document.createElement("details"), label = document.createElement("summary");
+  label.textContent = t("options",null,"Other options");
+  options.className = "mapoptions";
+  options.append(label);
+  routeLinks(options,target);
+  panel.append(options);
+  show("locating",t("locating",null,"Waiting for GPS"));
+  // A shared map may be open on several screens: the one that asked takes its screen and guides; another offers a tap.
+  Promise.resolve(typeof ctx.screen === "function" ? ctx.screen() : "").catch(() => "").then(me => {
+    if(closed) return;
+    screen = me || "";
+    if(target.dev && me === target.dev){
+      try{ if(typeof ctx.fullscreen === "function") ctx.fullscreen(true); }catch(_){ /* the host keeps its layout */ }
+      setTimeout(() => { if(!closed) covered(); }, 400);   // whether it covers the screen is MEASURED, then reported
+      return start();
+    }
+    here.hidden = false;
+    show("elsewhere",target.name,target.dev ? t("elsewhere",null,"Guiding on the screen that asked") : "");
+  });
   return dispose;
 }
 

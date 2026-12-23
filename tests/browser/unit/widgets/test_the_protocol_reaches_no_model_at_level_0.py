@@ -39,7 +39,7 @@ def _what_models_read(monkeypatch, wid: str, man: dict) -> dict:
     from widgets import brief, runtime
     real = runtime.get
     monkeypatch.setattr(runtime, "get", lambda w: man if str(w).split("::")[0] == wid else real(w))
-    line = next(x for x in brief.index() if x.startswith(f"{wid} "))
+    line = next(x for x in brief.index(workers=True) if x.startswith(f"{wid} "))   # every widget, the workers' too
     return {"index": line, "offered": brief.offered_by_screen(man.get("actions") or {}, hints=True),
             "card": widget_card.card(wid), "read_widget": worker_api_exec._without_protocol(man)}
 

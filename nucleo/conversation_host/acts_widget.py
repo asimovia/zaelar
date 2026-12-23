@@ -24,11 +24,11 @@ def _offered(base: str) -> dict:
 
 def _widget_target(args: dict) -> "tuple[str, str, dict] | ToolResult":
     """Resolve the declared action and row identities before entering the widget."""
-    from widgets import actions as wactions, brief, instances, read as widget_read, refs
+    from widgets import actions as wactions, brief, instances, read as widget_read, refs, runtime as runtime_
     named, action = str(args.get("widget") or "").strip(), str(args.get("action") or "").strip()
     payload = args.get("payload") if isinstance(args.get("payload"), dict) else {}
     wid = widget_read.resolve(named)
-    if wid is None:
+    if wid is None or runtime_.workers_only(runtime_.get(wid.split("::", 1)[0])):   # only workers drive it
         return _not_found(named)
     base = wid.split("::", 1)[0]
     offered = _offered(base)
@@ -99,7 +99,7 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
         return target
     card, action, payload, hit = *target, target[2].pop("_ref", None)   # `hit`: the row(s) `pos` named (§22)
     from nucleo.acts import frontend, data_ops
-    from widgets import actions as wactions, producers
+    from widgets import actions as wactions, producers, state_render
     work = payload.pop("_work", False) or str(args.get("run_at") or "").strip()
     mode = wactions.ESCALATE if work else await asyncio.to_thread(frontend.action_mode_now, card, action, payload)
     if mode == wactions.CONFIRM:
@@ -109,9 +109,9 @@ async def widget_act(args: dict, effect_id: str | None) -> ToolResult:
     kind = act_class("widget_action", args)
     if not kind:
         return ToolResult("failed", {"reason": "unclassified_action", "action": action})
-    if kind in asked.CHANGES:
-        scope = await asyncio.to_thread(asked.read, routing.said(), kind, target=f"{card.split('::')[0]}.{action}",
-                                        suggestion=routing.take_suggestion())
+    if (ends := await asyncio.to_thread(state_render.ends, card, action)) or kind in asked.CHANGES:   # undoes his work: his words
+        scope = await asyncio.to_thread(asked.read, routing.said(), asked.STOP if ends else kind, suggestion=routing.take_suggestion(),
+                                        target=f"{card}: {ends}" if ends else f"{card.split('::')[0]}.{action}")
         if scope != asked.REQUESTED:
             return ToolResult("failed", {"reason": scope, "action": action})
     box: dict = {}                                         # the end state the door opened for this act

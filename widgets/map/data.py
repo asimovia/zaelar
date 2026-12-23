@@ -22,7 +22,9 @@ from .. import access as _access            # the network: only the hosts the ma
 logger = logging.getLogger(__name__)
 WID = "map"
 _UA = "zaelar-personal-agent/1.0 (+https://zaelar.com)"
-_TIMEOUT_S = 2.5           # a whole action must fit the widget pool's 8 s
+# One provider may use the action's whole budget (the widget pool's 8 s, less a margin): each call opens a new TLS
+# connection, and its handshake in a busy engine was measured at 3.6–6.5 s while the same host answers a shell in 0.2 s.
+_TIMEOUT_S = 7.0
 _MAX_PLACES = 12
 
 
@@ -47,8 +49,8 @@ def _get(url: str, timeout: float = _TIMEOUT_S):
 
 def _geocode(query: str, deadline: float | None = None) -> dict | None:
     """Cap every provider at the remaining budget. A check only between places let one place
-    started with a second to spare run ten, exceeding the pool's eight seconds (V2-773)."""
-    q = " ".join(str(query or "").split())[:200]
+    started with a second to spare run ten, exceeding the pool's eight seconds (V2-773). None answered: Unreachable."""
+    q, heard = " ".join(str(query or "").split())[:200], None     # None: none asked; False: asked, none answered
     if not q or "://" in q:
         return None
     for provider, lookup, interval in travel.GEOCODERS:
@@ -60,8 +62,12 @@ def _geocode(query: str, deadline: float | None = None) -> dict | None:
         try:
             if hit := lookup(q, left, _get):
                 return hit
+            heard = True                         # one answered: an empty answer is «no such place»
         except navigation.INVALID + (AttributeError, OverflowError) as exc:
+            heard = bool(heard)
             logger.debug(f"map: {provider} unavailable ({type(exc).__name__})")
+    if heard is False:
+        raise navigation.Unreachable("no place service answered")
     return None
 
 
@@ -116,6 +122,15 @@ def _queries(p: dict, near: str) -> list[str]:
     return uniq
 
 
+def _pin_hit(query: str, deadline: float):
+    """A pin's lookup: a service that did not answer is a place not pinned this time, said in `misses`."""
+    try:
+        return _geocode(query, deadline)
+    except navigation.Unreachable as exc:
+        logger.debug(f"map: {exc}")
+        return {}
+
+
 def _first_hit(queries: list[str], deadline: float):
     """Ask every way at once, keep the most specific answer that came back — sequentially, three slow tries of ~3 s
     each would not fit the widget pool's deadline."""
@@ -123,7 +138,7 @@ def _first_hit(queries: list[str], deadline: float):
     if not queries:
         return None
     with ThreadPoolExecutor(max_workers=len(queries)) as pool:
-        hits = list(pool.map(lambda q: _geocode(q, deadline), queries))
+        hits = list(pool.map(lambda q: _pin_hit(q, deadline), queries))
     return next((h for h in hits if h), None)
 
 
@@ -245,31 +260,83 @@ def _source_links(source, places: list) -> list | None:
     return out
 
 
+def _location_on() -> bool:       # his switch (`privacy.location`), read here before any fix leaves for a router
+    from config import privacy
+    return privacy.location()
+
+
+def _asking_screen(p: dict) -> str:    # the one that tapped (it names itself), else the screen of the turn running
+    from voice import screens
+    return str(p.get("dev") or screens.current() or "")[:80]
+
+
+def _announce(db: dict, p: dict) -> dict:    # the guiding screen's next turn, by the out-of-turn mouth
+    g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
+    if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
+        return {"ok": False, "error": "Not the trip this screen guides"}
+    from widgets import runtime                          # what each kind of announcement is: the manifest says it
+    kind, kinds = str(p.get("kind") or "guidance"), ((runtime.get(WID) or {}).get("actions") or {}).get("announce", {}).get("kinds") or {}
+    if kind not in kinds:
+        return {"ok": False, "error": "unknown_kind", "kinds": sorted(kinds)}
+    if kinds[kind].get("silenced_by") == "muted" and g.get("muted"):   # his silence calls the turns, never an alert
+        return {"ok": True, "muted": True}
+    from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
+    tag = "turn" if kind == "guidance" else kind
+    return {"ok": say_soon.notify_soon(text, key=f"map:{tag}:{g['trip']}:{p.get('route')}:{p.get('step')}",
+                                       title="map", kind="info", ephemeral=True, push_=False)}
+
+
+def _voice(db: dict, muted: bool) -> dict:    # the route's own voice; the route keeps guiding
+    if not db.get("guidance"):
+        return {"ok": False, "error": "no_route_guided"}
+    db["guidance"]["muted"] = muted
+    db["updated"] = _stamp(db.get("updated"))
+    store.save(WID, db)
+    return {"ok": True, "muted": muted}
+
+
+def _not_reached(exc: Exception) -> dict:
+    """A destination not reached, said as its state (`say`): which place, a service down, or no such place."""
+    if isinstance(exc, navigation.Ambiguous):
+        return {"ok": False, "error": "ambiguous_destination", "options": list(exc.args),
+                "say": "widgets.map.say_ambiguous", "say_args": {"options": " · ".join(exc.args)}}
+    if isinstance(exc, navigation.Unreachable):
+        return {"ok": False, "error": "places_unreachable", "say": "widgets.map.say_unreachable"}
+    return {"ok": False, "error": "unknown_place", "say": "widgets.map.say_unknown_place"}
+
+
 def apply_action(action: str, payload: dict = None) -> dict:
     p = payload or {}
     db = _load()
-    deadline = time.time() + 6.5
+    deadline = time.time() + _TIMEOUT_S
     def locate(value):
         return navigation.destination(value, _access.of(WID).fetch, _geocode, deadline)
 
     try:
-        receipt = places.change(action, db, p, place_id, locate, _get, _stamp)
+        receipt = places.change(action, db, p, place_id, locate, _get, _stamp, screen=_asking_screen(p))
     except places.Refusal as exc:
         return {"ok": False, "error": str(exc)}
-    except navigation.INVALID + (OverflowError,):
-        return {"ok": False, "error": "unknown_place"}
+    except navigation.INVALID + (OverflowError,) as exc:
+        return _not_reached(exc)
     if receipt is not None:
         if action != "resolve_place":
             store.save(WID, db)
+        if action == "navigate" and receipt.get("mode") == "driving" and not _location_on():
+            receipt["status"] = "location_off — his location switch is off, so no position leaves the screen"
         return {"ok": True, **receipt}
-    if action == "directions":
+    if action == "directions":               # each calculation is its own route id, whichever screen asks
         target = db.get("guidance")
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
+        if not _location_on():          # his switch is checked here, before a fix reaches any router
+            return {"ok": False, "error": "location_off"}
         try:
-            return navigation.directions(p.get("origin"), target, _get, p.get("provider"))
-        except navigation.INVALID:
-            return {"ok": False, "error": "No driving route available"}
+            return {**navigation.route(p.get("origin"), target, _get), "route": f"{time.time_ns():x}"}
+        except navigation.INVALID as exc:    # a router that answered «no route» is not one that never answered
+            return {"ok": False, "error": "no_route" if isinstance(exc, (ValueError, KeyError, IndexError))
+                    else "router_unreachable"}
+    if action in ("announce", "mute_guidance", "unmute_guidance"):   # the route's turns: said (a late screen's refused)
+        return _announce(db, p) if action == "announce" else _voice(db, action == "mute_guidance")   # or silenced
     if action == "stop_navigation":
         if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
             return {"ok": False, "error": "Trip changed"}

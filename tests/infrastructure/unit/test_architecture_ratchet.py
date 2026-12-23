@@ -3208,3 +3208,12 @@ _raise("conversation", 32)  # Keep a non-replayable assessment for the current t
 _raise("nucleo/circuit", 1)  # Limit the question-only view to complete non-question lines.
 _raise("nucleo/cli", 12)  # Verify button uniqueness and pass the observed generation to the durable claim.
 _raise("nucleo/conversation_host", 7)  # Correlate a live consent verdict with its call, generation and delivery.
+_raise("widgets", 85)  # INI-103-T7: a trip guided by the screen that asked, its router preference with fallback, homonyms asked, turns said.
+_raise("widgets", 39)  # INI-103-T7 e2e: a place service that never answered is a state (Unreachable), not «no such place»; states said by `say`; homonyms told apart by province or country; router «no route» vs unreachable.
+_raise("widgets", 7)  # INI-103-T7, the operator's decision: a widget declared `used_by: workers` (the web browser) is out of the manager's index, words, shortcut, acts and reads (`runtime.workers_only`), still in the workers' index.
+_raise("nucleo/conversation_host", 3)  # INI-103-T7, the operator's decision: a widget declared `used_by: workers` (the web browser) is out of the manager's index, words, shortcut, acts and reads (`runtime.workers_only`), still in the workers' index.
+_raise("widgets", 10)  # INI-103-T7 cloud audit: an act that ends work in course by its widget's declared stop runs on his words (`state_render.ends`); the map declares its route.
+_raise("nucleo/request", 4)  # same: the bounded reader of his words reads a stop of running work (`asked.STOP`), as it reads a data change.
+_raise("widgets", 2)  # operator, 2026-12-22: a read of a widget carries its whole state line (`state_render.READ_MAX`), the prompt line stays short.
+_raise("widgets", 15)  # operator, 2026-12-22: the route has its own voice (`mute_guidance`/`unmute_guidance`, `muted` shown and reported); FRONT puts the widget in front before the agent's own controls.
+_raise("widgets", 2)  # operator idea, 2026-12-22: the route voice button in the panel (same door as his words) and the map announcement kinds (`guidance` the silence mutes, `alert` it never does).
