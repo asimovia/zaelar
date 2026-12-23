@@ -12,8 +12,9 @@ synthetic road, the A-9 north of 40.000,-3.000, at fixed times (now: 2026-12-23 
   the one that can be said wins, then the one whose source moved last: an old one only drawn never hides a fresh one.
 - The sources are read at once within one budget, one read under way per source that nobody waits for: one that
   hangs is told by its last good read with its own hour while its row keeps it, else unread; the others still told.
-- An average speed camera with one end off the route is not his. A position with no beat for 15 min answers
-  nothing and leaves the store on the next read of the map.
+- An average speed camera with one end off the route is not his. His position lives in the process, never on disk
+  (state.json, history/), and goes after 15 min with no beat. The answer's hour is its incidents', never the
+  cameras' of yesterday.
 - Where no source covers the route, or its source did not answer, the answer says there is no data: never «clear».
 - The act is the trip's heartbeat (the screen's position, kept with the trip, gone when it ends, when he arrives and
   when his location switch is off) and his question; with his location switch off nothing is read.
@@ -188,23 +189,25 @@ def trip(monkeypatch):
     db = {"guidance": {"trip": "t1", "dev": DEV, "name": "North", "lat": 40.3, "lon": -3.0, "mode": "driving"}}
     act = lambda p, on=True: navigation.trip_act("road_beat" if p else "road_ahead", db, p, get=None, stamp=lambda x: 1,  # noqa: E731
                                                  save=lambda _: None, location_on=lambda: on, fetch=fetch)
+    navigation._HERE.clear()
     yield db, act
-    roads._cache.clear(), roads._failed.clear()
+    roads._cache.clear(), roads._failed.clear(), navigation._HERE.clear()
 
 
 def test_the_act_is_the_trips_heartbeat_and_his_question(trip):
     db, act = trip
     beat = act({"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}})
-    assert beat["ok"] and beat["items"][0]["id"] == "dgt:s-yours" and db["guidance"]["at"]["lat"] == 40.0
+    assert beat["ok"] and beat["items"][0]["id"] == "dgt:s-yours" and navigation._HERE["t1"]["at"]["lat"] == 40.0
     assert act({"trip": "t0", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}})["ok"] is False
     asked = act({})                                         # his words: the same list, with its source and hour
     first = asked["ahead"][0]
     assert first["what"] == "stopped vehicle" and first["source"] == "DGT" and first["since"] and first["km_ahead"] == 2.2
     assert asked["no_data"] == [] and asked["sources"] == ["DGT"]
     assert act({}, on=False) == {"ok": False, "error": "location_off"}, "his switch off: nothing is read"
+    act({"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}})
     navigation.trip_act("stop_navigation", db, {"trip": "t1"}, get=None, stamp=lambda x: 1, save=lambda _: None,
                         location_on=lambda: True)
-    assert "guidance" not in db and act({})["error"] == "no_route_guided", "the trip's end takes its position"
+    assert not navigation._HERE and "guidance" not in db and act({})["error"] == "no_route_guided", "the trip's end takes its position"
 
 
 def test_a_position_with_no_beat_for_a_while_is_not_used_and_goes(trip, monkeypatch):
@@ -213,14 +216,38 @@ def test_a_position_with_no_beat_for_a_while_is_not_used_and_goes(trip, monkeypa
     later = NOW + navigation.POSITION_S + 1                 # his card closed, his phone died: no beat since
     monkeypatch.setattr(roads.time, "time", lambda: later)
     assert act({})["error"] == "no_position_yet", "an old position does not answer"
-    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "and it goes"
-    from widgets.map import data
-    kept = {"guidance": {"trip": "t1", "at": {"lat": 40.0, "lon": -3.0, "t": NOW}, "ahead": {"items": []}}}
-    saved = []
-    monkeypatch.setattr(data.store, "load", lambda wid, default: kept)
-    monkeypatch.setattr(data.store, "save", lambda wid, row: saved.append(row))
-    assert "at" not in data._load()["guidance"] and saved and "at" not in saved[-1]["guidance"], \
-        "any read of the map (each turn's digest, the card) takes it off the store"
+    assert "t1" not in navigation._HERE, "and it goes"
+    act({"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}})
+    db["guidance"]["trip"] = "t2"                           # another trip: the last one's position goes
+    assert act({})["error"] == "no_position_yet" and not navigation._HERE
+
+
+def test_his_position_never_reaches_the_disk_and_his_question_still_answers(monkeypatch, tmp_path):
+    from widgets import store
+    roads._cache.clear(), roads._failed.clear(), getattr(navigation, "_HERE", {}).clear()
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(roads.time, "time", lambda: NOW)
+    fetch = lambda url, **_: {"status": 200, "text": (HERE / TEXT[next(s["id"] for s in roads.SOURCES  # noqa: E731
+                                                                         if s["url"] == url)]).read_text()}
+    navigation._remember("r1", STEPS)
+    db = {"guidance": {"trip": "t1", "dev": DEV, "name": "North", "lat": 40.3, "lon": -3.0, "mode": "driving"}}
+    save = lambda row: store.save("map", row)          # noqa: E731
+    save(db), save({**db, "updated": 1})                # a state and its history, as a trip leaves them
+    act = lambda name, p: navigation.trip_act(name, db, p, get=None, stamp=lambda x: 1, save=save,  # noqa: E731
+                                              location_on=lambda: True, fetch=fetch)
+    for _ in range(3):
+        assert act("road_beat", {"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0123, "lon": -3.0}})["ok"]
+    on_disk = " ".join(p.read_text() for p in tmp_path.rglob("*.json"))
+    assert on_disk and "40.0123" not in on_disk and '"at"' not in on_disk, "his position stays off state.json and history/"
+    assert act("road_ahead", {})["ahead"][0]["what"] == "stopped vehicle", "and his question still answers"
+    navigation._HERE.clear(), roads._cache.clear()
+
+
+def test_the_answers_hour_is_its_incidents_never_the_cameras_of_yesterday():
+    read = [{"source": "DGT", "gives": "cameras", "at": NOW - 20 * 3600, "ok": True},
+            {"source": "DGT", "gives": "incidents", "at": NOW - 60, "ok": True}]
+    told = navigation._told({"items": [], "gaps": [], "read": read, "t": NOW})
+    assert told["as_of"] == navigation._clock(NOW - 60), "the hour of its incidents, read a minute ago"
 
 
 def test_his_position_goes_when_he_arrives_and_when_his_location_is_off(trip):
@@ -228,10 +255,10 @@ def test_his_position_goes_when_he_arrives_and_when_his_location_is_off(trip):
     beat = {"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}}
     act(beat)
     assert act({"trip": "t1", "dev": DEV, "ended": True})["ok"]
-    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "arrived: his last position is not kept"
+    assert not navigation._HERE, "arrived: his last position is not kept"
     act(beat)
     act(beat, on=False)
-    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "his switch off: his position is not kept"
+    assert not navigation._HERE, "his switch off: his position is not kept"
 
 
 def _drive(pg, items, speed, start=0):

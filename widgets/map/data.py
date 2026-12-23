@@ -32,8 +32,6 @@ def _seed() -> dict:
 
 def _load() -> dict:            # `muted`: the route's voice is HIS setting, kept across trips (a trip's own, before)
     kept = store.load(WID, {})
-    if navigation.expire(kept):     # every read of the map (each turn's digest, the card, an act) drops a stale position
-        store.save(WID, kept)
     return {**_seed(), "mode": "driving", "origin": None, "saved": [], "providers": [], "providers_checked_at": 0.0,
             **kept, "muted": bool(kept.get("muted") or (kept.get("guidance") or {}).get("muted"))}
 

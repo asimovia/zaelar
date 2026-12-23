@@ -156,9 +156,12 @@
   15 min, cameras a week), else unread (said as no data); the answer's hour is its oldest read, never «now».
 - An average speed camera is whole or nothing (`whole` in its kind's row): with one end off the route he is never
   measured by it, so it is neither drawn nor said.
-- His position (`guidance.at`) goes after 15 min with no beat (`navigation.POSITION_S`): ignored by the act and
-  dropped from the store by `navigation.expire`, which `data._load` runs on every read of the map (each turn's
-  digest, the card, every act). With nothing reading the map it stays on disk until the next read.
+- His position never reaches the disk: it lives in the process with its routes (`navigation._HERE`, trip → at,
+  route, ahead), so neither `state.json` nor `history/` holds it and the beat saves nothing. The screen, the model
+  and a worker's act all run in the one engine process (a worker's tool posts to `/api/worker/act`). It goes at
+  arrival, at stop, with another trip and with his location off; after 15 min with no beat (`POSITION_S`) it
+  answers nothing and goes. A restart loses it with the routes: the screen asks a new route and beats again.
+- The answer's hour is its incidents' oldest read: a fixed camera needs no hour.
 - Matching: his road (the item's road among the refs of the route's steps around it) AND within 100 m of the line.
   Measured on six real routes: the same road at 5-16 m median, 61 m at most; service roads and crossings at 5-53 m,
   set apart by their name. The other carriageway (its way against the route's bearing) is dropped. One kind within

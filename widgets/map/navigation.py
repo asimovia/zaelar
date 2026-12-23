@@ -267,15 +267,7 @@ def _clock(t):
 
 
 POSITION_S = 900      # a position with no beat for 15 min (his card closed, his phone dead) answers nothing and goes
-
-
-def expire(db, now=None):
-    """His position leaves the trip once no beat has come for POSITION_S: True when it went (the caller saves)."""
-    g = db.get("guidance") or {}
-    if (g.get("at") or {}).get("t", 0) < (now or time.time()) - POSITION_S and "at" in g:
-        g.pop("at", None), g.pop("ahead", None)
-        return True
-    return False
+_HERE: dict = {}      # trip id → {at, route, ahead}: his position lives in this process with its routes, never on disk
 
 
 def _road_ahead(db, p, fetch, save):
@@ -285,26 +277,25 @@ def _road_ahead(db, p, fetch, save):
     if not g:
         return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route",
                 "status": "no trip is under way: say so; his question starts no trip"}
-    if expire(db):
-        save(db)
+    for trip in [t for t in _HERE if t != g["trip"]]:          # another trip's position: gone
+        _HERE.pop(trip)
     if (heard := "at" in p) or p.get("ended"):
         if g["trip"] != p.get("trip") or (g.get("dev") and p.get("dev") != g["dev"]):
             return {"ok": False, "error": "Not the trip this screen guides"}
     if p.get("ended"):                                         # arrived: the heartbeat's last beat keeps no position
-        return _forget(db, save)
+        return _forget()
     if heard:
         lat, lon = coordinates(p["at"]["lat"], p["at"]["lon"])
-        g["at"], g["route"] = {"lat": lat, "lon": lon, "t": round(time.time())}, str(p.get("route") or "")
-    if not (at := g.get("at")):
+        _HERE[g["trip"]] = {"at": {"lat": lat, "lon": lon, "t": round(time.time())}, "route": str(p.get("route") or "")}
+    here = _HERE.get(g["trip"]) or {}
+    if not (at := here.get("at")) or at["t"] < time.time() - POSITION_S:
+        _HERE.pop(g["trip"], None)                             # none yet, or no beat for 15 min: it answers nothing
         return {"ok": False, "error": "no_position_yet", "say": "widgets.map.say_no_position_yet"}
-    if (route := _prepared(g.get("route"))) is None:          # a route this process never gave (a restart): his last
-        if not heard and g.get("ahead"):                       # list, as of its hour; the screen asks a new route
-            return _told(g["ahead"])
+    if (route := _prepared(here["route"])) is None:            # a route this process never gave: the screen asks anew
         return {"ok": False, "error": "route_unknown"}
     got = roads.ahead(route, (at["lat"], at["lon"]), roads.for_route(route, fetch))
-    g["ahead"] = {"items": got["items"][:20], "gaps": got["gaps"], "read": got["read"], "t": at["t"]}
-    save(db)
-    return {"ok": True, **got} if heard else _told(g["ahead"])
+    here["ahead"] = {"items": got["items"][:20], "gaps": got["gaps"], "read": got["read"], "t": at["t"]}
+    return {"ok": True, **got} if heard else _told(here["ahead"])
 
 
 _SAID = {"stopped": "stopped vehicle", "congestion": "slow traffic", "closure": "road closed", "lane_closed": "lane closed",
@@ -312,11 +303,9 @@ _SAID = {"stopped": "stopped vehicle", "congestion": "slow traffic", "closure": 
          "weather": "bad weather", "obstacle": "obstacle on the road", "other": "incident"}
 
 
-def _forget(db, save):
-    """His position and what lay ahead of it leave the trip: arrived, or his location switch off."""
-    g = db.get("guidance") or {}
-    if [g.pop(k, None) for k in ("at", "ahead")] != [None, None]:
-        save(db)
+def _forget():
+    """His position and what lay ahead of it go: arrived, stopped, or his location switch off."""
+    _HERE.clear()
     return {"ok": True}
 
 
@@ -330,7 +319,8 @@ def _told(ahead):
     no_data = [f"{g['km']} km without {g['gives']} data" + (" (its source did not answer)" if g["why"] == "unread"
                else "") for g in ahead["gaps"]]
     return {"ok": True, "no_data": no_data, "unread": unread, "ahead": items,
-            "as_of": _clock(min([r["at"] for r in ahead["read"] if r["ok"]] or [ahead["t"]])),   # its oldest read
+            "as_of": _clock(min([r["at"] for r in ahead["read"] if r["ok"] and r["gives"] == "incidents"] or [ahead["t"]])),
+            # its incidents' oldest read: a fixed camera needs no hour
             "sources": sorted({r["source"] for r in ahead["read"] if r["ok"]}),
             "status": ("first say where there is no data (no_data, unread): there, nothing is known, which is never "
                        "«nothing listed»; then " if no_data or unread else "") +
@@ -345,7 +335,7 @@ def trip_act(action, db, p, *, get, stamp, save, location_on, fetch=None):
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
         if not location_on():          # his switch is checked here, before a fix reaches any router
-            return {**_forget(db, save), "ok": False, "error": "location_off"}       # and his last position goes
+            return {**_forget(), "ok": False, "error": "location_off"}       # and his last position goes
         try:
             got = {**route(p.get("origin"), target, get), "route": f"{time.time_ns():x}"}
             _remember(got["route"], got["steps"])
@@ -358,14 +348,13 @@ def trip_act(action, db, p, *, get, stamp, save, location_on, fetch=None):
     if action == "stop_navigation":
         if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
             return {"ok": False, "error": "Trip changed"}
-        db.pop("guidance", None)
+        db.pop("guidance", None), _forget()
         db["updated"] = stamp(db.get("updated"))
         save(db)
         return {"ok": True}
     if action in ("road_ahead", "road_beat"):    # his question / the screen's heartbeat; nothing while his switch is off
         p = p if action == "road_beat" else {}
-        return _road_ahead(db, p, fetch, save) if location_on() else {**_forget(db, save), "ok": False,
-                                                                       "error": "location_off"}
+        return _road_ahead(db, p, fetch, save) if location_on() else {**_forget(), "ok": False, "error": "location_off"}
     if action == "repeat_turn":            # he asked: the turn the panel shows, heard even with the route's voice off
         return _turn_now(db)
     if action == "set_view":               # how the trip is drawn, his for this trip: the route itself is not touched
