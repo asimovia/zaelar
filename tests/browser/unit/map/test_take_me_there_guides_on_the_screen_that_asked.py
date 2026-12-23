@@ -385,7 +385,7 @@ def _routes(pg, answers):
     """The screen's router answers in this order (a JS literal each), the last one repeated."""
     pg.evaluate("""answers => { let n = 0; window.asked = 0;
       window.__ctx.action = async (name, p) => name === 'announce' ? (window.said.push(p), {ok:true})
-        : name === 'road_ahead' ? {ok:true, items:[]}          // the road ahead is its own door, not the router
+        : name === 'road_beat' ? {ok:true, items:[]}           // the road ahead is its own door, not the router
         : (window.asked++, eval('(' + answers[Math.min(n++, answers.length - 1)] + ')')); }""", answers)
 
 

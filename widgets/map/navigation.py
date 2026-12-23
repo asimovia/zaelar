@@ -273,9 +273,12 @@ def _road_ahead(db, p, fetch, save):
     if not g:
         return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route",
                 "status": "no trip is under way: say so; his question starts no trip"}
-    if (heard := "at" in p):
+    if (heard := "at" in p) or p.get("ended"):
         if g["trip"] != p.get("trip") or (g.get("dev") and p.get("dev") != g["dev"]):
             return {"ok": False, "error": "Not the trip this screen guides"}
+    if p.get("ended"):                                         # arrived: the heartbeat's last beat keeps no position
+        return _forget(db, save)
+    if heard:
         lat, lon = coordinates(p["at"]["lat"], p["at"]["lon"])
         g["at"], g["route"] = {"lat": lat, "lon": lon, "t": round(time.time())}, str(p.get("route") or "")
     if not (at := g.get("at")):
@@ -295,11 +298,20 @@ _SAID = {"stopped": "stopped vehicle", "congestion": "slow traffic", "closure": 
          "weather": "bad weather", "obstacle": "obstacle on the road", "other": "incident"}
 
 
+def _forget(db, save):
+    """His position and what lay ahead of it leave the trip: arrived, or his location switch off."""
+    g = db.get("guidance") or {}
+    if [g.pop(k, None) for k in ("at", "ahead")] != [None, None]:
+        save(db)
+    return {"ok": True}
+
+
 def _told(ahead):
     """His answer: each item with its road, distance, way, source and hour; a stretch with no data said as such."""
     items = [{"what": _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
               "way": {"yours": "his way", "both": "both ways"}.get(x["way"], "way not confirmed"),
-              "since": _clock(x["since"]), "source": x["source"]} for x in ahead["items"]]
+              "since": _clock(x["since"]), "source": x["source"], **({"inside": "he is in it now"} if x.get("inside")
+                                                                    else {})} for x in ahead["items"]]
     unread = sorted({r["source"] for r in ahead["read"] if not r["ok"]})
     no_data = [f"{g['km']} km without {g['gives']} data" + (" (its source did not answer)" if g["why"] == "unread"
                else "") for g in ahead["gaps"]]
@@ -318,7 +330,7 @@ def trip_act(action, db, p, *, get, stamp, save, location_on, fetch=None):
         if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
             return {"ok": False, "error": "No matching trip"}
         if not location_on():          # his switch is checked here, before a fix reaches any router
-            return {"ok": False, "error": "location_off"}
+            return {**_forget(db, save), "ok": False, "error": "location_off"}       # and his last position goes
         try:
             got = {**route(p.get("origin"), target, get), "route": f"{time.time_ns():x}"}
             _remember(got["route"], got["steps"])
@@ -335,8 +347,10 @@ def trip_act(action, db, p, *, get, stamp, save, location_on, fetch=None):
         db["updated"] = stamp(db.get("updated"))
         save(db)
         return {"ok": True}
-    if action == "road_ahead":             # nothing leaves or is told while his location switch is off
-        return _road_ahead(db, p, fetch, save) if location_on() else {"ok": False, "error": "location_off"}
+    if action in ("road_ahead", "road_beat"):    # his question / the screen's heartbeat; nothing while his switch is off
+        p = p if action == "road_beat" else {}
+        return _road_ahead(db, p, fetch, save) if location_on() else {**_forget(db, save), "ok": False,
+                                                                       "error": "location_off"}
     if action == "repeat_turn":            # he asked: the turn the panel shows, heard even with the route's voice off
         return _turn_now(db)
     if action == "set_view":               # how the trip is drawn, his for this trip: the route itself is not touched

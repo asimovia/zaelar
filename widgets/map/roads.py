@@ -90,10 +90,15 @@ def _records(text, tag, need="id"):
         for _, el in parser.read_events():
             if el.tag.rsplit("}", 1)[-1] != tag or need not in el.attrib:
                 continue
-            f = {"@": {k.rsplit("}", 1)[-1]: v for k, v in el.attrib.items()}}
+            f = {"@": {k.rsplit("}", 1)[-1]: v for k, v in el.attrib.items()}, "@ends": {}}
             for e in el.iter():
+                name = e.tag.rsplit("}", 1)[-1]
                 if e.text and e.text.strip():
-                    f.setdefault(e.tag.rsplit("}", 1)[-1], []).append(e.text.strip())
+                    f.setdefault(name, []).append(e.text.strip())
+                if name in ("from", "to"):           # a stretch's two ends by name: its file gives `to` first
+                    got = {x.tag.rsplit("}", 1)[-1]: x.text for x in e.iter() if x.tag.endswith(("latitude", "longitude"))}
+                    if "latitude" in got and "longitude" in got:
+                        f["@ends"][name] = (float(got["latitude"]), float(got["longitude"]))
             el.clear()
             yield f
 
@@ -103,7 +108,17 @@ def _first(f, *names):
 
 
 def _points(f):
+    """A stretch as from → to; anything else as its points."""
+    ends = f.get("@ends") or {}
+    if "from" in ends and "to" in ends:
+        return [ends["from"], ends["to"]]
     return [(float(a), float(b)) for a, b in zip(f.get("latitude", []), f.get("longitude", []))]
+
+
+def _run(f):
+    """The way a stretch runs, from → to; None for a point or two ends at one place."""
+    pts = _points(f)
+    return _bearing(pts[0], pts[1]) if len(pts) == 2 and pts[0] != pts[1] and f.get("@ends") else None
 
 
 _DGT_KIND = {"vehicleStuck": "stopped", "brokenDownVehicle": "stopped", "vehicleOnFire": "accident",
@@ -135,9 +150,9 @@ def read_dgt(text):
                 or _DGT_KIND.get(_first(f, "roadMaintenanceType")) or next((k for part, k in _DGT_FAMILY if part in family), None)
                 or _DGT_KIND.get(general) or ("obstacle" if "bstruction" in general else "other"))
         until = _stamp(_first(f, "overallEndTime"))
-        named = _first(f, "tpegDirection")
+        named = _NAMED.get(_first(f, "tpegDirection"))     # its named way, else both, else its from → to
         yield {"id": "dgt:" + f["@"].get("id", ""), "kind": kind, "road": _first(f, "roadName"),
-               "way": "both" if _first(f, "tpegDirectionRoad") == "both" else _NAMED.get(named),
+               "way": named if named is not None else "both" if _first(f, "tpegDirectionRoad") == "both" else _run(f),
                "points": _points(f), "since": _stamp(_first(f, "situationRecordVersionTime", "overallStartTime")),
                "until": until, "active": _first(f, "validityStatus") != "suspended", "detail": detail}
 
@@ -152,8 +167,7 @@ def read_cameras(text):
         section = "VelocidadMedia" in ident or "CVM_" in ident or len(pts) > 1
         road = _first(f, "roadNumber") or next((v for v in f.get("value", []) if v[:1].isalpha() and "-" in v), "")
         yield {"id": "cam:" + ident, "kind": "camera_section" if section else "camera", "road": road,
-               "way": _bearing(pts[-1], pts[0]) if section and len(pts) > 1 and pts[0] != pts[-1] else None,
-               "points": pts[-1:] + pts[:1] if section else pts, "since": None, "until": None, "active": True,
+               "way": _run(f) if section else None, "points": pts, "since": None, "until": None, "active": True,
                "detail": "average speed" if section else "fixed"}
 
 
@@ -185,7 +199,7 @@ _cache: dict[str, dict] = {}
 _locks = {s["id"]: threading.Lock() for s in SOURCES}
 
 
-def fresh(source, fetch, now=None):
+def fresh(source, fetch, now=None, budget=6.0):
     """The source's items, read at most once per its period, one read at a time: {"at", "ok", "items"}."""
     now = now or time.time()
     with _locks[source["id"]]:
@@ -193,7 +207,7 @@ def fresh(source, fetch, now=None):
         if kept and now - kept["at"] < (source["period"] if kept["ok"] else 30):
             return kept
         try:
-            got = fetch(source["url"], headers={"Accept": "application/xml"}, timeout=6)
+            got = fetch(source["url"], headers={"Accept": "application/xml"}, timeout=min(6.0, budget))
             if got["status"] >= 400 or got.get("truncated"):
                 raise OSError(f"HTTP {got['status']}" if got["status"] >= 400 else "answer cut")
             kept = {"at": now, "ok": True, "items": [x for x in source["read"](got["text"]) if x["points"] and x["road"]]}
@@ -277,38 +291,47 @@ def ahead(route, at, sources, now=None):
     now = now or time.time()
     mine = _nearest(route, *at) if at else None
     here = route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
-    items, seen = [], set()
+    found = []
     for source, got in sources:
         for it in got["items"]:
             drawn, said = _timing(it, now)
-            if not drawn:
-                continue
-            for lat, lon in it["points"]:
-                hit = _nearest(route, lat, lon)
-                if not hit or hit[0] > NEAR_M:
-                    continue
-                off, k, t = hit
-                step = route["owner"][k]
-                refs = set().union(*route["names"][max(0, step - 1):step + 2])
-                way = _way(it, route, k)
-                if _norm(it["road"]) not in refs or way == "against" or it["id"] in seen:
-                    continue
-                left = route["left"][k] - t * _metres(route["pts"][k], route["pts"][k + 1])
-                if left > here:
-                    continue
-                seen.add(it["id"])
-                if any(x["kind"] == it["kind"] and abs(x["left"] - left) < 300 for x in items):
-                    continue                     # one place, said once: the same kind again within 300 m
-                (a, b), (c, d) = route["pts"][k], route["pts"][k + 1]
-                loose = KINDS[it["kind"]].get("loose")
-                items.append({"id": it["id"], "kind": it["kind"], "road": it["road"], "way": way,
-                              "lat": round(a + (c - a) * t, 6), "lon": round(b + (d - b) * t, 6), "left": round(left),
-                              "ahead": round(here - left), "since": it["since"], "source": source["name"],
-                              "said": said and (way != "unconfirmed" or bool(loose))})
-                break
+            if drawn and (hit := _on_route(route, it)):
+                found.append((source, it, said, hit))
+    # One place, one item: of one kind within 300 m, the one that can be said wins, then the one whose source moved last.
+    found.sort(key=lambda f: (not f[2], -(f[1]["since"] or 0)))
+    items = []
+    for source, it, said, (way, start, end, at) in found:
+        if end > here or any(x["kind"] == it["kind"] and abs(x["left"] - min(start, here)) < 300 for x in items):
+            continue                                     # all of it behind him, or that place already has its item
+        inside = start > here                            # its start behind, its end ahead: he is in it
+        loose = KINDS[it["kind"]].get("loose")
+        items.append({"id": it["id"], "kind": it["kind"], "road": it["road"], "way": way, "lat": at[0], "lon": at[1],
+                      "left": round(min(start, here)), "end": round(end), "inside": inside,
+                      "ahead": 0 if inside else round(here - start), "since": it["since"], "source": source["name"],
+                      "said": said and (way != "unconfirmed" or bool(loose))})
     items.sort(key=lambda x: x["ahead"])
     return {"items": items, "gaps": gaps(route, sources, here), "read": [
         {"source": s["name"], "gives": s["gives"], "at": g["at"], "ok": g["ok"]} for s, g in sources]}
+
+
+def _on_route(route, it):
+    """(way, metres left at its start, at its end, its start on the line) of an item on HIS road within NEAR_M of the
+    route and not against it, or None. Its start is its point farthest from the route's end; its end, the nearest."""
+    hits = []
+    for lat, lon in it["points"]:
+        if not (hit := _nearest(route, lat, lon)) or hit[0] > NEAR_M:
+            continue
+        _, k, t = hit
+        step = route["owner"][k]
+        if _norm(it["road"]) not in set().union(*route["names"][max(0, step - 1):step + 2]):
+            continue
+        (a, b), (c, d) = route["pts"][k], route["pts"][k + 1]
+        hits.append((route["left"][k] - t * _metres((a, b), (c, d)), k, (round(a + (c - a) * t, 6), round(b + (d - b) * t, 6))))
+    if not hits:
+        return None
+    first, last = max(hits), min(hits)
+    way = _way(it, route, first[1])
+    return None if way == "against" else (way, first[0], last[0], first[2])
 
 
 def gaps(route, sources, here=None):
@@ -328,8 +351,26 @@ def gaps(route, sources, here=None):
     return [{"gives": g, "why": w, "km": round(km)} for (g, w), km in out.items() if km >= 1]
 
 
-def for_route(route, fetch):
-    """The sources whose area the route crosses, each read fresh or from its cache: [(source, got)]."""
+BUDGET_S = 6.0      # all the sources together, inside the action's 8 s: one that hangs is unread, the rest still told
+
+
+def for_route(route, fetch, budget=BUDGET_S):
+    """The sources whose area the route crosses, read at once, fresh or from their cache, within one shared budget;
+    one not back by then is unread (its read goes on and fills the cache for the next beat): [(source, got)]."""
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late
     stride = max(1, len(route["pts"]) // 200)
     sample = route["pts"][::stride] + route["pts"][-1:]
-    return [(s, fresh(s, fetch)) for s in SOURCES if any(covers(s["area"], lat, lon) for lat, lon in sample)]
+    wanted = [s for s in SOURCES if any(covers(s["area"], lat, lon) for lat, lon in sample)]
+    if not wanted:
+        return []
+    pool, until = ThreadPoolExecutor(max_workers=len(wanted)), time.time() + budget
+    jobs = [(s, pool.submit(fresh, s, fetch, None, budget)) for s in wanted]
+    out = []
+    for s, job in jobs:
+        try:
+            out.append((s, job.result(timeout=max(0.0, until - time.time()))))
+        except Late:
+            logger.info(f"map: road source {s['id']} late")
+            out.append((s, {"at": time.time(), "ok": False, "items": []}))
+    pool.shutdown(wait=False)
+    return out

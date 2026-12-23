@@ -7,13 +7,18 @@ synthetic road, the A-9 north of 40.000,-3.000, at fixed times (now: 2026-12-23 
 - Each kind is drawn and said for its own time from its last version: a stopped vehicle said 2 h and drawn 6 h, an
   accident said 6 h and drawn 24 h; a closed lane or road said while active up to 30 days, drawn after that.
 - A way not confirmed is drawn and answered, never said, except a closure and a fixed camera (their rows say so).
+- A stretch (the DGT gives `to` before `from`) is told by its start, the nearest point ahead of him; inside it (its
+  start behind, its end ahead) it is said as inside; with no named way it runs from → to. Of one kind within 300 m,
+  the one that can be said wins, then the one whose source moved last: an old one only drawn never hides a fresh one.
+- The sources are read at once within one budget: one that hangs is unread, the others are still told.
 - Where no source covers the route, or its source did not answer, the answer says there is no data: never «clear».
-- The act is the trip's heartbeat (the screen's position, kept with the trip, gone when it ends) and his question; with
-  his location switch off nothing is read.
+- The act is the trip's heartbeat (the screen's position, kept with the trip, gone when it ends, when he arrives and
+  when his location switch is off) and his question; with his location switch off nothing is read.
 - On the card, a simulated trip says each item once, about 2 km or a minute ahead, two in one stretch as one warning,
   and nothing old, of the other carriageway or of another road.
 Disarms (named in the tests): matching by distance only; the other carriageway kept; a stopped vehicle said 6 h; a
-closure's unconfirmed way silenced; the warning said on every fix.
+closure's unconfirmed way silenced; the warning said on every fix; a stretch's points in file order, first match; the
+first item of a place kept; the position kept at arrival.
 """
 from __future__ import annotations
 
@@ -59,13 +64,45 @@ def test_only_his_road_and_his_way_within_reach_of_the_line_are_kept():
 def test_each_kind_is_drawn_and_said_for_its_own_time():
     got = _ahead()
     said = {k: v["said"] for k, v in got.items()}
-    assert said == {"dgt:s-yours": True, "dgt:s-old": False, "dgt:a-fresh": True, "dgt:a-old": False,
+    assert said == {"dgt:s-yours": True, "dgt:s-new": True, "dgt:a-fresh": True, "dgt:a-old": False,
                     "cam:GUID_CABINA_T1": True, "dgt:c-loose": True, "dgt:l-stale": False, "dgt:l-yours": True,
-                    "cam:GUID_CVM_T2": True}, said
+                    "cam:GUID_CVM_T2": True, "dgt:c-long": True}, said
     assert got["dgt:c-loose"]["way"] == "unconfirmed" and got["cam:GUID_CABINA_T1"]["way"] == "unconfirmed"
+    later = _ahead(now=NOW + 5 * 3600)
+    assert "dgt:s-new" in later and not later["dgt:s-new"]["said"], "a stopped vehicle: said 2 h, drawn 6 h"
+    assert "dgt:s-new" not in _ahead(now=NOW + 6.5 * 3600), "a stopped vehicle is drawn 6 h, no more"
     later = _ahead(now=NOW + 6 * 3600)
-    assert "dgt:s-yours" not in later and "dgt:s-old" not in later, "a stopped vehicle is drawn 6 h, no more"
     assert later["dgt:a-fresh"]["said"] is False and "dgt:a-fresh" in later, "an accident: said 6 h, drawn 24 h"
+
+
+def test_a_stretch_is_told_by_where_it_starts_and_inside_it_as_inside():
+    got = _ahead()                                          # the DGT gives `to` before `from`, as its file does
+    assert 5400 <= got["dgt:c-long"]["ahead"] <= 5700, f"told by its start, never its end: {got['dgt:c-long']}"
+    assert got["dgt:c-long"]["way"] == "yours", "a stretch with no named way takes its from → to"
+    assert got["dgt:c-loose"]["way"] == "unconfirmed", "one point has no way"
+    inside = _ahead(at=(40.10, -3.0))["dgt:c-long"]
+    assert inside["inside"] and inside["ahead"] == 0 and inside["end"] > 0, f"inside it, said as inside: {inside}"
+
+
+def test_a_fresh_item_is_not_hidden_by_an_old_one_beside_it():
+    got = _ahead()
+    assert "dgt:s-new" in got and got["dgt:s-new"]["said"], "12 min old, 85 m from one of 4 h: the one said wins"
+    assert "dgt:s-old" not in got, "one place, one item"
+
+
+def test_a_source_that_hangs_is_unread_and_the_others_are_still_told():
+    import time
+    roads._cache.clear()
+    def fetch(url, **_):
+        if "SituationPublication" in url:
+            time.sleep(3)                                   # the DGT hangs past the shared budget
+        return {"status": 200, "text": (HERE / TEXT[next(s["id"] for s in roads.SOURCES if s["url"] == url)]).read_text()}
+    start = time.time()
+    got = roads.for_route(roads.prepare(STEPS), fetch, budget=1.0)
+    assert time.time() - start < 1.6, "the sources are read at once, within one budget"
+    state = {s["id"]: g["ok"] for s, g in got}
+    assert state == {"dgt": False, "dgt-cameras": True}, state
+    roads._cache.clear()
 
 
 def test_where_no_source_covers_or_answers_it_is_said_never_a_clear_road():
@@ -87,7 +124,7 @@ def trip(monkeypatch):
                                                                          if s["url"] == url)]).read_text()}
     navigation._remember("r1", STEPS)
     db = {"guidance": {"trip": "t1", "dev": DEV, "name": "North", "lat": 40.3, "lon": -3.0, "mode": "driving"}}
-    act = lambda p, on=True: navigation.trip_act("road_ahead", db, p, get=None, stamp=lambda x: 1,  # noqa: E731
+    act = lambda p, on=True: navigation.trip_act("road_beat" if p else "road_ahead", db, p, get=None, stamp=lambda x: 1,  # noqa: E731
                                                  save=lambda _: None, location_on=lambda: on, fetch=fetch)
     yield db, act
     roads._cache.clear()
@@ -108,7 +145,18 @@ def test_the_act_is_the_trips_heartbeat_and_his_question(trip):
     assert "guidance" not in db and act({})["error"] == "no_route_guided", "the trip's end takes its position"
 
 
-def _drive(pg, items, speed):
+def test_his_position_goes_when_he_arrives_and_when_his_location_is_off(trip):
+    db, act = trip
+    beat = {"trip": "t1", "route": "r1", "dev": DEV, "at": {"lat": 40.0, "lon": -3.0}}
+    act(beat)
+    assert act({"trip": "t1", "dev": DEV, "ended": True})["ok"]
+    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "arrived: his last position is not kept"
+    act(beat)
+    act(beat, on=False)
+    assert "at" not in db["guidance"] and "ahead" not in db["guidance"], "his switch off: his position is not kept"
+
+
+def _drive(pg, items, speed, start=0):
     """The card guiding the A-9 on its own screen; the engine's list given; fixes fed north every ~111 m."""
     route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
     mount(pg, "map", {"places": []}, DEV)
@@ -117,20 +165,22 @@ def _drive(pg, items, speed):
       window.__ctx.screen = async () => 'mobile:nav';
       window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
       window.__ctx.action = async (name, p) => name === 'directions' ? route
-        : name === 'road_ahead' ? (window.beats++, {ok: true, items})
+        : name === 'road_beat' ? (p.ended ? (window.ended = p) : window.beats++, {ok: true, items})
         : (name === 'announce' && p.kind === 'alert' && window.said.push(p), {ok: true});   // its turns apart
       window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
         trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
     }""", [route, items])
     pg.wait_for_function("() => !!window.fix", timeout=3000)
     heard = []
-    for i in range(0, 300):
+    for i in range(start, 301):
         lat = round(40.0 + i * 0.001, 3)
-        for _ in range(2 if i < 3 else 1):                  # the first fixes twice: the route and the list arrive
+        for _ in range(2 if i < start + 3 else 1):                  # the first fixes twice: the route and the list arrive
             pg.evaluate("f => window.fix(f)", {"lat": lat, "lon": -3.0, "accuracy": 5, "speed": speed, "heading": 0})
             pg.wait_for_timeout(15)
         for s in pg.evaluate("n => window.said.slice(n)", len(heard)):
             heard.append({**s, "at": lat})
+    pg.wait_for_timeout(100)
+    assert pg.evaluate("() => window.ended") == {"trip": "t1", "dev": DEV, "ended": True}, "arrived: the last beat"
     return heard, pg.evaluate("() => window.beats")
 
 
@@ -156,3 +206,10 @@ def test_at_motorway_speed_a_minute_ahead_rules(card_page):
     heard, _ = _drive(card_page, items, speed=40)              # 144 km/h: a minute is 2.4 km
     gaps = [(next(x for x in items if x["id"] == h["step"].split(" ")[0])["lat"] - h["at"]) * 111320 for h in heard]
     assert all(2100 <= g <= 2400 for g in gaps[1:]), gaps
+
+
+def test_inside_a_stretch_it_is_said_as_inside_never_at_its_end(card_page):
+    items = list(_ahead(at=(40.10, -3.0)).values())
+    heard, _ = _drive(card_page, items, speed=25, start=100)      # the trip starts 5 km into the closed stretch
+    inside = next(h for h in heard if h["step"] == "dgt:c-long")
+    assert inside["text"] == "Road closed: you're in it now" and inside["at"] <= 40.102, inside

@@ -148,6 +148,11 @@
   only; fixed and section cameras said. Age is from the source's last version. `loose`: closure and fixed camera.
 - A DGT record is read for what he must know first: a closed road, then its cause (a lane closed by a stopped vehicle
   is a stopped vehicle), then what it does to the lanes, then the rest.
+- A stretch is read as from → to by name (the DGT's file gives `to` first) and told by its start: the matched point
+  nearest him ahead; with its start behind and its end ahead he is inside it, said as such. With no named way, a
+  stretch runs from → to. Of one kind within 300 m, the one that can be said wins, then the one whose source moved last.
+- The sources are read at once within one 6 s budget; one not back is unread (said as no data), its read goes on
+  and fills the cache for the next beat.
 - Matching: his road (the item's road among the refs of the route's steps around it) AND within 100 m of the line.
   Measured on six real routes: the same road at 5-16 m median, 61 m at most; service roads and crossings at 5-53 m,
   set apart by their name. The other carriageway (its way against the route's bearing) is dropped. One kind within
@@ -155,8 +160,9 @@
 - Coverage: coarse outlines (±10 km). The DGT covers Spain except the Basque Country and Catalonia; the SCT covers
   Catalonia's incidents; Catalonia's and the Basque Country's cameras, and anything outside Spain, have no source.
   Each stretch without a source, or whose source did not answer, is a gap said as no data, never a clear road.
-- `road_ahead` is one act for two callers: the guiding screen's heartbeat `{trip, route, at, dev}` (at the start,
-  every 3 min, after a reroute; the position kept with the trip, gone when it ends) and his question (no `at`: the
+- Two doors, one reading: the guiding screen's heartbeat `road_beat` (internal) `{trip, route, at, dev}` (at the start,
+  every 3 min, after a reroute; the position kept with the trip, gone when it ends, when he arrives — the screen's
+  last beat `{ended}` — and when his location switch is off) and his question (no `at`: the
   last position, the list with its source and hour). With his location off it reads nothing. A route the process no
   longer holds (a restart) makes the screen ask a new one.
 - The screen (`js/ahead.js`) draws the list and says each item once, about 2 km or a minute ahead whichever is

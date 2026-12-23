@@ -167,9 +167,13 @@
     "road_ahead": {
       "direct": true, "on": ["route"], "view": true,
       "hint": "what is on the road ahead: incidents and speed cameras",
-      "desc": "What is on the road ahead of the trip being guided («¿qué hay en la ruta?», «¿hay algo por delante?», «¿hay radares?», «what's ahead on the road?», «any accidents ahead?»): stopped vehicles, accidents, obstacles, congestion, closures, closed lanes, roadworks and fixed cameras on HIS road, from the public traffic sources, each with its distance, its way, its source and hour. Where no source covers the route, or one did not answer, it says so: never that the road is clear. With no trip under way it says so and starts none: a question never starts a trip. The guiding screen also calls it on its own with {trip, route, at, dev}",
+      "desc": "What is on the road ahead of the trip being guided («¿qué hay en la ruta?», «¿hay algo por delante?», «¿hay radares?», «what's ahead on the road?», «any accidents ahead?»): stopped vehicles, accidents, obstacles, congestion, closures, closed lanes, roadworks and fixed cameras on HIS road, from the public traffic sources, each with its distance, its way, its source and hour. Where no source covers the route, or one did not answer, it says so: never that the road is clear. With no trip under way it says so and starts none: a question never starts a trip.",
       "payload": {},
       "done_when": {"door": "answer", "reads": "its answer is the product: what is ahead with its source and hour, and where there is no data"}},
+    "road_beat": {
+      "internal": true, "desc": "The guiding screen's heartbeat: its position on the trip (kept with it until the trip ends, he arrives or his location goes off) and what lies ahead of it on the route",
+      "payload": {"trip": "Trip id", "route": "The route id the engine gave", "at": "{lat, lon}", "dev": "The screen guiding",
+                  "ended": "true when he arrived: his position is not kept"}},
     "directions": {
       "internal": true,
       "desc": "Calculate directions by car from the screen's GPS fix for the current trip",
@@ -284,7 +288,7 @@
         }
       }
     },
-    "internal": ["directions", "announce"], "card_only": ["places", "route"],
+    "internal": ["directions", "announce", "road_beat"], "card_only": ["places", "route"],
     "acts": {
       "save_place": {"class": "edit", "collection": "saved", "to": "learn"},
       "forget_place": {"class": "remove", "collection": "saved", "to": "forget"},

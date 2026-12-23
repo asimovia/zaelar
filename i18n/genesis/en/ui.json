@@ -1978,6 +1978,7 @@
  "widgets.map.ahead_and": " and ",
  "widgets.map.ahead_at": "{what} in {distance}",
  "widgets.map.ahead_unconfirmed": ", on your road, its direction not confirmed",
+ "widgets.map.ahead_inside": "{what}: you're in it now",
  "widgets.map.say_no_position_yet": "I don't have your position on the route yet.",
  "widgets.map.zoom_in": "Zoom in",
  "widgets.map.name": "Map and navigation",

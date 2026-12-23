@@ -1,4 +1,4 @@
-// What is on the road ahead, on the screen that guides (V2-980-T5). The engine gives the list (`road_ahead`: at the
+// What is on the road ahead, on the screen that guides (V2-980-T5). The engine gives the list (`road_beat`, the heartbeat: at the
 // start, every 3 min and after a reroute); the screen draws it and says each item once, from its own positions like
 // the turns, through the out-of-turn mouth (`announce`, kind alert: his mute keeps alerts). Several items in one
 // stretch are one warning. What the engine marks as not to be said (old, another kind, its way unknown) is only drawn.
@@ -13,16 +13,22 @@ export function roadAhead(ctx, target, t, mark, lost){
   const ask = async (fix, screen) => {
     pending = true; asked = Date.now();
     try{
-      const got = await ctx.action("road_ahead", {trip:target.trip, route:revision, dev:screen,
+      const got = await ctx.action("road_beat", {trip:target.trip, route:revision, dev:screen,
         at:{lat:fix.lat, lon:fix.lon}});
-      if(got?.ok){ items = got.items || []; mark(items); }
+      if(got?.ok){ items = got.items || []; show(); }
       else if(got?.error === "route_unknown") lost();       // an engine that no longer has this route: ask a new one
     }catch(_){ /* the next beat asks again */ }
     pending = false;
   };
+  const name = k => t("ahead_" + k, null, NAMES[k] || k);
+  const show = () => mark(items.map(x => ({...x, label:[name(x.kind), x.road, x.source].filter(Boolean).join(" · ")})));
   const words = (group, lang) => {
+    if(group[0].inside){                      // he is already in it: said as such, never at the distance of its end
+      const text = t("ahead_inside", {what:name(group[0].kind)}, "{what}: you're in it now");
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
     const kinds = [...new Set(group.map(x => x.kind))];
-    const what = kinds.map(k => t("ahead_" + k, null, NAMES[k] || k));
+    const what = kinds.map(name);
     const list = what.length > 1 ? what.slice(0, -1).join(", ") + t("ahead_and", null, " and ") + what.at(-1) : what[0];
     const far = group[0].gap;
     const text = t("ahead_at", {what:list, distance:new Intl.NumberFormat(lang || "en", {style:"unit",
@@ -33,16 +39,23 @@ export function roadAhead(ctx, target, t, mark, lost){
     return said.charAt(0).toUpperCase() + said.slice(1);
   };
   return {
+    // The trip's end: the heartbeat's last beat, so his last position is not kept.
+    end(screen){
+      items = []; show();
+      Promise.resolve(ctx.action("road_beat", {trip:target.trip, dev:screen, ended:true})).catch(() => {});
+    },
     // Each guiding fix: `left` is the screen's own metres to the end, the measure the engine's items carry.
     tick(fix, left, route, screen){
       if(route !== revision){ revision = route; asked = 0; }
       if(!pending && Date.now() - asked > EVERY_MS) ask(fix, screen);
       const reach = Math.max(2000, (fix.speed || 0) * 60);        // about 2 km or a minute ahead, whichever is farther
-      const kept = items.filter(x => x.left < left + 50);          // passed: off the map
-      if(kept.length !== items.length){ items = kept; mark(items); }
-      const open = items.map(x => ({...x, gap:left - x.left})).filter(x => x.said && !said.has(x.id) && x.gap > 0);
+      const kept = items.filter(x => (x.end ?? x.left) < left + 50);   // all of it passed: off the map
+      if(kept.length !== items.length){ items = kept; show(); }
+      const open = items.map(x => ({...x, gap:x.inside ? 0 : left - x.left}))
+        .filter(x => x.said && !said.has(x.id) && (x.inside || x.gap > 0));
       if(!open.length || open[0].gap > reach) return;
-      const group = open.filter(x => x.gap - open[0].gap <= STRETCH_M);   // one stretch, one warning
+      const group = open[0].inside ? [open[0]]                          // inside one: alone, said as inside
+        : open.filter(x => !x.inside && x.gap - open[0].gap <= STRETCH_M);   // one stretch, one warning
       group.forEach(x => said.add(x.id));
       Promise.resolve(ctx.action("announce", {trip:target.trip, route:"road", step:group.map(x => x.id).join(" "),
         dev:screen, kind:"alert", text:words(group, ctx.lang)})).catch(() => {});

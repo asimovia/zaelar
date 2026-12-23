@@ -116,8 +116,8 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered, ma
     return b;
   };
   let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0, retried;
-  const told = new Set(); let revision = "", screen = "";
-  const ahead = roadAhead(ctx, target, t, mark, () => { route = null; lastRequest = 0; });   // the steps said on THIS route (the engine's id): a reroute starts anew
+  const told = new Set(); let revision = "", screen = "";   // the steps said on THIS route (the engine's id): a reroute starts anew
+  const ahead = roadAhead(ctx, target, t, mark, () => { route = null; lastRequest = 0; });
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -214,6 +214,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered, ma
     paint({...fix, road:at.bearing, toTurn:at.turn}, route.path);   // the road's way and the turn ahead set the camera
     if(at.left < 20 && at.distance < 20){
       halt();
+      ahead.end(screen);                       // arrived: his last position leaves the trip
       if(route.gap > 20){
         return show("road_end",t("road_end",null,"End of car route"),
           t("gap",{distance:distance(route.gap,ctx.lang)},"Destination {distance} away"));
@@ -327,7 +328,7 @@ export function overlay(layer, path, pixel, marks = []){
     const [x, y] = pixel(m.lat, m.lon), dot = document.createElementNS(ns,"circle"), tip = document.createElementNS(ns,"title");
     dot.setAttribute("class", "maphazard is-" + m.kind);
     dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", 8);
-    tip.textContent = [m.kind.replace("_", " "), m.road, m.source].join(" · ");
+    tip.textContent = m.label || m.road;
     dot.append(tip);
     svg.append(dot);
   }

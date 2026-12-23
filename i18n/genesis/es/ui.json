@@ -1978,6 +1978,7 @@
  "widgets.map.ahead_and": " y ",
  "widgets.map.ahead_at": "{what} a {distance}",
  "widgets.map.ahead_unconfirmed": ", en tu carretera, sin sentido confirmado",
+ "widgets.map.ahead_inside": "{what}: estás dentro del tramo",
  "widgets.map.say_no_position_yet": "Aún no tengo tu posición en la ruta.",
  "widgets.map.zoom_in": "Acercar",
  "widgets.map.name": "Mapa y navegación",

@@ -47,7 +47,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.020000</loc:latitude>
+                            <loc:latitude>40.020200</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -61,7 +61,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.020200</loc:latitude>
+                            <loc:latitude>40.020000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -128,7 +128,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.060000</loc:latitude>
+                            <loc:latitude>40.060200</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -142,7 +142,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.060200</loc:latitude>
+                            <loc:latitude>40.060000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -209,7 +209,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.080000</loc:latitude>
+                            <loc:latitude>40.079800</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -223,7 +223,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.080200</loc:latitude>
+                            <loc:latitude>40.080000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -290,7 +290,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.100500</loc:latitude>
+                            <loc:latitude>40.100700</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -304,7 +304,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.100700</loc:latitude>
+                            <loc:latitude>40.100500</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -371,7 +371,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.150000</loc:latitude>
+                            <loc:latitude>40.150200</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -385,7 +385,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.150200</loc:latitude>
+                            <loc:latitude>40.150000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -452,7 +452,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.180000</loc:latitude>
+                            <loc:latitude>40.180200</loc:latitude>
                             <loc:longitude>-2.999760</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -466,7 +466,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.180200</loc:latitude>
+                            <loc:latitude>40.180000</loc:latitude>
                             <loc:longitude>-2.999760</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -547,7 +547,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.200200</loc:latitude>
+                            <loc:latitude>40.200000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -613,7 +613,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.230000</loc:latitude>
+                            <loc:latitude>40.230200</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -627,7 +627,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.230200</loc:latitude>
+                            <loc:latitude>40.230000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -693,7 +693,7 @@
                     <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
                     <loc:to xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.260000</loc:latitude>
+                            <loc:latitude>40.260200</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -707,7 +707,7 @@
                     </loc:to>
                     <loc:from xsi:type="loc:TpegNonJunctionPoint">
                         <loc:pointCoordinates>
-                            <loc:latitude>40.260200</loc:latitude>
+                            <loc:latitude>40.260000</loc:latitude>
                             <loc:longitude>-3.000000</loc:longitude>
                         </loc:pointCoordinates>
                         <loc:_tpegNonJunctionPointExtension>
@@ -731,6 +731,168 @@
                 <com:vehicleType>anyVehicle</com:vehicleType>
             </sit:forVehiclesWithCharacteristicsOf>
             <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-new">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-new" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:48:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060960</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+                                
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+                                
+                                
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060760</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+                                
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+                                
+                                
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="c-long">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="c-long" version="1">
+            <sit:situationRecordCreationTime>2023-11-21T18:50:51.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T07:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2023-11-21T18:50:51.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>roadMaintenance</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:roadMaintenanceType>roadworks</sit:roadMaintenanceType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>allLanesCompleteCarriageway</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>A-8003/A-8005</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>unknown</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.250000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+                                
+                                <lse:kilometerPoint>2.16</lse:kilometerPoint>
+                                
+                                
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.050000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+                                
+                                <lse:kilometerPoint>0.0</lse:kilometerPoint>
+                                
+                                
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>roadClosed</sit:roadOrCarriagewayOrLaneManagementType>
         </sit:situationRecord>
     </sit:situation>
 </d2:payload>
