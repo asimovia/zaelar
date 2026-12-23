@@ -32,19 +32,19 @@
     "voice_brain": {
       "label": "FlashBrain — the voice and chat turn",
       "titular": {
-        "provider": "inference_net",
-        "model": "deepseek-v4.1-flash",
-        "base_url": "https://api.inference.net/v1",
-        "key_env": "INFERENCE_NET_API_KEY"
-      },
-      "failover": {
         "provider": "deepseek",
         "model": "deepseek-flash",
         "base_url": "https://api.deepseek.com",
         "key_env": "DEEPSEEK_API_KEY"
       },
-      "why": "DeepSeek V4.1 Flash served by inference.net (operator, 2026-12-15). The SAME model as the stand-in, on a different provider, so a DeepSeek API outage no longer takes the voice. MEASURED 2026-12-15: inference.net's /models lists `deepseek-v4.1-flash` (text and image in, tools); it IGNORES DeepSeek's `thinking` field and keeps reasoning, and with `reasoning_effort: none` answers with 0 reasoning tokens — the provider row (`nucleo/energy/providers.py`) sends that field, never the model's name. Voice = non-reasoner holds. Earlier history (V4.1-Flash promoted 2026-09-22, v4-pro before it) in the decisions log.",
-      "failover_why": "DeepSeek DIRECT, `deepseek-flash` — the ONE stand-in (operator, 2026-12-15), the voice titular until that day: its endpoint obeys `thinking: disabled` (0 reasoning tokens, measured 2026-08-14). A stand-in may serve the same MODEL; what it may never share is the PROVIDER, or one outage takes both rungs. OpenAI left the voice brain on 2026-12-15; elsewhere it stays a stand-in, never a titular (operator, 2026-09-22)."
+      "failover": {
+        "provider": "inference_net",
+        "model": "deepseek-v4.1-flash",
+        "base_url": "https://api.inference.net/v1",
+        "key_env": "INFERENCE_NET_API_KEY"
+      },
+      "why": "DeepSeek DIRECT, `deepseek-flash`, back as titular (operator, 2026-12-22). MEASURED 2026-12-22 with the real manager prompt (14.7k tokens, 36 tools, 20 calls each, same hour): DeepSeek direct first response p50/p95 1.2/1.7 s and it called the tool 19 of 20 times; inference.net p50/p95 1.0/8.7 s and only 5 of 20. Overnight (2026-12-21/22) the inference.net rung also degraded by the hour (p95 16-26 s from 00 to 04 h). Its endpoint obeys `thinking: disabled` (0 reasoning tokens, re-measured 2026-12-22); the provider row (`nucleo/energy/providers.py`) sends that field, never the model's name. Voice = non-reasoner holds. Earlier history (inference.net titular 2026-12-15 to 2026-12-22, V4.1-Flash promoted 2026-09-22, v4-pro before it) in the decisions log.",
+      "failover_why": "inference.net, `deepseek-v4.1-flash` — the ONE stand-in (operator, 2026-12-22), titular from 2026-12-15 to that day: the SAME model on a different provider, so a DeepSeek API outage does not take the voice. It ignores DeepSeek's `thinking` field and keeps reasoning; with `reasoning_effort: none` it answers with 0 reasoning tokens (re-measured 2026-12-22). A stand-in may serve the same MODEL; what it may never share is the PROVIDER, or one outage takes both rungs. OpenAI left the voice brain on 2026-12-15; elsewhere it stays a stand-in, never a titular (operator, 2026-09-22)."
     },
     "brain_worker": {
       "label": "Brain Worker — the one that browses and executes",
