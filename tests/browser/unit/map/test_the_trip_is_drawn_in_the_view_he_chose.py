@@ -1,0 +1,123 @@
+"""A guided trip is drawn in the view he chose, and only drawn (V2-980-T4).
+
+- `set_view {driving|overview}` is one act for his words and his tap: it changes how the trip is drawn, never the route,
+  its mode or its voice. It holds for the trip: repeating the order keeps it, a new trip opens in `driving`.
+- `set_mode` is how he travels and `set_view` how the map is drawn: each one's description names the other.
+- The card draws `overview` with the whole route in view and stops following; `driving` follows him again, with a
+  zoom set by speed and the turn ahead and his +/- on top. It reports the view it draws (`report.view`).
+- The camera's numbers (`js/drive.js`): his GPS course while moving, else the road's bearing, never the compass; a
+  closer zoom in town and near a turn; the arrow glides between fixes and never jumps a short way.
+Disarms (named in the tests): a view the map does not have; a view with no trip; a trip changed by a view.
+"""
+from __future__ import annotations
+
+import pytest
+
+from widgets import runtime, store
+from tests.browser.unit.widgets.state_card import card_page, mount  # noqa: F401
+
+DEV = "mobile:nav"
+
+
+@pytest.fixture
+def mapa(tmp_path, monkeypatch):
+    from widgets.map import data
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(data, "_location_on", lambda: True)
+    store.save("map", {**data._load(), "places": []})
+    return data
+
+
+def test_the_view_is_his_for_the_trip_and_changes_only_the_drawing(mapa):
+    assert mapa.apply_action("set_view", {"view": "overview"})["error"] == "no_route_guided", "a view with no trip"
+    assert mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": DEV})["ok"]
+    before = store.load("map", {})["guidance"]
+    assert mapa.apply_action("set_view", {"view": "tilted"})["error"] == "bad_view", "a view the map does not have"
+    assert mapa.apply_action("set_view", {"view": "overview"}) == {"ok": True, "view": "overview"}
+    after = store.load("map", {})["guidance"]
+    assert after.pop("view") == "overview" and after == before, "a view changes the drawing, never the trip"
+    assert mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": DEV})["ok"]
+    assert store.load("map", {})["guidance"]["view"] == "overview", "repeating the order keeps his view"
+    assert mapa.apply_action("navigate", {"destination": "3.001,1.001", "dev": DEV})["ok"]
+    assert "view" not in store.load("map", {})["guidance"], "a new trip opens in the driving view"
+
+
+def test_how_he_travels_and_how_it_is_drawn_name_each_other():
+    acts = runtime.get("map")["actions"]
+    assert acts["set_view"]["on"] == ["route"] and acts["set_view"]["done_when"]["field"] == "report.view"
+    assert "set_mode" in acts["set_view"]["desc"] and "set_view" in acts["set_mode"]["desc"]
+
+
+def _drive(pg):
+    """The page's own `js/drive.js`, as the card imports it."""
+    pg.evaluate("async o => { window.__drive = await import(o + '/widgets/map/js/drive.js'); }", pg._hb_origin)
+
+
+def test_the_camera_reads_his_course_the_road_and_the_turn(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, DEV)
+    _drive(pg)
+    got = pg.evaluate("""() => { const d = window.__drive; return {
+      moving: d.course({speed: 14, heading: 92}, 10), slow: d.course({speed: 1, heading: 200}, 10),
+      none: d.course({speed: 0}, null), north: d.bearing([1, 2], [1, 2.001]), east: d.bearing([1, 2], [1.001, 2]),
+      town: d.zoomFor(8, 2000), motorway: d.zoomFor(33, 5000), turn: d.zoomFor(33, 50), plus: d.zoomFor(8, 2000, 1)}; }""")
+    assert got["moving"] == 92 and got["slow"] == 10 and got["none"] is None, "his course moving, the road's when slow"
+    assert round(got["north"]) == 0 and round(got["east"]) == 90
+    assert got["motorway"] < got["town"] and got["turn"] > got["motorway"], "wider when fast, closer at a turn"
+    assert got["plus"] == pytest.approx(got["town"] + 1), "his +/- is an offset on the driving zoom"
+
+
+def test_the_arrow_glides_between_fixes_and_turns_the_short_way(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, DEV)
+    _drive(pg)
+    got = pg.evaluate("""() => { const g = window.__drive.glider();
+      g.fix({lat: 2, lon: 1, course: 350}, 0);
+      g.fix({lat: 2.0001, lon: 1, course: 10}, 1000);          // ~11 m and 20° later, one second on
+      const mid = g.at(1500), end = g.at(2000);
+      const far = window.__drive.glider(); far.fix({lat: 2, lon: 1, course: 0}, 0); far.fix({lat: 2.01, lon: 1, course: 0}, 1000);
+      return {mid, end, jump: far.at(1000)}; }""")
+    assert 2 < got["mid"]["lat"] < 2.0001 and not got["mid"]["done"], "between two fixes the arrow is between them"
+    assert got["mid"]["course"] > 350 or got["mid"]["course"] < 10, "350° to 10° turns through north"
+    assert got["end"]["lat"] == pytest.approx(2.0001) and got["end"]["done"]
+    assert got["jump"]["lat"] == pytest.approx(2.01), "a fix a kilometre away is a new place: drawn there at once"
+
+
+_TRIP = {"name": "Garden", "lat": 2.03, "lon": 1.01, "trip": "t1", "dev": DEV}
+_ROUTE = """{ok:true, route:'r1', distance:4500, duration:400, steps:[
+  {type:'depart', name:'Road', points:[[1,2],[1,2.03]]},
+  {type:'turn', modifier:'right', name:'Park', points:[[1,2.03],[1.01,2.03]]},
+  {type:'arrive', name:'', points:[[1.01,2.03]]}]}"""
+
+
+def test_the_card_draws_the_view_he_chose_and_reports_it(card_page):
+    pg = card_page
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""([trip, route]) => {
+      window.reports = []; window.acts = [];
+      window.__ctx.state = patch => { window.reports.push(patch); };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => (window.acts.push([name, p]),
+        name === 'directions' ? eval('(' + route + ')') : {ok: true});
+      window.draw = view => window.__mod.render(document.getElementById('w'), {places: [], guidance: {...trip, view}}, window.__ctx);
+      window.draw(undefined);
+    }""", [_TRIP, _ROUTE])
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 12, heading: 0})")
+    pg.wait_for_timeout(300)
+    seen = lambda: pg.evaluate("() => window.reports.filter(r => 'view' in r).at(-1)")  # noqa: E731
+    assert seen()["view"] == "driving" and seen()["navigation"] == "guiding"
+    pg.locator(".mapview-switch").click()
+    assert pg.evaluate("() => window.acts.at(-1)") == ["set_view", {"view": "overview"}], "his tap, the same door"
+    pg.evaluate("() => window.draw('overview')")                 # the data push that act causes
+    pg.wait_for_timeout(200)
+    assert seen()["view"] == "overview"
+    ends = pg.evaluate("""() => { const v = document.querySelector('.mapview').getBoundingClientRect();
+      const pts = document.querySelector('.maptrack polyline').getAttribute('points').trim().split(' ').map(p => p.split(',').map(Number));
+      return pts.every(([x, y]) => x >= 0 && y >= 0 && x <= v.width && y <= v.height); }""")
+    assert ends, "the whole route is in view"
+    assert seen()["zoom"] < 15, "framed wider than any driving zoom"
+    pg.evaluate("() => window.draw('driving')")
+    pg.wait_for_timeout(200)
+    assert seen()["view"] == "driving" and seen()["zoom"] >= 15, "back to following, at a driving zoom"

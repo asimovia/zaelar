@@ -109,3 +109,16 @@
 - Limit: a new trip with his mute on once came with an `unmute_guidance` he did not ask for (es, in a long
   conversation after a «vuelve a hablar»). Measured on a short one (go, «vuelve a hablar», «silencia», new trip):
   8/8 kept it in es and 8/8 in en, with or without a receipt that says the setting — so that receipt was not kept.
+
+## 2026-12-23 V2-980-T4 · the driving view (first part, before the vector renderer)
+
+- `set_view {driving|overview}`, offered on `route` only: how the guided trip is drawn, his for the trip (stored on
+  `guidance.view`; repeating the order keeps it, a new trip, a new mode included, opens in `driving`). `set_mode` is
+  how he travels; each description names the other. The card reports `report.view` and its switch takes the same act.
+- `js/drive.js` holds the camera as numbers: his GPS course while moving (≥ 2.5 m/s), else the road's bearing at his
+  projected point (`position().bearing`), never the compass; the zoom by speed and the turn ahead, his +/- an offset
+  on top (this screen, this trip, not stored); the arrow's glide between fixes, a fix over 250 m away drawn at once.
+- On the raster view the map stays north up (its tiles do not turn): `driving` follows him at that zoom, rounded to a
+  whole one, with the arrow on his course; `overview` frames the whole route and stops following.
+- Limit: with no trip, «vista general» / «overview» was answered truthfully (no route to draw), after a `show` call
+  carrying `view` and a refused `set_view` (es and en, once each).

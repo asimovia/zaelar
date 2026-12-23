@@ -191,6 +191,7 @@ INVALID = (OSError, ValueError, TypeError, KeyError, IndexError, access.Refused)
 
 
 WID = __package__.rsplit(".", 1)[-1]          # the widget's folder is its id
+VIEWS = ("driving", "overview")               # how a guided trip is drawn; a new trip opens in the first
 
 
 def not_reached(exc):
@@ -268,4 +269,12 @@ def trip_act(action, db, p, *, get, stamp, save, location_on):
         return {"ok": True}
     if action == "repeat_turn":            # he asked: the turn the panel shows, heard even with the route's voice off
         return _turn_now(db)
+    if action == "set_view":               # how the trip is drawn, his for this trip: the route itself is not touched
+        if (view := p.get("view")) not in VIEWS:
+            return {"ok": False, "error": "bad_view", "views": list(VIEWS)}
+        if not (g := db.get("guidance")):
+            return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route"}
+        g["view"], db["updated"] = view, stamp(db.get("updated"))
+        save(db)
+        return {"ok": True, "view": view}
     return None

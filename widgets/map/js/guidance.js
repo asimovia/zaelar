@@ -2,6 +2,7 @@
 // (INI-103-T7). Another screen showing the same trip guides only on a tap there. Only the fix used to ask for a
 // route leaves the screen, and the engine refuses it while his location switch is off.
 import {glyph, routeLinks} from "./planner.js";
+import {course} from "./drive.js";
 
 const metres = 111320;
 function segment([x,y], [u,v], reference) {
@@ -43,7 +44,7 @@ function position(route, fix) {
     const score = distance + backward + (prior ? Math.abs(left-prior.left)*0.001 : 0);
     if(score >= nearest) continue;
     nearest = score;
-    at = {distance, left, turn:left-s.end, next:s.next, step:s.step};
+    at = {distance, left, turn:left-s.end, next:s.next, step:s.step, bearing:(Math.atan2(s.dx, s.dy)*180/Math.PI+360)%360};
   }
   return at;
 }
@@ -208,7 +209,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     }
     // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
     if(!route.progress || at.left < route.progress.left) route.progress = at;
-    paint(fix, route.path);
+    paint({...fix, road:at.bearing, toTurn:at.turn}, route.path);   // the road's way and the turn ahead set the camera
     if(at.left < 20 && at.distance < 20){
       halt();
       if(route.gap > 20){
@@ -324,10 +325,11 @@ export function overlay(view, fix, path, pixel){
   zone.setAttribute("class","mapzone");
   zone.setAttribute("r",22);
   svg.append(halo,line,zone,dot);
-  if(Number.isFinite(fix.heading)){
+  const up = course(fix, fix.road);     // his course while moving, else the road's: never the compass
+  if(up !== null){
     const arrow = document.createElementNS(ns,"path");
     arrow.setAttribute("d","M0 -23L-6 -13L0 -15L6 -13Z");
-    arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+fix.heading+")");
+    arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+up+")");
     svg.append(arrow);
   }
   view.append(svg);

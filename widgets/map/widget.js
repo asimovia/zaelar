@@ -8,8 +8,12 @@
 import {injectStyles} from "./js/styles.js";
 import {glyph, planner} from "./js/planner.js";
 import {follow, overlay} from "./js/guidance.js";
+import {zoomFor} from "./js/drive.js";
 
 const TILE = 256;
+// The view switch shows the view it goes to: the whole route (a path between two ends) or the driving arrow.
+const VIEW_GLYPH = {overview: "M6 19a2 2 0 1 0 0-4a2 2 0 1 0 0 4M18 9a2 2 0 1 0 0-4a2 2 0 1 0 0 4M8 17h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6",
+                    driving: "M12 3l7 18-7-4-7 4z"};
 // OpenStreetMap's own tiles, no key. CARTO's basemaps (used until 2026-09-28) started answering EVERY tile with an
 // «API KEY REQUIRED» image — measured in the demo pass that day: the map card showed only that watermark.
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -145,8 +149,8 @@ export function render(el, data, ctx){
   // the element across the re-renders a data push causes, dropped when the set of places changes.
   const key = places.map(p => `${p.lat},${p.lon}`).join("|");
   if(el._hbMapKey !== key){ el._hbMapKey = key; el._hbMapCam = null; }
-  const cam = () => {
-    if(el._hbMapCam) return el._hbMapCam;
+  const cam = () => el._hbMapCam || frame(places);
+  const frame = (places) => {     // the places (or the route) fitted beside the panel
     const w = view.clientWidth || 600, h = view.clientHeight || 360;
     const sheet = el.querySelector(".mapresults,.mapguide");
     if(!sheet) return home(places,d.area,w,h);
@@ -157,12 +161,32 @@ export function render(el, data, ctx){
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
+  let paint = () => {}, shownView = "", offset = 0, framed = false;   // the view drawn now, and his +/- on top of the driving zoom (this trip, this screen)
+  const toView = (next) => {        // driving follows him; overview frames the whole route, north up
+    if(next === shownView) return;
+    shownView = next; following = next === "driving";
+    el.dataset.view = next;
+    framed = false;
+    const flip = el.querySelector(".mapview-switch"), other = next === "driving" ? "overview" : "driving";
+    if(flip){
+      const label = tt("view_" + other, null, other === "overview" ? "Overview" : "Driving view");
+      flip.title = label; flip.setAttribute("aria-label", label); flip.replaceChildren(glyph(VIEW_GLYPH[other]));
+    }
+    if(fix) paint(fix, path);
+  };
+  const frameRoute = () => {        // the whole route in view, a few dozen of its points are enough to fit it
+    const step = Math.max(1, Math.floor(path.length / 64));
+    el._hbMapCam = frame(path.filter((_, i) => i % step === 0 || i === path.length - 1).map(([lon, lat]) => ({lat, lon})));
+    framed = true;
+  };
   const report = () => {            // the route's voice as the latest order says it (a push of the same trip lands here)
+    if(d.guidance) toView(el._hbMapData?.guidance?.view === "overview" ? "overview" : "driving");
     const muted = !!el._hbMapData?.muted, panel = el.querySelector(".mapguide");
     const voice = panel && panel.querySelector(".mapvoice");
     if(panel) panel.dataset.muted = muted;
     if(voice){ voice.textContent = muted ? "🔇" : "🔊"; voice.setAttribute("aria-label", tt(muted ? "unmute_guidance" : "mute_guidance", null, muted ? "Unmute directions" : "Mute directions")); }
-    reportShown(ctx, pinsOf(el._hbMapData || d), d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip, muted);
+    reportShown(ctx, pinsOf(el._hbMapData || d), d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip, muted,
+      shownView || "driving");
   };
   const relayout = () => {
     const c = cam();
@@ -176,6 +200,7 @@ export function render(el, data, ctx){
 
   const ctl = txt("div", "mapctl");
   const zoomBy = (dz) => {
+    if(d.guidance && following && shownView === "driving" && fix){ offset += dz; paint(fix, path); report(); return; }
     const c = cam(), z = Math.max(1, Math.min(18, c.z + dz)), f = Math.pow(2, z - c.z);
     el._hbMapCam = { z, cx: c.cx * f, cy: c.cy * f };
     relayout();
@@ -205,10 +230,11 @@ export function render(el, data, ctx){
   view.onpointerup = view.onpointercancel = () => { drag = null; view.classList.remove("is-drag"); };
 
   if(d.guidance){
-    const paint = (position, points) => {
+    paint = (position, points) => {
       fix = position; path = points;
-      if(following){
-        const z = el._hbMapCam?.z || 16, p = project(fix.lat,fix.lon,z);
+      if(shownView === "overview"){ if(!framed && path && path.length > 1) frameRoute(); }
+      else if(following){   // the raster draws whole zooms: the driving zoom, rounded
+        const z = Math.round(zoomFor(fix.speed, fix.toTurn, offset)), p = project(fix.lat,fix.lon,z);
         el._hbMapCam = {z, cx:p.x, cy:p.y};
       }
       relayout();
@@ -218,8 +244,12 @@ export function render(el, data, ctx){
     center.type = "button";
     center.setAttribute("aria-label", tt("center",null,"Follow position"));
     center.onpointerdown = e => e.stopPropagation();
-    center.onclick = () => { following = true; if(fix) paint(fix,path); };
-    if(!d.guidance.mode || d.guidance.mode === "driving") ctl.prepend(center);
+    center.onclick = () => { following = shownView === "driving"; if(fix) paint(fix,path); };
+    const flip = txt("button", "mapview-switch");
+    flip.type = "button";
+    flip.onpointerdown = e => e.stopPropagation();   // his tap takes the same door as his words
+    flip.onclick = () => Promise.resolve(ctx.action("set_view", {view: shownView === "driving" ? "overview" : "driving"})).catch(() => {});
+    if(!d.guidance.mode || d.guidance.mode === "driving") ctl.prepend(flip, center);
     el._hbMapReport = report;
     el._hbMapStop = follow(view,d.guidance,ctx,tt,paint,(next, cue, shown = {}) => {
       if(phase === next && maneuver === cue && JSON.stringify(trip) === JSON.stringify(shown)) return;
@@ -279,9 +309,9 @@ const TRIP = ["destination", "turn_in", "road", "remaining_distance", "remaining
 // A trip says everything its panel shows (`guidance.show`'s object: destination, the next turn and how far, the road,
 // distance and time left, the arrival), so the engine can answer whatever he asks about it; a field off the panel rests.
 function pinsOf(d){ return (Array.isArray(d?.places) ? d.places : []).filter(p => typeof p.lat === "number" && typeof p.lon === "number"); }
-function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false, trip = {}, muted = false){
+function reportShown(ctx, places, selected, z, navigation, maneuver, fullscreen = false, trip = {}, muted = false, view = "driving"){
   if(!ctx || typeof ctx.state !== "function") return;
   const pick = places[selected - 1], zoom = z === null ? {} : {zoom: Math.max(1, Math.min(18, Math.round(Number(z) || 1)))};
   try{ Promise.resolve(ctx.state({places: Math.min(places.length, 99), selected: pick ? String(pick.name || "").slice(0, 40) : "",
-    navigation, maneuver, muted, fullscreen, screen: trip.destination || navigation !== "idle" ? "route" : "places", ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
+    navigation, maneuver, muted, view, fullscreen, screen: trip.destination || navigation !== "idle" ? "route" : "places", ...TRIP.reduce((o, k) => ({...o, [k]:String(trip[k] || "").slice(0, 60)}), {}), ...zoom}, {applied: true, ...(z === null ? {forget: ["zoom"]} : {})})).catch(()=>{}); }catch(_){}
 }

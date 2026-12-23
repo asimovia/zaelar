@@ -6,13 +6,14 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"trip": "guidance.trip", "muted": "muted", "places": "places", "selected": "selected"},
+    "order": {"trip": "guidance.trip", "view": "guidance.view", "muted": "muted", "places": "places", "selected": "selected"},
     "report": {
       "places": {"type": "int:0-99", "follows": "places", "rest": 0},
       "selected": {"type": "text:40", "follows": ["places", "selected"], "rest": ""},
       "navigation": {"type": "enum:idle|locating|routing|guiding|arrived|road_end|links|elsewhere|no_permission|no_position|no_route|router_down|location_off|unavailable", "follows": "trip", "rest": "idle", "stop": {"act": "stop_navigation", "when": "guiding"}},
       "maneuver": {"type": "text:60", "follows": "trip", "rest": ""},
       "muted": {"type": "bool", "follows": "muted", "rest": false},
+      "view": {"type": "enum:driving|overview", "follows": "view", "rest": "driving"},
       "destination": {"type": "text:60", "follows": "trip", "rest": ""},
       "turn_in": {"type": "text:60", "follows": "trip", "rest": ""},
       "road": {"type": "text:60", "follows": "trip", "rest": ""},
@@ -106,9 +107,15 @@
       "done_when": {"widget": "map", "field": "origin", "expect": "changed"}
     },
     "set_mode": {
-      "direct": true, "desc": "Change travel mode. Only driving supports live GPS.",
+      "direct": true, "desc": "Change how HE travels (by car, on foot, by bike, by transit): the route is asked again for that mode. Only driving supports live GPS. Never how the map is drawn: that is set_view",
       "payload": {"mode": "driving, walking, bicycling or transit"},
       "done_when": {"widget": "map", "field": "mode", "is": "{mode}"}
+    },
+    "set_view": {
+      "direct": true, "hint": "how the guided trip is drawn: driving or overview", "on": ["route"],
+      "desc": "How the guided trip is DRAWN («vista general», «enséñame toda la ruta», «vuelve a la vista de conducción», «show the whole route», «back to the driving view»): driving follows him with his course up, overview shows the whole route north up. Only the drawing: the route, its mode and its voice stay, and his choice holds for this trip. How he travels (by car, on foot) is set_mode",
+      "payload": {"view": "driving or overview"},
+      "done_when": {"widget": "map", "field": "report.view", "is": "{view}"}
     },
     "check_providers": {
       "desc": "Check geocoding and routing providers using public sample points",
@@ -279,6 +286,7 @@
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
       "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
+      "guidance_view": {"class": "set", "by": "as", "to": {"view": "set_view"}},
       "show": {
         "class": "read",
         "by": "as",

@@ -64,7 +64,7 @@ export function injectStyles(){
   .hb-map .mapactions button:first-child,.hb-map .mapgo{background:var(--blue);color:var(--ground);flex:1}
   .hb-map .maplinks{margin-top:10px;gap:2px 14px;border-top:1px solid var(--rule)}
   .hb-map .maplinks a{color:var(--hb-accent2,#1FC6FF);font-size:.87rem;line-height:44px;text-decoration:none}
-  .hb-map .mapguide:not([data-phase=guiding]) .maparrival,.hb-map:not([data-phase=guiding]) .mapcenter,
+  .hb-map .mapguide:not([data-phase=guiding]) .maparrival,.hb-map:not([data-phase=guiding]) :is(.mapcenter,.mapview-switch),
   .hb-map[data-phase=guiding] :is(.maptools,.mapguide>small,.maplinks,.mapactions,.mapoptions){display:none}
   .hb-map[data-phase=guiding] .mapmaneuver{inset:0 auto auto 0;width:min(100%,425px);max-height:28%;overflow:auto;
           display:grid;grid-template-columns:58px 1fr;align-items:center;column-gap:13px;
@@ -97,6 +97,7 @@ export function injectStyles(){
   .hb-map .mapctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--rule);
           background:var(--paper);color:var(--ink);font:600 1.3rem var(--sans,system-ui);display:grid;place-items:center;padding:0}
   .hb-map .mapctl .mapcenter{color:var(--blue);border-radius:50%;margin-bottom:8px}
+  .hb-map .mapctl .mapview-switch{color:var(--blue)}
   .hb-map .mapctl button:nth-last-child(2){border-radius:15px 15px 5px 5px}
   .hb-map .mapctl button:last-child{border-radius:5px 5px 15px 15px}
   .hb-map.mapshort .mapctl{flex-direction:row;right:10px;top:42%}
