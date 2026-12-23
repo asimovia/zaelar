@@ -116,8 +116,10 @@ def patch_google(m: dict, status: dict | None = None) -> bool:
             m.pop("patchPending", None)              # nothing left there to patch: the pull brings the deletion
             return False
         return _settled(m, _failed(st, reason_of(r)))
+    folded = isinstance(m.get("googleDays"), list)  # the echo is the MASTER: its first day is not the fold's
     for k, v in r["meeting"].items():              # the echo carries `googlePopups`: what Google now rings
-        m[k] = v
+        if not (folded and k in ("date", "startTime", "endTime", "endDate", "allDay", "googleSeriesId", "googleOriginal")):
+            m[k] = v
     _our_popup(m)
     return _settled(m, True)
 

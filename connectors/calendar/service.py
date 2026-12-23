@@ -16,6 +16,7 @@ import time
 
 from connectors.calendar import oauth, providers
 from connectors.calendar import google_calendar as _gc
+from connectors.calendar import series_fold as _fold
 
 _DEFAULT_PROVIDER = "google"
 # How far back/forward a FULL sync (no stored syncToken yet, or one that expired) reaches. Wide enough that
@@ -163,7 +164,8 @@ def merge(db: dict, pulled: dict) -> dict:
     for row in db.get("meetings", []):
         cal, gid = row.get("googleCalendarId"), row.get("googleId")
         if row.get("source") == "google" and cal and gid:
-            by_key[cal, gid] = row
+            for inst in _fold.unfold(row):   # a folded series lends its days back as the instances they are
+                by_key[cal, inst["googleId"]] = inst
         else:
             kept.append(row)
             if row.get("source") != "google" and row.get("googleSeriesId"):
@@ -201,7 +203,8 @@ def merge(db: dict, pulled: dict) -> dict:
         if res.get("next_sync_token"):
             tokens[cid] = res["next_sync_token"]
 
-    kept.extend(by_key.values())
+    rows, new_keys = _fold.fold(list(by_key.values()), new_keys)
+    kept.extend(rows)
     db["meetings"] = kept
     g["lastSync"] = time.time()
     return {"ok": True, "changed": changed, "new_keys": new_keys, "removed": removed, "moved": moved}
@@ -255,6 +258,58 @@ def patch_event(meeting: dict, changes: dict, provider_id: str = _DEFAULT_PROVID
     if not enriched:
         return {"ok": False, "error": "Google Calendar actualizó la cita pero no pude leerla de vuelta"}
     return {"ok": True, "meeting": enriched}
+
+
+def series_rule(meeting: dict, provider_id: str = _DEFAULT_PROVIDER) -> dict:
+    """The rule of the series a fold stands for, read from its MASTER: {"ok", "recurrence": [RRULE/EXDATE/RDATE…]}.
+    The sync reads instances (`singleEvents`), which never carry it (V2-980-T1)."""
+    import httpx
+    gid, cid = meeting.get("googleSeriesId") or meeting.get("googleId"), meeting.get("googleCalendarId")
+    if not gid or not cid:
+        return {"ok": False, "error": "esta cita no viene de Google Calendar"}
+    p, tok, err = _prepared(provider_id)
+    if err:
+        return err
+    with httpx.Client() as client:
+        res = _gc.get_event(client, p.api_base, tok, cid, gid)
+    if not res.get("ok"):
+        return res
+    ev = res.get("event") or {}
+    return {"ok": True, "recurrence": list(ev.get("recurrence") or []), "start": ev.get("start") or {}}
+
+
+def set_series_time(meeting: dict, start: str, end: str, provider_id: str = _DEFAULT_PROVIDER) -> dict:
+    """Every day of a Google series at a new hour: its MASTER keeps its first day and takes `start`-`end` (HH:MM, local
+    zone). One PATCH; the instances follow it in Google, and the next read brings them (V2-980-T1)."""
+    import httpx
+    rule = series_rule(meeting, provider_id)
+    if not rule.get("ok"):
+        return rule
+    first = str((rule.get("start") or {}).get("dateTime") or "")[:10]
+    if not first:
+        return {"ok": False, "error": "la serie de Google es de días enteros: no tiene hora"}
+    one = _gc.meeting_to_event({"date": first, "startTime": start, "endTime": end})
+    tz = _gc._local_tz_name()
+    body = {"start": {**one["start"], "timeZone": tz}, "end": {**one["end"], "timeZone": tz}}
+    p, tok, err = _prepared(provider_id)
+    if err:
+        return err
+    with httpx.Client() as client:
+        return _gc.patch_event(client, p.api_base, tok, meeting.get("googleCalendarId"),
+                               meeting.get("googleSeriesId") or meeting.get("googleId"), body)
+
+
+def set_series_rule(meeting: dict, recurrence: list, provider_id: str = _DEFAULT_PROVIDER) -> dict:
+    """Replace the MASTER's rule (a cut «from a day on», or its undo): one PATCH carrying only `recurrence`."""
+    import httpx
+    gid, cid = meeting.get("googleSeriesId") or meeting.get("googleId"), meeting.get("googleCalendarId")
+    if not gid or not cid:
+        return {"ok": False, "error": "esta cita no viene de Google Calendar"}
+    p, tok, err = _prepared(provider_id)
+    if err:
+        return err
+    with httpx.Client() as client:
+        return _gc.patch_event(client, p.api_base, tok, cid, gid, {"recurrence": list(recurrence)})
 
 
 def rsvp(meeting: dict, answer: str, provider_id: str = _DEFAULT_PROVIDER) -> dict:

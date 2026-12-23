@@ -44,6 +44,8 @@ import datetime as _dt
 import re
 import uuid as _uuid
 
+from connectors.calendar.span import last_day
+
 #: RFC 5545 §3.1: content lines are folded at 75 OCTETS, continuation lines starting with one space.
 _FOLD_AT = 73
 _ESCAPE = ((chr(92), chr(92) * 2), (";", r"\;"), (",", r"\,"), ("\n", r"\n"))
@@ -107,6 +109,7 @@ def build(meeting: dict, *, organizer: str, attendees: list, offset_minutes: int
     if not who:
         raise ValueError("una invitación necesita al menos un invitado con correo")
     all_day = bool(m.get("allDay"))
+    last = last_day(m) or str(m["date"])          # a stretch is ONE event that ends on its last day (V2-980-T1)
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Zaelar//Agenda//ES", "CALSCALE:GREGORIAN",
              f"METHOD:{method}", "BEGIN:VEVENT",
              f"UID:{uid or uid_for(m)}",
@@ -116,12 +119,12 @@ def build(meeting: dict, *, organizer: str, attendees: list, offset_minutes: int
         d = _dt.date.fromisoformat(str(m["date"]))
         lines.append(f"DTSTART;VALUE=DATE:{d.strftime('%Y%m%d')}")
         # An all-day DTEND is EXCLUSIVE — the same rule the Google body already follows one module over.
-        lines.append(f"DTEND;VALUE=DATE:{(d + _dt.timedelta(days=1)).strftime('%Y%m%d')}")
+        lines.append(f"DTEND;VALUE=DATE:{(_dt.date.fromisoformat(last) + _dt.timedelta(days=1)).strftime('%Y%m%d')}")
     else:
         start = str(m.get("startTime") or "00:00")
         end = str(m.get("endTime") or "") or start
         lines.append(f"DTSTART:{_utc(m['date'], start, offset_minutes)}")
-        lines.append(f"DTEND:{_utc(m['date'], end, offset_minutes)}")
+        lines.append(f"DTEND:{_utc(last, end, offset_minutes)}")
     lines.append(f"SUMMARY:{_esc(m.get('title') or 'Reunión')}")
     body = str(m.get("notes") or "").strip()
     link = str(m.get("meetLink") or "").strip()

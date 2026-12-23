@@ -102,7 +102,7 @@
         "repeat": "weekly | daily | monthly | yearly (opcional — SOLO si se repite; `date` es el primer día o el día en que empieza). A birthday forever: repeat yearly + allDay + its category, no until",
         "days": "días de la semana en que se repite, si es weekly: «martes», «lunes y jueves» o [0..6] con lunes=0 (sin él, el día de `date`)",
         "until": "último día de la repetición o del tramo de varios días de día entero, YYYY-MM-DD (o «junio de 2027» = hasta el 30 de junio); sin él no acaba",
-        "endDate": "a TIMED stretch that ends on another day («Friday 18:00 to Sunday 20:00»): its last day YYYY-MM-DD, with endTime the hour it ends that day — ONE row, on every day it covers (optional; never with repeat)",
+        "endDate": "a stretch that ends on another day — timed («Friday 18:00 to Sunday 20:00», with endTime the hour it ends that day) or all-day («I'm away from the 20th to the 4th»): its last day YYYY-MM-DD — ONE row, on every day it covers (optional; never with repeat)",
         "remind": "when its notice rings, if he asks for another than the default: a lead before the item (1d, 1h, 30), an hour HH:MM on the item's own day, or a dated instant «thu 2026-12-10[ 08:00]» (weekday code + date, as DAYS gives them; a bare day rings at the item's hour, 09:00 if all-day) (optional)",
         "calendar": "en cuál de sus calendarios de Google va, si lo nombra («el del trabajo») — solo para esta cita (opcional; sin él, el calendario por defecto)"
       },
@@ -655,7 +655,7 @@
       "about": "the stored appointments, ONE row per series (never its days): what he has on which days is `record`",
       "clock": "reminder_id",
       "his": ["title", "location"],
-      "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
+      "bookkeeping": ["meetingId", "googleId", "googleSeriesId", "googleDays", "googleOriginal", "googleCalendarId", "googleReminders", "googlePopups", "remindInGoogle", "reminder_id", "remindAsked", "created", "source", "stated", "retryAt", "retryGap"],
       "id": "meetingId",
       "mint": {"same": ["googleCalendarId", "googleId"]},
       "record": {"kind": "appointment", "text": ["title", "date", "startTime", "location"],

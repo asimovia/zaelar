@@ -10,6 +10,7 @@ from __future__ import annotations
 from . import data as _d
 from . import title_when as _tw
 from . import twins as _twins
+from . import gseries as _gs, reach as _reach
 from . import mirror as _mirror
 
 
@@ -297,6 +298,13 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
                          "`newTime` (HH:MM) y/o `endTime`"}
     m = _hits[0]
     _day = _d._resolve_date(str(payload["date"])) if str(payload.get("date") or "").strip() else ""
+    if _reach.kind(m) == _reach.FOLD:              # a series born in Google: its instance, or its master (V2-980-T1)
+        _res = _gs.move(db, m, payload, _day, _rawnew, _rawtime)
+        if not _res.get("ok"):
+            return _res
+        _d.edit.touch(db, _res["row"])
+        _d.writes.note(db, "move_meeting", _res["row"])
+        return _d._Continue({"stored": dict(_res["row"])})
     _mst, _cst = {}, {}                                # what Google took of this move, for `mirror_offer`
     if _day and isinstance(m.get("repeat"), dict) and not payload.get("whole"):
         _one = _d.edit.detach(db, m, _day)                # this day leaves the series; the rest stays put
@@ -364,6 +372,9 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
         if any(k in payload for k in _d.recur.ALL_KEYS) else _hits[0]
     if (_why := _name_taken(db, m, payload)):
         return {"ok": False, "error": _why}
+    if _reach.kind(m) == _reach.FOLD and any(k in payload for k in _d.recur.ALL_KEYS):   # V2-980-T1
+        return {"ok": False, "error": f"«{m.get('title')}» se repite en Google: su regla se cambia allí; aquí, sus "
+                                      f"datos, la hora de todos o un día suyo. No he cambiado nada."}
     if (_why := _d.series.update(m, payload, _d._today())):            # V2-769 — its rule is a detail too
         return {"ok": False, "error": _why}
     _extra = {"ignored": _d.series.ignored_keys(payload), "stored": dict(m)}

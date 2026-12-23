@@ -102,7 +102,7 @@ def view_data(q: str = "") -> dict:
         "active": planner.active_block(plan, _now()),
         "days": days, "todayIndex": 0,
         # dated meetings -> full MONTH view (client-side calendar); a SERIES arrives as its days (V2-769)
-        "meetings": [{**m, "stated": stated(m)} for m in recur.expand(db.get("meetings", []), _shift(-100), _shift(400))],
+        "meetings": [{**m, "stated": stated(m)} for m in recur.expand(db.get("meetings", []), _shift(-100), _shift(400), bars=True)],
         "projects": db.get("projects", []),
         # The pushed VIEW (show_day). The widget honours it when its token moves and otherwise leaves the
         # operator's own tab alone — a refresh must never yank the day he is reading out from under him.

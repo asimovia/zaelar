@@ -38,12 +38,12 @@ def test_the_all_day_twin_becomes_the_span(ag, span_view):
     assert r.get("ok") is not False, r
     rows = _rows(ag, "Anna vacation")
     assert len(rows) == 1, "still ONE row — the twin rule holds"
-    rep = rows[0].get("repeat") or {}
-    assert (rep.get("freq"), rep.get("until")) == ("daily", "2027-01-04"), (
+    # V2-980-T1: the stay is ONE row with its last day (`endDate`), never a daily series
+    assert rows[0].get("endDate") == "2027-01-04" and not rows[0].get("repeat"), (
         f"THE BUG: the span was dropped as a duplicate — {rows[0]}")
-    assert (r.get("stored") or {}).get("repeat") == rep, "the reply describes the row as it now is"
-    days = {m["date"] for m in ag.view_data()["meetings"] if m["title"] == "Anna vacation"}
-    assert {"2026-12-20", "2026-12-25", "2027-01-04"} <= days and "2027-01-05" not in days, sorted(days)
+    assert (r.get("stored") or {}).get("endDate") == "2027-01-04", "the reply describes the row as it now is"
+    bars = [m for m in ag.view_data()["meetings"] if m["title"] == "Anna vacation"]
+    assert [(m["date"], m.get("endDate")) for m in bars] == [("2026-12-20", "2027-01-04")], bars
 
 
 def test_the_timed_twin_takes_a_series(ag):
@@ -76,9 +76,10 @@ def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag, span
     r = ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "until": "2027-01-04",
                                         "allDay": True})
     assert r.get("ok") is not False, r
-    assert len(_rows(ag, "Anna vacation")) == 1
-    days = {m["date"] for m in ag.view_data()["meetings"] if m["title"] == "Anna vacation"}
-    assert {"2026-12-20", "2027-01-01", "2027-01-04"} <= days and "2027-01-05" not in days, sorted(days)
+    rows = _rows(ag, "Anna vacation")
+    assert len(rows) == 1 and rows[0].get("endDate") == "2027-01-04" and not rows[0].get("repeat"), rows
+    bars = [m for m in ag.view_data()["meetings"] if m["title"] == "Anna vacation"]   # the card: ONE bar (V2-980-T1)
+    assert [(m["date"], m.get("endDate")) for m in bars] == [("2026-12-20", "2027-01-04")], bars
 
 
 def test_finding_a_free_slot_is_declared_a_question_not_a_booking(ag):

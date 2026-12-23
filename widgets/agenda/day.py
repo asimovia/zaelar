@@ -64,9 +64,12 @@ def _meeting_row(m: dict, day: str, declared: dict | None = None) -> dict:
     kind = _kind(m, declared or {})
     row = {"kind": kind, "id": str(m.get("meetingId") or ""), "title": str(m.get("title") or ""),
            "date": day, "startTime": "" if m.get("allDay") else str(m.get("startTime") or ""), "meeting": m}
-    first, last = str(m.get("seriesDate") or m.get("date") or ""), str(m.get("endDate") or "")
+    first = str(m.get("seriesDate") or m.get("date") or "")
+    last = recur.last_day({**m, "date": first}) or recur.stretch({**m, "date": first})
     if m.get("allDay"):
         row["allDay"] = True
+        if last:                                         # whole days one after another: ONE appointment, its span
+            row["span"] = {"from": first, "to": last}
     elif last:                                           # a stretch: its hour on its first day, its end on its last
         row["startTime"] = row["startTime"] if day == first else "00:00"
         row["endTime"] = str(m.get("endTime") or "23:59") if day == last else "23:59"
@@ -85,7 +88,7 @@ def records(db: dict, lo: str, hi: str, today: str) -> list[dict]:
     first each day). Each row is `{kind, id, title, date, startTime, …}` and keeps its source row (`meeting`, `task`)
     for a reader that says more of it (its people, its place) — `seen` hands a row as a model reads it, without them."""
     meets = [m for m in db.get("meetings") or [] if isinstance(m, dict)]
-    near = [m for m in meets if isinstance(m.get("repeat"), dict) or m.get("endDate") or lo <= str(m.get("date") or "") <= hi]
+    near = [m for m in meets if recur.is_series(m) or recur.last_day(m) or lo <= str(m.get("date") or "") <= hi]
     declared = kinds()
     rows = [_meeting_row(m, str(m.get("date") or ""), declared) for m in recur.expand(near, lo, hi)
             if lo <= str(m.get("date") or "") <= hi]
@@ -111,10 +114,11 @@ def seen(row: dict) -> dict:
     out = {k: v for k, v in row.items() if k not in ("meeting", "task")}
     if row.get("meeting"):
         m = row["meeting"]
-        extra = {k: v for k, v in as_seen(m).items() if k not in ("repeat", "date", "endDate", "seriesDate") and k not in out}
+        extra = {k: v for k, v in as_seen(m).items() if k not in ("repeat", "date", "endDate", "seriesDate", "googleDays")
+                 and k not in out}
         out.update(extra)
-        if isinstance(m.get("repeat"), dict):
-            out["series"] = recur.describe(m["repeat"])
+        if not recur.stretch(m) and (_said := recur.said({**m, "date": m.get("seriesDate") or m.get("date")})):
+            out["series"] = _said                        # its rule, or the days of a series born in Google
     return out
 
 

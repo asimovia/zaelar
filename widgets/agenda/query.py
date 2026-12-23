@@ -220,9 +220,11 @@ def _row(m: dict, seen: dict | None = None) -> str:
         if m.get(key):
             row += f" · {label} {m[key]}"
             break
-    if isinstance(m.get("repeat"), dict):                    # V2-769 — one row, many days: say which
-        from . import recur
-        row += f" · SE REPITE {recur.describe(m['repeat'])}"
+    from . import recur
+    if recur.stretch(m):                                     # V2-980-T1 — one appointment over several days
+        row += f" · {recur.said(m)}"
+    elif recur.is_series(m):                                 # V2-769 — one row, many days: say which
+        row += f" · SE REPITE {recur.said(m)}"
         nxt = recur.next_occurrence(m, _today())
         row += f" · próxima {nxt}" if nxt else " · ya no quedan días"
     if m.get("notes"):

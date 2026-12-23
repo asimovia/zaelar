@@ -15,13 +15,15 @@ day planner, the digest the brain reads, the question door, the notice — asks 
 falls on. That is the one decision that keeps «cancel just this Thursday», «until when?» and «move it to 17:00»
 edits of ONE row instead of a hunt through fifty-two.
 
-Pure and stdlib-only (the agenda's `data.py` contract): dates in, dates out, no store, no clock unless given.
+Pure and stdlib-only (the agenda's `data.py` contract; `connectors/calendar/span` is stdlib too): dates in, dates out, no store, no clock unless given.
 """
 from __future__ import annotations
 
 import datetime as _dt
 import re
 import unicodedata
+
+from connectors.calendar.span import last_day   # the one reader of where a stretch ends (stdlib, pure)
 
 FREQS = ("daily", "weekly", "monthly", "yearly")
 
@@ -222,8 +224,10 @@ def occurrences(m: dict, lo: str, hi: str) -> list[str]:
     a, b = _date(lo), _date(hi)
     if not d0 or not a or not b:
         return []
+    if not rep and isinstance(m.get("googleDays"), list) and m["googleDays"]:   # a series born in Google: its days
+        return [d for d in (str(x.get("date") or "") for x in m["googleDays"]) if lo <= d <= hi]
     if not rep:
-        last = max(d0, _date(m.get("endDate")) or d0)        # a timed span: every day from its start to its end
+        last = max(d0, _date(last_day(m)) or d0)              # a stretch: every day from its start to its end
         return [(d0 + _dt.timedelta(days=i)).isoformat() for i in range(max(0, (a - d0).days), (min(b, last) - d0).days + 1)]
     end = _date(rep.get("until")) or b
     b = min(b, end)
@@ -274,8 +278,9 @@ def occurs_on(m: dict, date: str) -> bool:
 
 def next_occurrence(m: dict, today: str) -> str:
     """The first day ≥ `today` this row falls on, or "" when it has none left."""
-    if not isinstance(m.get("repeat"), dict):
-        return str(m.get("date") or "") if str(m.get("date") or "") >= today else ""
+    if not is_series(m):                         # a stretch under way is on today: it is not over
+        d, end = str(m.get("date") or ""), last_day(m)
+        return d if d >= today else (today if end and end >= today else "")
     t = _date(today)
     if not t:
         return ""
@@ -285,21 +290,44 @@ def next_occurrence(m: dict, today: str) -> str:
     return ""
 
 
-def expand(meetings: list[dict], lo: str, hi: str) -> list[dict]:
+def is_series(m: dict) -> bool:
+    """A row that falls on days apart: its own rule, or a repeating event born in Google that is no stretch."""
+    return isinstance(m.get("repeat"), dict) or (isinstance(m.get("googleDays"), list) and len(m["googleDays"]) > 1
+                                                 and not last_day(m))
+
+
+def stretch(m: dict) -> str:
+    """The last day of a STRETCH — days one after another, the whole of it one appointment — or "".
+    A row with its end (`span.last_day`), and a series that only says the same thing: every day, all-day, bounded,
+    none skipped (stored that way before a dictated stretch was one row; read as one, rewritten only when edited)."""
+    if (end := last_day(m)):
+        return end
+    rep = m.get("repeat") if isinstance(m.get("repeat"), dict) else None
+    if rep and m.get("allDay") and rep.get("freq") == "daily" and int(rep.get("interval") or 1) == 1 \
+            and rep.get("until") and not rep.get("skip") and str(rep["until"]) > str(m.get("date") or ""):
+        return str(rep["until"])
+    return ""
+
+
+def expand(meetings: list[dict], lo: str, hi: str, *, bars: bool = False) -> list[dict]:
     """The meeting list with every SERIES replaced by its occurrences in [lo, hi] — what a calendar draws.
     Plain rows pass through untouched (all of them: the card has always received every dated meeting).
     Each occurrence is a copy carrying `date` = that day and `seriesDate` = the row's own first day; the
-    notice fields stay only on the occurrence they belong to."""
+    notice fields stay only on the occurrence they belong to. `bars` (what the card draws): an all-day stretch stays
+    ONE row with its `endDate`, a bar from its first day to its last."""
     out: list[dict] = []
     for m in meetings or []:
-        if not isinstance(m.get("repeat"), dict):
-            out += [m] if not m.get("endDate") else [{**m, "date": d, "seriesDate": m.get("date")}
-                                                      for d in occurrences(m, lo, hi)]
+        if bars and stretch(m) and m.get("allDay"):
+            out.append({**{k: v for k, v in m.items() if k != "repeat"}, "endDate": stretch(m)})   # ONE bar
+            continue
+        if not is_series(m):
+            out += [m] if not last_day(m) else [{**m, "date": d, "seriesDate": m.get("date")}
+                                                for d in occurrences(m, lo, hi)]
             continue
         for occ in occurrences(m, lo, hi):
             c = dict(m)
             c["date"], c["seriesDate"] = occ, m.get("date")
-            if not str(m.get("remindAt") or "").startswith(occ):
+            if not str(m.get("remindFor") or m.get("remindAt") or "").startswith(occ):
                 c.pop("remindAt", None)
                 c.pop("reminder_id", None)
             out.append(c)
@@ -308,8 +336,25 @@ def expand(meetings: list[dict], lo: str, hi: str) -> list[dict]:
 
 def on_date(meetings: list[dict], date: str) -> list[dict]:
     """The rows (occurrences included) that fall on one day."""
-    return expand([m for m in meetings or [] if isinstance(m.get("repeat"), dict) or m.get("date") == date
-                   or (m.get("endDate") and str(m.get("date") or "") <= date <= str(m["endDate"]))], date, date)
+    return expand([m for m in meetings or [] if is_series(m) or m.get("date") == date
+                   or (last_day(m) and str(m.get("date") or "") <= date <= last_day(m))], date, date)
+
+
+def said(m: dict, lang: str = "es") -> str:
+    """How a row on more than one day says so, for what the model reads (digest, record, index) — one reader for its
+    rule, its stretch, and the days of a series born in Google (V2-980-T1). "" for a row on one day."""
+    from i18n import langs as _langs
+    code = (lang or "")[:2] or None
+    if (end := stretch(m)):
+        return str(_langs.words("agenda.recur.stretch", code=code, default="{first} – {last}")).format(
+            first=m.get("date"), last=end)
+    if isinstance(m.get("repeat"), dict):
+        return describe(m["repeat"], lang)
+    if is_series(m):
+        days = [str(d.get("date") or "") for d in m["googleDays"]]
+        return str(_langs.words("agenda.recur.dated", code=code, default="{n}: {first} – {last}")).format(
+            n=len(days), first=days[0], last=days[-1])
+    return ""
 
 
 def describe(rep: dict, lang: str = "es") -> str:

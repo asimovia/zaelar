@@ -212,7 +212,9 @@ def delete_google(m: dict, *, session=None) -> bool:
     s = svc()
     if s is None:
         return False
-    if m.get("googleSeriesId"):          # V2-769 — our series: deleting its MASTER takes every instance
+    # V2-769 — OUR series: deleting its MASTER takes every instance. Only ours: one day of a series born in Google is
+    # its own instance id, and the fold of one (`googleDays`) already answers to the master's (V2-980-T1).
+    if m.get("googleSeriesId") and isinstance(m.get("repeat"), dict):
         m = {**m, "googleId": m["googleSeriesId"]}
     try:
         res = (s.delete_event(m, session=session) if session is not None else s.delete_event(m)) or {}
@@ -328,9 +330,12 @@ def tick(ctx) -> None:
             for key in res["new_keys"]:
                 m = by_key.get(key)
                 if m and not m.get("allDay") and not m.get("reminder_id"):
-                    jid, at = ag._schedule_reminder(m.get("title", "Cita"), m.get("date", ""), m.get("startTime", ""))
+                    day = ag.reminders.upcoming(m) or m.get("date", "")   # a series born in Google: its next day
+                    jid, at = ag._schedule_reminder(m.get("title", "Cita"), day, m.get("startTime", ""))
                     if jid:
                         m["reminder_id"], m["remindAt"] = jid, at
+                        if ag.recur.is_series(m):
+                            m["remindFor"] = day
         if res.get("changed"):
             db["currentPlan"] = ag.compute_plan(db)
             ctx.save(db)
