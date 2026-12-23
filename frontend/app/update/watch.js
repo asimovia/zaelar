@@ -22,15 +22,16 @@
 import { createSignal } from "../core/reactive.js?v=2";
 import { asleep } from "../services/presence.js?v=1";
 import { inNativeApp } from "../core/native.js?v=1";
+import { DEVICE } from "../services/api.js?v=2";
 
 // INI-102-T21 — what THIS tab runs is what its own document was stamped with when served (`update/client.py`), never
 // the engine's first answer; it says so at open and reconnect (`/events`) and on coming back (`at=foreground`).
 const _own = globalThis.document?.querySelector?.('meta[name="zaelar-ui"]');
 const OWN = { ui: _own?.content || "", b: _own?.dataset?.build || "" };
 const TAB = Math.random().toString(36).slice(2, 10);
-export function declare(at, dev = "") {
+export function declare(at, dev = "") {   // `dev` only when given: the stream's URL already names its screen
   const mode = inNativeApp() ? "app" : (globalThis.matchMedia?.("(display-mode: standalone)")?.matches || globalThis.navigator?.standalone) ? "installed" : "browser";
-  return new URLSearchParams({ at, dev, tab: TAB, ...OWN, shell: String(globalThis.location?.pathname || "").startsWith("/m") ? "mobile" : "desktop", mode }).toString();
+  return new URLSearchParams({ at, ...(dev ? { dev } : {}), tab: TAB, ...OWN, shell: String(globalThis.location?.pathname || "").startsWith("/m") ? "mobile" : "desktop", mode }).toString();
 }
 
 const POLL_MS = 20000;
@@ -53,7 +54,7 @@ export function reloadOnReturn(on = true) { _reloadOnReturn = !!on; }
 export async function check(at = "") {
   let s;
   try {
-    const r = await fetch("/api/update" + (at ? "?" + declare(at) : ""), { cache: "no-store" });
+    const r = await fetch("/api/update" + (at ? "?" + declare(at, DEVICE) : ""), { cache: "no-store" });
     if (!r.ok) return;                       // 503 on a cold start, 401 mid-session: silence, never alarm
     s = await r.json();
   } catch (_) { return; }                    // engine restarting → the absence of an answer is not news

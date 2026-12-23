@@ -30,6 +30,8 @@ if (stamp) {
   const said = new URL(asked.at(-1), "http://x").searchParams;
   assert.deepEqual([said.get("at"), said.get("ui"), said.get("b"), said.get("shell"), said.get("mode")],
                    ["foreground", "A", "41", "mobile", "installed"], asked.at(-1));
+  assert.ok((said.get("dev") || "").startsWith("mobile:"), "the foreground says WHICH screen: " + asked.at(-1));
+  assert.ok(!new URLSearchParams(W.declare("open")).has("dev"), "THE BUG: on the stream an empty dev overwrote the screen's own");
   assert.ok(!asked[0].includes("?"), "a plain poll says nothing: only the moments are recorded");
   const open = new URLSearchParams(W.declare("open", "w_dev"));
   assert.equal(open.get("at") + open.get("ui") + open.get("dev"), "openAw_dev");

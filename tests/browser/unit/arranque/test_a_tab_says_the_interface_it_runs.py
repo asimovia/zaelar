@@ -77,6 +77,44 @@ def test_every_stream_says_what_its_screen_runs_or_that_it_said_nothing():
     assert 'declare(_opens ? "reconnect" : "open")' in sse
 
 
+_DECLARE = """globalThis.document = { querySelector: () => ({ content: "w_A", dataset: { build: "41" } }) };
+globalThis.location = { pathname: "/" };
+const W = await import(process.argv[1]); console.log(W.declare(process.argv[2]));"""
+
+
+class _Opened(Exception):
+    pass
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_two_screens_open_their_streams_with_the_declaration_and_each_keeps_its_own_id(records, monkeypatch):
+    """The stream's URL is the screen's own (`?dev=<DEVICE>…`) plus what the tab declares, as `sse.js` builds it:
+    the declaration never carries a `dev` of its own there — the last value of a repeated key wins, and an empty one
+    registered every screen as '' (the second screen, who holds the voice and the owed notices all read that id)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from server import voice_api
+    from voice import screens
+    said = subprocess.run(["node", "--input-type=module", "-e", _DECLARE, WATCH.as_uri(), "open"],
+                          capture_output=True, text=True, timeout=60, cwd=ENGINE)
+    assert said.returncode == 0, said.stderr
+    attached: list = []
+
+    def attach(dev):
+        attached.append(dev)
+        raise _Opened
+
+    monkeypatch.setattr(screens, "attach", attach)
+    app = FastAPI(); app.include_router(voice_api.router)
+    c = TestClient(app)
+    for dev in ("desktop:aaaa1111", "mobile:bbbb2222"):
+        with pytest.raises(_Opened):
+            c.get("/events?dev=" + dev + "&tz=Europe%2FMadrid&" + said.stdout.strip())
+    assert attached == ["desktop:aaaa1111", "mobile:bbbb2222"], attached
+    rows = [r[2] for r in records if r[1].startswith("ui open")]
+    assert [r["dev"] for r in rows] == attached and {r["ui"] for r in rows} == {"w_A"}
+
+
 def _run(watch: Path, stamp: str = "A") -> subprocess.CompletedProcess:
     return subprocess.run(["node", str(SCRIPT), watch.as_uri(), stamp], capture_output=True, text=True, timeout=60, cwd=ENGINE)
 
@@ -94,7 +132,7 @@ def test_disarm_a_baseline_taken_from_the_first_answer_turns_it_red(tmp_path):
     bad = src.replace("let _baseline = OWN.ui || null;", "let _baseline = null;")
     assert bad != src
     (tmp_path / "update").mkdir()
-    for rel in ("services/presence.js", "core/native.js", "core/reactive.js"):
+    for rel in ("services/presence.js", "core/native.js", "core/reactive.js", "services/api.js"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ENGINE / "frontend" / "app" / rel, tmp_path / rel)
     (tmp_path / "update" / "watch.js").write_text(bad, encoding="utf-8")

@@ -43,7 +43,7 @@ def test_disarm_a_return_that_does_not_reload_turns_it_red(tmp_path):
     copy = tmp_path / "frontend" / "app" / "update" / "watch.js"
     copy.parent.mkdir(parents=True)
     copy.write_text(src.replace(_RETURN, "void 0;"), encoding="utf-8")
-    for dep in ("frontend/app/core/reactive.js", "frontend/app/services/presence.js", "frontend/app/core/native.js"):
+    for dep in ("frontend/app/core/reactive.js", "frontend/app/services/presence.js", "frontend/app/core/native.js", "frontend/app/services/api.js"):
         d = tmp_path / dep
         d.parent.mkdir(parents=True, exist_ok=True)
         d.write_text((ENGINE / dep).read_text(encoding="utf-8"), encoding="utf-8")
