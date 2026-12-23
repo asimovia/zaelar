@@ -1,0 +1,72 @@
+"""V2-980-T10 — an order over many days is checked whole before anything is touched, and undone part by part.
+
+Four gaps the review of the one-row change found (asimovia/zaelar#1002):
+  · the undo of a cleared window that fails half way leaves the entry whole, so a second undo creates in Google again
+    what the first already put back;
+  · several rows cut «from a day» answered «nothing changed» after the others had already been cut;
+  · `whole` was read four ways, and `whole: "false"` with a day removed our own whole series;
+  · one day inside a plain stretch («remove Tuesday from my holidays») was answered «it is not on that day».
+Every Google call goes to the fake provider of the one-row test."""
+from __future__ import annotations
+
+from tests.browser.unit.agenda.test_a_google_series_is_one_appointment import (  # noqa: F401 — fixtures
+    DAYS, M, WK, _inst, _pull, _rows, _stored, ag, google)
+
+SERIES = {"title": "Piano", "date": WK[0], "startTime": "15:00", "endTime": "16:00", "meetingId": "own1",
+          "repeat": {"freq": "weekly", "interval": 1, "days": [3], "until": WK[-1]}}
+
+
+def _creates(google, title):
+    return [c for c in google.calls if c[0] == "create" and c[1].get("summary") == title]
+
+
+def test_a_window_undo_that_fails_half_way_never_puts_the_same_thing_back_twice(ag, google):
+    from widgets import store
+    dentist = {"title": "Dentista", "date": WK[0], "startTime": "10:00", "endTime": "11:00", "meetingId": "den",
+               "source": "google", "googleId": "den1", "googleCalendarId": "cal"}
+    _stored(ag, [dict(SERIES), dentist])
+    assert ag.apply_action("clear_range", {"from": WK[0], "to": WK[0]}).get("ok") is not False
+    db = ag.load_db()
+    db["meetings"][0]["repeat"]["freq"] = "daily"              # the series changed since: its skip cannot come back
+    store.save("agenda", db)
+    first = ag.apply_action("restore_meeting", {"title": ""})
+    assert first.get("ok") is False, first
+    assert len(_creates(google, "Dentista")) == 1, "the dentist is back once"
+    ag.apply_action("restore_meeting", {"title": ""})
+    assert len(_creates(google, "Dentista")) == 1, "a second undo never creates it again"
+
+
+def test_several_rows_cut_from_a_day_are_all_checked_before_any_is_cut(ag, google):
+    google.rule = ["RRULE:FREQ=DAILY;COUNT=16", "RDATE;VALUE=DATE:20270301"]
+    ours = {**SERIES, "googleSeriesId": "ownS", "googleCalendarId": "cal"}     # our series, in Google too
+    _stored(ag, [ours], _pull([_inst(M, d) for d in DAYS]))
+    ids = [m["meetingId"] for m in _rows(ag)]
+    r = ag.apply_action("cancel_meeting", {"meetingIds": ids, "from": DAYS[10]})
+    assert r.get("ok") is False and "No he cambiado nada" in str(r), r
+    own = next(m for m in _rows(ag) if m["title"] == "Piano")
+    assert own["repeat"]["until"] == WK[-1], "our own series was not cut either"
+    assert not [c for c in google.calls if c[0] in ("set_rule", "patch")], google.calls
+
+
+def test_whole_false_with_a_day_takes_that_day_of_our_own_series_only(ag, google):
+    _stored(ag, [dict(SERIES)])
+    r = ag.apply_action("cancel_meeting", {"meetingId": "own1", "date": WK[2], "whole": "false"})
+    assert r.get("ok") is not False, r
+    (own,) = _rows(ag)
+    assert own["repeat"].get("skip") == [WK[2]], own
+
+
+def test_whole_is_read_in_one_place():
+    from widgets.agenda import reach
+    assert [reach.whole(p) for p in ({"whole": "false"}, {"whole": False}, {"whole": "sí"}, {"all": True}, {})] == \
+        [False, False, True, True, False]
+
+
+def test_one_day_inside_a_plain_stretch_is_said_as_it_is_and_nothing_goes(ag, google):
+    _stored(ag, [{"title": "Vacaciones", "date": DAYS[0], "endDate": DAYS[-1], "allDay": True, "meetingId": "hol"}])
+    r = ag.apply_action("cancel_meeting", {"meetingId": "hol", "date": DAYS[3]})
+    assert r.get("ok") is False, r
+    said = str(r.get("error") or r.get("detail") or "")
+    assert "no cae" not in said and "is not on that day" not in said, said
+    assert DAYS[0] in said and DAYS[-1] in said and "whole" in said and "endDate" in said, said
+    assert len(_rows(ag)) == 1 and google.calls == []

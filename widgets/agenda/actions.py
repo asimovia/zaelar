@@ -306,7 +306,7 @@ def _a_move_meeting(action, payload, db, _extra) -> dict:
         _d.writes.note(db, "move_meeting", _res["row"])
         return _d._Continue({"stored": dict(_res["row"])})
     _mst, _cst = {}, {}                                # what Google took of this move, for `mirror_offer`
-    if _day and isinstance(m.get("repeat"), dict) and not payload.get("whole"):
+    if _day and isinstance(m.get("repeat"), dict) and not _reach.whole(payload):
         _one = _d.edit.detach(db, m, _day)                # this day leaves the series; the rest stays put
         if _one is None:
             return {"ok": False, "error": f"«{m.get('title')}» no cae el {_day} — dime qué día es"}
@@ -395,6 +395,8 @@ def _a_restore_meeting(action, payload, db, _extra) -> dict:
     from . import meeting_trash as _mt
     res = _mt.restore(db, payload)
     if not res.get("ok"):
+        if res.get("restored_parts"):                  # half of it came back: kept, so the trash says what is still gone
+            _d.store.save(_d.WIDGET_ID, db)
         return _d.answer(res)
     return _d._Continue({"result": res})
 

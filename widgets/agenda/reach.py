@@ -33,22 +33,30 @@ def from_of(payload: dict) -> str:
     return next((str(payload[k]) for k in _FROM_KEYS if str(payload.get(k) or "").strip()), "")
 
 
-def _flag(payload: dict, key: str) -> bool:
-    v = (payload or {}).get(key)
+def yes(v) -> bool:
+    """The ONE reading of a flag the model sends (`whole`, `all`): True, or a word that says so; «false» is no."""
     return v is True or str(v or "").strip().lower() in ("true", "1", "yes", "y", "si", "sí")
+
+
+def whole(payload: dict) -> bool:
+    """The order names the whole of what it points at (`whole`, or `all`)."""
+    return yes((payload or {}).get("whole")) or yes((payload or {}).get("all"))
 
 
 def scope(m: dict, payload: dict, day: str) -> tuple[str, str]:
     """What of `m` the order means: (WHOLE, ""), (DAY, the day), (FROM, what he said) or (ASK, the sentence)."""
     from . import recur
+    every = whole(payload)
     if kind(m) == SINGLE:
+        end = recur.stretch(m)
+        if day and not every and end and str(m.get("date") or "") <= day <= end:
+            return ASK, inside(m, day)                 # one day of ONE event: it would split it in two
         return WHOLE, ""
-    whole = _flag(payload, "whole") or _flag(payload, "all")
     if (raw := from_of(payload)):
         return FROM, raw
-    if day and not whole:
+    if day and not every:
         return DAY, day
-    if whole or recur.stretch(m):
+    if every or recur.stretch(m):
         return WHOLE, ""
     return ASK, ask(m)
 
@@ -56,14 +64,17 @@ def scope(m: dict, payload: dict, day: str) -> tuple[str, str]:
 def ask(m: dict) -> str:
     """The question for a true series named with no day: what each scope is called, and that nothing changed."""
     from . import recur
-    if kind(m) == FOLD:
-        days = [str(d.get("date") or "") for d in m["googleDays"]]
-        how = f"{len(days)} días, del {days[0]} al {days[-1]}"
-    else:
-        how = recur.describe(m["repeat"])
-    return (f"«{m.get('title')}» se repite ({how}): para quitar UN día vuelve a llamar con `date` (ese día, p.ej. «el "
-            f"martes que viene»); para borrar la serie entera, con `whole: true`; para dejarla de tener desde un día, "
-            f"con `from`. No he borrado nada.")
+    return (f"«{m.get('title')}» se repite ({recur.said(m)}): para quitar UN día vuelve a llamar con `date` (ese día, "
+            f"p.ej. «el martes que viene»); para borrar la serie entera, con `whole: true`; para dejarla de tener desde "
+            f"un día, con `from`. No he borrado nada.")
+
+
+def inside(m: dict, day: str) -> str:
+    """What is true of one day inside a plain stretch, and what can be done with it."""
+    from . import recur
+    return (f"«{m.get('title')}» es UN solo evento seguido, del {m.get('date')} al {recur.stretch(m)}, no días "
+            f"sueltos: quitar solo el {day} lo partiría en dos, y eso no lo hago. Para quitarlo entero, vuelve a llamar "
+            f"con `whole: true`; para acortarlo, cambia su último día con `update_meeting` y `endDate`. No he borrado nada.")
 
 
 def needs_scope(rows: list[dict], payload: dict, day: str) -> dict | None:
@@ -71,7 +82,8 @@ def needs_scope(rows: list[dict], payload: dict, day: str) -> dict | None:
     for m in rows:
         what, why = scope(m, payload, day)
         if what == ASK:
-            return {"ok": False, "code": "series_needs_scope", "error": why, "detail": why}
+            code = "stretch_is_one" if kind(m) == SINGLE else "series_needs_scope"
+            return {"ok": False, "code": code, "error": why, "detail": why}
     return None
 
 

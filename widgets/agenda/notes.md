@@ -399,12 +399,18 @@ the sync stored its sixteen instances as loose rows.
 - **Which days an order touches is ONE answer per row** (`reach`). Every order that changes days asks it: cancel
   (one row or several), clear a window, move, edit, and an invitation to one day. A row is `single` (a stretch too:
   one event), `series` (our rule; a day is a skip on our master) or `fold` (Google's; a day is its instance, the whole
-  is its master). `reach.scope` reads the order as whole, one day, from a day on, or a question. When several rows
-  are named, ONE true series with no scope stops the whole call before anything is touched.
+  is its master). `reach.scope` reads the order as whole, one day, from a day on, or a question; our own series
+  are read by it too. When several rows are named, ONE row the order does not settle stops the whole call before
+  anything is touched: a true series with no scope, or one day inside a plain stretch. A stretch is one event: that
+  day would split it, so the answer says so and names what can be done (the whole, `whole: true`; a shorter one,
+  `update_meeting` with `endDate`). Every fold is checked first (`gseries.check`: a cut Google would leave half done,
+  a day it does not have); a fold that fails after the others went is said as a failure of that one, never «nothing
+  changed». `whole` and `all` have ONE reader, `reach.whole` (`reach.yes`: «false» is no) (V2-980-T10).
   - **Clear a window:** each row loses the days inside it. A fold loses those instances in Google, or goes with ONE
     delete of its master when the window holds all its days; our series skips them; a stretch the window holds whole
     goes as one event, and part of one is said (`partly`), never cut in silence. The window is ONE trash entry
-    (`parts`) that brings all of it back.
+    (`parts`) that brings all of it back; each part leaves the entry as it comes back, so an undo that fails half
+    way keeps only what is still gone and a second one never creates in Google what the first put back.
   - **Move:** one day of a fold moves its instance in Google and becomes a row of its own (`fromSeriesId`, the
     instance id, so the next read keeps it one). Every day to a new hour patches the master
     (`service.set_series_time`). A new day for the whole Google series, or a new rule (`update_meeting`), is

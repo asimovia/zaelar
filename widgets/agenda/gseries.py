@@ -59,8 +59,8 @@ def move(db: dict, m: dict, payload: dict, day: str, rawnew: str, rawtime: str) 
     to a new hour (its master in Google). What Google cannot take from here is refused and said; nothing changes."""
     from . import data as _d, edit
     title = m.get("title")
-    whole = str(payload.get("whole") or "").strip().lower() in ("true", "1", "yes")
-    if day and not whole:
+    from . import reach
+    if day and not reach.whole(payload):
         d = next((x for x in m["googleDays"] if str(x.get("date") or "") == day), None)
         if d is None:
             return {"ok": False, "error": f"«{title}» no cae el {day} — dime qué día es"}
@@ -177,21 +177,45 @@ def _one_day(db: dict, m: dict, day: str, into: list | None = None) -> tuple[dic
     return {"ok": True, "removed": 1, "title": str(m.get("title") or ""), "date": day, "series_kept": bool(m["googleDays"])}, []
 
 
-def _cut(db: dict, m: dict, raw: str, into: list | None = None) -> tuple[dict, list[dict]]:
+def _cut_plan(m: dict, raw: str) -> tuple[str, list, list, dict | None]:
+    """`(first day gone, rule now, rule after the cut, refusal)` for «from a day on», read before anything is touched."""
     import datetime as _dt
-    from . import data as _data, meeting_trash, recur
+    from . import data as _data, recur
     first, ok = recur.parse_until(raw, _dt.date.fromisoformat(_data._today()))
     first = first if ok and first else _data._resolve_date(raw)
     s = gcal.svc()
     rule = (s.series_rule(m) if s is not None and hasattr(s, "series_rule") else {"ok": False}) or {}
     if not rule.get("ok"):
-        return {"ok": True, "removed": 0, "title": str(m.get("title") or ""), "failed": [m.get("title")]}, [m]
+        return first, [], [], {"ok": False, "error": "no_rule",
+                               "detail": f"no he podido leer la regla de «{m.get('title')}» en Google. No he cambiado nada."}
     cut, why = _fold.cut_rule(rule.get("recurrence") or [], first, bool(m.get("allDay")))
     if why:
         detail = (f"«{m.get('title')}» tiene días sueltos añadidos en Google después del {first}: cortarla dejaría "
                   f"esos días puestos. No he cambiado nada." if why == "rdate_after_cut" else
                   f"no encuentro la regla de «{m.get('title')}» en Google. No he cambiado nada.")
-        return {"ok": False, "error": why, "detail": detail}, []
+        return first, [], [], {"ok": False, "error": why, "detail": detail}
+    return first, list(rule.get("recurrence") or []), cut, None
+
+
+def check(m: dict, what: str, val: str) -> dict | None:
+    """The refusal this fold would answer to the order, found BEFORE any row of it is touched; None when it can go."""
+    from . import reach
+    if what == reach.FROM:
+        return _cut_plan(m, val)[3]
+    if what == reach.DAY and val not in _days(m):
+        return {"ok": False, "error": "not_found", "unknown": [],
+                "detail": f"nothing was cancelled: «{m.get('title')}» is not on {val}"}
+    return None
+
+
+def _cut(db: dict, m: dict, raw: str, into: list | None = None) -> tuple[dict, list[dict]]:
+    import datetime as _dt
+    from . import meeting_trash
+    first, before, cut, refusal = _cut_plan(m, raw)
+    if refusal is not None:
+        return refusal, []
+    s = gcal.svc()
+    rule = {"recurrence": before}
     res = s.set_series_rule(m, cut) or {}
     if not res.get("ok"):
         return {"ok": True, "removed": 0, "title": str(m.get("title") or ""), "failed": [m.get("title")]}, [m]
