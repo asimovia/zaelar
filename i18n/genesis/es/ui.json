@@ -3799,6 +3799,8 @@
  "widgets.map.location_off": "La ubicación está desactivada en la privacidad de Zaelar",
  "widgets.map.ambiguous_destination": "¿Cuál de ellos?",
  "widgets.map.say_unknown_place": "No encuentro ese sitio. ¿Me dices la dirección o la ciudad?",
+ "widgets.map.say_no_route": "No hay ninguna ruta en marcha.",
+ "widgets.map.say_turn_not_known": "Todavía no tengo el siguiente giro.",
  "widgets.map.say_unreachable": "El servicio de mapas no responde ahora mismo. Pídemelo otra vez en un momento y lo reintento.",
  "widgets.map.say_ambiguous": "Hay varios sitios con ese nombre: {options}. ¿A cuál vamos?",
  "widgets.map.in": "En {distance}"

@@ -3799,6 +3799,8 @@
  "widgets.map.location_off": "Location is off in Zaelar's privacy settings",
  "widgets.map.ambiguous_destination": "Which one?",
  "widgets.map.say_unknown_place": "I can't find that place. Could you give me the address or the city?",
+ "widgets.map.say_no_route": "There's no route under way.",
+ "widgets.map.say_turn_not_known": "I don't have the next turn yet.",
  "widgets.map.say_unreachable": "The map service isn't answering right now. Ask me again in a moment and I'll retry.",
  "widgets.map.say_ambiguous": "There are several places with that name: {options}. Which one?",
  "widgets.map.in": "In {distance}"

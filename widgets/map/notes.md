@@ -38,7 +38,16 @@
   and the internal `announce` action hands it to the out-of-turn mouth (`nucleo/pulse/say_soon`, ephemeral, never
   pushed or owed), keyed by trip, the route id the engine mints per calculation and step (a reroute's
   step 1, or another screen's, is another turn); a turn from a screen that no longer owns the trip is refused, and «Guide here» claims the
-  trip by the same order. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  trip by the same order. The route's voice is HIS setting (`muted`, top level of the map's store, not the trip's):
+  `mute_guidance` / `unmute_guidance` — his words and the panel's 🔊 button take the same act — keep it across stop, a
+  new destination, a reroute and a restart; an alert on the road (`kind: alert`) is never silenced. A turn handed to
+  the mouth asserts it stands while his voice is on (`detail.asserts`, the card's own tell, `widgets/late_report`);
+  his mute reports the contrary, and so does a trip that ends or is replaced (`apply_action`, the one place that
+  sees the trip change; the same trip kept withdraws nothing), so every door that re-reads a line before it is said (`notice_ask.moot`) drops it
+  (V2-980-T2). Limit, in the core: a run that already read the turn among the lines that ARRIVED may still carry it
+  in its reply; the mute's receipt asks the model to say none. Limit: a slow act that starts on one trip and ends once another is under way may withdraw a
+  valid turn of the new trip; its next turn is said. Limit: `late_report.retract` marks the whole widget, so his mute also
+  withdraws a late report of the map still waiting; telling them apart needs the core, left as is. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
   against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
   with the phone locked the guidance pauses.
 - The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is
@@ -76,3 +85,27 @@
 - Homonyms are named just deep enough to tell apart (town, then province or region, then country), and each
   says more than the name they share.
 - «el navegador» / «el GPS» is this map (its `aliases`, the shortcut grid); the web widget is «navegador web».
+
+## 2026-12-23 — what he asks while driving has one owner (V2-980-T3)
+
+- `repeat_turn` is a read: the next turn from the reported fields (`turn_in`, `maneuver`), said because he asks,
+  with the route's voice off too; it never changes that voice. No trip says so (`say_no_route`); a trip with no
+  turn yet returns the state `report.navigation` holds (`say_turn_not_known`).
+- «How far is it» is read from `remaining_distance`, `remaining_time`, `arrival` and `road`, named in `usage`.
+- `stop_navigation` is the one act that ends a trip. `clear` takes his pins off and keeps the trip; its end state,
+  `report.places = 0`, counts his pins, never the destination a trip paints, so it is met over a trip.
+- Photon labels a place by its own name first, then street, town and region: a park asked «in Madrid» no
+  longer comes back as «Madrid». A town asked as a town still reads as the town.
+- Limit, in the core: the route's voice is offered on `route` only (`on`), so his setting is not reached before a
+  trip; offered everywhere, a bare «silencia» / «mute» with no route went to `mute_guidance` in es and en whatever the
+  manifest said (desc, hint): the prompt's front line names which control a widget takes, never that a bare mute
+  is his agent's. Once he mutes it on a route, it stays for every trip.
+- Limit, in the core: «Para la navegación» right after starting a trip does not end it: 0 of 8 runs, measured
+  twice (es, real model). The model calls `stop_navigation` (5/8; 8/8 when the stop named what it ends) and the stop
+  reader (`asked.read`, STOP) refuses each call «not_requested» — bare, «para» also reads «for». «Stop the
+  navigation» ended it 8/8, «Quita la navegación» 5/5; «¿se puede parar la navegación?» ended it 4/4, «esta
+  navegación va fatal» 0/4. A stop that names what it ends (`stop.what`) was tried and taken out: no change. The
+  panel's Stop is his hand and does not go by that reader. A second ask was not measured.
+- Limit: a new trip with his mute on once came with an `unmute_guidance` he did not ask for (es, in a long
+  conversation after a «vuelve a hablar»). Measured on a short one (go, «vuelve a hablar», «silencia», new trip):
+  8/8 kept it in es and 8/8 in en, with or without a receipt that says the setting — so that receipt was not kept.
