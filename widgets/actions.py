@@ -119,6 +119,14 @@ def direct(spec: dict | None, name: str = "", acts: dict | None = None) -> bool:
     return False
 
 
+def taken_controls(wid: str) -> dict:
+    """The agent's own controls (`agent_controls` acts) this widget's actions take while it is in front, control →
+    action (`"takes_control": "<act>"`): «unmute» over the map is its route's voice, not his agent's."""
+    from widgets import runtime
+    acts = (runtime.get(str(wid or "").split("::", 1)[0]) or {}).get("actions") if wid else None
+    return {s["takes_control"]: n for n, s in (acts or {}).items() if isinstance(s, dict) and s.get("takes_control")}
+
+
 def declares_direct(acts: dict) -> bool:
     """Does this manifest's `actions` declare the `direct` key on any action?"""
     return any(isinstance(s, dict) and "direct" in s for s in (acts or {}).values())

@@ -133,12 +133,14 @@
     },
     "mute_guidance": {
       "direct": true,
+      "takes_control": "mute",
       "desc": "Silence the spoken turns of the route being guided («silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. The map's voice, never your own mute",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
     },
     "unmute_guidance": {
       "direct": true,
+      "takes_control": "unmute",
       "desc": "Speak the route's turns again after mute_guidance",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}

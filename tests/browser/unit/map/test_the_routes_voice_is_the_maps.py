@@ -95,3 +95,28 @@ def test_front_puts_the_widget_in_front_before_the_agents_own_controls(monkeypat
                                                                        "holds": ""})
     line = memory_read._front()
     assert "before your own controls" in line and "any act of the whole agent" in line, line
+
+
+def test_the_maps_voice_takes_the_agents_own_mute_and_unmute():
+    from widgets import actions
+    assert actions.taken_controls("map") == {"mute": "mute_guidance", "unmute": "unmute_guidance"}
+    assert actions.taken_controls("") == {}
+
+
+@pytest.mark.parametrize("front, act, ready", [("map", "unmute", False), ("map", "mute", False),
+                                               ("map", "volume_up", True), ("", "unmute", True)])
+def test_a_control_the_widget_in_front_takes_is_never_a_shortcut_of_the_agent(monkeypatch, front, act, ready):
+    """«Vuelve a hablar» over the map in front is the model's (FRONT names the map's voice), never the agent's unmute
+    taken verbatim; a control the map does not take, or no widget in front, stays the shortcut it was."""
+    from nucleo.conversation_host import memory_read, shortcut
+    monkeypatch.setattr(memory_read, "front_card", lambda: front)
+    assert shortcut.ready("agent_controls", {"act": act}, ["map"] if front else []) is ready
+
+
+def test_front_names_the_widgets_action_that_is_his_own_control(monkeypatch):
+    from nucleo.conversation_host import memory_read
+    monkeypatch.setattr(memory_read, "front_card", lambda: "map")
+    monkeypatch.setattr(memory_read, "widget_facts", lambda wid, **k: {
+        "actions": ["mute_guidance", "unmute_guidance"], "fields": "", "holds": ""})
+    line = memory_read._front()
+    assert "your own control «unmute» is unmute_guidance here" in line and "«mute» is mute_guidance" in line, line
