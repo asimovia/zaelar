@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from typing import TYPE_CHECKING
 
 from conversation.inbox.mailbox import Batch
@@ -153,6 +154,13 @@ def _asked_on_his_turn(conv, r, cmd, steps: list, reads: list, typed: bool) -> b
     return False
 
 
+def _a_question(cmd, r: "Running") -> bool:
+    """`work=action` that declares `needs_input` and landed nothing asks for what the act lacks: it claims no act.
+    Never a promise (`later`): an unstarted promise stays one, whatever it asks (INI-103-T18)."""
+    return (isinstance(cmd, commands.Reply) and cmd.work == "action" and cmd.needs_input and not cmd.later
+            and not r.facts)
+
+
 def _no_act(conv: "Conversation", r: "Running", cmd, steps: list, last_try: bool) -> bool:
     """It did not act when it should — `work=action` with no act landed, or work promised for later with none started:
     ONE class, one path, the one repair round «no order» has, with its reason (INI-103-T2); a second time it is told
@@ -169,6 +177,9 @@ def _no_act(conv: "Conversation", r: "Running", cmd, steps: list, last_try: bool
 async def _command(conv: "Conversation", r: "Running", batch: Batch, cmd, steps: list, *, last_try: bool) -> bool:
     """Return False to repair the order or True to end the run."""
     now, r.facts = conv.clock.now_ms(), _landed(conv, steps, r.effects)   # r.facts: what a line of it asserts, re-read
+    if _a_question(cmd, r):    # it asks a prerequisite with nothing landed: a question, never a claim to verify (T18)
+        _emit(conv, "command", r, command="question_not_act")
+        cmd = dataclasses.replace(cmd, work="conversation")
     report = isinstance(cmd, commands.Reply) and cmd.work == "action"
     later = isinstance(cmd, commands.Reply) and cmd.later
     # A confirmed view serving data is itself a read answer. Never send that answer
