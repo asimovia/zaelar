@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 from html.parser import HTMLParser
 from itertools import pairwise
 from math import asin, ceil, cos, radians, sin, sqrt
@@ -187,3 +188,84 @@ def directions(origin, target, get, provider):
 
 
 INVALID = (OSError, ValueError, TypeError, KeyError, IndexError, access.Refused)
+
+
+WID = __package__.rsplit(".", 1)[-1]          # the widget's folder is its id
+
+
+def not_reached(exc):
+    """A destination not reached, said as its state (`say`): which place, a service down, or no such place."""
+    if isinstance(exc, Ambiguous):
+        return {"ok": False, "error": "ambiguous_destination", "options": list(exc.args),
+                "say": "widgets.map.say_ambiguous", "say_args": {"options": " · ".join(exc.args)}}
+    if isinstance(exc, Unreachable):
+        return {"ok": False, "error": "places_unreachable", "say": "widgets.map.say_unreachable"}
+    return {"ok": False, "error": "unknown_place", "say": "widgets.map.say_unknown_place"}
+
+
+def _announce(db, p):    # the guiding screen's next turn, by the out-of-turn mouth
+    g, text = db.get("guidance") or {}, str(p.get("text") or "").strip()[:160]
+    if not g or g["trip"] != p.get("trip") or not text or (g.get("dev") and p.get("dev") != g["dev"]):
+        return {"ok": False, "error": "Not the trip this screen guides"}
+    from widgets import runtime                          # what each kind of announcement is: the manifest says it
+    kind, kinds = str(p.get("kind") or "guidance"), ((runtime.get(WID) or {}).get("actions") or {}).get("announce", {}).get("kinds") or {}
+    if kind not in kinds:
+        return {"ok": False, "error": "unknown_kind", "kinds": sorted(kinds)}
+    if (silenced := kinds[kind].get("silenced_by") == "muted") and db.get("muted"):                     # his silence calls the turns, never an alert
+        return {"ok": True, "muted": True}
+    from nucleo.pulse import say_soon                    # keyed by route revision: a reroute's step 1 is another turn
+    tag = "turn" if kind == "guidance" else kind         # a turn stands while his voice is on: it asserts so, and his
+    stands = {"detail": {"asserts": {"widget": WID, "at": time.time()}}} if silenced else {}   # mute withdraws it
+    return {"ok": say_soon.notify_soon(text, key=f"map:{tag}:{g['trip']}:{p.get('route')}:{p.get('step')}",
+                                       title="map", kind="info", ephemeral=True, push_=False, **stands)}
+
+
+def _voice(db, muted, stamp, save):    # the route's own voice, HIS setting for every trip; the route keeps guiding
+    db["muted"] = muted
+    (db.get("guidance") or {}).pop("muted", None)
+    db["updated"] = stamp(db.get("updated"))
+    save(db)
+    if muted:
+        __import__("widgets.late_report", fromlist=["_"]).retract(WID)   # a turn already waiting no longer stands
+    return {"ok": True, "muted": muted, **({"status": "the route's turns are silent from now on, on every trip, a turn "
+            "already waiting included: say none of them; the route keeps guiding on screen"} if muted else {})}
+
+
+def _turn_now(db):
+    g = db.get("guidance") or {}
+    if not g:
+        return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route"}
+    from widgets import state_render
+    got = [x["fields"] for x in state_render.read(WID, dev=g.get("dev") or None)["surfaces"]]
+    if not (f := next((x for x in got if x.get("maneuver")), None)):     # why not: the state report.navigation holds
+        return {"ok": False, "error": "turn_not_known_yet", "navigation": next((x.get("navigation") for x in got), ""),
+                "say": "widgets.map.say_turn_not_known"}
+    return {"ok": True, "turn": ", ".join(x for x in (f.get("turn_in"), f["maneuver"]) if x),
+            "status": "he asked for it: say this turn to him now, as it is, even with the route's voice off"}
+
+
+def trip_act(action, db, p, *, get, stamp, save, location_on):
+    """The trip's acts (route, announce, voice, stop, turn): its receipt, or None for an act that is not the trip's."""
+    if action == "directions":               # each calculation is its own route id, whichever screen asks
+        target = db.get("guidance")
+        if not target or target["trip"] != p.get("trip") or target.get("mode", "driving") != "driving":
+            return {"ok": False, "error": "No matching trip"}
+        if not location_on():          # his switch is checked here, before a fix reaches any router
+            return {"ok": False, "error": "location_off"}
+        try:
+            return {**route(p.get("origin"), target, get), "route": f"{time.time_ns():x}"}
+        except INVALID as exc:    # a router that answered «no route» is not one that never answered
+            return {"ok": False, "error": "no_route" if isinstance(exc, (ValueError, KeyError, IndexError))
+                    else "router_unreachable"}
+    if action in ("announce", "mute_guidance", "unmute_guidance"):   # the route's turns: said (a late screen's refused)
+        return _announce(db, p) if action == "announce" else _voice(db, action == "mute_guidance", stamp, save)
+    if action == "stop_navigation":
+        if p.get("trip") and (db.get("guidance") or {}).get("trip") != p["trip"]:
+            return {"ok": False, "error": "Trip changed"}
+        db.pop("guidance", None)
+        db["updated"] = stamp(db.get("updated"))
+        save(db)
+        return {"ok": True}
+    if action == "repeat_turn":            # he asked: the turn the panel shows, heard even with the route's voice off
+        return _turn_now(db)
+    return None

@@ -1,11 +1,13 @@
 """Saved places are independent of the current pins. A name resolves locally only when exact and unique."""
 from __future__ import annotations
 
+import re
 import unicodedata
+import urllib.parse
 
 from nucleo import runtime_ids
 
-from . import navigation, travel
+from . import navigation, travel, sheet as _sheet
 
 
 class Refusal(ValueError):
@@ -155,3 +157,107 @@ def change(action, db, p, identify, locate, get, stamp, screen=""):
     if db.get("guidance"):
         _route(db, db["guidance"])
     return {"mode": db["mode"], "origin": db["origin"]}
+
+
+MAX_PLACES = 12
+
+
+def numbered(db, identify):      # each pin's number, name and id: a caller with no screen selects by the id
+    return [f"{i + 1}. {p['name']} (placeId {identify(p)})" for i, p in enumerate(db.get("places") or [])]
+
+
+#: Sources a caller may NAME for the links of a call (principle 4: a preference for that call only). The map
+#: itself is always drawn from OpenStreetMap; a named source only adds its own link per place to the result.
+_LINK_SOURCES = {"google": "https://www.google.com/maps/search/?api=1&query="}
+
+
+def _source_links(source, places):
+    """Per-place links of the named source, or None when no (known) source was named."""
+    base = _LINK_SOURCES.get(str(source or "").strip().lower())
+    if not base:
+        return None
+    out = []
+    for i, pl in enumerate(places):
+        if "lat" in pl and "lon" in pl:
+            q = f"{pl['lat']},{pl['lon']}"
+        else:
+            q = ", ".join(x for x in (pl.get("name"), pl.get("address")) if x)
+        out.append(f"{i + 1}. {pl.get('name', '')}: {base}{urllib.parse.quote(q, safe=',')}")
+    return out
+
+
+def pin_act(action, db, p, identify, stamp, places_in, locate_all):
+    """show, add and select: a receipt (the caller saves on «ok»), or None for an act that is not a pin's."""
+    if action in ("show", "add"):
+        raw = p.get("places")
+        if isinstance(raw, str) and ("," in raw or re.search(r"\s(and|y|&)\s", raw, re.I)):
+            # ONE text that may be SEVERAL places (demo pass 79, 2026-10-03, W1): «Griffith Observatory, Mount
+            # Baldy, The Getty» was pinned as one place, and «highlight the second one» failed with «(1-1)» while
+            # the model said it highlighted Mount Baldy. Splitting on commas is no answer — «Griffith Observatory,
+            # Los Angeles» is ONE place with its city — so the call is sent back for a list, and the data-op loop
+            # corrects it in the same turn. A JSON list sent as text is decoded at the payload door (contract).
+            return {"ok": False, "error": "'places' must be a LIST with one entry per place — e.g. "
+                                          "[{\"name\": \"Griffith Observatory\"}, {\"name\": \"Mount Baldy\"}] — "
+                                          "a single text could be one place or several"}
+        # V2-879 O1 — WHERE the places come from (`sheet.py`): the rows of the sheet, resolved here, or a free place
+        # that is a row of the sheet on screen, or one he named; never the model's own over a sheet he is reading.
+        ref, sheet, extra = p.get("rows"), _sheet.referent(p.get("sheet")), {}
+        if ref not in (None, "", []):
+            src = sheet if sheet and (sheet["items"] or sheet["live"]) else (_sheet.newest_with_rows() or sheet)
+            got, unknown = _sheet.pick_rows(ref, src) if src else ([], [])
+            if not got:
+                return _sheet.refusal(src or {"title": "", "items": [], "live": False}, unknown)
+            incoming = [_sheet.as_place(r) for r in got][:MAX_PLACES]
+            extra = {"from_sheet": src["title"] or "results", "unknown_rows": unknown,
+                     "rows_not_pinned": max(0, len(got) - MAX_PLACES)}
+        else:
+            incoming = places_in(p)
+            if not incoming:
+                return {"ok": False, "error": "no places arrived — send 'places' as a list of {name, address} "
+                                              "(the address can be just the city: «Griffith Observatory, Los Angeles»), "
+                                              "or 'rows' for places on the results sheet"}
+            incoming, refused = _sheet.judge_free(incoming, sheet)
+            for row in incoming:
+                if not row.get("address") and "lat" not in row:
+                    if held := named(db["saved"], row["name"]):
+                        row.update(saved_pin(held))
+            if not incoming:
+                return _sheet.refusal(sheet, refused)
+            extra = {"refused": refused} if refused else {}
+        near = str(p.get("near") or p.get("city") or "").strip()
+        placed, missed = locate_all(incoming, near)
+        if not placed:
+            return {"ok": False, "error": f"I could not find any of those on the map ({', '.join(missed)}) — "
+                                          "send an address or the city with each name"}
+        base = [] if action == "show" else list(db.get("places") or [])
+        db["places"] = (base + placed)[:MAX_PLACES]
+        if action == "show":
+            db["title"] = str(p.get("title") or p.get("query") or "").strip()[:80]
+            db["selected"] = 0
+        db["misses"], db["updated"] = missed, stamp(db.get("updated"))
+        out = {"ok": True, "places": numbered(db, identify), "not_found": missed, **{k: v for k, v in extra.items() if v}}
+        links = _source_links(p.get("source"), db["places"])
+        if links is not None:
+            out["links"] = links
+        return out
+    if action != "select":
+        return None
+    ps = db.get("places") or []
+    want = str(p.get("placeId") or "").strip()      # its id; a number or name is `ref_index`'s alias for it
+    saved = next((r for r in db["saved"] if r["placeId"] == want), None)
+    if saved:
+        pin = saved_pin(saved)
+        want = identify(pin)
+        if not any(identify(row) == want for row in ps):
+            if len(ps) >= MAX_PLACES:
+                return {"ok": False, "error": "pin_limit"}
+            db["places"] = ps = ps + [pin]
+            db["updated"] = stamp(db["updated"])
+    idx = next((i + 1 for i, x in enumerate(ps) if want and identify(x) == want), None)
+    if idx is None:
+        return {"ok": False, "error": "which one? pass its placeId (the map's places give it)",
+                "places": numbered(db, identify)}
+    db["selected"] = idx
+    sel = ps[idx - 1]
+    return {"ok": True, "selected": idx, "name": sel["name"], "address": sel.get("address", ""),
+            "url": sel.get("url", "")}
