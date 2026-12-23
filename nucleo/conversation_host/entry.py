@@ -241,8 +241,8 @@ def voice(sig) -> None:
 
 
 def voice_lost() -> None:
-    """The conversation never opened while he spoke: he is told, once — the language's «I lost that» through the one
-    ledger of what is owed — and the session answers nothing more until it opens: the reason is on his screen."""
+    """The conversation never opened while he spoke: he is told once, through the one ledger, that it could not and that
+    the reason is on his screen (`voice_not_open`), never «say it again»; the session answers nothing until it opens."""
     from nucleo.conversation_host import switch
     from nucleo.conversation_host.words import PackWords
     from voice import remote_session
@@ -254,7 +254,7 @@ def voice_lost() -> None:
     switch.silent(remote_session._M.get("session"), "the conversation could not open while he spoke")
     from nucleo.conversation_host import owed
     owed.set_voice_live(False)                   # before the notice: never claimed for a voice of ours that is ending
-    line = PackWords().line("mute_lines")
+    line = PackWords().line("voice_not_open")
     if line:
         from nucleo.pulse import notices
         try:

@@ -58,12 +58,14 @@ def test_a_friends_agent_is_reached_by_name_and_the_network_is_a_topic(monkeypat
     assert "cluster w_team: connected, online: w_zalo" in facts and "W_Marta" in facts
 
 
-def test_a_message_to_another_agent_is_no_tool_of_the_manager_and_its_type_stays_held():
+def test_a_message_to_another_agent_is_no_tool_of_the_manager_and_its_type_stays_held(monkeypatch):
     """A cluster message and a message to a friend's agent LEAVE the machine for other people: the manager carries no
     tool for them (2026-11-25: offered, and refused by the gateway every time) and the prefix lists their types as
     held; joining, a goal and sharing stay local writes."""
     from conversation.types import EffectClass
+    import a2a
     from nucleo.conversation_host import acts, prefix
+    monkeypatch.setitem(a2a._RUNTIME, "agent", object())     # A2A running: its acts are offered (`runs_with`)
     cls = {t.name: t.effect_class for t in acts.catalog()}
     assert "cluster_send" not in cls and "a2a_send" not in cls and EffectClass.LEAVES not in cls.values()
     assert {cls[n] for n in ("connect_cluster", "set_cluster_objective", "a2a_connect", "a2a_grant")} == {EffectClass.WRITE}

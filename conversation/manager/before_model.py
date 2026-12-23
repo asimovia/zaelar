@@ -5,12 +5,12 @@ from __future__ import annotations
 import asyncio
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 from conversation import guard
 from conversation.composer.blocks import alerted
 from conversation.gateway.authority import floor
-from conversation.gateway.outbox import ASKED_WHICH
+from conversation.gateway.outbox import HOLDS
 from conversation.inbox.mailbox import Batch
 from conversation.ports import Command, ToolCall
 from conversation.types import EffectClass
@@ -25,30 +25,6 @@ if TYPE_CHECKING:
 # Per-run observation follows the manager into the stream and tool workers. It is never part of a gateway key.
 observation = ContextVar("observation", default=None)
 receipts = ContextVar("receipts", default=None)
-
-
-class Answer(NamedTuple):
-    ask_id: str
-    gen: str
-    words: str
-    reading: str
-    judge: str
-
-
-# An assessment is consumed by one invocation. Tool arguments and replay never supply it.
-answer = ContextVar("answer", default=None)
-
-
-async def assess(call_id, cut):
-    state = observation.get()
-    candidate = state.get("assessments", {}).pop(call_id, None)
-    if not candidate or cut:
-        return None
-    if not (state.get("iv") and state.get("origin")) and not (candidate[2] == "gives" and state.get("first_ms")):
-        return None
-    aid, gen, reading, judge = candidate
-    verdict = (await judge)[0] if judge else "n/a"
-    return Answer(aid, gen, state["words"], reading, verdict)
 
 
 def review(conv, r, event):
@@ -133,7 +109,7 @@ async def _shortcut(conv: "Conversation", r: "Running", batch: Batch, door, text
         r.door_line = ""
         if r.acts_refused and r.acts_refused[-1] == call.name:
             r.acts_refused.pop()                # tried before the model: the model's run starts clean
-        if r.actions_held == ASKED_WHICH:
+        if r.actions_held in HOLDS.values():
             r.actions_held = None               # …and its question with it: the model never read it, so it holds nothing
         ending._emit(conv, "command", r, command="shortcut_missed", tool=call.name, status=result.status, act_ms=ms)
         return False

@@ -61,9 +61,20 @@ def _schema(a: dict) -> dict:
     return schema
 
 
+def _on(a: dict) -> bool:
+    """An act whose owner declares what it runs with (`runs_with`: `module:function`) is offered only while that runs."""
+    if not (path := a.get("runs_with")):
+        return True
+    mod, _, fn = str(path).partition(":")
+    try:
+        return bool(getattr(__import__("importlib").import_module(mod), fn)())
+    except Exception as e:  # noqa: BLE001 — what cannot be read is not running: never offered
+        return __import__("loguru").logger.debug(f"acts: {path} unread ({e!r})") or False
+
+
 def catalog() -> list[ToolSpec]:
     return [ToolSpec(name, _schema(a), act=a["act"], effect_class=tools_read.derive(a["act"], False), about=a["about"])
-            for name, a in ACTS.items()]
+            for name, a in ACTS.items() if _on(a)]
 
 
 def _open() -> list[str]:

@@ -143,7 +143,7 @@ async def notify(title: str, text: str, *, key: str = "", task_id: str = "", kin
     detail = {**(detail or {}), **({"task_id": task_id} if task_id else {}), **({"ephemeral": True} if ephemeral else {})}
     if task_id:                                # `ephemeral`: a claim of it that did not sound is dropped, never owed
         voice_kw["task_id"] = task_id
-    bound = "relay_gen" in detail or "return_asks" in detail
+    bound = "relay_gen" in detail
     try:
         row, fresh = _claim(key, kind, title or "zaelar", text, url, detail or {})
     except Exception as e:  # noqa: BLE001 — a ledger that cannot write must not swallow the notice: say it anyway

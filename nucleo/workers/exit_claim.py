@@ -78,6 +78,24 @@ def scope_of(update):
     return _keys(action, payload, original)[1]
 
 
+async def routed_after(res) -> bool:
+    """A reservation held only by his words the manager has not routed yet (`his_words`, CT4) waits for that decision;
+    True: routed, the act goes again (each new hold is newer words, each waited for) — words that change this task are on its row by then and hold it, any other
+    words let it go with no new question (INI-103-T2)."""
+    from nucleo.conversation_host import sessions
+    return (isinstance(res, dict) and bool(res.get("his_words"))
+            and await sessions.routed(res["his_words"]["ivs"], res["his_words"]["account"]))
+
+
+def _unread(line, row) -> dict:   # his words entered with or after the row's last ones, unrouted in ITS account's inbox
+    from nucleo.conversation_host import sessions
+    from observability import identity
+    e = line.get("entered") or ((row.get("progress") or {}).get(ledger.CARD) or {}).get("entered") or {}
+    acct = str(e.get("account") or identity.user_id())
+    ivs = sessions.words_entered_since(int(e.get("ms") or 0), set(e.get("ivs") or ()), acct)
+    return {"ivs": ivs, "account": acct} if ivs else {}
+
+
 def _blocked(rec, row, line, expected, timed, terms):
     if (getattr(rec, "status", "") == "cancelled" or row.get("state") not in ledger.store().LIVE_STATES
             or ended.paused(row)):
@@ -110,7 +128,7 @@ class Claim:
         self.scheduling = bool(payload.get(later.RUN_AT)) or action == "schedule"
         if original and not self.scheduling:
             self.keys += self.terms  # due now: both the original clock and the immediate dispatch
-        self.effect, self.line, self.owner = "", {}, runtime_ids.request_token()
+        self.effect, self.line, self.owner, self.unread = "", {}, runtime_ids.request_token(), {}
 
     def _move(self, stage):
         from nucleo.circuit import later
@@ -133,7 +151,8 @@ class Claim:
             reason = _blocked(self.rec, row, self.line, self.expected, self.scheduling, self.terms + self.keys)
             if moved:
                 reason = "permission"
-            if task_record.waiting_in(rows, time.time()):
+            self.unread = _unread(self.line, row)
+            if task_record.waiting_in(rows, time.time()) or self.unread:
                 reason = "pending"
             if self.live and dispatch.get_record(self.rec.task_id) is not self.rec:
                 reason = "session"
@@ -183,7 +202,7 @@ class Claim:
                        "inactive": "The task is inactive or paused. Nothing ran.",
                        "held": "The reviewed instruction holds this act. Nothing ran.",
                        "store": "Could not verify the task. Nothing ran."}.get(reason, READ)
-            return {"ok": False, "error": message, "outcome": "not_run"}
+            return {"ok": False, "error": message, "outcome": "not_run", **({"his_words": self.unread} if self.unread else {})}
         self.started = time.monotonic()
         return None
 

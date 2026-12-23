@@ -1,8 +1,9 @@
 """«Never silence» is structural, not a sentence of the prompt (node 13.88, V2-941, the audit of B4c–B7e).
 
-  · a run the liveness closes `stalled` still owes him its line: said in place on a typed batch, owed on his voice —
-    never a request closed with nothing heard (TF-1); a mouth that raises while saying the failure line is a line
-    owed, never an exception out of the pump, and the batch is accounted first;
+  · a model request that ends at its transport timeout is an error: the stand-in takes the step and answers, typed or
+    by voice — never a request closed with nothing heard (TF-1, INI-103-T2); a run that fails is told ONCE that it
+    could not be done (`op_failed`), and a mouth that raises while saying that line is a line owed, never an exception
+    out of the pump, and the batch is accounted first;
   · if the conversation cannot open, the opener tries again with an alert each time; then a typed line takes its old
     way at its door, never left waiting for the next line (TF-2);
   · a derived figure's operands are DISTINCT figures of its evidence: `count` of one figure repeated counts nothing,
@@ -18,7 +19,6 @@ import asyncio
 
 import pytest
 
-from conversation.manager import run as R
 from conversation.manager.claims import Claim, check
 from conversation.store.memory import MemoryStore
 from conversation.ports import Command, Done, ToolCall
@@ -29,7 +29,7 @@ from tests.conversation.unit.convkit import Harness
 
 class _Words:
     def line(self, key, near=""):
-        return {"mute_lines": "w_lost", "unverified_fact": "w_honest"}.get(key, "")
+        return {"op_failed": "w_failed", "unverified_fact": "w_honest"}.get(key, "")
 
 
 def _h(store):
@@ -38,28 +38,31 @@ def _h(store):
     return h
 
 
-def _stalling(h):
-    def stall():
-        h.at(h.clock.mono + h.conv.cfg.liveness_ms + 100)
-        R.sweep_liveness(h.conv, h.clock.now_ms())
-    h.model.default = lambda ids: [stall, reply("w9"), Done()]
+def _silent_once(h):
+    """The titular's first request ends at its transport timeout — an error (INI-103-T2); the stand-in answers."""
+    from conversation.ports import Failed
+    h.model.default = lambda ids: ([Failed("timeout: no whole answer", "provider")] if len(h.model.calls) == 1
+                                   else [reply("w9"), Done()])
 
 
-def test_a_typed_request_the_liveness_closes_hears_the_line_in_place(store):
+def test_a_typed_request_whose_model_request_times_out_is_answered_once(store):
     h = _h(store)
-    _stalling(h)
+    _silent_once(h)
     h.typed("w1", 10)
     h.settle(2000)
-    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("stalled", "stalled")]
-    assert [(o.text, tuple(sorted(o.channels))) for o in h.mouth.orders] == [("w_lost", ("text",))]
+    assert [c.model_id for c in h.model.calls] == ["", "relay"]             # the stand-in takes the same step
+    assert [lab for lab, _ in h.closes()] == ["answered"]
+    assert [(o.text, tuple(sorted(o.channels))) for o in h.mouth.orders] == [("w9", ("text",))]
     assert h.owed.rows == {}
 
 
-def test_his_voice_the_liveness_closes_is_owed_the_line(store):
+def test_his_voice_whose_model_request_times_out_is_answered_once(store):
     h = _h(store)
-    _stalling(h)
+    _silent_once(h)
     h.utter([(["w1"], 0)])
-    assert "conv:failed:r_iv_000001" in h.owed.rows and "w9" not in [o.text for o in h.mouth.orders]
+    h.settle(2000)
+    assert [lab for lab, _ in h.closes()] == ["answered"] and [o.text for o in h.mouth.orders] == ["w9"]
+    assert h.owed.rows == {}
 
 
 def test_a_mouth_that_raises_on_the_failure_line_owes_it_and_escapes_nothing(store):
@@ -77,6 +80,7 @@ def test_a_mouth_that_raises_on_the_failure_line_owes_it_and_escapes_nothing(sto
     h.typed("w1", 10)
     h.settle(2000)                                                            # nothing raised out of the pump
     assert "conv:failed:r_iv_000001" in h.owed.rows
+    assert [(lab, p["reason"]) for lab, p in h.closes()] == [("recovered", "provider:w_boom")]
     ended = [p for k, lab, p in h.tel.events if k == "conv_run" and lab == "ended"]
     assert [(p["outcome"], p["said"]) for p in ended] == [("failed", False)]
     assert "mouth_failed" in [p.get("command") for k, lab, p in h.tel.events if k == "conv_run"]
@@ -129,7 +133,8 @@ def test_an_order_written_as_the_reply_is_never_said(store):
     h.model.default = lambda ids: rounds[min(len(h.model.calls) - 1, len(rounds) - 1)]
     h.typed("w1", 10)
     h.settle(2000)
-    assert [o.text for o in h.mouth.orders] == ["w_lost"] and _commands(h).count("order_as_text") >= 2
+    assert [o.text for o in h.mouth.orders] == ["w_failed"] and _commands(h).count("order_as_text") >= 2
+    assert [lab for lab, _ in h.closes()] == ["recovered"]                   # told once, never the order's words
     rounds[1] = [reply("w8"), Done()]
     h2 = _h(MemoryStore())                                                    # a second conversation of its own
     h2.model.default = lambda ids: rounds[min(len(h2.model.calls) - 1, len(rounds) - 1)]

@@ -117,3 +117,20 @@ def test_the_prefix_is_byte_identical_between_runs_and_compose_is_pure(store):
     b = compose(view, (), Config())
     assert a.prefix.encode() == b.prefix.encode() == PREFIX.encode()
     assert compose(view, (), Config()) == b
+
+
+def test_the_request_this_run_answers_is_its_input_never_an_open_item(store):
+    """INI-103-T2 — OPEN listed the request being answered (`[r_<iv>] request · open`) beside its INPUT; on the real
+    sequence the model took that id for a task, `task_say`-ed it and spent a step of its cap. It is said once, in
+    INPUT; another open request stays in OPEN. Disarm (seen red): `compose._not_answering` returning the items as
+    they are → the run's own request is in OPEN."""
+    snap = _state(store, ES_TURNS)
+    lease = store.acquire("acct", "test")
+    with store.tx(lease) as tx:
+        tx.put("items", "r_iv7", {"id": "r_iv7", "kind": "request", "state": "open", "owner": "conversation",
+                                  "data": {}, "waiting_on": None, "created_ms": 50, "updated_ms": 50})
+    view = view_from(store.snapshot("acct"), prefix=PREFIX, now_ms=T0, lang="es", voice_endpoint="d1", memory=HOST)
+    p = compose(view, _batch("w0701 w0702", "w0801"), Config())
+    assert "[r_iv7]" not in p.state and "[r1] request · open" in p.state, p.state
+    assert "[iv7 · voice" in p.input
+    assert snap is not None

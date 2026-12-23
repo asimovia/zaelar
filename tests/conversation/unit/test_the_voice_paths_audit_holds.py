@@ -58,14 +58,14 @@ def test_his_voice_lost_tells_him_once_and_the_session_answers_nothing_more(neve
     async def notify(title, text, key="", **kw):
         told.append(text)
     monkeypatch.setattr(notices, "notify", notify)
-    monkeypatch.setattr(words.PackWords, "line", lambda self, key: "w_lost" if key == "mute_lines" else "")
+    monkeypatch.setattr(words.PackWords, "line", lambda self, key: "w_not_open" if key == "voice_not_open" else "")
     session = SimpleNamespace(_conversation_switch=switch.Decision(True, "voice"))
     monkeypatch.setitem(remote_session._M, "session", session)
     for t in (10, 20, 30):
         entry.voice(S.Watermark("holder", t))
     for th in [th for th in threading.enumerate() if th.name == "conversation-open"]:
         th.join(5)                                                             # every attempt, however many started
-    assert told == ["w_lost"] and not switch.on(session)
+    assert told == ["w_not_open"] and not switch.on(session)                # that it could not open, never «say it again»
     assert "the conversation cannot answer now" in never_opens               # the reason, on his screen
 
 

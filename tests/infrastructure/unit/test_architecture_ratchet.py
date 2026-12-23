@@ -3219,3 +3219,38 @@ _raise("nucleo/request", 4)  # same: the bounded reader of his words reads a sto
 _raise("widgets", 2)  # operator, 2026-12-22: a read of a widget carries its whole state line (`state_render.READ_MAX`), the prompt line stays short.
 _raise("widgets", 15)  # operator, 2026-12-22: the route has its own voice (`mute_guidance`/`unmute_guidance`, `muted` shown and reported); FRONT puts the widget in front before the agent's own controls.
 _raise("widgets", 2)  # operator idea, 2026-12-22: the route voice button in the panel (same door as his words) and the map announcement kinds (`guidance` the silence mutes, `alert` it never does).
+_raise("conversation", 11)  # INI-103-T2: `asks` is a closed vocabulary (which · answer), each value its own hold and WHY.
+_raise("nucleo/conversation_host", 3)  # INI-103-T2: an unread answer says its door's own question again (`routing.unresolved`).
+_raise("nucleo/conversation_host", 3)  # INI-102-T20: the reading declares its certainty; the judge runs only for an unsure one, the trace says which.
+_raise("conversation", 1)  # INI-102-T20: an answer's assessment carries the reading's certainty (`before_model.Answer.sure`).
+_raise("conversation", 66)  # INI-103-T2 v3: a model request ends at its transport timeout (`guard.model_timeout_ms`, its clock only while waiting on the provider: `run._armed`), the stand-in once, the one line; the pulse cuts only a hung request (`run.cut_hung`); `work=action` with no act takes the repair round (`order._no_act`); OPEN leaves out the request in course (`compose._not_answering`); our question line carries its id (`timeline._asks`); the run's observation carries its batch's inbox seal and the inbox lists its unaccounted entries in order (`Mailbox.unaccounted`).
+_raise("nucleo/conversation_host", 11)  # INI-103-T2: an act declares what it runs with (`acts._on`, `runs_with`); the batch's inbox seal is kept (`routing.entered`) and the host says whether his words entered since wait in a manager's inbox (`sessions.words_entered_since`).
+_raise("nucleo/workers", 6)  # INI-103-T2: his line keeps its batch's inbox seal and the exit reservation reads, by order of entry, his words still in the inbox in the same operation (`exit_claim._unread`, CRIT-T13c).
+_raise("nucleo/circuit", 3)  # INI-103-T2: an errand's card keeps the inbox seal of the words it is born from (`ledger.card_of`).
+_raise("nucleo/conversation_host", 20)  # INI-103-T2: the host waits for the manager to route his held words (`sessions.routed`, bounded by two declared transport timeouts: `decided_within_s`) and lists them (`words_entered_since`); his no taken by the answer door is told at once (`routing.answered`); a waiting question is said again only by its door (prefix ORDERS).
+_raise("nucleo/workers", 13)  # INI-103-T2: an act held only by his unrouted words waits for the manager's decision and goes once more (`exit_claim.routed_after`, bounded by two declared transport timeouts: `sessions.decided_within_s`), on the worker's act and on the act his yes runs (`worker_api_retained._run_held`).
+_raise("nucleo/cli", 5)  # INI-103-T2: the worker's act and the act his yes runs go once more after his unrouted words are routed (`exit_claim.routed_after`).
+_raise("conversation", 10)  # INI-103-T2: the inbox says which of his entries reached no destination yet (`Mailbox.unresolved`: unaccounted, or failed/expired with no later entry of his resolved), so a failed turn never releases what his words held.
+_raise("nucleo/conversation_host", 3)  # INI-103-T2: his unrouted words are read in the send's OWN account's inbox (`sessions.words_entered_since(…, account)`, `routed(…, account)`) and no other.
+_raise("nucleo/workers", 4)  # INI-103-T2: the reservation carries the account its words belong to (`exit_claim._unread` → `his_words.account`).
+_raise("nucleo/conversation_host", 2)  # INI-103-T2: a control travelling with his answer in one `task_say` (a mute, `again` false, sent as text) never skips the reading of that answer (`model.FastModel.stream`).
+_raise("nucleo/conversation_host", 2)  # INI-103-T2: words after his taken yes that change nothing are no new answer and ask nothing (`consent_ask.interpreted` → `taken`, `routing.unresolved`).
+_raise("nucleo/cli", 2)  # INI-103-T2: the read of open questions closes a notice's question nothing would receive (`worker_api_asks.open_asks` → `notice_ask.outlived`).
+_raise("nucleo/pulse", 16)  # INI-103-T2: a notice's question whose answer runs nothing, born before this boot, closes when read (`notice_ask.outlived`).
+_raise("nucleo/circuit", 9)  # INI-103-T2: every open row has an owner that can close it — a standalone question row carries the process that opened it (`asker.PROCESS`), and the reconciler closes a question whose owner process is gone (`ledger.reconciled` → `notice_ask.outlived`, why `no_receiver`).
+_raise("nucleo/pulse", 21)  # INI-103-T2: the owner process of a notice's question read off its row (`notice_ask.owner_process`); +4 of it so the merge with the parallel #988 fits its measured total (217037 against 217033).
+_raise("nucleo/cli", 8)  # INI-103-T2: the one relauncher writes the row's sign of life as it is published (`worker_api_resume._alive`), so the sweep never ends a row whose session is still starting.
+_raise("conversation", -31)  # INI-103-T14: no assessment of his answer rides with a call (`before_model.Answer`, `assess`, the call's `observe`) — the manager only routes.
+_raise("nucleo/conversation_host", -154)  # INI-103-T14: no reading, certainty or veto on `task_say` (`model._veto`, `_question`, the reading block), no «ask again» receipt (`routing.unresolved`, `trace_answer`), no mute or aside branch in `acts_tasks._say_one`.
+_raise("nucleo/circuit", -18)  # INI-103-T14: nothing but its worker asks a question again (`asked_last.again`, `told_since_he_began` gone).
+_raise("nucleo/request", -25)  # INI-103-T14: `consent_ask.interpreted` is exact-only on our own act; `revision_scope` and `vouched_taken` gone.
+_raise("nucleo/switchboard", -23)  # INI-103-T14: `act.deliver` hands his words over as he said them (no `reads`, no `_aside`).
+_raise("nucleo/workers", -4)  # INI-103-T14: `cites_instruction` gone with the revision judge; the send gate reads `released_by_his_words`.
+_raise("nucleo/cli", 1)  # INI-103-T14: the answer door stamps that his words came after the question he heard last (`heard`, C13c), what the send gate reads.
+_raise("nucleo/conversation_host", 20)  # INI-103-T14: words routed to a task whose question is not the last one he heard are not delivered; the model is told whose question he heard last (`acts_tasks._heard_later`, C13c), an explicit group aside.
+_raise("nucleo/circuit", 8)  # INI-103-T14: `asked_last.told_last` — typed with two questions open, the last one told is the one he answers (C13c)
+_raise("nucleo/cli", 0)  # INI-103-T14: the heard stamp also reads the last question told
+_raise("nucleo/conversation_host", 3)  # INI-103-T14: a group spares no worker question not told last; the hand-back names the last question told when no sealed reader names one (`HostRoute.heard_open`)
+_raise("nucleo/switchboard", 1)  # INI-103-T14: `heard` is read where his words enter (`act.deliver`), never when the door runs
+_raise("nucleo/cli", 1)  # INI-103-T14: `confirm_send` runs the held act exactly as asked once his words released it
+_raise("nucleo/circuit", 2)  # merge of #987+#992: each branch kept its own circuit lines under its own ceiling; together they sum two more.

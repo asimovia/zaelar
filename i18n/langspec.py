@@ -305,10 +305,7 @@ class LangSpec:
     day_after_tomorrow: str = ""
     day_in_days: str = ""
     weekdays: tuple = ()
-    # V2-603: the mute backstop with no background task running had exactly one line, «Perdona, ¿me lo repites?»,
-    # and said it every single time — four times in ninety seconds on the operator's engine (2026-09-06, session
-    # e1acdcca), blaming his SPEECH for a turn the model returned empty. These say the honest thing: the fault was ours.
-    mute_lines: tuple = ()
+    voice_not_open: str = ""       # the conversation never opened while he spoke: the reason is on his screen
     # V2-950 F: a run that ACTED and lost its answer says what landed, never «say it again» — each act by its card
     # ({card}, else `acted_what`): confirmed, a confirmed removal, or asked and not confirmed; «it can be undone» only
     # for a fully verified set with undo on every act. Incomplete receipts retain the exact pack lines (C4w).
@@ -336,7 +333,6 @@ class LangSpec:
     return_running: str = ""   # …what still runs ({what})
     return_waiting: str = ""   # …the questions that wait on him ({what})
     return_more: str = ""      # «and N more» after the names a part lists ({n})
-    worker_ask_reminder: str = ""   # the pulse re-tells the newest open question while he is there ({question})
     worker_ask_generic: str = ""
     # A worker's action that needs his yes (`nucleo/cli/worker_policy.py`) — they were Spanish literals and reached
     # an English session as «El worker quiere hacer «delete_file»… ¿Lo autorizas?» (demo pass 2026-09-28).

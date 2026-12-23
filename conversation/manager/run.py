@@ -28,67 +28,69 @@ from conversation.manager import before_model, commands, events, hold
 from conversation.manager import cover, focus, stop
 from conversation.telemetry import root
 from conversation.ports import ARRIVED, RELAY, UNCLAIMED, Command, Done, Failed, StaleEpoch, TextDelta, ToolCall, ToolResult
-from conversation.types import EnvelopeKind, ItemKind, MgrState
-from conversation.manager.failed import fail as _fail, let_go as _let_go, lost as _lost, say_lost as _say_lost
-from conversation.manager.ending import REQUEST_KINDS, _Stalled, _Stop, _emit, _grace, _open, _requests, _zone, close
+from conversation.types import EnvelopeKind, MgrState
+from conversation.manager.failed import fail as _fail, let_go as _let_go, say_lost as _say_lost
+from conversation.manager.ending import REQUEST_KINDS, _Stop, _emit, _grace, _open, _requests, _zone, close
 from conversation.manager.act import READS_DONE, STEPS_DONE, STEPS_ID, _is_read, _read_budget, _real, _tool
 from conversation.manager.say import _hold
 from conversation.manager.order import NO_ORDER, UNREAD, _command
 ID_PREFIXES = {"run_": "legacy: a run (a counter)"}  # its ids' kinds (runtime_ids)
 
+
+class _Relay(Exception):
+    """The titular erred before the step did anything: the same step goes to the stand-in (`ports.RELAY`)."""
+
 if TYPE_CHECKING:
     from conversation.manager.loop import Conversation, Running
 
 
-def sweep_liveness(conv: "Conversation", now: int) -> None:
-    """I9: a request still open past the budget is closed `stalled`, the run in course too: its run is stopped at the
-    next checkpoint. The budget counts from when its batch is eligible (v3.1 §1.6): from the close of the LAST entry
-    of his still in course with it — waiting for him to finish a thought said in pieces is not stalling, and each piece
-    starts the budget of the batch again. A batch held for a resumed voice waits at most `resume_hold_max_ms`, well
-    inside the budget, so no hold has to suspend it."""
-    running = set(conv.current.requests) if conv.current else set()
-    w = conv.waiting                            # a reply waiting while his voice is open is no stall (R3)
-    waiting = set(w.requests) if w is not None and hold.open_on(conv, *hold.devices_of(w)) is not None else set()
-    rows = [r for _k, r in conv.store.view(conv.account).scan("items", ("open",))      # a read, outside any transaction
-            if r["kind"] == str(ItemKind.REQUEST)]
-    told: set = set()                           # an order (or a waiting reply) owes ONE line, however many requests
-    if not rows:
+#: the interrupt of a run whose model request is technically hung: past its transport timeout and `liveness_ms` more,
+#: it returned neither data nor an error (`cut_hung`). Its run takes it as that request's error, as any other.
+HUNG = "hung"
+
+
+def cut_hung(conv: "Conversation") -> None:
+    """The pulse's turn (INI-103-T2): a model request still in flight past its own transport timeout and
+    `liveness_ms` more is technically hung — its run is cut there and takes it as that request's ERROR (`HUNG`): the
+    stand-in takes the step once, or he is told once it could not be done. Nothing else is touched or tried again."""
+    r, t = conv.current, conv._run_task
+    if r is None or not r.model_until or conv.clock.mono_ms() < r.model_until + conv.cfg.liveness_ms:
         return
-    carried, last = conv.inbox.in_course()
-    chains = conv.current is None and conv.inbox.chains()      # his batch waits for the piece he is still saying
-    for row in rows:
-        if row["id"] in waiting or row["data"].get("event"):    # an event closes with its own run, owing him nothing
-            continue
-        if chains and row["data"].get("iv") in carried:         # …and that is no stall: its ceiling is the monologue's
-            continue
-        start = row["data"].get("sealed_ms", row["created_ms"])
-        if row["data"].get("iv") in carried and last is not None:
-            start = max(start, last)
-        if now - start >= conv.cfg.liveness_ms:
-            mine = conv.current if row["id"] in running else None
-            if close(conv, row["id"], "failed", "stalled", mine, reason="stalled"):
-                if mine is not None:
-                    conv.current.interrupt = "stalled"     # its run says the line, or owes it, when it stops
-                elif conv.owed is not None:                # no run in course: he is owed the line — what landed and
-                    _owe_stalled(conv, row, told)          # what did not, when an act of it went out
+    if t is not None and not t.done() and r.interrupt is None:
+        r.interrupt = HUNG
+        t.cancel()
 
 
-def _owe_stalled(conv: "Conversation", row: dict, told: set | None = None) -> None:
-    """The line a request the liveness closed with no run in course owes: what of it landed — the order it belongs to
-    (its mark), or the reply that waited for his voice — and what did not; with nothing landed, «I lost that»."""
-    from conversation.manager.failed import by_key, in_book
-    key = next((str(a)[len(hold.ORDER):] for a in row.get("attached") or () if str(a).startswith(hold.ORDER)), "")
-    w = conv.waiting if conv.waiting is not None and row["id"] in conv.waiting.requests else None
-    acts = by_key(conv, key) if key else in_book(conv, w.ctx) if w is not None else []
-    whose = key or (w.run_id if w is not None else "")
-    if acts and told is not None:
-        if whose in told:
-            return                                 # its line is owed already, under its first request's key
-        told.add(whose)
-    more = {"acts": tuple(acts), "what": " ".join(hold._his(w)) if w is not None else ""} if acts else {}
-    if acts and w and w.promise_pending:
-        more["rest"] = "partial"
-    conv.owed.owe(conv.account, f"conv:failed:{row['id']}", "failed:stalled", **more)
+async def _armed(conv: "Conversation", r: "Running", events, budget_ms: int):
+    """The pulse's mark (`Running.model_until`), armed ONLY while the run waits on the provider and cleared as each
+    event arrives: a tool the model already asked for runs with nothing to cut (INI-103-T2)."""
+    clock, end = conv.clock, object()
+    try:
+        while True:
+            t0 = clock.mono_ms()
+            r.model_until = t0 + budget_ms
+            try:
+                ev = await anext(events, end)
+            finally:
+                r.model_until = 0
+            if ev is end:
+                return
+            budget_ms -= clock.mono_ms() - t0
+            yield ev
+    finally:
+        await events.aclose()
+
+
+def _hung(r: "Running", e: BaseException) -> bool:
+    """A cancel the pulse made of a hung request (`cut_hung`) is that request's ERROR, taken back here; any other
+    cancel goes on up as it came."""
+    if not isinstance(e, asyncio.CancelledError):
+        return False
+    if r.interrupt != HUNG:
+        raise e
+    asyncio.current_task().uncancel()
+    r.interrupt = None
+    return True
 
 
 async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
@@ -119,7 +121,9 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
     origin = (content[0].onset_ms, content[0].endpoint) if len(content) == 1 else None
     first_ms = min((e.onset_ms or 0 for e in content), default=None)
     token = before_model.observation.set({"first_ms": first_ms, "origin": origin, "typed": any(e.kind is EnvelopeKind.USER_TEXT for e in content),
-                                          "iv": iv, "words": words, "run": run_id, "calls": {}})
+                                          "iv": iv, "words": words, "run": run_id,
+                                          "entered": {"ms": max((e.sealed_ms for e in content), default=0), "account": conv.inbox.acct,
+                                                      "ivs": [e.refs.intervention_id for e in content]}})
     try:
         order = hold.order_of(conv, r)          # an order that went back runs again: its row starts, and what it did
         if order:                               # is read from the book — and its words are the model's, never a door's
@@ -134,8 +138,6 @@ async def run_batch(conv: "Conversation", batch: Batch) -> str | None:
                 await _fail(conv, r, "unended")
         else:                                   # nothing he said reached us whole: no model, never an empty INPUT
             await _fail(conv, r, "no_words")
-    except _Stalled:
-        await _lost(conv, r, "stalled")         # closed by the liveness: the line is said in place, or owed
     except _Stop as why:
         r.said.append(("stopped", str(why)))   # the checkpoint already accounted the batch and said why
     except StaleEpoch:
@@ -172,8 +174,6 @@ def _checkpoint(conv: "Conversation", r: "Running") -> None:
         conv.inbox.requeue(list(r.batch_ids))
         _emit(conv, "superseded", r, reason=r.interrupt)
         raise _Stop()
-    if r.interrupt == "stalled":
-        raise _Stalled()                           # its requests are closed already; what he is owed is said after
     now = conv.clock.now_ms()
     conv.inbox.account(list(r.batch_ids), "silent", now)
     _let_go(conv, r)                               # what of it landed, or the order it was, named on the screen
@@ -230,7 +230,7 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
     prompt, tools = await _prompt(conv, r, batch)
     steps: list = list(r.inherited)                 # an act run before it (a shortcut's): its receipt, never redone
     repaired = reply_only = False
-    model_id = conv.cfg.model_id
+    model_id = r.model_id = conv.cfg.model_id   # every try starts on the titular: only an error relays
     channel = "voice" if any(e.kind is EnvelopeKind.USER_UTTERANCE for e in batch.envelopes) else "text"
     t0 = conv.clock.mono_ms()
     refs = {"run": r.run_id}
@@ -242,10 +242,11 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
             steps.append((ToolCall(STEPS_ID, "steps_check", {}), ToolResult("refused", data={"reason": STEPS_DONE})))
         elif not r.read_capped and _read_budget(conv, r, steps):     # told once why it is offered no read
             steps.append((ToolCall("reads", "reads_check", {}), ToolResult("refused", data={"reason": READS_DONE})))
-        t_step = conv.clock.mono_ms()
-        events = conv.model.stream(dataclasses.replace(prompt, steps=tuple(steps), channel=channel), tools, run_id=r.run_id,
+        t_step, sent = conv.clock.mono_ms(), dataclasses.replace(prompt, steps=tuple(steps), channel=channel)
+        events = conv.model.stream(sent, tools, run_id=r.run_id,
                                    model_id=model_id)      # the whole catalog always (I7): past the budget, refused
-        stream = before_model.Rest(guard.stream(conv.em, conv.cfg, events, refs))
+        timeout = guard.model_timeout_ms(conv.cfg, sum(snapshot.measure(sent, tools).values()), channel)
+        stream = before_model.Rest(_armed(conv, r, guard.stream(conv.em, conv.cfg, events, refs, timeout), timeout))
         try:
             async for ev in stream:
                 _checkpoint(conv, r)
@@ -305,6 +306,8 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     repaired, called = True, True        # one repair round, with the reason as a step
                     break
                 elif isinstance(ev, Failed):
+                    if not called and model_id != RELAY:     # the titular ERRED, nothing of the step done: the same
+                        raise _Relay(f"{ev.whose}:{ev.reason}")    # step goes once to the stand-in
                     await _fail(conv, r, f"{ev.whose}:{ev.reason}")
                     return
                 elif isinstance(ev, Done):
@@ -316,14 +319,14 @@ async def _steps(conv: "Conversation", r: "Running", batch: Batch) -> None:
                     for k in ("prompt_tokens", "prompt_cache_hit_tokens"):
                         r.composed[k] += int(usage.get(k) or 0)
                     dropped = [d.get("name") for d in (ev.usage or {}).get("dropped", ()) if isinstance(d, dict)]
-        except guard.PortTimeout:
-            if first and model_id != RELAY:        # the deadline passed with nothing from the model: the same step
-                model_id = RELAY                    # goes once to the stand-in — nothing said, nothing fired
-                _emit(conv, "command", r, command="relay", reason="provider:timeout")
-                continue
-            await _fail(conv, r, "provider:timeout")
-            return
-        finally:                                    # a stop, a deadline, a command: the provider's stream is closed now
+        except (_Relay, asyncio.CancelledError) as why:
+            if _hung(r, why) and (called or model_id == RELAY):
+                return await _fail(conv, r, f"provider:{HUNG}")
+            model_id = r.model_id = RELAY           # nothing said, nothing fired: the stand-in takes the same step
+            _emit(conv, "command", r, command="relay", reason=str(why) or f"provider:{HUNG}")
+            continue
+        finally:                                    # a stop, a cut, a command: the provider's stream is closed now
+            r.model_until = 0
             await stream.aclose()                   # never left to the garbage collector
         _checkpoint(conv, r)
         if r.stopped and called and not r.ordered and _real(steps) <= len(r.inherited):   # a stop, and nothing more:
@@ -366,18 +369,12 @@ async def _memory(conv: "Conversation", r: "Running", since_ms: int) -> tuple[li
 
 async def _invoke(conv, r, ev, over, last, alerted):
     """One tool invocation owns its evidence until dispatch returns, even on cancellation."""
-    observe = before_model.observation.get()["calls"].pop(ev.call_id, None)
     receipts = []
-    proof = await before_model.assess(ev.call_id, r.cut or over or alerted)
     _checkpoint(conv, r)
-    approval = before_model.answer.set(proof)
     token = before_model.receipts.set(receipts)
     try:
         result = (ToolResult("refused", data={"reason": STEPS_DONE if last else READS_DONE})
                   if over else await _tool(conv, r, ev))
     finally:
         before_model.receipts.reset(token)
-        before_model.answer.reset(approval)
-    if observe:
-        observe(result.status, receipts, r.cut)
     return result

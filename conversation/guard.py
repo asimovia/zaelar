@@ -2,7 +2,9 @@
 
 `call(...)` awaits a port coroutine under `asyncio.wait_for` and emits `conv_run/port_slow` when it took longer
 than `Config.port_budget_ms`; a timeout raises `PortTimeout`, which the run turns into a visible recovery. `stream`
-does the same for the model's events, one deadline for the first and one for each next. `TimedStore` measures every
+reads the model's events under ONE transport timeout per request, sized by what it sends and may write
+(`model_timeout_ms`, INI-103-T2): past it the request ends in a `Failed`, an error like any other, and the stand-in takes
+the step. `TimedStore` measures every
 transaction of the store (synchronous by contract, local and short — a lock held for seconds is an event, not a
 silence). Deadlines are wall-clock: a port that hangs hangs in real time.
 """
@@ -14,7 +16,7 @@ from contextlib import contextmanager
 from typing import AsyncIterator, Awaitable, Callable, TypeVar
 
 from conversation.config import Config
-from conversation.ports import Lease, Store
+from conversation.ports import Failed, Lease, Store
 from conversation.telemetry import Emitter
 
 T = TypeVar("T")
@@ -45,17 +47,43 @@ async def call(em: Emitter, cfg: Config, port: str, aw: Awaitable[T], timeout_ms
         _slow(em, cfg, port, (time.monotonic() - t0) * 1000, refs, timed_out)
 
 
-async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None) -> AsyncIterator:
-    """The model's events, each under its deadline (the first is allowed longer than the gaps)."""
-    it, first, end = agen.__aiter__(), True, object()
+#: how much longer than its size says a model request may take before it is an error: × 3/2
+HEADROOM = (3, 2)
+
+
+def model_timeout_ms(cfg: Config, tokens_in: int, channel: str) -> int:
+    """The transport timeout of ONE request to the model, sized by what it sends (`tokens_in`) and what THAT request
+    may write — the ceiling of its channel (`model_out_tokens_voice` / `_text`) — with `HEADROOM`, never past
+    `model_timeout_max_ms`. The one place it is decided: past it the request is an error like any other — the
+    stand-in takes the same step once (`ports.RELAY`); both failing, he is told once and the turn ends."""
+    out = cfg.model_out_tokens_voice if channel == "voice" else cfg.model_out_tokens_text
+    ms = (cfg.model_base_ms + 1000 * max(0, tokens_in) // cfg.model_in_tokens_per_s
+          + 1000 * out // cfg.model_out_tokens_per_s)
+    return min(cfg.model_timeout_max_ms, ms * HEADROOM[0] // HEADROOM[1])
+
+
+async def stream(em: Emitter, cfg: Config, agen: AsyncIterator, refs: dict | None = None,
+                 timeout_ms: int | None = None) -> AsyncIterator:
+    """The model's events, the whole request under its transport timeout (`model_timeout_ms`): a request returns
+    data or an error, and running out of time is that error — a `Failed`, never a wait the pulse revives. Only the
+    time spent WAITING on the provider counts: a tool run between two events is not the request's."""
+    it, end = agen.__aiter__(), object()
+    left = None if timeout_ms is None else timeout_ms / 1000
     try:
         while True:
-            ev = await call(em, cfg, "model", anext(it, end), cfg.model_first_ms if first else cfg.model_gap_ms, refs)
+            t0 = time.monotonic()
+            try:
+                ev = await asyncio.wait_for(anext(it, end), timeout=None if left is None else max(left, 0.001))
+                left = None if left is None else left - (time.monotonic() - t0)
+            except asyncio.TimeoutError:
+                _slow(em, cfg, "model", (time.monotonic() - t0) * 1000, refs, timed_out=True)
+                yield Failed(f"timeout: no whole answer in {timeout_ms} ms", "provider")
+                return
+            _slow(em, cfg, "model", (time.monotonic() - t0) * 1000, refs)
             if ev is end:
                 return
-            first = False
             yield ev
-    finally:                                   # a deadline or a stop: the provider's stream is closed, never left open
+    finally:                                   # a timeout or a stop: the provider's stream is closed, never left open
         closer = getattr(it, "aclose", None)
         if closer is not None:
             await closer()

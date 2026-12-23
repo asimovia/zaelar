@@ -58,6 +58,19 @@ def code_change_question(request: str, change: str = "") -> str:
     return tpl.format(what=short)
 
 
+#: the kinds no later question of his protects (CRIT-C4): building or rewriting a widget of his runs with no yes of
+#: his after it starts, so whether he ASKED for it is read before it starts (`request/asked`). Every other kind's act
+#: on the world asks his yes at its own door (a send, a payment), and the model's call is the order (INI-103-T2)
+JUDGED = (BUILD, CHANGE)
+
+
+def judged(ctx: dict | None) -> bool:
+    """Is whether he asked for this errand read before it starts? Its kind is one no later question protects, or the
+    model did not say its kind surely (doubt reads)."""
+    choice = _sure((ctx or {}).get(KEY))
+    return not choice or choice in JUDGED
+
+
 def sure_order(ctx: dict | None) -> bool:
     """He ORDERED this card work: the conversation manager's `start_task` carries it as a fact of the errand (`SURE`) —
     the model's call is the order — with the kind of work (build a card, change one). Then it starts with no question

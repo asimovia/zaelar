@@ -179,6 +179,9 @@ def _subscribe() -> None:
         _note(e)
 
 
+PROCESS = "process"   # the progress key naming the process that opened a standalone row: its owner (INI-103-T2)
+
+
 def open_row(goal: str, *, kind: str, surface: str = "", origin: str = "voz", visible: bool = True, identity: str = "") -> str:
     """Open a standalone question. A retried source occurrence must never reset an existing row."""
     try:
@@ -187,7 +190,8 @@ def open_row(goal: str, *, kind: str, surface: str = "", origin: str = "voz", vi
         text = " ".join(str(goal or "").split())
         ledger.store().task_put({"id": uid, "title": text[:80], "goal": text, "kind": kind, "mode": "now",
                                  "state": "running", "visible": visible, "origin": origin, "surface": surface,
-                                 "created_at": now, "started_at": now}, if_absent=True)
+                                 "created_at": now, "started_at": now,
+                                 "progress": {PROCESS: runtime_ids.boot_id()}}, if_absent=True)   # its owner: this process
         return uid
     except Exception as e:  # noqa: BLE001
         _note(e)
@@ -243,7 +247,6 @@ def ask(uid: str, entry: dict, *, bus_id: str = "", source: tuple | None = None,
         from nucleo.request.consent_ask import yes_no      # a consent question is answered by its yes or its no
         entry["options"] = yes_no()
     ask_id = str(entry.get("ask_id") or "")
-    entry.setdefault("reminder", {"enabled": True, "round": 0})
     entry.setdefault("created", time.time())
     entry.setdefault("state", "pending")
     entry.setdefault("event", event_of(entry))

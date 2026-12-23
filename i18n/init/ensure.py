@@ -6,7 +6,7 @@ the English pack at its CURRENT English source? If yes → instant no-op. If not
 shipped in an update), translate JUST the missing/changed strings with the LLM and persist them. First-run and
 upgrade take the exact same path — the difference is only how many strings are missing.
 
-A pack is flattened to its string leaves («mute_lines.2», «chat.send») so the UI table and the agent's spoken
+A pack is flattened to its string leaves («weekdays.0», «chat.send») so the UI table and the agent's spoken
 table go through the same diff and the same translator; what is not a string (flags, numbers) is never sent.
 
 This is INITIALIZATION, not execution: it may call an LLM and take a few seconds, so callers gate it behind the

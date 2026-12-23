@@ -53,6 +53,7 @@ def latest(rows):
 
 def said(uid: str, text: str, source: str = "operator") -> dict | None:
     """Assign the order once, before notifying any session. Keep every unacknowledged input and the high water mark."""
+    from nucleo.conversation_host import routing     # the inbox seal of the batch in course: his words' order of entry
     from nucleo.runtime_ids import new_id
     if not (uid and str(text or "").strip()):
         return None
@@ -63,7 +64,7 @@ def said(uid: str, text: str, source: str = "operator") -> dict | None:
                         waiting=bool(row.get("waiting_for")))
             if source == "operator":
                 line.update(id=new_id("ivn", {r.get("id") for r in rows}), seq=latest(rows).get("seq", 0) + 1,
-                            plan=latest(rows).get("plan", 0))
+                            plan=latest(rows).get("plan", 0), **({"entered": e} if (e := routing.entered()) else {}))
             rows.append(line)
             previous = next((r for r in reversed(rows) if r.get("decision")), None)
             slots[SAID_SLOT] = [r for r in rows[:-SAID_KEPT] if r is previous or

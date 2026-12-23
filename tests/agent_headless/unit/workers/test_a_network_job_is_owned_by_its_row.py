@@ -550,6 +550,9 @@ def test_remote_owner_recovery_precedes_orphan_settlement(world, monkeypatch, la
     async def quiet(*args, **kwargs):
         return None
 
+    from nucleo import dispatch      # a resume after the cut launches a session that carries the row: the stand-in too
+    before = len(world["resumed"])
+    monkeypatch.setattr(dispatch, "unclosed_uids", lambda: {u for u, *_ in world["resumed"][before:]})
     loop = OrchestratorLoop(deliver=quiet)
     asyncio.run(loop._supervise_workers(_later() + 600))
     if not ready:

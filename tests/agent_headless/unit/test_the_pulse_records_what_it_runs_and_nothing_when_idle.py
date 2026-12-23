@@ -103,35 +103,16 @@ def test_a_run_that_did_nothing_is_not_recorded_and_a_failure_is(rows):
     assert rows[0]["outcome"] == "error: RuntimeError" and rows[0]["what"] == "spark"
 
 
-def test_the_reminder_and_the_return_digest_are_one_record_each(rows, monkeypatch):
-    from nucleo import style_policy
-    from nucleo.circuit import asked_last
-    from nucleo.cli import worker_api_asks
-    from nucleo.pulse import ask_remind, notice_return, notices
-    from voice import screens
+def test_the_return_digest_is_one_record(rows, monkeypatch):
+    from nucleo.pulse import notice_return, notices
 
     async def notify(*a, **k):
         return {"id": "n-1", "state": "spoken"}
     monkeypatch.setattr(notices, "notify", notify)
     now = time.time()
-    from nucleo.circuit import asker
-    from nucleo.circuit import ledger
-    monkeypatch.setattr(ledger, "get", lambda uid: dict(state="waiting", waiting_for=ledger.USER_ANSWER, ask_id="a-1"))
-    art = {"ask_id": "a-1", "state": "pending"}
-    monkeypatch.setattr(asker, "artefact", lambda uid: art)
-    monkeypatch.setattr(asker, "keep", lambda uid, a, **kw: art.update(a))
-    monkeypatch.setattr(worker_api_asks, "open_asks",
-                        lambda: [{**art, "task_id": "t-1", "question": "w_q?", "since": now - 500}])
-    monkeypatch.setattr(asked_last, "told_at", lambda ask_id, *, since: now - 100)
-    monkeypatch.setattr(style_policy, "remind_after_s", lambda: 90.0)
-    monkeypatch.setattr(screens, "open_screens", lambda: ["phone-1"])
-    monkeypatch.setattr(screens, "last_input_ms", lambda: round(now * 1000) - 1)
-    asyncio.run(ask_remind.beat(now, lambda t, **kw: f"{t}: {kw.get('question')}", since=now - 1))
-    asyncio.run(ask_remind.beat(now + 1, lambda t, **kw: t, since=now))          # its round is said: nothing more
     monkeypatch.setattr(notice_return, "parts",
                         lambda since: {"done": ["w_d"], "running": [], "waiting": [], "asks": []})
     asyncio.run(notice_return.tell("phone-1", now - 3600))
     assert [(r["what"], r["whom"], r["why"], r["outcome"]) for r in rows] == [
-        ("ask_reminder", "a-1", "presence", "spoken"), ("return_digest", "phone-1", "presence", "spoken")], rows
-    assert rows[0]["round"] == 1 and rows[1]["done"] == 1
-    assert rows[0]["input_age_ms"] == 1
+        ("return_digest", "phone-1", "presence", "spoken")], rows
+    assert rows[0]["done"] == 1

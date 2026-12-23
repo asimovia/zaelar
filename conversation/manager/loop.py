@@ -42,7 +42,7 @@ class Running:
     ctx: RunCtx
     batch_seq: int = 0
     claimed: bool = False
-    interrupt: str | None = None          # superseded · cancelled · stalled
+    interrupt: str | None = None          # superseded · cancelled
     actions_held: str | None = None       # why its acts are held (`outbox.PERSON_SPEAKING` · `ASKED_WHICH`), or not
     entries: tuple = ()                   # (close, device) of the person's entries in the batch
     publish_at: int | None = None         # not before: the grace of its voice entries (`ending._grace`)
@@ -61,7 +61,7 @@ class Running:
     acts_refused: list = field(default_factory=list)   # acts the gateway refused in this run, by name
     asked_to_say: bool = False            # a no_reply after a refused act was asked once to say it
     asked_after_reads: bool = False       # a no_reply after reads for his words was asked once for a reply
-    asked_for_order: bool = False         # a step with no order (text, or one unreadable) was asked once for it
+    asked_for_order: bool = False         # a step with no order, or work=action with no act, was asked once for it
     lost: str = ""                        # why the line it says is «I lost that» (`_say_lost`): its close says so
     model: tuple = ("", "")               # (model, provider) of its last answer from the model: a relay is visible
     read_capped: str = ""                 # the read budget it spent (`reads_capped`, `read_time_capped`): no more reads
@@ -73,6 +73,8 @@ class Running:
     voice_parked_at: int = 0              # when that reply was ready
     judged_not_his: bool = False          # the model closed this run's entries as not his (a `no_reply` with `not_his`)
     before: tuple = ()                    # his words of the runs it absorbed (R3): what its reply answers too
+    model_id: str = ""                    # who it calls now: the titular, or its stand-in (`ports.RELAY`)
+    model_until: int = 0                  # the transport timeout of its model request in flight (mono ms), or 0
     stopped: str = ""                     # the scope of the stop the model ordered first, if it did
     nothing_to_stop: bool = False         # a stop of this run ended nothing and was handed back, once
     door_line: str = ""                   # the line an act's own door answered (`ToolSpec.says`): said as is, run over
@@ -387,8 +389,12 @@ class Conversation:
         for say_id in self.speaker.overdue(now):        # a line nobody acknowledged ended «unknown»
             self.ack(SayEnded(say_id, "unknown", None, now, None, "unknown"))
         self._sweep_effects(now)                        # a reservation never stays in OPEN for ever
-        run.sweep_liveness(self, now)
         records.hand_over(self)
+
+    def cut_hung(self) -> None:
+        """The pulse's turn (`nucleo/pulse`, INI-103-T2): a model request in flight past its transport timeout and
+        `liveness_ms` more is cut as that request's error (`run.cut_hung`). Nothing else is revived or tried again."""
+        run.cut_hung(self)
 
     def _sweep_effects(self, now: int) -> None:
         """`claimed` with no run alive → withdrawn; an unknown settled by its door's receipt; one past

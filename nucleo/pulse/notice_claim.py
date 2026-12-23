@@ -50,10 +50,7 @@ def spoken(key: str) -> bool:
     if row is None or not N._store.move(row["id"], "claimed", "spoken", channel="voice", delivered_at=N._now()):
         return False
     N._observe(row, "spoken", "voice")
-    if "reminder_round" in (detail := row.get("detail") or {}):
-        from nucleo.pulse import ask_remind
-        ask_remind.record(detail, time.time(), delivered=True)
-    N._ask.delivered(detail)
+    N._ask.delivered(row.get("detail") or {})
     return True
 
 

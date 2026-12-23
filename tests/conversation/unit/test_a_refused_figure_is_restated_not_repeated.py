@@ -22,7 +22,7 @@ LINE = "w_honest"
 
 class _Words:
     def line(self, key, near=""):
-        return {"unverified_fact": LINE, "mute_lines": "w_lost"}.get(key, "")
+        return {"unverified_fact": LINE, "op_failed": "w_lost"}.get(key, "")
 
 
 def _bad(value=999.0):

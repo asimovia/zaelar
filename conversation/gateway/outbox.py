@@ -46,7 +46,7 @@ class Claimed:
 
 @dataclass(frozen=True)
 class Refused:
-    reason: str      # unknown_tool · undeclared · held · person_speaking · asked_which · unsealed · no_authority · write_disabled …
+    reason: str      # unknown_tool · undeclared · held · person_speaking · asked_which · asked_answer · unsealed · no_authority · write_disabled …
 
 
 #: Explain a refusal to prevent retries up to the step cap.
@@ -56,14 +56,25 @@ WHY = {"unsealed": "possible cut: no complete input established. Nothing ran. Do
                       "read if you need to, then ask him; never pick another one yourself"}
 
 #: Voice holds expire on silence. Questions and declined confirmations hold until the next run.
-PERSON_SPEAKING, ASKED_WHICH, DECLINED = "person_speaking", "asked_which", "declined"
+PERSON_SPEAKING, ASKED_WHICH, ASKED_ANSWER, DECLINED = "person_speaking", "asked_which", "asked_answer", "declined"
 WHY[DECLINED] = "he declined the confirmation; no substitute act runs until his next order"
 #: a hold by his voice said for what it is: the bare reason was called again twice and then told him «the agenda refused»
 WHY[PERSON_SPEAKING] = ("HELD, not refused by the widget: he said something more while you were acting, and you have "
                         "not read it yet. Do not call this act again in this answer. Reply only what you did do, and "
                         "that this one waits for what he just said — never that it failed or that a widget refused it")
-#: the mark a refused act's result carries when what he named is not there or is several: the refusal is a question
-ASKS = ("asks", "which")
+WHY[ASKED_ANSWER] = ("his answer to the open question could not be read: nothing changed — the authorization is "
+                     "neither granted nor refused, and the same question stays open. Say only that question again; "
+                     "never ask who, what or which unless a read in this answer brought new evidence; never pick or act")
+#: a refusal that asks declares WHAT is missing under `asks`, a closed vocabulary — each value its own hold:
+#: `which` (what he named is not there, or is several) · `answer` (his answer to an open question could not be read)
+ASKS = "asks"
+HOLDS = {"which": ASKED_WHICH, "answer": ASKED_ANSWER}
+
+
+def asked(data) -> str | None:
+    """The hold a refused act's result declares by its `asks`, or None: anything outside the vocabulary holds nothing."""
+    value = data.get(ASKS) if isinstance(data, dict) else None
+    return HOLDS.get(value) if isinstance(value, str) else None
 
 
 Decision = Read | Claimed | Refused
@@ -120,7 +131,7 @@ class Gateway:
     def request(self, ctx: A.RunCtx, call: ToolCall, *, held: str | None = None) -> Decision:
         """One tool call of a run: a read passes; a local act is reserved (`Claimed`, or the reservation's refusal);
         an act that leaves is refused (`held`) — and every act while the run's acts are held, with the hold's reason
-        (`PERSON_SPEAKING`, `ASKED_WHICH`, `DECLINED`). The model's `on` is telemetry, never authority."""
+        (`PERSON_SPEAKING`, a `HOLDS` value, `DECLINED`). The model's `on` is telemetry, never authority."""
         spec = self.specs().get(call.name)
         hint = A.hint(spec, call.args)
         if spec is None:

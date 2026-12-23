@@ -21,10 +21,6 @@ class _Stop(Exception):
     """End the run here with this outcome (raised at a checkpoint)."""
 
 
-class _Stalled(_Stop):
-    """The liveness closed the run's requests `stalled`: they still owe him a line (never silence)."""
-
-
 def _emit(conv: "Conversation", label: str, r: "Running | None", **payload) -> None:
     refs = {"run": r.run_id, "req": r.requests[0] if r and r.requests else None,
             "endpoint": r.ctx.endpoint if r else None} if r else {}
