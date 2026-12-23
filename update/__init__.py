@@ -31,9 +31,9 @@ WHAT IT PUBLISHES, and why each field is the shape it is:
     a change: a digest that varies because a read failed halfway would nag forever with a reload that
     fixes nothing.
 
-The browser learns its OWN revision by taking the FIRST answer it gets as its baseline — the page was just
-served by that same process, so that answer describes the code now running in the tab. Nothing has to be
-injected into `index.html` at build time for that to be true.
+The browser learns its OWN revision from its own document: each shell is stamped when served (`update/client.py`,
+INI-102-T21), and the tab says what it runs at open, reconnect and coming back. A shell with no stamp falls back to
+the FIRST answer it gets.
 """
 from __future__ import annotations
 

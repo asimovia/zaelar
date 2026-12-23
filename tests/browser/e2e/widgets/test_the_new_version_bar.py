@@ -122,8 +122,8 @@ def _boot(pg, url):
 
 def _serve(pg, payload: dict):
     """Answer /api/update with `payload` from now on. Everything else goes to the real server."""
-    pg.unroute("**/api/update")
-    pg.route("**/api/update",
+    pg.unroute("**/api/update**")
+    pg.route("**/api/update**",
              lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(payload)))
 
 

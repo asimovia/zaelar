@@ -53,7 +53,7 @@ _STATE = """() => {
 
 @pytest.fixture(scope="module")
 def phone():
-    with open_phone(SETUP, routes=[("**/api/update", _update)]) as pg:
+    with open_phone(SETUP, routes=[("**/api/update**", _update)]) as pg:
         pg.wait_for_timeout(500)
         yield pg
 
