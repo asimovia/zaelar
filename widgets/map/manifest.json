@@ -126,34 +126,36 @@
     },
     "stop_navigation": {
       "direct": true,
-      "desc": "END the trip being guided («quita la navegación», «para la navegación», «stop navigating», «cancel the route»): the one act that stops the guidance, back to the saved pins",
+      "desc": "END the trip being guided («quita la navegación», «stop navigating», «cancel the route»): the one act that stops the guidance, back to the saved pins",
       "payload": {"trip": "Optional current trip id"},
       "view": true,
       "done_when": {"widget": "map", "field": "report.navigation", "is": "idle"}
     },
     "mute_guidance": {
       "direct": true,
-      "hint": "route turns he names; a bare mute with no route is yours",
+      "hint": "silence the route's spoken turns; his setting",
       "takes_control": "mute",
       "on": ["route"],
-      "desc": "Silence the route's spoken turns when he names them («silencia las instrucciones de navegación», «mute the directions»); a bare «silencia» with no route guided is your own mute. His setting: kept on every trip and restart until unmute_guidance; the route still guides on screen and a turn already waiting is not said",
+      "desc": "Silence the route's spoken turns («silencia», «silencia las instrucciones», «mute the directions»): the route keeps guiding on screen. His setting: kept on every trip and restart until unmute_guidance, and a turn already waiting is not said",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "true"}
     },
     "unmute_guidance": {
       "direct": true,
-      "hint": "route turns he names; bare unmute with no route is yours",
+      "hint": "speak the route's turns again",
       "takes_control": "unmute",
       "on": ["route"],
-      "desc": "Speak the route's turns again when he names them («activa las instrucciones», «speak the directions again»); a bare «vuelve a hablar» with no route guided is your own unmute. Only on his words: a new trip keeps his mute",
+      "desc": "Speak the route's turns again («vuelve a hablar», «activa las instrucciones», «speak the directions again»), on this trip and the next. Only on his words: a new trip keeps his mute",
       "payload": {},
       "done_when": {"widget": "map", "field": "report.muted", "is": "false"}
     },
     "repeat_turn": {
       "direct": true,
-      "desc": "Say again the turn the route is on («repite», «¿qué giro era?», «what was that turn?», «say that again»): the turn as the panel words it, said even with the route's voice off, because he asks — it never changes that voice: never call unmute_guidance for it; with no turn yet it returns the state report.navigation holds, to say as it is",
+      "on": ["route"],
+      "view": true,
+      "desc": "Say again the route's turn («repite el giro», «¿qué giro era?», «say that turn again», «what was that turn?»): the turn as the panel words it, said even with the route's voice off, because he asks — it never changes that voice: never call unmute_guidance for it; with no turn yet it returns the state report.navigation holds, to say as it is",
       "payload": {},
-      "done_when_unreadable": "a read: it changes nothing on the card, its answer is the turn it returns"
+      "done_when": {"door": "answer", "reads": "its answer is the product: the turn the panel reports, or why there is none"}
     },
     "directions": {
       "internal": true,

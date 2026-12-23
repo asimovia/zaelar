@@ -77,8 +77,9 @@ def test_clear_empties_the_pins_and_keeps_the_trip_stop_ends_it(mapa):
 def test_each_order_has_one_owner_in_the_manifest():
     m = runtime.get("map")
     acts, usage = m["actions"], m["usage"]
-    assert "quita la navegación" in acts["stop_navigation"]["desc"] and "stop_navigation" in acts["clear"]["desc"]
-    assert "quita la navegación" not in acts["clear"]["desc"].split("never")[0], "clear competes for his «stop»"
+    stop = m["state"]["report"]["navigation"]["stop"]
+    assert stop["act"] == "stop_navigation" and "stop_navigation" in acts["clear"]["desc"], "clear points to the stop"
+    assert acts["repeat_turn"]["on"] == acts["mute_guidance"]["on"] == ["route"], "a bare «repite» with no route is his"
     assert m["protocol"]["acts"]["lookup"]["to"]["turn"] == "repeat_turn" and acts["repeat_turn"]["direct"]
     for field in ("maneuver", "turn_in", "remaining_distance", "remaining_time", "arrival", "road"):
         assert field in usage and field in m["state"]["report"], field

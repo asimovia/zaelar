@@ -2944,6 +2944,7 @@ _raise("conversation", 120)   # measured (the product grows 120)
 # id — `untyped`/`wrong_kind` at the one door (`widgets/refs.py`), `pos` for the printed number, the prefix registry
 # read on a refusal (`runtime_ids.registered`), one `sch` mint for timed rows read in either form, minted list, task,
 # playlist and segment ids.
+_raise("widgets", 31)   # measured (refs: the two refusals on every id key and `pos`; mints replace title slugs; segment mint)
 _raise("nucleo (top)", 27)   # measured (runtime_ids: the prefix registry read from its owners as loaded, the mint refusing a taken id)
 _raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for both forms)
 # 2026-12-13 V2-967: a day is ONE record — `widgets/agenda/day.py::record` gives a day's appointments AND timed tasks,
@@ -3258,4 +3259,3 @@ _raise("nucleo/conversation_host", 5)  # INI-103-T4: an edit is read against our
 _raise("conversation", 4)  # INI-103-T4: a refusal its door made is told what it means from the one table (`outbox.WHY`): "did he ask?" found no order — ask him, never «the widget refused it».
 _raise("conversation", 11)  # INI-103-T18, the operator's yes: a reply that asks for what an act lacks claims no act (`order._a_question`), read before the report and the repair round.
 _raise("widgets", 14)  # V2-980-T3: «repeat the turn» is a declared read of the map (`repeat_turn`, `_turn_now`): the panel's turn said even with the route's voice off, no trip or no turn yet said as such; `clear` keeps the trip, which only `stop_navigation` ends.
-_raise("widgets", 31)  # V2-980-T3: where an act takes his control is declared apart from where it is offered (`actions.control_of`, `{"control", "on"}`), and the validator refuses a screen the widget never reports or where the act is not offered (`_validate_controls`).
