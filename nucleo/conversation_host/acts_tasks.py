@@ -192,7 +192,7 @@ def _say(args: dict) -> ToolResult:
     batch = [w.lower() for w in which] in (["all"], ["*"])
     if batch:
         which = [str(p["key"]) for p in board.open_processes() if p.get("question")]
-    got = [_say_one(w, args) for w in which] or [_not_open(str(asked or ""))]
+    got = [_say_one(w, args) if w in _group_takes(which) else _not_said_last(w) for w in which] or [_not_open(str(asked or ""))]
     if len(got) == 1:
         return got[0]
     ok = [g for g in got if g.status == "ok" and "not_done" not in g.data]
@@ -200,6 +200,22 @@ def _say(args: dict) -> ToolResult:
            **({"declined": True} if any(g.data.get("declined") for g in got) else {}),
            **({"not_taken": [g.data for g in got if g not in ok]} if len(ok) < len(got) else {})}
     return ToolResult("ok", {**out, **({"says": COVER} if len(ok) == len(got) else {})}) if ok else ToolResult("failed", out)
+
+
+def _group_takes(which: list) -> list:
+    """One call naming several tasks (INI-103-T14): of the WORKERS' questions among them, only the one said last takes
+    his words — a fact about the call, never a reading of them; our own inline acts and other rows still take them."""
+    from nucleo.circuit import asked_last, asker
+    if len(which) < 2:
+        return which
+    arts = {w: asker.artefact(str(r["id"]) if (r := numbered(w)) else w.lstrip("#")) for w in which}
+    asks = {w: e["ask_id"] for w, e in arts.items() if e.get("ask_id") and e.get("state") == "pending" and not e.get("inline")}
+    last = [w for w, a in asks.items() if asked_last.told_last(a) is True]
+    return [w for w in which if w not in asks or w in last[:1]] if last else which   # none said last: all, as named
+
+
+def _not_said_last(which: str) -> ToolResult:
+    return ToolResult("failed", {"reason": "not_said_last", "task": which, "delivered": False})
 
 
 def _say_one(which: str, args: dict, *, changes: bool = False) -> ToolResult:

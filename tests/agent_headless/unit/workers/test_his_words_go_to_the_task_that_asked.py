@@ -260,3 +260,25 @@ def test_open_marks_the_question_said_last_where_his_unnamed_words_go(fresh):
     heard(second)
     alba, bruno = (open_block.line(ts.task_get(u), time.time()) for u in ("b0-7", "b0-8"))
     assert "SAID LAST" in bruno and "SAID LAST" not in alba, (alba, bruno)
+
+
+def test_one_call_naming_two_tasks_gives_his_words_only_to_the_question_said_last(fresh, monkeypatch):
+    """`task_say` «1, 2» with both workers asking: only the one said last takes his words; the other is not handed
+    them, so it does not ask again. Disarm: `_group_takes` returns every task → the first one is resumed too → red."""
+    from nucleo.conversation_host import acts_tasks, routing
+    from tests.agent_headless.unit.heard import heard, told
+    first = _ask()
+    now = int(time.time())
+    ts.task_put({"id": "b0-8", "goal": "message to Bruno", "title": "Message to Bruno", "state": "running",
+                 "created_at": now - 30, "started_at": now - 30})
+    rec = SimpleNamespace(task_id="8", uid="b0-8", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False)
+    bruno = _with(contact="Bruno Prueba")
+    second = worker_api._register_ask(rec, "¿Se lo envío a Bruno?", action="widget_data", retained=bruno)
+    told(first)
+    heard(second)
+    monkeypatch.setitem(routing._last, "said", "Mándasela ya.")
+    monkeypatch.setattr(worker_api, "answer_soon", lambda a, t, choice=None, **k:
+                        asyncio.run(worker_api.answer(a, t, choice=choice, addressed=True, heard=k.get("heard"))))
+    got = acts_tasks._say({"task": "b0-7, b0-8"})
+    assert got.data.get("delivered") and [u for u, _e in fresh.resumed] == ["b0-8"], (got.data, fresh.resumed)
+    assert consent_ask.released_by_his_words("b0-8", bruno) and asker.artefact("b0-7")["state"] == "pending"
