@@ -45,7 +45,7 @@ def test_a_muted_route_guides_without_saying_its_turns(mapa, monkeypatch):
     assert mapa.apply_action("navigate", {"destination": "2.001,1.001", "dev": DEV})["ok"]
     trip = store.load("map")["guidance"]["trip"]
     turn = {"trip": trip, "route": "r1", "dev": DEV, "text": "w_turn right"}
-    assert mapa.apply_action("mute_guidance", {}) == {"ok": True, "muted": True}
+    assert mapa.apply_action("mute_guidance", {})["muted"] is True
     assert mapa.apply_action("announce", {**turn, "step": 1})["ok"] and said == [], "a muted route said its turn"
     assert store.load("map")["guidance"]["trip"] == trip, "muting stopped the route"
     alert = {**turn, "step": 9, "kind": "alert", "text": "w_car stopped ahead"}

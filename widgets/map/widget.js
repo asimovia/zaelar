@@ -158,7 +158,7 @@ export function render(el, data, ctx){
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
   const report = () => {            // the route's voice as the latest order says it (a push of the same trip lands here)
-    const muted = !!el._hbMapData?.guidance?.muted, panel = el.querySelector(".mapguide");
+    const muted = !!el._hbMapData?.muted, panel = el.querySelector(".mapguide");
     const voice = panel && panel.querySelector(".mapvoice");
     if(panel) panel.dataset.muted = muted;
     if(voice){ voice.textContent = muted ? "🔇" : "🔊"; voice.setAttribute("aria-label", tt(muted ? "unmute_guidance" : "mute_guidance", null, muted ? "Unmute directions" : "Mute directions")); }

@@ -38,7 +38,16 @@
   and the internal `announce` action hands it to the out-of-turn mouth (`nucleo/pulse/say_soon`, ephemeral, never
   pushed or owed), keyed by trip, the route id the engine mints per calculation and step (a reroute's
   step 1, or another screen's, is another turn); a turn from a screen that no longer owns the trip is refused, and «Guide here» claims the
-  trip by the same order. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
+  trip by the same order. The route's voice is HIS setting (`muted`, top level of the map's store, not the trip's):
+  `mute_guidance` / `unmute_guidance` — his words and the panel's 🔊 button take the same act — keep it across stop, a
+  new destination, a reroute and a restart; an alert on the road (`kind: alert`) is never silenced. A turn handed to
+  the mouth asserts it stands while his voice is on (`detail.asserts`, the card's own tell, `widgets/late_report`);
+  his mute reports the contrary, and so does a trip that ends or is replaced (`apply_action`, the one place that
+  sees the trip change; the same trip kept withdraws nothing), so every door that re-reads a line before it is said (`notice_ask.moot`) drops it
+  (V2-980-T2). Limit, in the core: a run that already read the turn among the lines that ARRIVED may still carry it
+  in its reply; the mute's receipt asks the model to say none. Limit: a slow act that starts on one trip and ends once another is under way may withdraw a
+  valid turn of the new trip; its next turn is said. Limit: `late_report.retract` marks the whole widget, so his mute also
+  withdraws a late report of the map still waiting; telling them apart needs the core, left as is. `report.fullscreen` is MEASURED after `ctx.fullscreen()` (the card's size
   against the window): `guiding` proves the guidance, not the full screen, which only a device run proves. Limit:
   with the phone locked the guidance pauses.
 - The router is the installation's preference (`ZAELAR_MAP_ROUTER`, one of `navigation.ROUTERS`; an unknown name is
