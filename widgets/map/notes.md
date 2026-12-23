@@ -120,8 +120,13 @@
   on top (this screen, this trip, not stored); the arrow's glide between fixes, a fix over 250 m away drawn at once,
   the same place again drawn at once. The card draws the glide frame by frame (`requestAnimationFrame`) only while
   it glides and the card is on screen; it reports the camera once each glide settles.
+- A frame only slides: tiles, pins and the route are drawn into one layer on a fix, on a new level, or once a slide
+  passes the tile drawn beyond each edge; between those, the layer moves by `transform` and his mark (made once)
+  moves. Measured with a ~600 km route (6001 points), CPU slowed 4x, a fix a second: script per frame median 10.8 →
+  0.1 ms (p95 14.1 → 0.5); per fix, its one whole drawing, 2 → 14.6 ms.
 - The raster's zoom is a whole level held until the driving zoom is clearly past the next level's middle
-  (`steadyZoom`, margin 0.25): a speed wavering at a level's edge does not repaint every tile.
+  (`steadyZoom`, margin 0.25): a speed wavering at a level's edge does not repaint every tile. The margin holds the
+  speed's level only; his +/- is added after it, so each tap moves exactly one level.
 - His arrow is filled, edged in white, about 26 px; with no course yet it is the dot.
 - On the raster view the map stays north up (its tiles do not turn): `driving` follows him at that zoom, rounded to a
   whole one, with the arrow on his course; `overview` frames the whole route and stops following.

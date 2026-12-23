@@ -168,4 +168,38 @@ def test_his_arrow_reads_at_a_glance(card_page):
     a = pg.evaluate(_ARROW)
     assert a and min(a["w"], a["h"]) >= 22, f"filled and at least the dot's size: {a}"
     assert a["stroke"] in ("rgb(255, 255, 255)", "#fff"), "a light edge over any tile"
-    assert not pg.evaluate("() => !!document.querySelector('.maptrack circle:not(.mapzone)')"), "the arrow, not a dot"
+    assert not pg.evaluate("() => !!document.querySelector('.maptrack circle:not(.mapzone):not([display=none])')"), "the arrow, not a dot"
+
+
+def test_a_frame_only_slides_the_drawing_it_never_redraws_the_route(card_page):
+    pg = card_page
+    _guided(pg)
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 12, heading: 0})")
+    pg.wait_for_timeout(1200)
+    pg.evaluate("""() => { window.__line = document.querySelector('.maptrack polyline'); window.__moved = [];
+      const layer = document.querySelector('.maplayer');
+      new MutationObserver(() => window.__moved.push(layer.style.transform)).observe(layer, {attributes: true}); }""")
+    pg.evaluate("() => window.fix({lat: 2.0003, lon: 1, accuracy: 4, speed: 12, heading: 0})")   # its whole drawing
+    pg.evaluate("() => { window.__line = document.querySelector('.maptrack polyline'); window.__moved = []; }")
+    pg.wait_for_timeout(400)                                 # frames of the glide that follows
+    got = pg.evaluate("() => ({same: window.__line === document.querySelector('.maptrack polyline'),"
+                      " slid: window.__moved.filter(t => t.startsWith('translate')).length})")
+    assert got["slid"] >= 3, f"the frames slide the layer: {got}"
+    assert got["same"], "a frame never draws the route line again"
+
+
+def test_each_tap_of_his_zoom_moves_exactly_one_level(card_page):
+    pg = card_page
+    _guided(pg)
+    z = lambda: pg.evaluate("() => document.getElementById('w')._hbMapCam.z")  # noqa: E731
+    pg.evaluate("() => window.fix({lat: 2.0001, lon: 1, accuracy: 4, speed: 8, heading: 0})")      # 16.8: level 17
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => window.fix({lat: 2.0002, lon: 1, accuracy: 4, speed: 11.5, heading: 0})")   # 16.3: held at 17
+    pg.wait_for_timeout(300)
+    assert z() == 17
+    seen = []
+    for name in ("Zoom in", "Zoom out", "Zoom out"):
+        pg.get_by_role("button", name=name).click()
+        pg.wait_for_timeout(150)
+        seen.append(z())
+    assert seen == [18, 17, 16], f"each tap one level: {seen}"

@@ -311,29 +311,38 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   return dispose;
 }
 
-export function overlay(view, fix, path, pixel){
-  if(!fix) return;
+// The route, drawn once per whole drawing into the layer a glide slides.
+export function overlay(layer, path, pixel){
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns,"svg"), line = document.createElementNS(ns,"polyline");
   svg.setAttribute("class","maptrack");
   line.setAttribute("points", path.map(([lon,lat]) => pixel(lat,lon).join(",")).join(" "));
-  const dot = document.createElementNS(ns,"circle"), [x,y] = pixel(fix.lat, fix.lon);
-  dot.setAttribute("cx",x); dot.setAttribute("cy",y); dot.setAttribute("r",8);
   const halo = line.cloneNode(false);
   halo.setAttribute("class","maphalo");
-  const zone = dot.cloneNode(false);
-  zone.setAttribute("class","mapzone");
-  zone.setAttribute("r",22);
-  svg.append(halo,line,zone);
-  // His arrow, filled and edged, pointing his course while moving, else the road's: never the compass. No course: a dot.
-  const up = "up" in fix ? fix.up : course(fix, fix.road);
-  if(up === null || up === undefined) svg.append(dot);
-  else{
-    const arrow = document.createElementNS(ns,"path");
-    arrow.setAttribute("class","maparrow");
-    arrow.setAttribute("d","M0 -17L13 14L0 7L-13 14Z");
-    arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+up+")");
-    svg.append(arrow);
-  }
+  svg.append(halo,line);
+  layer.append(svg);
+}
+
+// His mark: made once, moved each frame. A filled, edged arrow on his course while moving, else on the road's
+// (never the compass); with no course yet, a dot. `move(null)` hides it.
+export function marker(view){
+  const ns = "http://www.w3.org/2000/svg", el = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    for(const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const svg = el("svg", {class: "maptrack mapmark"}), zone = el("circle", {class: "mapzone", r: 22});
+  const dot = el("circle", {r: 8}), arrow = el("path", {class: "maparrow", d: "M0 -17L13 14L0 7L-13 14Z"});
+  svg.append(zone, dot, arrow);
   view.append(svg);
+  return (x, y, up) => {
+    svg.style.display = x === null ? "none" : "";
+    if(x === null) return;
+    zone.setAttribute("cx", x); zone.setAttribute("cy", y);
+    const heading = up !== null && up !== undefined;
+    dot.setAttribute("display", heading ? "none" : "inline");
+    arrow.setAttribute("display", heading ? "inline" : "none");
+    if(heading) arrow.setAttribute("transform", `translate(${x} ${y}) rotate(${up})`);
+    else{ dot.setAttribute("cx", x); dot.setAttribute("cy", y); }
+  };
 }

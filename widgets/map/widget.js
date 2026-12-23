@@ -7,7 +7,7 @@
 
 import {injectStyles} from "./js/styles.js";
 import {glyph, planner} from "./js/planner.js";
-import {follow, overlay} from "./js/guidance.js";
+import {follow, marker, overlay} from "./js/guidance.js";
 import {course, glider, steadyZoom, zoomFor} from "./js/drive.js";
 
 const TILE = 256;
@@ -61,16 +61,17 @@ export function home(places, area, w, h){
   return { z, cx: n / 2, cy: n / 2 };
 }
 
-function drawMap(view, places, selected, ctx, cam){
+// Drawn into `layer` (the part a glide slides), sized by `view`; `pad` px of tiles beyond each edge.
+function drawMap(view, places, selected, ctx, cam, layer = view, pad = 0){
   // Retain every tile still in view. Use the unwrapped column because one world can appear twice.
-  const tiles = new Map(Array.from(view.querySelectorAll(".maptile"), img => [img.dataset.tile, img]));
-  view.querySelectorAll(".mappin,.mapattr,.maptrack").forEach(n => n.remove());
+  const tiles = new Map(Array.from(layer.querySelectorAll(".maptile"), img => [img.dataset.tile, img]));
+  layer.querySelectorAll(".mappin,.mapattr,.maptrack").forEach(n => n.remove());
   const w = view.clientWidth || 600, h = view.clientHeight || 360;
   const { z, cx, cy } = cam;
   const ox = cx - w / 2, oy = cy - h / 2;             // world pixel at the view's top-left
   const max = Math.pow(2, z);
-  const tx0 = Math.floor(ox / TILE), ty0 = Math.floor(oy / TILE);
-  const tx1 = Math.floor((ox + w) / TILE), ty1 = Math.floor((oy + h) / TILE);
+  const tx0 = Math.floor((ox - pad) / TILE), ty0 = Math.floor((oy - pad) / TILE);
+  const tx1 = Math.floor((ox + w + pad) / TILE), ty1 = Math.floor((oy + h + pad) / TILE);
   for(let tx = tx0; tx <= tx1; tx++){
     for(let ty = ty0; ty <= ty1; ty++){
       if(ty < 0 || ty >= max) continue;
@@ -82,7 +83,7 @@ function drawMap(view, places, selected, ctx, cam){
         img.dataset.tile = key;
         img.className = "maptile"; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
         img.src = TILES.replace("{z}", z).replace("{x}", wx).replace("{y}", ty);
-        view.insertBefore(img, view.firstChild);
+        layer.insertBefore(img, layer.firstChild);
       }
       tiles.delete(key);
       img.style.left = Math.round(tx * TILE - ox) + "px"; img.style.top = Math.round(ty * TILE - oy) + "px";
@@ -103,9 +104,9 @@ function drawMap(view, places, selected, ctx, cam){
     pin.appendChild(document.createElement("i"));
     if(!p.id) pin.disabled = true;
     pin.onclick = () => { try{ ctx && ctx.action && ctx.action("select", { placeId: String(p.id || "") }); }catch(_){} };
-    view.appendChild(pin);
+    layer.appendChild(pin);
   });
-  view.appendChild(txt("div", "mapattr", "© OpenStreetMap"));
+  layer.appendChild(txt("div", "mapattr", "© OpenStreetMap"));
 }
 
 export function render(el, data, ctx){
@@ -140,6 +141,10 @@ export function render(el, data, ctx){
   const view = txt("div", "mapview");
   view.setAttribute("data-hpan", "");
   el.appendChild(view);
+  const layer = txt("div", "maplayer");   // tiles, pins and route: drawn on a fix, slid between fixes
+  view.appendChild(layer);
+  const pad = d.guidance ? TILE : 0;
+  let drawnCam = null, placeMark = () => {};
   if(!places.length){
     view.appendChild(txt("div", "mapnote", tt("empty", null, "Search for a destination or ask by voice.")));
   }
@@ -161,7 +166,7 @@ export function render(el, data, ctx){
     return {...c,cx:c.cx+right/2,cy:c.cy+(bottom-top)/2};
   };
   let fix, path, following = true, phase = d.guidance ? "locating" : "idle", maneuver = "", full = false, trip = {};
-  let paint = () => {}, shownView = "", offset = 0, framed = false, zoomNow = null, drawn = null, frameId = 0;
+  let paint = () => {}, shownView = "", offset = 0, framed = false, level = null, drawn = null, frameId = 0;
   const glide = glider();   // the view drawn now, and his +/- on top of the driving zoom (this trip, this screen)
   const toView = (next) => {        // driving follows him; overview frames the whole route, north up
     if(next === shownView) return;
@@ -189,14 +194,18 @@ export function render(el, data, ctx){
     reportShown(ctx, pinsOf(el._hbMapData || d), d.guidance ? 0 : selected, view.clientWidth ? cam().z : null, phase, maneuver, full, trip, muted,
       shownView || "driving");
   };
-  const relayout = () => {
+  const pixelAt = c => (lat, lon) => {
+    const p = project(lat, lon, c.z);
+    return [p.x - c.cx + view.clientWidth/2, p.y - c.cy + view.clientHeight/2];
+  };
+  const relayout = () => {          // the whole drawing: tiles, pins, the route; his mark on top
     const c = cam();
     el.classList.toggle("mapshort", view.clientHeight < 470);
-    drawMap(view, places, selected, ctx, c);
-    overlay(view, drawn && fix ? {...fix, lat: drawn.lat, lon: drawn.lon, up: drawn.course} : fix, path, (lat,lon) => {
-      const p = project(lat,lon,c.z);
-      return [p.x - c.cx + view.clientWidth/2, p.y - c.cy + view.clientHeight/2];
-    });
+    drawMap(view, places, selected, ctx, c, layer, pad);
+    if(fix) overlay(layer, path || [], pixelAt(c));
+    layer.style.transform = "";
+    drawnCam = c;
+    placeMark(c);
   };
 
   const ctl = txt("div", "mapctl");
@@ -231,15 +240,34 @@ export function render(el, data, ctx){
   view.onpointerup = view.onpointercancel = () => { drag = null; view.classList.remove("is-drag"); };
 
   if(d.guidance){
-    const frameAt = (pose) => {     // one frame: the arrow where its glide is, the camera on it while it follows him
-      if(shownView === "overview"){ if(!framed && path && path.length > 1) frameRoute(); }
-      else if(following){   // the raster draws whole zooms: the driving zoom, held until it is clearly another level
-        zoomNow = steadyZoom(zoomNow, zoomFor(fix.speed, fix.toTurn, offset));
-        const p = project(pose.lat, pose.lon, zoomNow);
-        el._hbMapCam = {z: zoomNow, cx: p.x, cy: p.y};
-      }
+    const mark = marker(view);
+    placeMark = c => {                // his mark where the glide has him, in the camera now on screen
+      const at = drawn || fix;
+      if(!at) return mark(null);
+      const [x, y] = pixelAt(c)(at.lat, at.lon);
+      mark(x, y, drawn ? drawn.course : course(fix, fix.road));
+    };
+    // Where the camera looks for a pose: on him while it follows (the speed's level, held by its margin, then his
+    // +/- on top: each tap one level), else where it is.
+    const aimAt = (pose) => {
+      if(shownView === "overview"){ if(!framed && path && path.length > 1) frameRoute(); return cam(); }
+      if(!following) return cam();
+      level = steadyZoom(level, zoomFor(fix.speed, fix.toTurn));
+      const z = Math.max(1, Math.min(18, level + offset)), p = project(pose.lat, pose.lon, z);
+      return {z, cx: p.x, cy: p.y};
+    };
+    // A frame only slides: the layer moves with `transform` and his mark moves. The whole drawing waits for a fix,
+    // a new level, or a slide past the tiles drawn beyond the edges.
+    const frameAt = (pose, whole = false) => {
+      const c = aimAt(pose), was = drawnCam;
       drawn = pose;
-      relayout();
+      el._hbMapCam = c;
+      if(whole || !was || c.z !== was.z || Math.abs(c.cx - was.cx) > pad - 32 || Math.abs(c.cy - was.cy) > pad - 32){
+        relayout();
+      }else{
+        layer.style.transform = `translate(${was.cx - c.cx}px,${was.cy - c.cy}px)`;
+        placeMark(c);
+      }
       if(pose.done) report();         // the camera it settled on is what the state says (its zoom), once per glide
     };
     const step = (now) => {         // frames only while it glides, the card is on screen and the trip is drawn
@@ -249,9 +277,11 @@ export function render(el, data, ctx){
       frameAt(pose);
       if(!pose.done && !document.hidden) frameId = requestAnimationFrame(step);
     };
-    paint = (position, points) => {
+    paint = (position, points) => {   // a fix: the whole drawing once, where the glide starts; frames slide from there
       fix = position; path = points;
-      glide.fix({lat: fix.lat, lon: fix.lon, course: course(fix, fix.road)}, performance.now());
+      const now = performance.now();
+      glide.fix({lat: fix.lat, lon: fix.lon, course: course(fix, fix.road)}, now);
+      frameAt(glide.at(now), true);
       if(!frameId) frameId = requestAnimationFrame(step);
     };
     const center = txt("button","mapcenter");

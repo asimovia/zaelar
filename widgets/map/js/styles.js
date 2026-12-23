@@ -125,6 +125,7 @@ export function injectStyles(){
     .hb-map .mapnav{gap:4px;padding-left:9px}
   }
   .hb-map .maptrack{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .hb-map .maplayer{position:absolute;inset:0;will-change:transform}
   .hb-map .maptrack polyline{fill:none;stroke:var(--hb-c-blue,#4C9AFF);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
   .hb-map .maptrack .maphalo{stroke:var(--canvas,#16191E);stroke-width:10}
   .hb-map .maptrack circle{fill:var(--hb-c-blue,#4C9AFF);stroke:var(--canvas,#16191E);stroke-width:3}
