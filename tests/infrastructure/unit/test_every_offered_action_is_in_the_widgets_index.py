@@ -26,7 +26,7 @@ ENGINE = Path(__file__).resolve().parents[3]
 
 def _expand(actions: str) -> set[str]:
     """The names a line's `actions:` carries, the folded ones («add_{a,b}») written out."""
-    out = set()
+    out, actions = set(), re.sub(r"\([^()]*\)", "", actions)        # the fields an act is called with
     for item in re.findall(r"[^,{}]+\{[^}]*\}|[^,]+", actions):
         item = item.strip()
         if "{" in item:
@@ -68,6 +68,22 @@ def test_the_index_stays_under_its_ceiling_and_is_byte_stable():
     text = " | ".join(brief.index())
     assert est_tokens(len(text)) <= brief.INDEX_MAX_TOKENS
     assert brief.index() == brief.index()
+
+
+def test_what_follows_a_name_folds_nothing_and_a_line_with_no_fields_is_as_it_was():
+    """Its fields go beside the act whose manifest says them short (`takes`); the reader knows no kind of widget."""
+    plain = ["add_meeting", "add_task", "find_free", "undo", "clear_all(task)", "clear_range(task)", "add"]
+    assert brief.grouped(plain) == "add_{meeting,task}, find_free, undo, clear_{all(task),range(task)}, add"
+    fields = ["set_timer(seconds, label?)", "set_name(name)", "add(row_id)", "add_time(row_id?)", "undo", "pause(row_id?)"]
+    assert brief.grouped(fields) == "set_{timer(seconds, label?),name(name)}, add(row_id), add_time(row_id?), undo, pause(row_id?)"
+    assert _expand(brief.grouped(fields)) == {f.split("(")[0] for f in fields}
+    acts = {"a": {"direct": True, "takes": "x, y?"}, "b": {"direct": True, "payload": {"x": "text"}}, "c": {"takes": "x", "payload": {"x": "text"}}}
+    assert brief._offered_action_names(acts, takes=True) == ["a(x, y?)", "b", "c" + brief.WORK], "a task is not called with them"
+    assert brief._offered_action_names(acts) == ["a", "b", "c" + brief.WORK]
+    said = {str(w["id"]) for w in brief.runtime.catalog() if any(isinstance(a, dict) and a.get("takes")
+            for a in (brief.runtime.get(str(w["id"])).get("actions") or {}).values())}
+    old = [line for line in brief.index(workers=True) if line.split(" — ")[0].split(" · ")[0] not in said]
+    assert len(old) >= 15 and not [line for line in old if "(" in line.partition(" · actions: ")[2].replace(brief.WORK, "")]
 
 
 def test_both_catalogues_read_the_one_index():

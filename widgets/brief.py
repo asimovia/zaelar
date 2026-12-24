@@ -78,7 +78,7 @@ def screens_of(spec) -> tuple[str, ...]:
     return tuple(str(s) for s in on) if isinstance(on, list) else ()
 
 
-def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None = EVERY_SCREEN) -> list[str]:
+def _offered_action_names(acts: dict, *, hints: bool = False, takes: bool = False, screen: str | None = EVERY_SCREEN) -> list[str]:
     """The declared action names the model is OFFERED, each marked when it asks first — or when it is WORK (`WORK`,
     `ESCALATE`: a task the manager names and `start_task` takes whole, C16). An op the card fires by
     itself (`"internal": true`) is never named: the model must not call it, and naming it costs every turn.
@@ -90,6 +90,8 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
     `screen` splits by where an action is declared `on`: `EVERY_SCREEN` = all of them; None = the globals only (the
     prefix's index); a screen the widget reports = the globals plus that screen's. Only what is OFFERED changes: the
     act's door takes any declared action from any screen.
+
+    `takes`: each name with the fields it is called with, when its manifest says them short (`takes`).
 
     `hints`: each name with its declared `hint` — what it does in a few words, so a name that reads like a screen act
     (`reset`, `close`, `clear`) is not lost to closing the widget. Only for a widget named or on screen. Order: direct
@@ -106,7 +108,8 @@ def _offered_action_names(acts: dict, *, hints: bool = False, screen: str | None
         mode = wactions.classify(spec, name)
         mark = WORK if not wactions.direct(spec, name, acts) else "(confirmar)" if mode == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
-        (work if mark == WORK else names).append(f"{name}{mark}" + (f" ({hint})" if hint else ""))
+        fields = str(spec.get("takes") or "") if takes and mark != WORK else ""      # a task is not called with them
+        (work if mark == WORK else names).append(f"{name}{mark}" + (f"({fields})" if fields else "") + (f" ({hint})" if hint else ""))
     return names + work
 
 
@@ -143,7 +146,7 @@ def index(mission_chars: int = INDEX_MISSION, *, workers: bool = False) -> list[
         wid = str(w["id"])
         mission = _purpose(str(w.get("whenToUse") or w.get("title") or "").strip().replace("\n", " "), mission_chars)
         acts = (runtime.get(wid) or {}).get("actions")
-        names = ([n.replace("(confirmar)", "") for n in _offered_action_names(acts, screen=None)]
+        names = ([n.replace("(confirmar)", "") for n in _offered_action_names(acts, screen=None, takes=True)]
                  if isinstance(acts, dict) else [])
         folded = ", ".join(g for g in (grouped([n for n in names if not n.endswith(WORK)]), grouped([n for n in names if n.endswith(WORK)])) if g)
         out.append(f"{wid} — {mission}".rstrip(" —") + (f" · actions: {folded}" if folded else ""))

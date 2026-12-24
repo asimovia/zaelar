@@ -188,6 +188,19 @@ def test_two_he_calls_the_same_wait_for_him(heard):
     assert do("pause", label="té")["asks"] == "which"
 
 
+def test_the_line_of_every_turn_says_what_each_act_is_called_with():
+    from widgets import actions, brief
+    [line] = [n for n in brief.index() if n.startswith("timer ")]
+    assert "set_timer(seconds, label?), add_time(seconds, label?), pause(label?)" in line and line.endswith(", undo")
+    act = {"effect": "write", "in": {"note": "text:80?", "delete_after": "duration"}, "does": []}
+    got = catalog._act("notes", "keep", act, {"hint": "keeps a note"}, {}, "")
+    assert got["takes"] == "delete_after, note?", "what must come goes first"
+    assert "delete_after" not in got["hint"] + got["desc"], "his doors read those words to know what cannot be undone"
+    assert actions.classify(got, "keep") == actions.classify({**got, "takes": ""}, "keep") == actions.FAST
+    many = catalog._takes({f"a_long_field_{n}": "" for n in range(9)}, {"a_long_field_8"})
+    assert many == "a_long_field_8, a_long_field_0?, a_long_field_1?, …" and len(many) <= catalog.TAKES_MAX
+
+
 def test_a_place_in_the_list_names_no_row(heard):
     from widgets import refs
     from nucleo.conversation_host.acts_widget import _widget_target
