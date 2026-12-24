@@ -48,7 +48,7 @@ def test_with_no_screen_what_runs_is_said_as_ordered_never_unreported(stores):
     assert 'musica(no-screen): playing (stop: pause), playing_id=vid00000001, title="Canción X" (ordered)' in text, text
     assert 'timer(no-screen): active (stop: pause), running=1 (ordered)' in text, text
     assert "unreported" not in text
-    assert ("timer", "pause", "active=True") in state_render.stops_now("timer"), "a hidden countdown is not stopped"
+    assert ("timer", "_stop", "active=True") in state_render.stops_now("timer"), "a hidden countdown is not stopped"
 
 
 def test_on_a_screen_the_canvas_the_front_and_every_widget_are_said(stores, monkeypatch):

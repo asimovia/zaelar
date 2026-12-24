@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_the_timer_declares_what_his_stop_ends():
     from widgets import paths, state_decl
     man = paths.manifest(str(ROOT / "widgets/timer"))
-    assert state_decl.stop_of(man["state"]["report"]["active"]) == ("pause", True)
+    assert state_decl.stop_of(man["state"]["report"]["active"]) == ("_stop", True)
     assert state_decl.problem(man) is None
 
 
@@ -42,7 +42,7 @@ def _surface(monkeypatch, fields, app="timer"):
 
 def test_one_reader_says_what_his_stop_ends_now(monkeypatch):
     sr = _surface(monkeypatch, {"active": True, "running": 1})
-    assert sr.stops_now("timer") == [("timer", "pause", "active=True")]
+    assert sr.stops_now("timer") == [("timer", "_stop", "active=True")]
     sr = _surface(monkeypatch, {"active": False, "running": 0})
     assert sr.stops_now("timer") == []
 
@@ -69,9 +69,9 @@ def test_the_hosts_stop_runs_the_declared_stop_and_counts_it(monkeypatch):
     monkeypatch.setattr(producers, "all_specs", lambda: {"youtube": {}})
     monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
     sr = _surface(monkeypatch, {"active": True})
-    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "active=True")] if app == "timer"
+    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "_stop", "active=True")] if app == "timer"
                         else [("youtube", "pause", "playing=True")])
-    assert asyncio.run(stops._declared()) == 1 and ran == [("timer", "pause")]     # the producer is the suspension's
+    assert asyncio.run(stops._declared()) == 1 and ran == [("timer", "_stop")]     # the producer is the suspension's
 
 
 class _Stops:
@@ -146,7 +146,7 @@ def test_a_close_never_hides_a_running_countdown(monkeypatch):
     monkeypatch.setattr(sr, "stops_now", lambda app: [("youtube", "pause", "playing=True")] if app == "youtube" else [])
     assert acts._live_work(["youtube"]) == []                              # what sounds stops with its card
     monkeypatch.setattr(acts, "_open", lambda: ["timer"])
-    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "active=True")] if app == "timer" else [])
+    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "_stop", "active=True")] if app == "timer" else [])
     got = acts._canvas("close", {"widget": "timer"}, "turn:w0")
     assert got.status == "failed" and got.data["reason"] == "live_work" and got.data["tasks"] == ["timer: active=True"]
 

@@ -147,14 +147,19 @@ class Live:
 
     # ── what an act is about ─────────────────────────────────────────────────────────────────────────────────────
 
+    def of(self, action: str) -> str:
+        """The widget's own act behind a name the generated manifest gives."""
+        return catalog.stop_act(self.man) if action == catalog.STOP else self.said_as.get(action, action)
+
     def calls(self, action: str, payload: dict) -> tuple[list[dict], dict | None]:
-        """The fields of each call this order is, or the refusal. Without a row, it is the only one there can be; his «stop» reaches
-        all that run; any other asks which."""
+        """The fields of each call this order is, or the refusal. Without a row, it is the only one there can be, or it asks which and
+        does nothing: whoever left the row out may have been told one. Only the bridge's own `_stop` is for all that run."""
+        every, action = action == catalog.STOP, self.of(action)
         act = self.man["acts"].get(action)
         if not act:
             return [], self.said({"ok": False, "error": "no_act"})
         key, coll = catalog.id_field(act)
-        payload = dict(payload or {})
+        payload = {} if every else dict(payload or {})
         if key and payload.get(key) is None:            # his words come under the name the generated manifest gave it
             payload[key] = payload.get(catalog.ref_key(self.man, coll)[0])
         fields = {n: _read(S.parse_type(t), payload.get(n)) for n, t in act.get("in", {}).items()}
@@ -172,7 +177,7 @@ class Live:
             return [fields], None
         tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in meant}
         can = [i for i, got in tried.items() if got.get("ok") or got.get("error") == "bad_fields"]
-        if len(can) == 1 or can and fields[key] is None and action == catalog.stop_act(self.man):
+        if len(can) == 1 or can and every:
             return [{**fields, key: i} for i in can], None
         if can:
             return [], self.which(coll, [rows[i] for i in can])
@@ -225,13 +230,13 @@ class Live:
 
     @answers
     def apply_action(self, action: str, payload: dict) -> dict:
-        action = self.said_as.get(action, action)
+        asked, action = action, self.of(action)
         with self.lock:
             now = self.now()
             if action == catalog.UNDO:
                 got = self.undo(now)
             else:
-                calls, refused = self.calls(action, payload)
+                calls, refused = self.calls(asked, payload)
                 if refused:
                     return refused
                 group, before = self.rows.mint(), self.marked()
@@ -276,12 +281,12 @@ class Live:
 
     @answers
     def would_refuse(self, action: str, payload: dict) -> dict | None:
-        action = self.said_as.get(action, action)
+        asked, action = action, self.of(action)
         act = self.man["acts"].get(action)
         if not act or act["effect"] == "read":
             return None
         with self.lock:
-            calls, refused = self.calls(action, payload)
+            calls, refused = self.calls(asked, payload)
             if refused:
                 return refused
             got = next((g for f in calls if not (g := self.widget.trial(action, f, self.now())[0]).get("ok")), None)
@@ -290,7 +295,9 @@ class Live:
     @answers
     def spec_call(self, action: str, payload: dict):
         """The same call, with the row it is about and the revision it will leave: what is read afterwards to know it was done."""
-        action = self.said_as.get(action, action)
+        if action == catalog.STOP:                      # about no row in particular: its answer says it
+            return action, payload
+        action = self.of(action)
         act = self.man["acts"].get(action)
         key, coll = catalog.id_field(act) if act else ("", "")
         if not key:

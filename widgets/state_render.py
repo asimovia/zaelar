@@ -240,7 +240,7 @@ def _bits(spec: dict, s: dict) -> list[list]:
                          not mine])
         stop = decl.stop_of(sp)
         if stop and v == stop[1]:
-            bits[-1][1] += f" (stop: {stop[0]})"          # what his «stop» ends here: its declared act
+            bits[-1][1] += f" (stop: {sp['stop'].get('said') or stop[0]})"     # what his «stop» ends here: its declared act, or the one offered for it
     return bits
 
 

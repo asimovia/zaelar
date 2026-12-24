@@ -13,6 +13,7 @@ from widgets._host.folder import MANIFEST, part
 
 ID_CLASS = dict(zip(S.DATA["done"]["rows.<collection>"]["values"], (ADD, EDIT, REMOVE)))      # what a row went through, in the core's classes
 MOUNTS = ("play", "resume")             # these verbs set something going again: he sees it
+STOP = "_stop"                          # the bridge's own act, for his «stop» of everything; no widget can declare the name
 UNDO = "undo"                           # the host's own act, in every widget that changes something
 PAIR_MAX = 31                           # `<inner id>.<act>`: the longest the present judge of his words answers whole
 _WIDTH, _HEIGHT = 380, 300              # the size a card opens at, unless its smallest is bigger
@@ -89,6 +90,9 @@ def manifest(folder: str | Path) -> dict:
         out[UNDO] = {"direct": True, "hint": "takes back the last change made here, whatever it was", "payload": {},
                      "desc": "Takes back the last change made in this widget.",
                      "done_when": {"door": "answer", "reads": "the host puts the rows back together, or says it could not"}}
+    if stop_act(man):
+        out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
+                     "done_when": {"door": "answer", "reads": "the host says how many it stopped"}}
     if long := [f"{inner}.{n}" for n in out if len(f"{inner}.{n}") > PAIR_MAX]:
         raise Unfit(f"longer than {PAIR_MAX}: {', '.join(long)}")
     colls = {n: _collection(inner, c) for n, c in part(man, "data", "collections").items()}
@@ -101,7 +105,8 @@ def manifest(folder: str | Path) -> dict:
         "name": en["name"], "names": {lang: p["name"] for lang, p in words.items()},
         "title": en["name"], "aliases": list(dict.fromkeys(names)), "description": en["about"], "whenToUse": en["about"],
         "size": {"w": max(_WIDTH, small[0]), "h": max(_HEIGHT, small[1])}, "min": {"w": small[0], "h": small[1]},
-        "state": _state(man, said), "actions": out, "protocol": _protocol(acts, colls, said),
+        "state": _state(man, said), "actions": out, "protocol": _protocol(acts, colls, said, bool(stop_act(man))),
+        "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
         "collections": {**colls, "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
     }
@@ -161,13 +166,13 @@ def _state(man: dict, said: dict) -> dict:
             if t.name == "bool" or t.name == "int" and t.low == 0:
                 report[name]["rest"] = t.name == "int" and 0       # at nothing, it takes no words of the state's line
     if (act := stop_act(man)) and S.ACTIVE in report:
-        report[S.ACTIVE]["stop"] = {"act": said.get(act, act), "when": True}
+        report[S.ACTIVE]["stop"] = {"act": STOP, "when": True, "said": said.get(act, act)}
     if not report:
         return {"static": "it declares no state of its own"}
     return {"order": {n: f"_state.{n}" for n in report}, "report": report}
 
 
-def _protocol(acts: dict, colls: dict, said: dict) -> dict:
+def _protocol(acts: dict, colls: dict, said: dict, stops: bool) -> dict:
     """What each act does, by class: the present core reads his words against it."""
     out = {}
     for name, act in acts.items():
@@ -182,4 +187,4 @@ def _protocol(acts: dict, colls: dict, said: dict) -> dict:
             out[name].update(by=id_field(act)[0], to={name: name, said[name]: said[name]})
     if any(a["effect"] == "write" for a in acts.values()):
         out[UNDO] = {"class": "control", "to": UNDO}
-    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in colls}, "targets": {}, "acts": out}
+    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in colls}, "targets": {}, "acts": out, "internal": [STOP] if stops else []}

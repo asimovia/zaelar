@@ -145,9 +145,52 @@ def test_with_nothing_set_no_order_says_yes(heard, action):
 
 def test_a_stop_of_everything_holds_all_that_run_and_the_state_says_so(heard):
     do("set_timer", seconds=60, label="a"), do("set_timer", seconds=90, label="b")
-    assert state_render.stops_now("timer") == [("timer", "pause", "active=True")]
-    assert do("pause")["n"] == 2 and state_render.stops_now("timer") == [] and not clocks()
+    [(card, act, now)] = state_render.stops_now("timer")
+    assert (card, now) == ("timer", "active=True") and do(act)["n"] == 2 and state_render.stops_now("timer") == [] and not clocks()
+    assert not do(act)["ok"], "nothing runs: it is not said to be done"
     assert do("undo")["n"] == 2 and len(clocks()) == 2, "one order is undone whole"
+
+
+@pytest.mark.parametrize("action", ["pause", "remove_timer", "stop", "resume"])
+@pytest.mark.parametrize("said", [{}, {"label": "Timer"}, {"label": ""}])
+def test_an_order_that_names_no_row_does_nothing_when_there_are_two(heard, action, said):
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="pasta")
+    if action == "resume":
+        do(catalog.STOP)
+    before = bridge.live("timer").view_data()["timers"]
+    asked = do(action, **said)
+    assert asked["error"] == contract.SELECTOR_MISSING and len(asked["options"]) == 2
+    assert bridge.live("timer").view_data()["timers"] == before
+
+
+def test_a_place_in_the_list_names_no_row(heard):
+    from widgets import refs
+    from nucleo.conversation_host.acts_widget import _widget_target
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="pasta")
+    assert not refs.positional("timer", "pause")
+    for args in ({"payload": {"pos": 2}}, {"payload": {}, "pos": 2}):
+        got = _widget_target({"widget": "timer", "action": "pause", **args})
+        assert getattr(got, "status", "") in ("failed", "rejected") or not do("pause", **got[2])["ok"], got
+    assert len(clocks()) == 2
+
+
+def test_the_stop_of_everything_is_never_offered_to_the_model(heard):
+    from widgets import brief
+    from nucleo.conversation_host.acts_widget import _offered
+    acts = runtime.get("timer")["actions"]
+    assert catalog.STOP in acts and "pause" in _offered("timer") and catalog.STOP not in _offered("timer")
+    assert not any(catalog.STOP in n for n in brief._offered_action_names(acts)) and catalog.STOP not in brief._payload_keys(acts)
+    do("set_timer", seconds=60)
+    assert "active (stop: pause)" in state_render.clause("timer")
+
+
+def test_the_stop_of_everything_of_the_core_holds_the_two(heard):
+    import asyncio
+    from nucleo.conversation_host.stops import _declared
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="pasta")
+    assert bridge.live("timer").spec_call(catalog.STOP, {}) == (catalog.STOP, {}), "it is about no row in particular"
+    assert asyncio.run(_declared()) == 1, "one card stopped"
+    assert all(not t["ends_at"] for t in bridge.live("timer").view_data()["timers"]) and not clocks()
 
 
 def test_it_rings_once_with_its_name_after_a_restart_too(heard):
