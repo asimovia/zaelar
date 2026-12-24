@@ -105,6 +105,25 @@ def live_rows(db: dict) -> list[dict]:
     return out
 
 
+ONE_DOWNLOAD = ("torrent_open", "torrent_save", "torrent_remove")
+
+
+def not_live(db: dict, rid: str) -> dict | None:
+    """None when `rid` is a live download (a row of `collections.transfers`); else the refusal that says which there
+    are, or that there are none — never `ok` for «all» or a stale id. The act and `would_refuse` read this one rule."""
+    from ..say import say
+    rows = live_rows(db)
+    if any(r["id"] == rid for r in rows):
+        return None
+    return {"ok": False, "needs": "which_one", "error": say("archivos", "torrent_which", "Which download? Name one of these."),
+            "rows": [{"item": r["id"], "label": r["title"], "hint": r["group"]} for r in rows]} if rows else {"ok": False, "error": _none()}
+
+
+def _none() -> str:
+    from ..say import say
+    return say("archivos", "torrent_none", "There is no download or seed right now.")
+
+
 def _public_release(i: int, r: dict) -> dict:
     """A catalogue row as the CARD sees it: numbered from 1 (what he sees), no magnet — the card downloads by the
     row's id, so the link never has to travel to the browser."""
@@ -226,6 +245,8 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
     """Result for a torrent/section action, or None when `act` is not one of them. Mutates `db`; the caller
     saves."""
     t = state(db)
+    if act in ONE_DOWNLOAD and (rid := str(payload.get("id") or "").strip()) and (no := not_live(db, rid)):
+        return no
 
     if act == "show_section":
         sec = resolve_section(payload.get("section") or "") if payload.get("section") else ""
@@ -321,7 +342,7 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
             return {"ok": False, "error": "falta la descarga a cancelar"}
         res = _svc().remove(rid)
         (t.get("titles") or {}).pop(rid, None)
-        return res
+        return {"ok": False, "error": _none()} if res.get("removed") is False else res   # it took nothing: no yes
 
     if act == "torrent_poll":
         return {"ok": True, **view(db)}
