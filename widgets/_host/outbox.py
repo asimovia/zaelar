@@ -22,7 +22,7 @@ OPEN = ", ".join(f"'{s}'" for s in (PREPARED, RESERVED, RECORDED, UNCERTAIN))
 TABLE = """
 CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,
   op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,
-  error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, UNIQUE (inst, ord, n));
+  error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, UNIQUE (inst, ord, n));
 """
 _READ = ("id", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at")
 _NOTHING_LEFT = f"('{CANCELLED}', '{REJECTED}')"
@@ -59,7 +59,7 @@ class Outbox:
 
     def _new(self, inst, order, n, act, op, of, body, now, again=None) -> str:
         id = self.store.mint()
-        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?)",
+        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?, NULL)",
                               (id, inst, order, n, act, op, of, json.dumps(body, ensure_ascii=False), digest(op, body), PREPARED, again, now))
         return id
 
@@ -78,23 +78,41 @@ class Outbox:
         """False when it is too late: it left, or it may have."""
         return self._move(id, CANCELLED, now)
 
-    def record(self, id: str, mark: str, now: int) -> bool:
+    def leaving(self, id: str) -> tuple[str, bytes] | None:
+        """What one that sends another again has to leave with: the mark and the mail of the first. None: it is not one of those."""
+        with self.store.lock:
+            first = self.store.db.execute("SELECT o.mark, o.mail, o.op=part.op AND o.body=part.body FROM part JOIN part AS o ON o.id=part.again"
+                                          " WHERE part.id=?", (id,)).fetchone()
+        if first and not first[2]:
+            raise ValueError("what is sent again says the same as the first")
+        return first and first[:2]
+
+    def record(self, id: str, mark: str, now: int, mail: bytes | None = None) -> bool:
         """The last thing before the network. `mark`: what it can be found by afterwards, its own. One that is sent again keeps the mark
         of the first, so that who receives both may see they are the same; and nothing else may have it, since only that one says
-        the same. False: it does not leave."""
+        the same. `mail`: what leaves, whole, when it is a mail; kept until its end is known. False: it does not leave."""
         with self.store.lock:
             db = self.store.db
-            first = db.execute("SELECT o.mark, o.op=part.op AND o.body=part.body FROM part JOIN part AS o ON o.id=part.again WHERE part.id=?", (id,)).fetchone()
-            if not mark or (first != (mark, 1) if first else db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone()):
+            first = self.leaving(id)
+            if not mark or (first != (mark, mail) if first else db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone()):
                 raise ValueError("a part that leaves has a mark of its own, or that of the one it sends again")
-            return self._move(id, RECORDED, now, mark=mark)
+            return self._move(id, RECORDED, now, mark=mark, mail=None if first else mail)
 
     def settle(self, id: str, state: str, now: int, error: str = "", refused: list[str] = ()) -> bool:
         """What came back: accepted, rejected before any effect, or uncertain; or verified, when what it did was seen.
         `refused`: of a part that was accepted, those it was not accepted for."""
         if state not in (ACCEPTED, REJECTED, UNCERTAIN, VERIFIED):
             raise ValueError(f"nothing comes back `{state}`")
-        return self._move(id, state, now, error=error, **({"refused": json.dumps(list(refused))} if state == ACCEPTED else {}))
+        with self.store.lock:
+            moved = self._move(id, state, now, error=error, **({"refused": json.dumps(list(refused))} if state == ACCEPTED else {}))
+            if moved and state != UNCERTAIN:
+                self._let_go(id, state)
+            return moved
+
+    def _let_go(self, id: str, state: str) -> None:
+        """A mail whose end is known is not kept: refused, its own; accepted, that of the first too, which is the same."""
+        same = "mark=(SELECT mark FROM part WHERE id=?)" if state == ACCEPTED else "id=?"
+        self.store.db.execute(f"UPDATE part SET mail=NULL WHERE mail IS NOT NULL AND {same}", (id,))
 
     def woke(self, now: int) -> int:
         """At the start: what was recorded by a process that is no longer there may have left."""
@@ -110,6 +128,8 @@ class Outbox:
                 db = self.store.db
                 same = [i for i, in db.execute("SELECT id FROM part WHERE mark=(SELECT mark FROM part WHERE id=?)", (id,))]
                 done = [i for i in same if self._move(i, ACCEPTED, now, f" AND state='{UNCERTAIN}'", error="")]
+                if done:
+                    self._let_go(id, ACCEPTED)
                 for i, in db.execute(f"SELECT id FROM part WHERE again IN ({', '.join('?' * len(done))})", done).fetchall():
                     self._move(i, CANCELLED, now)
             return id in done
@@ -119,11 +139,11 @@ class Outbox:
         return False
 
     def again(self, id: str, order: str, now: int) -> str:
-        """His express order to send an uncertain one again, knowing it may arrive twice: a new part, once. '' when it cannot
-        be. One that ended with nothing sent does not count: he may order it again."""
+        """His express order to send an uncertain one again, knowing it may arrive twice: a new part, once, and never of one
+        that was itself a second try. '' when it cannot be. One that ended with nothing sent does not count: he may order it again."""
         with self.store.lock:
             made = self.store.db.execute(f"SELECT id, ord FROM part WHERE again=? AND (state NOT IN {_NOTHING_LEFT} OR ord=?)", (id, order)).fetchone()
-            got = self.store.db.execute("SELECT inst, act, op, of, body FROM part WHERE id=? AND state=?", (id, UNCERTAIN)).fetchone()
+            got = self.store.db.execute("SELECT inst, act, op, of, body FROM part WHERE id=? AND state=? AND again IS NULL", (id, UNCERTAIN)).fetchone()
             if made or got is None:
                 return made[0] if made and made[1] == order else ""
             inst, act, op, of, body = got

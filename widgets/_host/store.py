@@ -25,7 +25,14 @@ CREATE TABLE IF NOT EXISTS spoken (inst TEXT NOT NULL, at INTEGER NOT NULL);
 """
 #: What takes a store that exists to the tables as they are written now, in order; its `user_version` says how many it has had. A table
 #: that changes its shape adds its step here, in the same change. One that is already here is never edited.
-STEPS = ("DROP TABLE IF EXISTS part;",)          # nothing had written in it: `refused` came, and `again` stopped being unique
+STEPS = (
+    "DROP TABLE IF EXISTS part;",                # nothing had written in it: `refused` came, and `again` stopped being unique
+    # `mail`. The table as the step before left it, for a store that has none, and what is in it stays
+    "CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,"
+    " op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,"
+    " error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, UNIQUE (inst, ord, n));"
+    " ALTER TABLE part ADD COLUMN mail BLOB;",
+)
 
 
 def _alone(does):

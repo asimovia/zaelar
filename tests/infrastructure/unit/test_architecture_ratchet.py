@@ -3277,7 +3277,10 @@ _raise("widgets", 15)  # V2-981-T3: a rebuilt widget of ours keeps the classes i
 _raise("widgets", 1853)  # V2-981-T2: `widgets/_host`, the widget contract as tables, its gate, its page and its template — a declared new mechanism that replaces the validator, the generator's rules and each widget's own checks as widgets are rewritten
 _raise("widgets", 28)  # V2-981-T3: the fields of each act printed beside its name in the index of every turn (`takes`, checked by `brief._takes`)
 _raise("widgets", 151)  # V2-981-T4: the outbox of the widget host (`widgets/_host/outbox`): each part written down before the network, one that may have left is `uncertain`, and only his order sends it again
+_raise("widgets", 27)  # V2-981-T4: a mail that may have left is kept whole with its part, so that sending it again is the same bytes
 _raise("widgets", 1035)  # V2-981-T3: the host of contract widgets — its rows, its doors with intents, the process its logic runs in, the wall around it and the document of its frame
 _raise("widgets", 76)  # V2-981-T4: the files a contract widget holds (`widgets/_host/blobs`): whose each one is, its bytes checked when they leave, and gone when nothing names them
+_raise("connectors", 65)  # V2-981-T4: a mail is written once and leaves as it was kept (`Mailbox.compose`, `Mailbox.send_kept`)
 _raise("widgets", 928)  # V2-981-T3: the bridge (`widgets/_host/bridge`), a contract widget answering the doors of the present engine — its generated manifest, its clocks on the one scheduler, what it says by the one door of notices, its card, a row named with its accents; a declared new mechanism that goes away when the core reads `widget.json`; the old timer left with it (−146)
+_raise("connectors", 30)  # V2-981-T4: whether a mail could come back from the bin is known before it goes (`Mailbox.can_come_back`), and the number it has when it does
 _raise("widgets", 30)  # V2-981-T4: the gate of contract widgets follows a door: one kept in a name or handed on is refused before the widget runs (`subset.kept_doors`)

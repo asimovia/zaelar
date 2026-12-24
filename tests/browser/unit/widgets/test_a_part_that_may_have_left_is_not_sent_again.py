@@ -171,6 +171,49 @@ def test_after_one_refused_the_next_carries_the_same_mark(store):
     assert [store.outbox.read(i)["state"] for i in (id, new, third)] == [O.ACCEPTED, O.REJECTED, O.ACCEPTED]
 
 
+MAIL = b"Message-ID: <o1@x>\r\n\r\nhi\r\n"
+
+
+def _unknown(store):
+    """A mail that left with its bytes kept, ended unknown, and the one that sends it again, with his yes."""
+    [id] = _one(store)
+    store.outbox.reserve(id, store.outbox.read(id)["digest"], 2)
+    assert store.outbox.record(id, "<o1@x>", 3, MAIL) and store.outbox.settle(id, O.UNCERTAIN, 4)
+    new = store.outbox.again(id, "o2", 5)
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    return id, new
+
+
+def _kept(store):
+    return [m for m, in store.db.execute("SELECT mail FROM part ORDER BY rowid")]
+
+
+def test_what_is_sent_again_is_the_first_byte_by_byte(store):
+    id, new = _unknown(store)
+    assert store.outbox.leaving(id) is None and store.outbox.leaving(new) == ("<o1@x>", MAIL)
+    for other in (MAIL + b"x", None):
+        with pytest.raises(ValueError):
+            store.outbox.record(new, "<o1@x>", 7, other)
+    assert store.outbox.record(new, *store.outbox.leaving(new)[:1], 7, MAIL)
+
+
+@pytest.mark.parametrize("end, left", [(O.ACCEPTED, [None, None]), (O.REJECTED, [MAIL, None]), (O.UNCERTAIN, [MAIL, None])])
+def test_a_mail_is_kept_until_its_end_is_known(store, end, left):
+    id, new = _unknown(store)
+    assert store.outbox.record(new, "<o1@x>", 7, MAIL) and store.outbox.settle(new, end, 8) and _kept(store) == left
+    assert bool(store.outbox.again(id, "o3", 9)) is (end == O.REJECTED)
+    assert store.outbox.again(new, "o4", 9) == "", "once: a second try has no second try of its own"
+
+
+def test_one_on_its_way_keeps_its_mail_whatever_is_looked_for(store):
+    [id] = _one(store)
+    store.outbox.reserve(id, store.outbox.read(id)["digest"], 2)
+    store.outbox.record(id, "<o1@x>", 3, MAIL)
+    assert not store.outbox.looked(id, True, 4) and _kept(store) == [MAIL]
+    store.outbox.woke(5)
+    assert _kept(store) == [MAIL] and store.outbox.looked(id, True, 6) and _kept(store) == [None]
+
+
 def test_finding_it_accepts_the_two_that_carry_its_mark(store):
     id, new = _twice(store)
     assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.UNCERTAIN, 6)
@@ -231,3 +274,18 @@ def test_a_store_made_before_the_table_changed_is_brought_up_to_date(tmp_path):
         assert s.outbox.read(id)["refused"] == [] and s.rows("w", "notes")["n1"]["text"] == "mine"
         s.close()
     assert len(made) == 1, "the second time what waits in it is still there"
+
+
+def test_a_store_with_parts_in_it_keeps_them_when_the_table_grows(tmp_path):
+    """From the shape before `mail`, with one part whose end is not known: it is still there, and can be sent again."""
+    ids = itertools.count(1)
+    path = str(tmp_path / "w.db")
+    s = Store(path, lambda: f"p{next(ids)}")
+    id = _recorded(s)
+    s.outbox.settle(id, O.UNCERTAIN, 4)
+    before = s.outbox.read(id)
+    s.db.executescript("ALTER TABLE part DROP COLUMN mail; PRAGMA user_version=1;")
+    s.close()
+    s = Store(path, lambda: f"p{next(ids)}")
+    assert s.outbox.read(id) == before and s.outbox.again(id, "o2", 5)
+    s.close()
