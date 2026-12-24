@@ -1948,6 +1948,9 @@ DOMAINS: list[dict] = [
             # incident this guards: a delete rmtree'd widgets/clock and widgets/musica out of the git tree.
             "tests/browser/unit/widgets/test_a_system_widget_is_never_deleted_from_disk.py",
             "tests/browser/unit/widgets/test_a_shipped_widget_is_forked_never_edited_in_place.py",
+            # V2-981: the widget contract — what the gate accepts (the template and two pilot folders), one refusal per
+            # rule, and the creators' page equal to the tables that enforce it.
+            "tests/browser/unit/widgets/test_the_widget_contract_is_enforced_by_its_gate.py",
             # `widgets/check`: one check of a widget FOLDER (a draft included) — it reads before it runs, and what
             # it runs, it runs in a child process over a temporary data container.
             "tests/browser/unit/widgets/test_the_widget_check_reads_before_it_runs.py",

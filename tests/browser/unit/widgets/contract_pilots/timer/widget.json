@@ -1,0 +1,50 @@
+{
+  "contract": "1.0",
+  "id": "zaelar.timer",
+  "version": "1.0.0",
+  "acts": {
+    "open": {"effect": "view"},
+    "set_timer": {
+      "in": {"seconds": "int:1..86400", "label": "text:40?"},
+      "effect": "write",
+      "done": {"rows.timers": "added"}
+    },
+    "add_time": {
+      "in": {"id": "id:timers", "seconds": "int:-86400..86400"},
+      "effect": "write",
+      "done": {"rows.timers": "changed"},
+      "errors": ["no_timer"]
+    },
+    "pause": {
+      "in": {"id": "id:timers"},
+      "effect": "write",
+      "done": {"rows.timers": "changed"},
+      "errors": ["no_timer", "not_running"]
+    },
+    "resume": {
+      "in": {"id": "id:timers"},
+      "effect": "write",
+      "done": {"rows.timers": "changed"},
+      "errors": ["no_timer", "nothing_held"]
+    },
+    "stop": {
+      "in": {"id": "id:timers"},
+      "effect": "write",
+      "done": {"rows.timers": "removed"},
+      "was": ["reset"]
+    },
+    "time_left": {"in": {"id": "id:timers?"}, "effect": "read", "errors": ["no_timer"]}
+  },
+  "data": {
+    "shape": 1,
+    "collections": {
+      "timers": {
+        "fields": {"label": "text:40?", "seconds": "duration", "ends_at": "time?", "left": "duration?"},
+        "says": ["label"]
+      }
+    }
+  },
+  "state": {"active": "bool", "running": "int:0..100"},
+  "uses": {"speak": {"per_hour": 30}},
+  "screen": {"min": {"compact": [280, 200], "medium": [480, 240], "expanded": [901, 300]}}
+}

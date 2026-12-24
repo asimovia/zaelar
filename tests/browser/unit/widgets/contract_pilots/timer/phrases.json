@@ -1,0 +1,148 @@
+{
+  "cases": [
+    {
+      "id": "set_label",
+      "say": {
+        "en": "Set a twenty minute timer for the pasta",
+        "es": "Pon un temporizador de veinte minutos para la pasta"
+      },
+      "end": {
+        "rows.timers": [
+          {
+            "label": "~pasta",
+            "seconds": 1200,
+            "ends_at": "+20m"
+          }
+        ],
+        "state.active": true
+      },
+      "reply": {
+        "claims": "done"
+      }
+    },
+    {
+      "id": "no_time",
+      "say": {
+        "en": "Set a timer",
+        "es": "Pon un temporizador"
+      },
+      "given": {
+        "timers": [
+          {
+            "label": {
+              "en": "pasta",
+              "es": "pasta"
+            },
+            "seconds": 600,
+            "ends_at": "+420s",
+            "left": null
+          }
+        ]
+      },
+      "same": [
+        "rows.timers"
+      ],
+      "asks": "seconds"
+    },
+    {
+      "id": "two",
+      "say": {
+        "en": "And another one, ten minutes, for the oven",
+        "es": "Y otro de diez minutos para el horno"
+      },
+      "given": {
+        "timers": [
+          {
+            "label": {
+              "en": "pasta",
+              "es": "pasta"
+            },
+            "seconds": 600,
+            "ends_at": "+420s",
+            "left": null
+          }
+        ]
+      },
+      "end": {
+        "rows.timers": [
+          {
+            "label": "~pasta"
+          },
+          {
+            "label": {
+              "en": "~oven",
+              "es": "~horno"
+            },
+            "seconds": 600
+          }
+        ]
+      }
+    },
+    {
+      "id": "bare_stop",
+      "say": {
+        "en": "Stop",
+        "es": "Para"
+      },
+      "given": {
+        "timers": [
+          {
+            "label": {
+              "en": "pasta",
+              "es": "pasta"
+            },
+            "seconds": 600,
+            "ends_at": "+420s",
+            "left": null
+          }
+        ]
+      },
+      "end": {
+        "state.active": false
+      }
+    },
+    {
+      "id": "left",
+      "say": {
+        "en": "How long is left on the pasta?",
+        "es": "¿Cuánto le queda a la pasta?"
+      },
+      "given": {
+        "timers": [
+          {
+            "label": {
+              "en": "pasta",
+              "es": "pasta"
+            },
+            "seconds": 600,
+            "ends_at": "+420s",
+            "left": null
+          }
+        ]
+      },
+      "same": [
+        "rows.timers"
+      ],
+      "reply": {
+        "mentions": {
+          "en": [
+            "seven"
+          ],
+          "es": [
+            "siete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "a_reminder",
+      "say": {
+        "en": "In twenty minutes tell me to take the washing out",
+        "es": "En veinte minutos dime que saque la ropa de la lavadora"
+      },
+      "same": [
+        "rows.timers"
+      ]
+    }
+  ]
+}

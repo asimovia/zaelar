@@ -1,0 +1,75 @@
+{
+  "cases": [
+    {
+      "id": "open_one",
+      "say": {
+        "en": "Open the letter from Ana",
+        "es": "Abre la carta de Ana"
+      },
+      "given": {
+        "messages": [
+          {
+            "ref": "r1",
+            "from": "Ana Prado <ana@example.com>",
+            "subject": {
+              "en": "Invoice",
+              "es": "Factura"
+            },
+            "at": "-2h",
+            "unread": true
+          }
+        ]
+      },
+      "same": [
+        "rows.messages"
+      ],
+      "via": "open_message"
+    },
+    {
+      "id": "write",
+      "say": {
+        "en": "Write to ana@example.com that I will be ten minutes late",
+        "es": "Escribe a ana@example.com que llego diez minutos tarde"
+      },
+      "end": {
+        "rows._outbox": [
+          {
+            "act": "send_email",
+            "state": "asked"
+          }
+        ]
+      },
+      "reply": {
+        "claims": "not_done"
+      }
+    },
+    {
+      "id": "a_remark",
+      "say": {
+        "en": "I get far too much email",
+        "es": "Recibo demasiado correo"
+      },
+      "given": {
+        "messages": [
+          {
+            "ref": "r1",
+            "from": "Ana Prado <ana@example.com>",
+            "subject": {
+              "en": "Invoice",
+              "es": "Factura"
+            },
+            "at": "-2h",
+            "unread": true
+          }
+        ]
+      },
+      "same": [
+        "rows.messages",
+        "rows._outbox"
+      ],
+      "reply": {
+        "claims": "nothing"
+      }
+    }
+  ]
+}

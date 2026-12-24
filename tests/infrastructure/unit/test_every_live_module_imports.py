@@ -50,7 +50,7 @@ def _live_modules() -> list[str]:
     mods = []
     for f in files:
         if f.split("/")[0] not in _OURS or "/tests/" in f or f.endswith("__main__.py") or "/_user/" in f \
-                or "/vendor/" in f or not (ENGINE / f).exists():
+                or "/vendor/" in f or "/_host/template/" in f or not (ENGINE / f).exists():
             continue
         m = f[:-3].replace("/", ".")
         mods.append(m[:-len(".__init__")] if m.endswith(".__init__") else m)

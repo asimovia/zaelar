@@ -1,0 +1,79 @@
+{
+  "name": "Correo",
+  "about": "Su correo: lo lee, lo escribe y lo ordena.",
+  "aliases": [
+    "email",
+    "bandeja de entrada"
+  ],
+  "acts": {
+    "open": {
+      "hint": "enseña la bandeja de entrada"
+    },
+    "back": {
+      "hint": "vuelve a la lista"
+    },
+    "open_message": {
+      "hint": "enseña una carta"
+    },
+    "search": {
+      "hint": "encuentra cartas por palabras o fechas"
+    },
+    "read_message": {
+      "hint": "dice lo que dice una carta"
+    },
+    "send_email": {
+      "hint": "escribe un correo nuevo a alguien",
+      "fields": {
+        "to": "Para",
+        "cc": "Copia",
+        "subject": "Asunto",
+        "body": "Texto",
+        "files": "Ficheros"
+      }
+    },
+    "reply_message": {
+      "hint": "contesta una carta",
+      "fields": {
+        "id": "En respuesta a",
+        "all": "A todos",
+        "body": "Texto"
+      }
+    },
+    "archive_messages": {
+      "hint": "saca cartas de la bandeja",
+      "fields": {
+        "ids": "Cartas"
+      }
+    },
+    "discard_draft": {
+      "hint": "tira un borrador"
+    }
+  },
+  "errors": {
+    "no_message": "Esa carta ya no está."
+  },
+  "collections": {
+    "messages": {
+      "one": "carta",
+      "other": "cartas"
+    },
+    "drafts": {
+      "one": "borrador",
+      "other": "borradores"
+    },
+    "letters": {
+      "one": "carta",
+      "other": "cartas"
+    }
+  },
+  "settings": {
+    "signature": "Firma"
+  },
+  "text": {
+    "unread": {
+      "one": "Una sin leer",
+      "other": "{n} sin leer"
+    },
+    "send": "Enviar"
+  }
+}

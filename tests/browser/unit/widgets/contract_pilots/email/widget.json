@@ -1,0 +1,217 @@
+{
+  "contract": "1.0",
+  "id": "zaelar.email",
+  "version": "1.0.0",
+  "acts": {
+    "open": {
+      "effect": "view"
+    },
+    "back": {
+      "effect": "view"
+    },
+    "open_message": {
+      "in": {
+        "id": "id:messages"
+      },
+      "effect": "view"
+    },
+    "search": {
+      "in": {
+        "query": "text:200",
+        "since": "date?",
+        "until": "date?"
+      },
+      "effect": "read"
+    },
+    "read_message": {
+      "in": {
+        "id": "id:messages"
+      },
+      "effect": "read",
+      "errors": [
+        "no_message"
+      ]
+    },
+    "send_email": {
+      "in": {
+        "to": "list:text:320:50",
+        "cc": "list:text:320:50?",
+        "subject": "text:300",
+        "body": {
+          "type": "text:100000",
+          "from": "composed"
+        },
+        "files": "list:blob:20?"
+      },
+      "to": {
+        "connector": "email",
+        "op": "send"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      }
+    },
+    "reply_message": {
+      "in": {
+        "id": "id:messages",
+        "all": "bool?",
+        "body": {
+          "type": "text:100000",
+          "from": "composed"
+        }
+      },
+      "to": {
+        "connector": "email",
+        "op": "reply"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      },
+      "errors": [
+        "no_message"
+      ]
+    },
+    "archive_messages": {
+      "in": {
+        "ids": "list:id:messages:50"
+      },
+      "to": {
+        "connector": "email",
+        "op": "archive"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      }
+    },
+    "save_draft": {
+      "in": {
+        "to": "list:text:320:50?",
+        "cc": "list:text:320:50?",
+        "subject": "text:300",
+        "body": {
+          "type": "text:100000",
+          "from": "composed"
+        },
+        "files": "list:blob:20?"
+      },
+      "effect": "write",
+      "done": {
+        "rows.drafts": "added"
+      },
+      "hand": "screen"
+    },
+    "discard_draft": {
+      "in": {
+        "id": "id:drafts"
+      },
+      "effect": "write",
+      "done": {
+        "rows.drafts": "removed"
+      }
+    },
+    "import_mailbox": {
+      "effect": "write",
+      "done": {
+        "job": "import"
+      },
+      "hand": "screen"
+    }
+  },
+  "data": {
+    "shape": 2,
+    "collections": {
+      "messages": {
+        "fields": {
+          "ref": "text:200",
+          "from": "text:320",
+          "subject": "text:300",
+          "at": "time",
+          "unread": "bool"
+        },
+        "says": [
+          "from",
+          "subject"
+        ],
+        "his": true,
+        "source": "connector:email.messages"
+      },
+      "drafts": {
+        "fields": {
+          "to": "list:text:320:50?",
+          "subject": "text:300?",
+          "body": "text:100000",
+          "files": "list:blob:20?"
+        },
+        "says": [
+          "subject"
+        ],
+        "his": true
+      },
+      "letters": {
+        "fields": {
+          "message": "id:messages",
+          "body": "text:200000"
+        },
+        "his": true
+      }
+    },
+    "settings": {
+      "signature": {
+        "type": "text:1000",
+        "default": ""
+      }
+    }
+  },
+  "state": {
+    "unread": "int:0..100000",
+    "message": {
+      "type": "id:messages?",
+      "per": "screen"
+    },
+    "account": {
+      "type": "text:320?",
+      "per": "screen",
+      "private": true
+    }
+  },
+  "uses": {
+    "connector:email": {},
+    "widget:zaelar.contacts/rows/people": {}
+  },
+  "time": {
+    "every": "15m",
+    "always": true
+  },
+  "screen": {
+    "min": {
+      "compact": [
+        320,
+        400
+      ],
+      "medium": [
+        600,
+        420
+      ],
+      "expanded": [
+        1000,
+        480
+      ]
+    },
+    "parts": [
+      "commit"
+    ]
+  },
+  "offers": {
+    "read": [
+      "messages"
+    ],
+    "events": {
+      "arrived": {
+        "message": "id:messages"
+      }
+    }
+  }
+}

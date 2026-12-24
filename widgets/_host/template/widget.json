@@ -1,0 +1,45 @@
+{
+  "contract": "1.0",
+  "id": "you.shopping",
+  "version": "0.1.0",
+  "acts": {
+    "open": {"effect": "view"},
+    "add_item": {
+      "in": {"name": "text:60", "count": "int:1..99?"},
+      "effect": "write",
+      "done": {"rows.items": "added"}
+    },
+    "mark_bought": {
+      "in": {"id": "id:items", "bought": "bool"},
+      "effect": "write",
+      "done": {"rows.items": "changed"},
+      "errors": ["gone_already"]
+    },
+    "remove_item": {
+      "in": {"id": "id:items"},
+      "effect": "write",
+      "done": {"rows.items": "removed"}
+    },
+    "clear_bought": {
+      "effect": "write",
+      "done": {"rows.items": "removed"},
+      "errors": ["nothing_bought"]
+    },
+    "count_pending": {"effect": "read"}
+  },
+  "data": {
+    "shape": 1,
+    "collections": {
+      "items": {
+        "fields": {"name": "text:60", "count": "int:1..99", "bought": "bool"},
+        "says": ["name"],
+        "his": true
+      }
+    },
+    "settings": {"hide_bought": {"type": "bool", "default": false}}
+  },
+  "state": {"pending": "int:0..1000"},
+  "screen": {
+    "min": {"compact": [280, 200], "medium": [480, 260], "expanded": [901, 320]}
+  }
+}

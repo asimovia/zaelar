@@ -1,0 +1,27 @@
+{
+  "name": "Shopping",
+  "about": "What is left to buy, and what is already in the bag.",
+  "aliases": ["shopping list", "groceries"],
+  "acts": {
+    "open": {"hint": "shows the shopping list"},
+    "add_item": {"hint": "puts one thing on the shopping list"},
+    "mark_bought": {"hint": "says one thing is bought, or is not after all"},
+    "remove_item": {"hint": "takes one thing off the list without buying it"},
+    "clear_bought": {"hint": "takes off everything already bought"},
+    "count_pending": {"hint": "says how many things are left to buy"}
+  },
+  "errors": {
+    "gone_already": "That is no longer on the list.",
+    "nothing_bought": "Nothing on the list is bought yet."
+  },
+  "collections": {"items": {"one": "thing", "other": "things"}},
+  "settings": {"hide_bought": "Hide what is bought"},
+  "text": {
+    "left_to_buy": {"one": "One thing left to buy", "other": "{n} things left to buy"},
+    "units": {"one": "One", "other": "{n} units"},
+    "bought": "Bought",
+    "remove": "Remove",
+    "clear": "Clear bought",
+    "nothing_yet": "Nothing to buy"
+  }
+}
