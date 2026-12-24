@@ -15,7 +15,7 @@ from nucleo import his_words
 from nucleo.pulse import scheduler
 from widgets import contract, hooks, paths, runtime, state_render, store
 from widgets._host import bridge
-from widgets._host.bridge import alarms, catalog, told
+from widgets._host.bridge import alarms, before, catalog, told
 from widgets._host.runner import Broken
 
 
@@ -275,10 +275,18 @@ def test_the_generated_manifest_is_one_the_present_engine_takes():
     man = runtime.get("timer")
     assert not validator_protocol.problem(man)
     acts = man["protocol"]["acts"]
-    assert [acts[a]["class"] for a in ("set_timer", "add_time", "stop")] == ["add", "edit", "control"]
+    assert [acts[a]["class"] for a in ("set_timer", "add_time", "stop")] == ["control", "edit", "control"]
     assert man["actions"]["remove_timer"]["ref"]["key"] == "label", "he says its name, not its id"
     assert man["actions"]["stop"]["internal"] and not man["actions"]["remove_timer"].get("internal")
     assert man["actions"]["set_timer"]["effects"] == ["present.mount"] and "effects" not in man["actions"]["pause"]
+
+
+def test_only_a_widget_of_ours_keeps_how_its_old_acts_were_judged(tmp_path):
+    """The same folder anywhere else, by the same name, is judged by what its acts do; so is one of ours that had no old card."""
+    shutil.copytree(paths.contract_dir("timer"), tmp_path / "timer")
+    assert catalog.manifest(tmp_path / "timer")["protocol"]["acts"]["set_timer"]["class"] == "add"
+    assert {w for w in before.CLASSES} <= set(paths.shipped()), "a table for a widget that is not there"
+    assert all(a in catalog.manifest(paths.contract_dir(w))["actions"] for w, acts in before.CLASSES.items() for a in acts)
 
 
 def test_a_pair_the_present_judge_would_cut_is_refused_whole(tmp_path):
