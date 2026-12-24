@@ -1951,6 +1951,10 @@ DOMAINS: list[dict] = [
             # V2-981: the widget contract — what the gate accepts (the template and two pilot folders), one refusal per
             # rule, and the creators' page equal to the tables that enforce it.
             "tests/browser/unit/widgets/test_the_widget_contract_is_enforced_by_its_gate.py",
+            # Its host: a call is one transaction, an event speaks once, and the logic runs shut in by the system.
+            "tests/browser/unit/widgets/test_a_contract_widget_runs_behind_its_wall.py",
+            # Its frame, painted in a real browser: three sizes, and hostile views that reach nobody.
+            "tests/browser/unit/widgets/test_a_contract_view_stays_in_its_frame.py",
             # `widgets/check`: one check of a widget FOLDER (a draft included) — it reads before it runs, and what
             # it runs, it runs in a child process over a temporary data container.
             "tests/browser/unit/widgets/test_the_widget_check_reads_before_it_runs.py",

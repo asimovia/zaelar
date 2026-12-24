@@ -16,5 +16,7 @@ PARTS = DATA["parts"]
 KIT = {name: (piece["props"], piece["draws"]) for name, piece in DATA["kit"].items()}
 #: what `render(root, data, host)` receives as `host`; nothing else exists inside the frame
 HOST = DATA["host"]
+#: the colours of his theme, light or dark, as CSS variables of the frame
+THEME = DATA["theme"]
 #: the properties of an element and of a kit piece that a person reads
 TEXT = DATA["view_text"]

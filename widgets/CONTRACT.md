@@ -75,7 +75,7 @@ It reads your files and runs none of them. Each line it prints is `file:line  W<
 | `view` | changes what is shown, nothing kept |
 | `read` | answers a question; changes nothing |
 | `write` | changes its rows, sets or cancels an alarm, emits an event, starts a job |
-| `send` | prepares what leaves the house; the host asks, sends and keeps the receipt |
+| `send` | prepares what leaves the house and changes nothing of its own; the host asks, sends and keeps the receipt |
 
 A field of `in` may add `from` (`"composed"`: content written for him), `was` (former names). An act that no longer exists stays as
 `{"gone": "<text key>"}`. Its name is `verb_object`, 24 characters at most, or one of these verbs, whose meaning is fixed:
@@ -230,6 +230,8 @@ nothing of the network and holds no other frame. Its modules import by name, fro
 | `skeleton` | rows | what is seen while it loads |
 | `empty` | text | what is said when there is nothing |
 | `picture` | blob, alt | an image, from a `blob` or from what `ctx.media` gave |
+
+Colours, as CSS variables that follow his theme: `--ground`, behind everything; `--soft`, a surface over it; `--ink`, text; `--muted`, text that matters less; `--line`, a border; `--accent`, what he may press; `--on-accent`, text over the accent; `--good`, it went well; `--warn`, careful; `--risk`, it went badly, or removes.
 
 | Host part |  |
 | --- | --- |

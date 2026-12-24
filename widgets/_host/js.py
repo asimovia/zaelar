@@ -14,6 +14,8 @@ class Token:
     text: str               # without its quotes
     line: int
     group: int = 0          # template: the pieces of one template share it
+    at: int = 0             # where it begins and ends in the source, its quotes with it
+    end: int = 0
 
 
 class _Reader:
@@ -24,7 +26,7 @@ class _Reader:
 
     def add(self, kind: str, end: int, skip: int = 0, group: int = 0) -> None:
         """The token from here to `end`; `skip` signs at each side are not its text."""
-        self.out.append(Token(kind, self.s[self.i + skip:end - skip], self.s.count("\n", 0, self.i) + 1, group))
+        self.out.append(Token(kind, self.s[self.i + skip:end - skip], self.s.count("\n", 0, self.i) + 1, group, self.i, end))
         self.i = end
 
     def closing(self, i: int, stops: tuple[str, ...]) -> int:
@@ -36,7 +38,7 @@ class _Reader:
     def template(self, group: int) -> None:
         """One piece, from its opening sign to the closing one or to `${`."""
         end = self.closing(self.i + 1, ("`", "${"))
-        self.out.append(Token("template", self.s[self.i + 1:end], self.s.count("\n", 0, self.i) + 1, group))
+        self.out.append(Token("template", self.s[self.i + 1:end], self.s.count("\n", 0, self.i) + 1, group, self.i, end))
         if self.s.startswith("${", end):
             self.open.append([group, 0])
         self.i = end + (2 if self.s.startswith("${", end) else 1)

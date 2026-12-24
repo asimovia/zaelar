@@ -149,6 +149,8 @@ nothing of the network and holds no other frame. Its modules import by name, fro
 
 {table(("Kit", "Props", "Draws"), ((f"`{k}`", p, v) for k, (p, v) in catalog.KIT.items()))}
 
+Colours, as CSS variables that follow his theme: {'; '.join(f"`{k}`, {v}" for k, v in catalog.THEME.items())}.
+
 {table(("Host part", ""), ((f"`{k}`", v) for k, v in catalog.PARTS.items()))}
 
 ## Connectors
