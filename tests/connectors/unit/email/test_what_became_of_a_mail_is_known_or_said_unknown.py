@@ -231,6 +231,20 @@ def test_an_order_whose_mail_is_for_somebody_else_is_told_as_not_sent(box, monke
     assert failed == [("r1", "not_as_shown: Cc")] and len(said) == 1 and b.left == []
 
 
+@pytest.mark.parametrize("to", ["añá@example.invalid", "ana@exámple.invalid"])
+def test_an_address_outside_ascii_ends_refused_and_he_is_told(box, monkeypatch, to):
+    b, failed, said = box(), [], []
+    mb = b.mailbox()
+    mail, _ = mb.compose(to, "hello", "hi")
+    monkeypatch.setattr(orders._svc, "_send_inbox", type("Inbox", (), {"drain": staticmethod(lambda: [
+        {"platform": "email", "to": to, "text": "hi", "ref": "r1", "mid": "<m@x>", "mail": mail}])}))
+    monkeypatch.setattr(orders, "_tell_the_voice", said.append)
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, code="", **_: failed.append((o["ref"], code)))
+    asyncio.run(orders._drain_sends(mb))
+    assert failed == [("r1", "")] and len(said) == 1 and b.left == [], "refused, never unknown"
+
+
 def test_closing_a_queue_that_does_not_close_is_silent():
     inbox = ingest.SendInbox("email")
     inbox._sub = None
