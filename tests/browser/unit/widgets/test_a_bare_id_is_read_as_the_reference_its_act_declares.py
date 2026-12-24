@@ -99,3 +99,21 @@ def test_an_act_with_an_id_of_its_own_is_left_as_it_came(wid, act, call):
 def test_a_title_still_resolves_nothing():
     got = contract.action_payload("agenda", "cancel_meeting", {"title": "Viaje a Lisboa"})
     assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") == contract.SELECTOR_MISSING
+
+
+@pytest.mark.parametrize("wid,act,call", [
+    ("agenda", "cancel_meeting", {"id": "f1c14acc53ae"}),                          # a bare id
+    ("agenda", "cancel_meeting", {"meetingId": "830077ae5e3c", "id": "830077ae5e3c"}),   # said twice
+    ("agenda", "drop", {"id": "atk1"}),
+    ("mensajeria", "reply", {"id": "42", "text": "ok"}),
+    ("agenda", "cancel_meeting", {"meetingId": "830077ae5e3c", "id": "f1c14acc53ae"}),   # two: refused at both
+])
+def test_the_dry_door_reads_the_call_as_the_live_door_will(wid, act, call):
+    """The brain's door (`server_api`) asks `would_refuse` BEFORE `_dispatch` folds: read raw, `{id}` was asked
+    «which one?» there and never reached the act the live door would have run (measured, «borra el viaje»)."""
+    dry = (contract.would_refuse(wid, act, call) or {}).get("error")
+    live = (contract.guard(wid, act, contract.action_payload(wid, act, call)) or {}).get("error")
+    if live:
+        assert dry == live, (dry, live)
+    else:          # past the contract: whether that row exists is the widget's own reading (no store here)
+        assert dry not in (contract.SELECTOR_MISSING, contract.FIELD_UNKNOWN), dry

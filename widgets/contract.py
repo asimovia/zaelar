@@ -567,8 +567,12 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     it?», he said yes, and only then the act refused for the empty selector — a yes to an act that could never run,
     and the send he ordered never happened. So the gate asks the act first: the contract's selector rule (`guard`)
     and the widget's own dry reading, when its data module declares one (`would_refuse(action, payload)`: what the
-    act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
+    act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds.
+    The call is read with its synonyms folded, as the live door folds them (`fold_aliases`, as `exit_gate` already
+    asks): asked raw before `_dispatch`, a model's synonym was refused for what the act would have taken (V2-980-T13).
+    Folded only, never coerced: the model's own form is what `model_form` reads."""
     from . import field_types
+    payload = fold_aliases(widget_id, action, payload)
     refusal = guard(widget_id, action, payload) or field_types.screen_key(widget_id, action, payload) \
         or model_keys(widget_id, action, payload) or field_types.model_form(widget_id, action, payload)   # a model's
     if refusal:
