@@ -305,9 +305,48 @@ def test_it_says_no_more_than_it_declared_and_with_a_known_urgency(timer, store)
     Doors(timer, "changes", NOW + 3601)(["say"], ["done"], {})
 
 
-def test_a_blob_no_row_of_its_own_holds_is_not_given(timer):
-    with pytest.raises(Refused, match="holds that blob"):
-        Doors(timer, "asks", NOW)(["media"], ["somebody_elses"], {})
+def test_a_blob_is_of_the_widget_it_came_in_for_whatever_a_row_says(timer, store):
+    mine = store.blobs.enter("timer", b"\x89PNG", "fetch", NOW, type="image/png", name="../../egg.png", size=(4, 3))
+    theirs = store.blobs.enter("email", b"%PDF", "connector", NOW, type="application/pdf", name="bill.pdf")
+    media = lambda blob: Doors(timer, "asks", NOW)(["media"], [blob], {})  # noqa: E731
+    assert media(mine["blob"]) == {"blob": mine["blob"], "type": "image/png", "name": "../../egg.png", "bytes": 4, "width": 4, "height": 3}
+    store.commit("timer", "copied", {("timers", "t"): {"rev": 1, "label": theirs["blob"]}}, [], {"ok": True})
+    for blob in (theirs["blob"], "nobodys", None, ["x"]):
+        with pytest.raises(Refused, match="not one of its own"):
+            media(blob)
+    assert sorted(p.name for p in store.blobs.folder.iterdir()) == sorted([mine["blob"], theirs["blob"]]), "a file is named by its id"
+
+
+def test_a_blob_leaves_as_it_came_or_does_not_leave(store):
+    id = store.blobs.enter("email", b"the bill", "pick", NOW, type="text/plain")["blob"]
+    assert store.blobs.read("email", id) == b"the bill"
+    with pytest.raises(Refused, match="not one of its own"):
+        store.blobs.read("timer", id)
+    (store.blobs.folder / id).write_bytes(b"another")
+    with pytest.raises(Refused, match="not what it was"):
+        store.blobs.read("email", id)
+    (store.blobs.folder / id).unlink()
+    with pytest.raises(Refused, match="not what it was"):
+        store.blobs.read("email", id)
+    for data, came in ((b"x", "a row"), (b"x" * 25_000_001, "fetch")):
+        with pytest.raises(ValueError):
+            store.blobs.enter("email", data, came, NOW, type="text/plain")
+
+
+def test_a_blob_goes_when_nothing_has_named_it_for_as_long_as_he_keeps_them(store):
+    held, sent, loose, theirs = (store.blobs.enter(w, b"x", "fetch", NOW, type="text/plain")["blob"] for w in ("email", "email", "email", "timer"))
+    row = {("drafts", "d"): {"rev": 1, "files": [held]}}
+    store.commit("email", "a", row, [("part", {"files": [sent]})], {"ok": True})
+    store.commit("timer", "b", {("timers", "t"): {"rev": 1, "label": loose}}, [], {"ok": True})     # another widget naming it does not hold it
+    assert store.blobs.tidy("email", NOW + 99, 100) == 0 and store.blobs.tidy("email", NOW + 100, 100) == 1
+    left = lambda: {p.name for p in store.blobs.folder.iterdir()}  # noqa: E731
+    assert left() == {held, sent, theirs}
+    store.commit("email", "c", {("drafts", "d"): None}, [], {"ok": True}, "discard_draft")
+    assert store.blobs.tidy("email", NOW + 150, 100) == 0, "he may still take that back"
+    assert store.undo("email", "c") and store.blobs.read("email", held) == b"x"
+    [(number, *_)] = store.waiting()
+    store.delivered(number)
+    assert store.blobs.tidy("email", NOW + 300, 100) == 1 and left() == {held, theirs}
 
 
 def test_two_threads_never_fall_in_the_same_transaction(store):

@@ -182,7 +182,7 @@ A function answers one of these:
 | `say(key: str, facts: dict \| None = None, urgency: str = 'next', valid_for: int = 3600, ring: bool = False) -> None` | A sentence of `i18n` told to him without his asking. `urgency` is `now` or `next`. Needs `speak`. |
 | `at(key: str, when: int, facts: dict \| None = None, label: str = '') -> None` | An alarm: `on` hears `time.due` at that instant, also if the machine slept. The same key moves it. `label` is what he hears if the widget could not be run. |
 | `cancel(key: str) -> None` | Takes that alarm away. One that does not exist is not an error. |
-| `media(blob: str) -> dict` | The handle of a blob one of its rows holds: `{"blob", "type", "name", "bytes", "width", "height"}`. The kit's `picture` paints it. No address is taken: a picture from outside comes by `fetch`. |
+| `media(blob: str) -> dict` | The handle of a blob that came in for this widget: `{"blob", "type", "name", "bytes", "width", "height"}`. The kit's `picture` paints it. No address is taken: a picture from outside comes by `fetch`. |
 | `job(name: str, cursor: Any = None) -> str` | Starts long work: the host calls `step` until it ends. Returns the id of its row in `_jobs`. |
 | `t(key: str, facts: dict \| None = None) -> str` | A sentence of `i18n`, in his language. |
 
