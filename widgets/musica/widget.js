@@ -88,8 +88,10 @@ function drawView(el, data, ctx){
   // «Sonando», it falls back to the library instead of showing a frame around silence.
   else if(kind === "now" && L.mode === "mobile") nowView(el, data, ctx);   // the phone's tab: an empty player says so
   else if((kind === "now" || kind === "home") && nowPlaying(data)) nowView(el, data, ctx, {kind});
-  else { libraryView(el, data, ctx, {kind: kind === "home" ? "home" : "library"}); kind = "library"; }
-  reportScreen(ctx, kind === "home" ? "now" : kind, data);
+  else { if(kind !== "home") kind = "library"; libraryView(el, data, ctx, {kind}); }
+  // The adaptive Home is a face of its own and is reported as `home`, whichever of the two it shows (the title says
+  // whether a song sounds): «go home» and «back» land there, and their end state reads the face they asked for.
+  reportScreen(ctx, kind, data);
   if(!el._viewHost.querySelector(".hb-mus2-nowart.video") && el._ytHost){
     el._ytHost.classList.remove("vis"); el._ytHost.removeAttribute("style");
   }

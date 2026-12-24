@@ -96,7 +96,7 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     first = {**data.view_data(), "_rev": state.stamp("mensajeria")}
     mount(card_page, "mensajeria", first, a)
     sent = posts(card_page)
-    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": "", "screen": "list", "kind": "all", "platform": "all", "folder": ""}, sent
+    assert len(sent) == 1 and sent[0]["full"] and sent[0]["ack"] == first["_rev"] and sent[0]["patch"] == {"thread_open": "", "screen": "list", "kind": "all", "platform": "all", "folder": "", "tab": ""}, sent
     deliver("mensajeria", sent)
     assert state_render.clause("mensajeria", dev=a).endswith(": at rest")
 
@@ -119,7 +119,7 @@ def test_the_rendered_card_says_which_thread_is_open_through_the_door(msg, card_
     assert "platform=?ordered" in state_render.clause("mensajeria", dev=a), "a tab change read as confirmed"
     push(card_page, {**data.view_data(), "_rev": state.stamp("mensajeria")})
     sent = posts(card_page)
-    assert sent and (sent[-1]["patch"]["platform"], sent[-1]["patch"]["folder"]) == ("email", "INBOX"), sent
+    assert sent and (sent[-1]["patch"]["platform"], sent[-1]["patch"]["folder"]) == ("email", "inbox"), sent      # the folder as he names it: its role
     deliver("mensajeria", sent)
     assert "platform=email" in state_render.clause("mensajeria", dev=a), state_render.clause("mensajeria", dev=a)
     after = state_render.clause("mensajeria", dev=a)                       # the dust settles (step-5 audit P1-1)

@@ -31,7 +31,7 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
                     || (Array.isArray(it.images) && it.images.length)
                     || (Array.isArray(it.facts) && it.facts.length);
   // A composite card owns interactive children, so it can't be an <a>; its url goes to the footer (`sourceLink`).
-  const asLink = it.url && !hasDetail && !choose;
+  const asLink = it.url && !hasDetail && !(choose && choose.open);
   const id = rowId(it);
   const card = document.createElement(asLink ? "a" : "div");
   // ONE template per layout (V2-797): in a photo layout every card has a plate, a monogram when the photo is missing.
@@ -129,10 +129,10 @@ export function makeCard(it, isPrimary, choose, ctx, layout, nav, listKind){
   inner.appendChild(body);
   card.appendChild(inner);
 
-  if(choose && !asLink){
+  const tagOf=()=>elem("span","hr-chosen-tag",tt("chosen", null, "✓ Elegido"));
+  if(choose && it === choose.picked){ card.classList.add("chosen"); card.appendChild(tagOf()); }
+  if(choose && choose.open && !asLink){
     card.classList.add("choosable");
-    const tagOf=()=>elem("span","hr-chosen-tag",tt("chosen", null, "✓ Elegido"));
-    if(it === choose.picked){ card.classList.add("chosen"); card.appendChild(tagOf()); }
     card.addEventListener("click", async (e) => {
       if(e.target.closest("a,button") || card.classList.contains("chosen")) return;
       const result = await choose.ctx.action("choose", {url: id});

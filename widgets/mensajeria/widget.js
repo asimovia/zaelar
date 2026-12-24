@@ -47,16 +47,15 @@ export function render(root, data, ctx){
 // V2-884 — what the card SHOWS, said through the host's one door after every paint with the revision it applied: the
 // conversation or letter open, as its header reads it (a letter with no subject: its sender), with its channel; the
 // screen `_paint` drew (`S.screen`, the manifest's `screen` enum), the chat list's kind filter, the platform tab it
-// shows (`all` = the main list) and, on the mail tab, the mailbox folder on screen.
+// shows (`all` = the main list), on the mail tab the list as the `folder` target names it and on a group its tab.
 function reportShown(root, data, ctx){
   if(!ctx || typeof ctx.state !== "function") return;
   const th = root.querySelector(".thread"), t = th && (th.querySelector(".thdname, .mltrsubj") || th.querySelector(".menvv"));
   const plat = th ? ((th.className.match(/plat-([a-z0-9_]+)/) || [])[1] || "") : "";
   const thread_open = t ? `${String(t.textContent || "").trim().slice(0, 48)} (${plat})` : "";
-  const screen = S.screen || "list", kind = (screen === "list" && S.inboxKind) || "all";
-  const platform = S.platFilter || "all";
-  const folder = platform === "email" ? String(((data || {}).mailbox || {}).folder || "INBOX").slice(0, 40) : "";
-  try{ Promise.resolve(ctx.state({thread_open, screen, kind, platform, folder}, {applied: true})).catch(()=>{}); }catch(_){}
+  const screen = S.screen || "list", kind = (screen === "list" && S.inboxKind) || "all", platform = S.platFilter || "all";
+  const mb = (data || {}).mailbox || {}, folder = platform === "email" ? String(mb.shown_as || mb.role || mb.folder || "INBOX").slice(0, 40) : "", tab = screen === "group" ? String((data.group || {}).tab || "chat") : "";
+  try{ Promise.resolve(ctx.state({thread_open, screen, kind, platform, folder, tab}, {applied: true})).catch(()=>{}); }catch(_){}
 }
 
 function _paint(root, data, ctx){
@@ -80,6 +79,7 @@ function _paint(root, data, ctx){
     if(pushed.kind && pushed.platform) _chatKind[pushed.platform] = pushed.kind;   // show_view {kind}: the list's filter
     if(pushed.kind) S.inboxKind = pushed.kind;                                     // …and the one inbox's
   }
+  const at = JSON.stringify(data.active_chat || null); if(at !== S.atShown){ S.atShown = at; S.settingsOpen = false; }   // Settings is left by a lens move and by a conversation opened or closed
 
   // V2-622 — an open thread/mail already carries its OWN header (platform + contact/subject + "← Volver");
   // the dashboard header below (inbox count, every platform dot, connectors/settings/clear) stacked ABOVE
