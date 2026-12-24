@@ -7,6 +7,8 @@ still governs every call.
 """
 from __future__ import annotations
 
+from widgets.say import say
+
 from . import data as _d
 from . import title_when as _tw
 from . import twins as _twins
@@ -373,8 +375,9 @@ def _a_update_meeting(action, payload, db, _extra) -> dict:
     if (_why := _name_taken(db, m, payload)):
         return {"ok": False, "error": _why}
     if _reach.kind(m) == _reach.FOLD and any(k in payload for k in _d.recur.ALL_KEYS):   # V2-980-T1
-        return {"ok": False, "error": f"«{m.get('title')}» se repite en Google: su regla se cambia allí; aquí, sus "
-                                      f"datos, la hora de todos o un día suyo. No he cambiado nada."}
+        return {"ok": False, "error": say("agenda", "fold_rule_is_googles", "«{title}» repeats in Google: its rule is "
+                                      "changed there; here, its details, the hour of all of them or one of its days. "
+                                      "I haven't changed anything.", title=m.get("title"))}
     if (_why := _d.series.update(m, payload, _d._today())):            # V2-769 — its rule is a detail too
         return {"ok": False, "error": _why}
     _extra = {"ignored": _d.series.ignored_keys(payload), "stored": dict(m)}

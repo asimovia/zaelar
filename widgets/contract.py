@@ -327,6 +327,9 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
                     folded[key] = val
                     break
         folded.update(_fold_text_field(widget_id, action, declared, {**pl, **folded}))
+        if (moved := _bare_id(widget_id, action, declared, {**pl, **folded})):
+            folded.update(moved)
+            pl = {k: v for k, v in pl.items() if k != "id"}      # renamed, not copied: the act reads its own key
         if not folded:
             return pl
         try:
@@ -338,6 +341,25 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
         return {**pl, **folded}
     except Exception:  # noqa: BLE001
         return pl
+
+
+def _bare_id(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
+    """A bare `id`, no id of the act filled: the reference its manifest declares (`ref`, never a key by its
+    suffix; with none it stays as it came) (V2-980-T13). The same value as that reference: said once; a different
+    one is refused at the door; an exact identity only, never a title; an act that declares `id` is as it came."""
+    bare = pl.get("id")
+    if "id" in declared or bare is None or not str(bare).strip() or isinstance(bare, (dict, list)):
+        return {}
+    from . import refs
+    key = refs.ref_spec(widget_id, action)["key"]      # the act's DECLARED reference only, never a key's suffix
+    if not key or key == "id" or key not in declared:
+        return {}
+    if str(pl.get(key) if pl.get(key) is not None else "").strip():      # the same identity twice: one stays
+        return {key: pl[key]} if str(pl[key]).strip() == str(bare).strip() else {}
+    if any(str(k).lower().endswith(("id", "ids")) and str(pl.get(k) if pl.get(k) is not None else "").strip()
+           for k in declared):
+        return {}
+    return {key: bare}
 
 
 def _fold_text_field(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
@@ -574,8 +596,12 @@ def would_refuse(widget_id: str, action: str, payload: dict | None) -> dict | No
     it?», he said yes, and only then the act refused for the empty selector — a yes to an act that could never run,
     and the send he ordered never happened. So the gate asks the act first: the contract's selector rule (`guard`)
     and the widget's own dry reading, when its data module declares one (`would_refuse(action, payload)`: what the
-    act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds."""
+    act itself would read, e.g. the draft a «send the draft» names). Never raises; an unreadable check proceeds.
+    The call is read with its synonyms folded, as the live door folds them (`fold_aliases`, as `exit_gate` already
+    asks): asked raw before `_dispatch`, a model's synonym was refused for what the act would have taken (V2-980-T13).
+    Folded only, never coerced: the model's own form is what `model_form` reads."""
     from . import field_types
+    payload = fold_aliases(widget_id, action, payload)
     refusal = guard(widget_id, action, payload) or field_types.screen_key(widget_id, action, payload) \
         or model_keys(widget_id, action, payload) or field_types.model_form(widget_id, action, payload)   # a model's
     if refusal:

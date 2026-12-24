@@ -36,7 +36,7 @@ def put_parts(db: dict, parts: list[dict]) -> None:
         _keep(db, parts[0])
     elif parts:
         _keep(db, {"at": time.time(), "kind": "parts", "label": " · ".join(dict.fromkeys(p["label"] for p in parts)),
-                   "rows": [r for p in parts for r in p["rows"]], "parts": parts})
+                   "rows": [r for part in parts for r in part["rows"]], "parts": parts})
 
 
 def _keep(db: dict, entry: dict) -> None:
@@ -99,7 +99,7 @@ def restore(db: dict, payload: dict) -> dict:
         done = 0
         while parts:
             if not (back := _undo(db, parts[-1])).get("ok"):
-                entry["rows"] = [r for p in parts for r in p["rows"]]
+                entry["rows"] = [r for part in parts for r in part["rows"]]
                 return {**back, "restored_parts": done} if done else back
             parts.pop()
             done += 1

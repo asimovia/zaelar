@@ -334,12 +334,6 @@ def expand(meetings: list[dict], lo: str, hi: str, *, bars: bool = False) -> lis
     return out
 
 
-def on_date(meetings: list[dict], date: str) -> list[dict]:
-    """The rows (occurrences included) that fall on one day."""
-    return expand([m for m in meetings or [] if is_series(m) or m.get("date") == date
-                   or (last_day(m) and str(m.get("date") or "") <= date <= last_day(m))], date, date)
-
-
 def said(m: dict, lang: str = "es") -> str:
     """How a row on more than one day says so, for what the model reads (digest, record, index) — one reader for its
     rule, its stretch, and the days of a series born in Google (V2-980-T1). "" for a row on one day."""

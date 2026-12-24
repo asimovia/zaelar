@@ -66,11 +66,11 @@ def _rules(t: dict) -> int:
     return n
 
 
-def _call(payload: dict, t: dict) -> dict | None:
+def _call(kept: dict, t: dict) -> dict | None:
     """A kept `widget_data` call on the agenda under its other name, or None when it is not one."""
-    wid = str(payload.get("widget_id") or payload.get("id") or "").split("::", 1)[0].strip().lower()
-    act = str(payload.get("action") or "")
-    return {**payload, "action": t[act]} if wid == "agenda" and act in t else None
+    wid = str(kept.get("widget_id") or kept.get("id") or "").split("::", 1)[0].strip().lower()
+    act = str(kept.get("action") or "")
+    return {**kept, "action": t[act]} if wid == "agenda" and act in t else None
 
 
 def _kept(t: dict) -> int:
