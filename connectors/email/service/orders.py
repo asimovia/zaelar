@@ -24,6 +24,12 @@ def _known_id(r: dict) -> dict:
     return {"mid": r["mid"]} if r.get("mid") else {}
 
 
+def _taken(info) -> dict:
+    """What identifies a mail that left, and those it did not leave for."""
+    refused = list(getattr(info, "refused", ()))
+    return {"messageId": str(info), "msgid": str(info), **({"refused": refused} if refused else {})}
+
+
 def _not_known(r: dict, info) -> bool:
     """The mail may have left, and whoever ordered it can look for it by its Message-ID: it is told so, and says it itself."""
     if not (r.get("mid") and isinstance(info, Uncertain)):
@@ -116,7 +122,7 @@ async def _drain_replies(mb) -> None:
             # the operator's own reply would be the one message missing from the thread.
             import time as _t
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "replyTo": in_reply_to,
+                "chatId": to, **_taken(info), "accountId": account, "replyTo": in_reply_to,
                 "references": [*(r.get("references") or []), in_reply_to] if in_reply_to else [],
                 "ref": r.get("ref") or "",       # V2-819: the card that sent it hears it left
                 "from": "", "body": text, "timestamp": _t.time(), **({"note": unthreaded} if unthreaded else {})})
@@ -175,7 +181,7 @@ async def _drain_sends(mb) -> None:
             # Telegram and WhatsApp there is nothing to resolve — the echo still carries `ref` so every
             # platform binds the same way.
             ingest.publish_msg_out(_svc.PLATFORM, {
-                "chatId": to, "messageId": info, "msgid": info, "accountId": account, "ref": r.get("ref"),
+                "chatId": to, **_taken(info), "accountId": account, "ref": r.get("ref"),
                 "from": "", "body": text, "timestamp": _t.time(),
                 "chatName": r.get("name") or to})
         elif not _not_known(r, info):

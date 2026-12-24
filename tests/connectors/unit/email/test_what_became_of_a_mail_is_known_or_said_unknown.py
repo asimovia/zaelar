@@ -104,3 +104,13 @@ def test_an_order_that_brought_its_id_is_told_that_the_end_is_unknown(box, monke
     asyncio.run(orders._drain_sends(mb))
     assert failed == [("r1", "uncertain" if known else "")] and bool(voice) is not known
     assert len(b.left) == 1, "and it is not tried again"
+
+
+def test_a_mail_taken_for_some_says_for_whom_it_was_not(box):
+    b = box()
+    b.unknown = ("bo@example.invalid",)
+    ok, mid = b.mailbox().send_reply("ana@example.invalid", "hello", "hi", cc=["bo@example.invalid"])
+    assert ok and mid.refused == ("bo@example.invalid",) and orders._taken(mid) == {"messageId": mid, "msgid": mid, "refused": ["bo@example.invalid"]}
+    ok, mid = b.mailbox().send_reply("ana@example.invalid", "hello", "hi", cc=["cy@example.invalid"])
+    assert ok and mid.refused == () and "refused" not in orders._taken(mid)
+    assert b.mailbox().send_message("bo@example.invalid", "hello", "hi")[0] is False, "nobody took it: it did not leave"
