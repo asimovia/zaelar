@@ -354,8 +354,7 @@ de 2027» was stored as one Tuesday. The model DID send `recurrence: "weekly", r
 - **Every reader asks `recur`.** `view_data()["meetings"]` sends the occurrences (today−100 … today+400)
   with `seriesDate` and `repeat`, so the card needs no date maths of its own; `planner.plan_day`,
   `prompt_digest`, `ref_index`, `read_query`, `today_line` and the sweeps all go through it. A new reader
-  that walks `db["meetings"]` by `date` will silently see only the first day — use `recur.on_date` /
-  `recur.expand`.
+  that walks `db["meetings"]` by `date` will silently see only the first day — use `recur.expand`.
 - **Edits.** `cancel_meeting` with a `date` cancels ONE day (`skip`), without one (or with `whole`) the
   series; `clear_range` skips the days inside the window; `update_meeting` sets/replaces the rule, moves
   only `until`, or drops it (`repeat: none`); `move_meeting` moves the whole series.
