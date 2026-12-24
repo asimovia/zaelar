@@ -77,9 +77,11 @@ def test_the_record_never_carries_the_text_nor_who_it_is_for(world, monkeypatch)
     monkeypatch.setattr(observer, "emit", lambda kind, label, **kw: seen.append((kind, label, kw)))
     door.leave(door.SEND, _order(text="the secret plan", to="quinn@example.com", name="Quinn"))
     door.leave(door.SEND, _order(text="the secret plan", to="quinn@example.com", name="Quinn", lane=""))
-    assert [k for k, _l, _kw in seen] == ["consequence", "consequence"]
+    assert {k for k, _l, _kw in seen} == {"consequence", "flow"}, "what the door did, and the handoff to the connector"
     blob = repr(seen)
     assert "secret plan" not in blob and "quinn" not in blob.lower()
+    seen = [e for e in seen if e[0] == "consequence"]
+    assert len(seen) == 2
     assert seen[0][2]["extra"] == {"door": "exit", "exit": "send", "lane": "hand", "outcome": "out",
                                    "ref": "r-1", "platform": "telegram"}
     assert seen[1][2]["extra"]["outcome"] == "held" and seen[1][2]["extra"]["why"] == "unlabelled"

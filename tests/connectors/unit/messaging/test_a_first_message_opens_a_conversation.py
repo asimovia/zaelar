@@ -91,18 +91,34 @@ def test_whatsapp_turns_the_phone_into_the_id_its_own_messages_carry(bus, monkey
     from connectors.whatsapp import service as wa
     sent = {}
 
-    async def _send(chat_id, text, reply_to=None):
-        sent["chatId"] = chat_id
-        return {"messageId": "wa-9"}
+    async def _send(chat_id, text, reply_to=None, account=""):
+        sent.update(chatId=chat_id, account=account)
+        return {"messageId": "wa-9", "accountId": account}
 
+    monkeypatch.setattr(wa, "_account_id", "an-account")
     monkeypatch.setattr(wa, "_send_inbox", _Inbox({**_ORDER, "platform": "whatsapp",
                                                    "to": "+34 600 111 222"}))
     monkeypatch.setattr(wa.client, "send_message", _send)
     asyncio.run(wa._drain_sends())
 
-    assert sent["chatId"] == "34600111222@s.whatsapp.net"
+    assert sent == {"chatId": "34600111222@s.whatsapp.net", "account": "an-account"}
     out = bus.of(ingest.TOPIC_MSG_OUT)
     assert out and out[0]["ref"] == "s1-abc" and out[0]["chatId"] == "34600111222@s.whatsapp.net"
+
+
+def test_whatsapp_with_no_account_sends_nothing_and_answers_the_order(bus, monkeypatch):
+    from connectors.whatsapp import service as wa
+    sent = []
+
+    async def _send(*a, **kw):
+        sent.append(a)
+
+    monkeypatch.setattr(wa, "_account_id", "")
+    monkeypatch.setattr(wa, "_send_inbox", _Inbox({**_ORDER, "platform": "whatsapp", "to": "+34 600 111 222"}))
+    monkeypatch.setattr(wa.client, "send_message", _send)
+    asyncio.run(wa._drain_sends())
+    assert sent == [] and bus.of(ingest.TOPIC_MSG_OUT) == []
+    assert [(f["ref"], f["reason"]) for f in bus.of(ingest.TOPIC_SEND_FAILED)] == [("s1-abc", "account_unavailable")]
 
 
 # ── Email: a first message is not a «Re:» ────────────────────────────────────────────────────────────────
