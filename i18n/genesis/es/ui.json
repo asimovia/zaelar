@@ -2005,6 +2005,7 @@
  "widgets.documento.refusal_empty": "el documento ha llegado vacío, sin nada que enseñar.",
  "widgets.documento.read_finished": "ya lo he leído hasta el final: no queda nada por leer.",
  "widgets.documento.refusal_full": "el documento está lleno: no cabe nada más.",
+ "widgets.documento.saved": "Guardado en tus archivos, en Documentos: «{name}».",
  "widgets.imagenes.refusal_none": "no me ha llegado ninguna foto que enseñarte.",
  "widgets.imagenes.refusal_empty": "no hay ninguna foto en el visor todavía.",
  "widgets.imagenes.refusal_no_local": "no hay fotos guardadas en este equipo.",
