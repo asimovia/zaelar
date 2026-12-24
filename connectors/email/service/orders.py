@@ -5,14 +5,32 @@ import asyncio
 from loguru import logger
 
 from connectors.email import config
+from connectors.email.mailbox.smtp import Uncertain
 from connectors.messaging import ingest, store
 from connectors.messaging.store.media import sending
+
+#: the `code` of a send nobody knows the end of (`msg.send_failed`): neither sent nor refused
+UNCERTAIN = "uncertain"
 
 
 def _tell_the_voice(text: str) -> None:
     """A mail order that failed, said once out of turn (V2-851 F4: a matter of his order, of kind `email`)."""
     from nucleo.events import task_event
     task_event.told(text, kind="email", ok=False)
+
+
+def _known_id(r: dict) -> dict:
+    """The Message-ID whoever ordered it wrote down before asking for the network, so that it can be looked for later."""
+    return {"mid": r["mid"]} if r.get("mid") else {}
+
+
+def _not_known(r: dict, info) -> bool:
+    """The mail may have left, and whoever ordered it can look for it by its Message-ID: it is told so, and says it itself."""
+    if not (r.get("mid") and isinstance(info, Uncertain)):
+        return False
+    logger.warning("Email: a mail left without its answer; whoever ordered it looks for it")
+    ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), code=UNCERTAIN)
+    return True
 
 
 def _current(mb, keys):
@@ -87,7 +105,7 @@ async def _drain_replies(mb) -> None:
             if paths is None:
                 continue
             files = store.sendable(paths)
-            extra = {"attachments": files} if files else {}
+            extra = {"attachments": files, **_known_id(r)} if files else _known_id(r)
             if r.get("references"):
                 extra["references"] = r["references"]
             ok, info = await asyncio.to_thread(mb.send_reply, to, subject, text, in_reply_to, cc, **extra)
@@ -108,7 +126,7 @@ async def _drain_replies(mb) -> None:
             uid = r.get("messageId")
             if uid:
                 await asyncio.to_thread(mb.mark_seen, [uid])
-        else:
+        elif not _not_known(r, info):
             logger.warning(f"Email: fallo al enviar a {to}: {info}")
             ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info))   # V2-819: and the card hears why
             _tell_the_voice(f"[SISTEMA] No se pudo enviar el email a {to} ({info}). Avísale al operador.")
@@ -142,14 +160,14 @@ async def _drain_sends(mb) -> None:
         ics = str(r.get("ics") or "")
         if ics.strip():
             ok, info = await asyncio.to_thread(mb.send_invitation, to, subject, text, ics,
-                                               str(r.get("ics_method") or "REQUEST"), None)
+                                               str(r.get("ics_method") or "REQUEST"), None, **_known_id(r))
         else:
             # a FIRST message is a new mail, never a «Re:» (it went out as «Re: Hola» — 2026-09-28); files, if the
             # order carries them, ride with it
             with sending(r) as paths:
                 if paths is None:
                     continue
-                ok, info = await asyncio.to_thread(mb.send_message, to, subject, text, store.sendable(paths))
+                ok, info = await asyncio.to_thread(mb.send_message, to, subject, text, store.sendable(paths), **_known_id(r))
         if ok:
             logger.info(f"Email: mensaje enviado a {to} (ref {r.get('ref')})")
             import time as _t
@@ -160,7 +178,7 @@ async def _drain_sends(mb) -> None:
                 "chatId": to, "messageId": info, "msgid": info, "accountId": account, "ref": r.get("ref"),
                 "from": "", "body": text, "timestamp": _t.time(),
                 "chatName": r.get("name") or to})
-        else:
+        elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")
             ingest.publish_send_failed(r, str(info))
             _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
