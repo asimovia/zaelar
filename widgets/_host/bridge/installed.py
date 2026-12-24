@@ -180,7 +180,7 @@ class Live:
         if len(can) == 1 or can and every:
             return [{**fields, key: i} for i in can], None
         if can:
-            return [], self.which(coll, [rows[i] for i in can])
+            return [], self.which(coll, [rows[i] for i in can], fields[key] is not None or catalog.changed_in(act)[1] == "removed")
         first = next(iter(tried.values()), None) or self.widget.trial(action, {**fields, key: NO_ROW}, self.now())[0]
         return [], self.said(first)
 
@@ -200,14 +200,24 @@ class Live:
     def label(self, coll: str) -> str:
         return catalog.label_field(part(self.man, "data", "collections", coll))
 
-    def which(self, coll: str, rows: list[dict]) -> dict:
+    def which(self, coll: str, rows: list[dict], waits: bool) -> dict:
         from widgets import contract
         rows = self.index(coll, rows)
         said = [r["label"] for r in rows]
         if len(set(said)) < len(said):                  # two alike are told apart by what they hold
             said = [_option(r) for r in rows]
-        return {"ok": False, "error": contract.SELECTOR_MISSING, **contract.ASKS_WHICH, "message": contract._spoken("; ".join(said[:5])),
-                "options": [_option(r) for r in rows]}
+        no = {"ok": False, "error": contract.SELECTOR_MISSING, "message": contract._spoken("; ".join(said[:5])), "options": [_option(r) for r in rows]}
+        if waits or not self.he_named(coll, rows):      # several called so, an act that removes, or one he did not say: nothing more until he does
+            return {**no, **contract.ASKS_WHICH}
+        # the call left out the row he did say: as a question to him, the core held the call that put it right
+        return {**no, "detail": f"his words name one of these: call again with it in `{catalog.ref_key(self.man, coll)[0]}`"}
+
+    def he_named(self, coll: str, shown: list[dict]) -> bool:
+        """His last words hold the whole name of one of these rows. The word for any row names none of them."""
+        from nucleo import his_words
+        from widgets.his_data import fold
+        said, anyone = set(fold(" ".join(his_words.since(0)[-1:])).split()), self.any_one(coll)
+        return any((name := set(fold(r["label"]).split())) and name <= said for r in shown if r["label"].casefold() not in anyone)
 
     def said(self, got: dict) -> dict:
         """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""

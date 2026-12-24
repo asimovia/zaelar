@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+from nucleo import his_words
 from nucleo.pulse import scheduler
 from widgets import contract, hooks, paths, runtime, state_render, store
 from widgets._host import bridge
@@ -32,6 +33,7 @@ def heard(tmp_path, monkeypatch):
         done()
     monkeypatch.setattr(told, "tell", tell)
     bridge.forget("timer")
+    his_words.reset()
     yield said
     bridge.forget("timer")
 
@@ -160,7 +162,30 @@ def test_an_order_that_names_no_row_does_nothing_when_there_are_two(heard, actio
     before = bridge.live("timer").view_data()["timers"]
     asked = do(action, **said)
     assert asked["error"] == contract.SELECTOR_MISSING and len(asked["options"]) == 2
+    assert asked["asks"] == "which", "he named none: nothing more until he does"
     assert bridge.live("timer").view_data()["timers"] == before
+
+
+@pytest.mark.parametrize("words,named", [
+    ("espera, para un segundo el temporizador del TE", True), ("hold the pasta, please", True), ("páralo", False), ("para el temporizador", False),
+    ("para el de las pastas", False), ("", False),
+    ("stop the timer", False), ("para el de la masa", False), ("para el de la masa madre", True)])
+def test_a_call_that_left_out_the_one_he_said_can_be_put_right(heard, words, named):
+    from nucleo.conversation_host.acts_widget import receipt
+    his_words.note("quita el del té y el de la pasta"), his_words.note(words or "nada")      # only his last words count
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="pasta"), do("set_timer", seconds=30, label="")
+    do("set_timer", seconds=20, label="Masa madre")
+    asked = do("pause")
+    assert ("asks" not in asked) == named, asked
+    assert not named or "again with it in `label`" in receipt("timer", asked, False)["detail"], "the model reads how to say it"
+    assert "again" not in asked["message"], "and he does not hear it"
+    assert do("remove_timer")["asks"] == "which", "what removes waits for him"
+
+
+def test_two_he_calls_the_same_wait_for_him(heard):
+    his_words.note("para el del té")
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="té")
+    assert do("pause", label="té")["asks"] == "which"
 
 
 def test_a_place_in_the_list_names_no_row(heard):
