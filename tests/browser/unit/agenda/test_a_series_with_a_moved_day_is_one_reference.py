@@ -25,9 +25,9 @@ def agenda(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(store, "_last_hash", {})
     monkeypatch.setattr(ad, "_today", lambda: "2026-11-02")
-    ad.apply_action("add_meeting", {"title": "Abril's piano lesson", "date": "2026-11-03", "startTime": "17:00",
+    ad.apply_action("add_event", {"title": "Abril's piano lesson", "date": "2026-11-03", "startTime": "17:00",
                                     "endTime": "18:00", "repeat": "weekly", "days": "tuesday", "until": "2027-01-31"})
-    said("move_meeting", {"title": "Abril's piano lesson", "date": "2026-11-10", "newTime": "17:30"})
+    said("move_event", {"title": "Abril's piano lesson", "date": "2026-11-10", "newTime": "17:30"})
     return ad
 
 
@@ -41,8 +41,8 @@ def test_the_moved_day_left_two_rows_with_one_title(agenda):
 
 
 @pytest.mark.parametrize("action,ref,payload", [
-    ("cancel_meeting", "the piano", {"whole": True}),
-    ("update_meeting", "piano", {"until": "2026-11-30"}),
+    ("delete_event", "the piano", {"whole": True}),
+    ("update_event", "piano", {"until": "2026-11-30"}),
 ])
 def test_words_that_only_look_like_it_never_offer_two_rows_with_one_label(agenda, action, ref, payload):
     """A question back to the caller names each row apart: the series by its name, the moved day by its day."""
@@ -52,8 +52,8 @@ def test_words_that_only_look_like_it_never_offer_two_rows_with_one_label(agenda
     assert len(set(labels)) == len(labels) and len({r["item"] for r in res.rows}) == len(labels), res.rows
 
 
-@pytest.mark.parametrize("action,payload", [("cancel_meeting", {"whole": True}), ("update_meeting", {"until": "2026-11-30"}),
-                                            ("cancel_meeting", {"from": "2026-12-01"})])
+@pytest.mark.parametrize("action,payload", [("delete_event", {"whole": True}), ("update_event", {"until": "2026-11-30"}),
+                                            ("delete_event", {"from": "2026-12-01"})])
 def test_ending_or_removing_the_series_by_its_name_is_not_a_question(agenda, action, payload):
     from widgets import refs
     res = refs.resolve("agenda", action, "Abril's piano lesson", dict(payload))
@@ -63,13 +63,13 @@ def test_ending_or_removing_the_series_by_its_name_is_not_a_question(agenda, act
 
 
 def test_cutting_the_series_cuts_the_series_not_the_moved_day(agenda):
-    said("update_meeting", {"title": "Abril's piano lesson", "until": "2026-11-30"})
+    said("update_event", {"title": "Abril's piano lesson", "until": "2026-11-30"})
     series = [m for m in _piano_rows(agenda) if isinstance(m.get("repeat"), dict)]
     assert [m["repeat"].get("until") for m in series] == ["2026-11-30"], _piano_rows(agenda)
 
 
 def test_removing_the_whole_series_leaves_no_piano(agenda):
-    said("cancel_meeting", {"title": "Abril's piano lesson", "whole": True})
+    said("delete_event", {"title": "Abril's piano lesson", "whole": True})
     assert _piano_rows(agenda) == []
 
 

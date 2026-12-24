@@ -5,13 +5,13 @@ import re
 from widgets.agenda import recur as _recur  # read through the module so a patch on recur governs
 
 
-#: Every key `add_meeting`/`update_meeting` understand. Anything else a write carries is REPORTED back, never
+#: Every key `add_event`/`update_event` understand. Anything else a write carries is REPORTED back, never
 #: dropped in silence — the dropped `recurrence` is how his Tuesdays vanished while the reply promised them.
 MEETING_KEYS = frozenset(("title", "date", "startTime", "time", "endTime", "notes", "details", "location",
                           "place", "category", "attendees", "people", "with", "status", "confirmed", "allDay",
                           "all_day", "meet", "newTitle", "id", "item", "widget_id", "action",
-                          "calendar",          # which of his calendars this write goes to (add_meeting, optional)
-                          # a DURATION says the end (V2-773): read by add_meeting and move_meeting alike
+                          "calendar",          # which of his calendars this write goes to (add_event, optional)
+                          # a DURATION says the end (V2-773): read by add_event and move_event alike
                           "duration", "durationMinutes", "duration_minutes", "minutes", "length") + _recur.ALL_KEYS)
 
 
@@ -94,9 +94,12 @@ def weekday(date: str) -> int:
 
 def starts_on(m: dict, date: str) -> bool:
     """Does this row BEGIN on `date` — its own day, or one its rule lands on? What a sweep by day counts («notices for
-    all of Thursday»): a trip under way that day began on another, and its notice would go there."""
-    return str(m.get("date") or "") == date or (
-        (isinstance(m.get("repeat"), dict) or isinstance(m.get("googleDays"), list)) and _recur.occurs_on(m, date))
+    all of Thursday»): a trip under way that day began on another, and its notice would go there. A stretch begins
+    only on its first day, whichever shape it is stored in (one row with its end, or the days Google folded)."""
+    if str(m.get("date") or "") == date:
+        return True
+    return not _recur.stretch(m) and (isinstance(m.get("repeat"), dict) or isinstance(m.get("googleDays"), list)) \
+        and _recur.occurs_on(m, date)
 
 
 def on(m: dict, date: str) -> bool:

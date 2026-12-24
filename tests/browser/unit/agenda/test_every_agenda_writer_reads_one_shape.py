@@ -19,7 +19,7 @@ import pytest
 
 DAY = (_dt.date.today() + _dt.timedelta(days=4)).isoformat()
 MANIFEST = Path(__file__).resolve().parents[4] / "widgets" / "agenda" / "manifest.json"
-WRITERS = ("add_task", "add_meeting", "add_reminder")
+WRITERS = ("add_task", "add_event", "add_reminder")
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_a_task_said_as_text_and_when_lands_at_the_first_call(ag):
 
 
 def test_an_appointment_said_with_when_lands_on_its_day_and_hour(ag):
-    res = _call(ag, "add_meeting", {"title": "Piano lesson", "when": f"{DAY} 18:00"})
+    res = _call(ag, "add_event", {"title": "Piano lesson", "when": f"{DAY} 18:00"})
     assert res.get("ok") is not False, res
     m = next(m for m in ag.load_db()["meetings"] if m.get("title") == "Piano lesson")
     assert (m["date"], m["startTime"]) == (DAY, "18:00")

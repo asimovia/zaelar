@@ -2,8 +2,8 @@
 
 ## Session 2026-07-07: Dentist appointment request
 - User asked to add dentist appointment for tomorrow (Wed Jul 8) at 17:00
-- Brain said it would start the task, but the widget had no `add_meeting` action; the appointment was NOT created
-- Added `add_meeting` action to `data.py:apply_action`; supports title, date, startTime, endTime
+- Brain said it would start the task, but the widget had no `add_event` action; the appointment was NOT created
+- Added `add_event` action to `data.py:apply_action`; supports title, date, startTime, endTime
 - Still pending: actually add the appointment for the user
 
 ## Session 2026-07-13: Time horizon (day tabs + Week view)
@@ -24,30 +24,30 @@
 
 ## Session 2026-07-22: Tomorrow's medical appointment (Jul 23, 09:00) cancelled
 - The operator asked to cancel tomorrow's medical appointment in the real system (contact the center to cancel it) and reflect that in the agenda. The real cancellation is outside this code agent's scope; a separate worker with browser/phone access would do it. This code path only touches the agenda.
-- An action to remove an existing meeting was missing (`add_meeting` existed without a counterpart); added `cancel_meeting` (title + optional date) to `data.py:apply_action` and declared it in `manifest.json` (`actions`/`usage`).
+- An action to remove an existing meeting was missing (`add_event` existed without a counterpart); added `delete_event` (title + optional date) to `data.py:apply_action` and declared it in `manifest.json` (`actions`/`usage`).
 - Applied the effect: removed the two duplicated "médico"/"Médico" appointments from the store (`widgets/_data/agenda/state.json`) for 2026-07-23 09:00; the duplicate was detected along the way. The "Dentista" appointment (2026-07-23 17:00) was NOT touched because it is a different appointment.
 
 ## Session 2026-07-23: Repeated request to "execute the real task" remains outside this agent's scope
 - The user again asked to ensure the cancellation is completed in the real world and reflected in the widget. Confirmed: the real counterpart (calling/contacting the medical center to cancel the appointment) is NOT reachable by a code agent restricted to `widgets/agenda/` without Bash or browser access. That is a worker task through the `hbweb`/phone bridge (V2-036/V2-061), not something this widget can do.
-- Widget side: already complete from the previous session. `cancel_meeting` exists in `data.py:apply_action`, is declared in `manifest.json`, and the medical appointment for 2026-07-23 09:00 is no longer in the store. No additional code change is needed or made here. If the operator wants the real cancellation to be triggered automatically, that requires escalation to a worker (`escalate_to_slowbrain`) using `hbweb`/real contact, followed by `widget_data:agenda action=cancel_meeting` to reflect it; this code agent cannot invoke that by itself.
+- Widget side: already complete from the previous session. `delete_event` exists in `data.py:apply_action`, is declared in `manifest.json`, and the medical appointment for 2026-07-23 09:00 is no longer in the store. No additional code change is needed or made here. If the operator wants the real cancellation to be triggered automatically, that requires escalation to a worker (`escalate_to_slowbrain`) using `hbweb`/real contact, followed by `widget_data:agenda action=delete_event` to reflect it; this code agent cannot invoke that by itself.
 
 ## Session 2026-07-23 (2): Third repeated request, no change, same boundary
-- The request to "execute the real action" (contact the medical center) was repeated from this agent. Without the required tools (no Bash, no browser, restricted to `widgets/agenda/`) it remains impossible to execute here; this is the same limitation as the two previous sessions that day. `data.py`/`widget.js`/`manifest.json` were not touched; they are already complete because `cancel_meeting` covers the widget side. The store was not touched either; it lives outside `widgets/agenda/` and already reflects the cancelled appointment. Repeating this request to this agent will not complete it; a real worker must be launched (`escalate_to_slowbrain` -> `hbweb`/phone) and then call `widget_data:agenda action=cancel_meeting`. FlashBrain/the operator decides that, not this code agent.
+- The request to "execute the real action" (contact the medical center) was repeated from this agent. Without the required tools (no Bash, no browser, restricted to `widgets/agenda/`) it remains impossible to execute here; this is the same limitation as the two previous sessions that day. `data.py`/`widget.js`/`manifest.json` were not touched; they are already complete because `delete_event` covers the widget side. The store was not touched either; it lives outside `widgets/agenda/` and already reflects the cancelled appointment. Repeating this request to this agent will not complete it; a real worker must be launched (`escalate_to_slowbrain` -> `hbweb`/phone) and then call `widget_data:agenda action=delete_event`. FlashBrain/the operator decides that, not this code agent.
 
 ## Session 2026-07-31: Fourth repeated request, now BOOK an appointment tomorrow at 17:00, no change, same boundary
 - The request was to book an appointment "in the real system" for tomorrow (2026-08-01) at 17:00 and reflect it in the agenda, because the system only modified a local widget without executing the real action. Same boundary as the three previous sessions (those were cancellations, this is a booking; both are real-world commitments): executing the real commitment (booking on the site's web/phone channel) is unreachable for this code agent restricted to `widgets/agenda/` without Bash, browser, or widget-side network.
-- Widget side is already complete and correct: `add_meeting` exists in `data.py:apply_action`, is declared in `manifest.json`, and correctly normalizes speech. `_resolve_date` maps a tomorrow utterance to +1d (2026-08-01), `_resolve_time` maps a five-in-the-evening utterance to 17:00 (default 17:00, 1-7 without meridiem -> afternoon), and the default end time is 18:00. That is the reflection primitive, not the real action.
-- For the real booking to happen and be reflected: FlashBrain must escalate to a worker (`escalate_to_slowbrain` -> `hbweb`/phone, V2-061) that performs the real booking and then calls `widget_data:agenda action=add_meeting`. FlashBrain/the operator decides that, not this code agent. `data.py`/`widget.js`/`manifest.json` were not touched; they are already complete. The store was not touched either because it is outside `widgets/agenda/`, and mutating it would be exactly the "only modified a local widget" failure the operator rejected. Repeating this request to this agent will not complete it.
+- Widget side is already complete and correct: `add_event` exists in `data.py:apply_action`, is declared in `manifest.json`, and correctly normalizes speech. `_resolve_date` maps a tomorrow utterance to +1d (2026-08-01), `_resolve_time` maps a five-in-the-evening utterance to 17:00 (default 17:00, 1-7 without meridiem -> afternoon), and the default end time is 18:00. That is the reflection primitive, not the real action.
+- For the real booking to happen and be reflected: FlashBrain must escalate to a worker (`escalate_to_slowbrain` -> `hbweb`/phone, V2-061) that performs the real booking and then calls `widget_data:agenda action=add_event`. FlashBrain/the operator decides that, not this code agent. `data.py`/`widget.js`/`manifest.json` were not touched; they are already complete. The store was not touched either because it is outside `widgets/agenda/`, and mutating it would be exactly the "only modified a local widget" failure the operator rejected. Repeating this request to this agent will not complete it.
 
 ## Session 2026-07-31 (fifth repeated request): "real appointment tomorrow 17:00 in the operator's agenda", no code change
-- Widget side is already complete (verified): `add_meeting` exists and normalizes speech correctly (tomorrow -> 2026-08-01, five in the evening -> 17:00, default end 18:00). The widget already reflects any appointment through `data.meetings` (`renderMonth`/`renderWeek`). There is nothing to edit in `data.py`/`widget.js`/`manifest.json`.
+- Widget side is already complete (verified): `add_event` exists and normalizes speech correctly (tomorrow -> 2026-08-01, five in the evening -> 17:00, default end 18:00). The widget already reflects any appointment through `data.meetings` (`renderMonth`/`renderWeek`). There is nothing to edit in `data.py`/`widget.js`/`manifest.json`.
 - A "REAL appointment" remains unreachable for this agent: it is scoped to `widgets/agenda/` with no Bash/browser/network, the store lives outside that scope (`widgets/_data/agenda/state.json`), and the operator already rejected a local write in the previous session because it would only modify a widget, not execute the real action. Also, the request does not specify which service/center to book with, so there is nothing concrete to reserve.
-- Real path, decided by FlashBrain rather than this agent: escalate a worker (`escalate_to_slowbrain` -> `hbweb`/phone, V2-061) that books on the real site and then reflects it with `widget_data:agenda action=add_meeting`. If the operator only wants it in the local agenda, FlashBrain can call `add_meeting`, which is also outside this code agent. In no case is this a widget code edit.
+- Real path, decided by FlashBrain rather than this agent: escalate a worker (`escalate_to_slowbrain` -> `hbweb`/phone, V2-061) that books on the real site and then reflects it with `widget_data:agenda action=add_event`. If the operator only wants it in the local agenda, FlashBrain can call `add_event`, which is also outside this code agent. In no case is this a widget code edit.
 
 ## Session 2026-09-09 (V2-639): the agenda answers to the voice
 - Measured live: four requests for the MONTH view all landed on today — the model sent `show_day {view: 'month'}` and `apply_action` only read `day`/`date`. `show_day` now reads `day|date|view|mode|vista` (the V2-341 rule: the model's natural alias must not cost the fact).
-- New vocabulary (the clear_all lesson — a frequent intention with no declared action cannot be gotten right): `move_meeting` (title + newDate/newTime; the end keeps the duration and the reminder MOVES with the appointment), `set_reminder` with a date and no title puts reminders on EVERY meeting of that day, `add_task` adds a plain task (optional fixed startTime). `add_meeting` accepts `notes` (place, who with…), capped at 500 chars.
-- `prompt_digest()` (the `refs.prompt_digest` seam): upcoming meetings with date · hour · title · reminder · notes, so «what is that dentist item?» and «what do I have tomorrow?» are answerable while the card is open — `coach_context` only ever carried TODAY. `ref_index` also exposes future meetings (`field: title`), and the manifest declares `ref: "title"` on set_reminder/cancel_meeting/move_meeting so a spoken reference resolves.
+- New vocabulary (the clear_all lesson — a frequent intention with no declared action cannot be gotten right): `move_event` (title + newDate/newTime; the end keeps the duration and the reminder MOVES with the appointment), `set_reminder` with a date and no title puts reminders on EVERY meeting of that day, `add_task` adds a plain task (optional fixed startTime). `add_event` accepts `notes` (place, who with…), capped at 500 chars.
+- `prompt_digest()` (the `refs.prompt_digest` seam): upcoming meetings with date · hour · title · reminder · notes, so «what is that dentist item?» and «what do I have tomorrow?» are answerable while the card is open — `coach_context` only ever carried TODAY. `ref_index` also exposes future meetings (`field: title`), and the manifest declares `ref: "title"` on set_reminder/delete_event/move_event so a spoken reference resolves.
 - Multilingual: `_resolve_date`/`_resolve_time` understand English (tomorrow, weekdays, morning/afternoon); `planner.plan_day(lang=...)` localizes its invented labels (Lunch/Break/summary/warnings); `_horizon` labels follow the active language; `widget.js` chrome goes through `ctx.t` (`widgets.agenda.*` in both bundles, i18n MANIFEST_VERSION 5→6) with month/weekday names via `Intl.DateTimeFormat(ctx.lang)`; a meeting's notes are a tooltip on its month cell and day block.
 - Seed packs v7: deterministic view phrases («enséñame la agenda de hoy/mañana», «pon la agenda en vista mensual/semanal», EN mirrors) → `widget_data agenda show_day` with a fixed payload; `show_day` is a view op so the card opens too.
 - Tests: `tests/browser/unit/agenda/test_the_agenda_answers_to_the_voice.py` (19) + `test_the_agenda_dresses_in_the_operators_language.py` (6 rendered), node 4.140. Six disarms, mutations asserted, all red.
@@ -55,7 +55,7 @@
 ## Session 2026-09-09 (V2-643): the agenda looks like a calendar
 - Operator's report with two screenshots of the week view: the card opened tiny with the bottom words cut, the "week" was a list of days rather than columns, the three 15px connector icons in the header were unreadable and dropped an explanatory paragraph over the content. His spec: Google/Apple Calendar shapes, «cada uno de los días de la semana con los ítems dentro de cada columna», colours and intensities, a symbol for an active reminder, and whether a meeting is confirmed by the other side / how many people are coming.
 - **Measured first**: `manifest.json` declared NO `size`, so the card opened at the default 400×340 tile (same class as V2-630 musica / V2-597 youtube). Now `size` 920×640, `min` 420×380.
-- **Data**: a meeting carries `attendees` (names or a bare count), `status` (confirmed|pending, parsed from speech — note `_PENDING_RE` runs FIRST because «sin confirmar» contains the confirm stem, and word boundaries because «si» lives inside «sigue»), `location`, `category` and `allDay`. `update_meeting` is the one door for editing them and touches only the keys present in the payload. Default: a meeting WITH attendees is born `pending` (awaiting their answer), one without is `confirmed` — the convention every calendar uses.
+- **Data**: a meeting carries `attendees` (names or a bare count), `status` (confirmed|pending, parsed from speech — note `_PENDING_RE` runs FIRST because «sin confirmar» contains the confirm stem, and word boundaries because «si» lives inside «sigue»), `location`, `category` and `allDay`. `update_event` is the one door for editing them and touches only the keys present in the payload. Default: a meeting WITH attendees is born `pending` (awaiting their answer), one without is `confirmed` — the convention every calendar uses.
 - **`planner.plan_day` skips all-day meetings**: they have no hours and belong to the calendar's all-day band; reading `mt["startTime"]` on one raised a KeyError that took the whole plan down (found by the new test the day all-day events shipped).
 - **Widget rewritten**: toolbar (brand · range title · ‹ Hoy ›), a defined view band with the active view as an INVERTED chip (V2-636 language), and four classic views — Day (hour grid + the coach rail that has always been here), Week (7 Mon–Sun columns over the grid, overlapping events packed side by side), Month (7×N navigable grid), List (the Schedule view). Chip hue comes from the dictated category or the planner's block kind — never from sniffing the title (V2-095) — and its INTENSITY from status: confirmed solid, pending dashed, a planned task block soft. Badges: bell when a reminder exists, 👥N for attendees. Clicking an event opens a detail panel whose actions all map to declared data-ops (confirm, remind 2h before, cancel with a two-step ask). Connectors moved to their own panel, one labelled row per provider.
 - **The card FILLS its frame** (`:has(> .hb-agenda)` on `.hb-scroll`, the V2-636 rule) and the grid scrolls inside it — nothing can be clipped at any card size.
@@ -100,16 +100,16 @@
   `connect_account`/`disconnect_account` out of `data.py` — confirmed as the RIGHT precedent (not messaging's
   UI-only, mailbox-routed connect/disconnect, which only applies to `"kind":"backed"` widgets) by reading how
   `widgets/validator.py::_validate_actions_sync` actually gates a PASSIVE widget's `apply_action`.
-- **Local-only mode is completely unchanged**: every write action (`add_meeting`/`cancel_meeting`/
-  `move_meeting`/`update_meeting`) keeps its ENTIRE existing dedup/twin-settlement/reminder logic untouched —
+- **Local-only mode is completely unchanged**: every write action (`add_event`/`delete_event`/
+  `move_event`/`update_event`) keeps its ENTIRE existing dedup/twin-settlement/reminder logic untouched —
   the Google glue is a THIN layer bolted onto the existing append/mutate points (`gcal.commit_meeting` wraps
   the append, `gcal.patch_google`/`delete_google` mirror an edit/cancel onto a meeting whose `source ==
   "google"`). A meeting with no `source` field behaves exactly as it did before this feature existed.
-- **Once connected**: `add_meeting` creates the event on Google FIRST (via the default calendar) and stores
+- **Once connected**: `add_event` creates the event on Google FIRST (via the default calendar) and stores
   the Google-enriched dict (carrying `googleId`/`googleCalendarId`/`source`) instead of the plain local one —
   best-effort: a Google failure OR a raised exception (two different risks, both tested) still keeps the
   LOCAL write, the same "a side-effect failure must never lose the write" rule `_schedule_reminder` already
-  follows. `cancel_meeting`/`move_meeting`/`update_meeting` mirror onto Google only for `source == "google"`
+  follows. `delete_event`/`move_event`/`update_event` mirror onto Google only for `source == "google"`
   meetings — a purely local meeting never touches the network on edit.
 - **Background sync** (`manifest.json`: `"background": {"every": "10s"}`) — a DELIBERATE departure from the
   video connector's on-demand-only precedent (V2-597: "the operator's standing rule is absolute control — the
@@ -285,7 +285,7 @@ máquina del operador son sus reglas reales. La primera corrida de
 `test_what_needs_permission_and_what_does_not.py` le metió dos clases de calendario en su config y hubo que
 sacarlas a mano. El fichero de overrides vive en `tmp_path` desde entonces.
 
-**Revisión del mismo día (dos defectos medidos en sus datos, arreglados).** (1) `move_meeting` declaraba
+**Revisión del mismo día (dos defectos medidos en sus datos, arreglados).** (1) `move_event` declaraba
 `consent_class: calendar.reschedule_committed` en el manifest y `_policy_key` cae a la clase declarada cuando
 el hook calla → TODA cita preguntaba, el dentista incluido; el test miraba la respuesta del hook (`{}`) y
 nunca el veredicto. Regla que sale de aquí: una clase declarada en el manifest es un SUELO que el hook no
@@ -347,7 +347,7 @@ blankly. Verified live against the operator's own store, read-only.
 
 Measured on the operator's own agenda (2026-09-25): «piano de Abril, los martes de 15:15 a 16:00 hasta junio
 de 2027» was stored as one Tuesday. The model DID send `recurrence: "weekly", repeatUntil: "2027-06-30"`;
-`add_meeting` did not know either key and dropped them without a word, while the reply promised «hasta junio».
+`add_event` did not know either key and dropped them without a word, while the reply promised «hasta junio».
 
 - **The shape.** A series is one meeting carrying `repeat: {freq, interval, days, until, skip}` (`recur.py`).
   Its `date` is the first occurrence. Nothing stores copies.
@@ -355,9 +355,9 @@ de 2027» was stored as one Tuesday. The model DID send `recurrence: "weekly", r
   with `seriesDate` and `repeat`, so the card needs no date maths of its own; `planner.plan_day`,
   `prompt_digest`, `ref_index`, `read_query`, `today_line` and the sweeps all go through it. A new reader
   that walks `db["meetings"]` by `date` will silently see only the first day — use `recur.expand`.
-- **Edits.** `cancel_meeting` with a `date` cancels ONE day (`skip`), without one (or with `whole`) the
-  series; `clear_range` skips the days inside the window; `update_meeting` sets/replaces the rule, moves
-  only `until`, or drops it (`repeat: none`); `move_meeting` moves the whole series.
+- **Edits.** `delete_event` with a `date` cancels ONE day (`skip`), without one (or with `whole`) the
+  series; `clear_range` skips the days inside the window; `update_event` sets/replaces the rule, moves
+  only `until`, or drops it (`repeat: none`); `move_event` moves the whole series.
 - **The notice** is the series' NEXT day; `reminders.roll_series` (from `tick`) moves it on once that day
   has passed, marking `remindFor` so it does not retry every tick.
 - **Nothing is dropped in silence.** A key no one reads comes back in `ignored`; `nucleo/flash/write_outcome`
@@ -404,7 +404,7 @@ the sync stored its sixteen instances as loose rows.
   one event in either shape — a row with its end, or a Google series folded into days one after another — and a day
   of it does not say whether he means the trip or that day, so both shapes give the SAME one question
   (`stretch_is_one`): the whole is `whole: true`; that day alone is `whole: false` on the fold, and on the row a
-  shorter one (`update_meeting` with `endDate`), since that day would split it. Any day of the run names it (`series.on` reads
+  shorter one (`update_event` with `endDate`), since that day would split it. Any day of the run names it (`series.on` reads
   every day of a stretch, not only its first), so `whole: true` with the day it was asked about takes all of it. The
   manifest says the three readings of `whole` once; the door never fills an absent `whole` (`field_types.coerce`),
   so a day of a trip is never taken in silence. A sweep BY DAY («notices for all of Thursday») counts
@@ -420,7 +420,7 @@ the sync stored its sixteen instances as loose rows.
     way keeps only what is still gone and a second one never creates in Google what the first put back.
   - **Move:** one day of a fold moves its instance in Google and becomes a row of its own (`fromSeriesId`, the
     instance id, so the next read keeps it one). Every day to a new hour patches the master
-    (`service.set_series_time`). A new day for the whole Google series, or a new rule (`update_meeting`), is
+    (`service.set_series_time`). A new day for the whole Google series, or a new rule (`update_event`), is
     Google's to give: refused and said, nothing changed.
   - **Invitations:** one day of a fold invites that instance; «the next appointment» is the next day of a fold,
     never its master. Twins (`twins._settle_rule`) never settle a stretch end or rule on a row with a rule, and
@@ -445,3 +445,36 @@ the sync stored its sixteen instances as loose rows.
 - **Not covered yet:** lengthening, or moving to other days, a Google series or stretch (its master's rule would
   need rewriting: refused and said), and restoring a removed day back into the master (it comes back as its own
   appointment).
+
+## Act names say their object and effect (V2-980-T11)
+
+- **Why:** the core's «did he ask?» reader picks an act from the catalogue by its name. «Borra el viaje a Lisboa»
+  never picked `cancel_meeting` (a trip is no meeting), so the delete he asked for was read as not asked. The acts
+  of an event and of the task bin were renamed, the whole family at once (renaming only the deletes made the model
+  invent `update_event` and `add_event`): `add_event`, `delete_event`, `move_event`, `update_event`,
+  `restore_event`, `restore_task`, `dedupe_events`, `reply_to_invite`, `open_event`, `close_event`. The
+  one table of former names is `names.RENAMED`. `restore_*`, not `undo_delete_*`: the reader picks them alike
+  (es/en, 8 runs each), and a name with «delete» in it reads as a removal (`contract.is_destructive`).
+- **A former name runs nowhere from outside:** the door refuses an act the manifest does not declare
+  (`contract.unknown_act`, every widget), so a name kept from before the rename is refused and said. The agenda's
+  own Python callers (`nucleo/errands/book.py`) call `apply_action` straight with the former names; there
+  `names.current` runs them as the new ones. A name in neither table is refused by the agenda itself
+  (`unknown_action`): before, an unknown name was recomputed, saved and answered as done.
+- **What keeps the former word:** the record of what landed (`writes.note`, and each manifest `done_when` that reads
+  `writes` by `action`) is the name of the RECORD, not of the act. A task born before the rename and finished after
+  still closes.
+- **What is rewritten once** (`names.migrate`, through each store's door): his rules (scope and exceptions) and the
+  acts kept for later, also a row that fell due and waits for him. NOT rewritten: a question waiting for his yes
+  (its two copies must agree). A yes on a former name is refused and said.
+- **Closed until marked:** the start step (`on_start`) rewrites, then marks the agenda's store (`actNames`). Until
+  the mark is there, an act that changes something does not run (`names.gate`). A read (`view`, the recompute)
+  does. The refusal tries the rewrite again:
+  - It found nothing to rewrite (a new agenda): the agenda is marked and the act runs.
+  - It rewrote something: the act was judged against rules that did not name it yet. It does not run, and he is
+    told to ask again (`agenda.starting`).
+  - It failed: the agenda only reads, says so (`agenda.read_only`) and logs the error. His «never» fails closed.
+- **Going back to an older image:** `names.back()` runs the same rewrite the other way and removes the mark.
+  Release step:
+  `./.venv/bin/python -c "from widgets.agenda import names; print(names.back())"`.
+- **A tab not reloaded** still sends the former names from its buttons (`js/detail.js`): they are refused until the
+  tab reloads.

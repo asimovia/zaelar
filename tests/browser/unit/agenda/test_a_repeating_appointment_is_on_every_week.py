@@ -4,7 +4,7 @@ for one day or for the whole series.
 His report, 2026-09-25, read off this very card: *«en la semana del veintiuno al veintisiete… solo veo un ítem
 el martes. Cambio a la semana del veintiocho al cuatro de octubre, solo veo un ítem el jueves… y del cinco al
 once de octubre no veo ningún ítem»*. So the measurement is the one he made: step the WEEK view forward and
-look. The data is the product's own `view_data()` after a real `add_meeting` with the call the model sent; the
+look. The data is the product's own `view_data()` after a real `add_event` with the call the model sent; the
 card is the real `widget.js`.
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ def data():
     gcal.svc = lambda: None
     try:
         agenda.apply_action("clear_all", {})
-        res = agenda.apply_action("add_meeting", {
+        res = agenda.apply_action("add_event", {
             "title": "Piano de Abril", "date": TUE.isoformat(), "startTime": "15:15", "endTime": "16:00",
             "recurrence": "weekly", "repeatUntil": UNTIL.isoformat(), "category": "familia"})
         assert res.get("ok") is not False, res
@@ -134,7 +134,7 @@ def test_cancelling_offers_one_day_or_the_whole_series(page):
     assert "Solo este día" in labels and "Toda la serie" in labels, labels
     page.locator(".agpanel button.risk", has_text="Toda la serie").click()
     calls = page.evaluate("window.__calls")
-    assert calls and calls[-1][0] == "cancel_meeting" and calls[-1][1].get("whole") is True, calls
+    assert calls and calls[-1][0] == "delete_event" and calls[-1][1].get("whole") is True, calls
 
 
 def test_no_script_error(page):

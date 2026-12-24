@@ -28,7 +28,7 @@ from nucleo.workers import exit_gate
 ACTS = {
     "message": {"widget_id": "mensajeria", "action": "send_to",
                 "payload": {"contact": "Quinn Ferrer Soler", "text": "w_bring the keys"}},
-    "agenda": {"widget_id": "agenda", "action": "add_meeting",
+    "agenda": {"widget_id": "agenda", "action": "add_event",
                "payload": {"title": "w_dentist", "date": "2026-12-03", "time": "10:00"}},
 }
 
@@ -375,7 +375,7 @@ def test_the_manager_never_does_now_an_act_he_wants_later():
     """Measured on a sandbox: «in two minutes add the dentist to my calendar» — a direct act — was done at once. An act
     with `run_at` at the manager's door is a task (its worker parks it), never run now."""
     from nucleo.conversation_host import acts_widget
-    got = asyncio.run(acts_widget.widget_act({"widget": "agenda", "action": "add_meeting", "run_at": "2h",
+    got = asyncio.run(acts_widget.widget_act({"widget": "agenda", "action": "add_event", "run_at": "2h",
                                               "payload": {"title": "w_dentist", "date": "2026-12-03", "time": "10:00"}},
                                              None))
     assert got.status != "ok" or "task" in str(got.data).lower(), got

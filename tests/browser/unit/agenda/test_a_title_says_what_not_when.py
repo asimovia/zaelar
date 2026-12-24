@@ -50,13 +50,13 @@ def _rows():
 
 
 def test_a_written_title_carries_no_time_and_its_hour_is_the_start(ag):
-    ag.apply_action("add_meeting", {"title": "Revisión del coche a las diez de la mañana", "date": "2027-10-20"})
+    ag.apply_action("add_event", {"title": "Revisión del coche a las diez de la mañana", "date": "2027-10-20"})
     (m,) = _rows()
     assert m["title"] == "Revisión del coche" and m.get("startTime") == "10:00" and not m.get("allDay")
 
 
 def test_an_explicit_start_wins_over_the_title(ag):
-    ag.apply_action("add_meeting", {"title": "Dentista a las diez", "date": "2027-10-20", "startTime": "17:00"})
+    ag.apply_action("add_event", {"title": "Dentista a las diez", "date": "2027-10-20", "startTime": "17:00"})
     (m,) = _rows()
     assert m["title"] == "Dentista" and m["startTime"] == "17:00"
 

@@ -47,7 +47,7 @@ def test_the_wallpaper_action_declares_a_changed_desktop_and_takes_its_baseline(
 
 def test_a_required_placeholder_with_no_value_renders_nothing_and_an_optional_one_is_dropped():
     assert spec.render("results", "layout", {}) is None, "a `{layout}` nobody gave is not a spec — never a guess"
-    dw = spec.render("agenda", "add_meeting", {"title": "Catch up with Rowan", "startTime": "16:00"})
+    dw = spec.render("agenda", "add_event", {"title": "Catch up with Rowan", "startTime": "16:00"})
     # Changed on purpose 2026-11-08: the meeting AND a new write of this call (the agenda's writes log) — never an older row.
     assert dw["all"][0] == {"widget": "agenda", "collection": "meetings", "where": {"title~": "Catch up with Rowan"}}
     assert dw["all"][1]["collection"] == "writes" and dw["all"][1]["expect"] == "added"

@@ -235,7 +235,7 @@ def test_clicking_an_event_opens_its_detail_with_the_real_actions(_page):
     assert "Dentista" in txt and "Clínica Ruiz" in txt and "radiografía" in txt and "Ana" in txt
     _page.click(".agpacts button >> nth=0")            # «Ya está confirmada»
     call = _page.evaluate("window.__calls.pop()")
-    assert call[0] == "update_meeting" and call[1]["status"] == "confirmed", call
+    assert call[0] == "update_event" and call[1]["status"] == "confirmed", call
 
 
 def test_cancelling_an_appointment_asks_first(_page):
@@ -245,7 +245,7 @@ def test_cancelling_an_appointment_asks_first(_page):
     assert _page.evaluate("window.__calls.length") == 0, "one click must not delete an appointment"
     _page.click(".agpacts button.risk")                # «Sí, cancélala»
     call = _page.evaluate("window.__calls.pop()")
-    assert call[0] == "cancel_meeting" and call[1]["meetingId"] == "m_dentista" and "title" not in call[1], call
+    assert call[0] == "delete_event" and call[1]["meetingId"] == "m_dentista" and "title" not in call[1], call
 
 
 # ── the operator's two visible complaints ───────────────────────────────────────────────────────────────
@@ -417,7 +417,7 @@ def test_the_composer_writes_through_the_DECLARED_action(_page):
     _page.evaluate("""() => { document.querySelector('.agaddp input[type=checkbox]').checked = true; }""")
     _page.locator(".agpacts button.done").click()
     calls = _page.evaluate("() => window.__calls")
-    assert [c[0] for c in calls] == ["add_meeting"], calls
+    assert [c[0] for c in calls] == ["add_event"], calls
     p = calls[0][1]
     assert p["title"] == "Café con Ana" and p["meet"] is True
     assert p["date"] and p["startTime"] and p["endTime"], p

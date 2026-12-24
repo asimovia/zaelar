@@ -18,19 +18,19 @@ WED = TUE + dt.timedelta(days=1)
 
 
 def _series():
-    agenda.apply_action("add_meeting", {"title": "Abril's piano lesson", "date": TUE.isoformat(),
+    agenda.apply_action("add_event", {"title": "Abril's piano lesson", "date": TUE.isoformat(),
                                         "startTime": "17:00", "endTime": "18:00", "repeat": "weekly",
                                         "until": (TUE + dt.timedelta(weeks=12)).isoformat()})
 
 
 def _again(r):
     """The caller's second call (INI-083 H5): the row's `item` in its key, and the payload the door gave back."""
-    return refs.resolve("agenda", "move_meeting", r.rows[0]["item"], dict(r.payload))
+    return refs.resolve("agenda", "move_event", r.rows[0]["item"], dict(r.payload))
 
 
 def test_the_resolved_reference_carries_its_day():
     _series()
-    r = refs.resolve("agenda", "move_meeting", f"Abril's piano lesson on {TUE.isoformat()}", {"newDate": WED.isoformat()})
+    r = refs.resolve("agenda", "move_event", f"Abril's piano lesson on {TUE.isoformat()}", {"newDate": WED.isoformat()})
     assert not r.ok and r.payload.get("date") == TUE.isoformat(), "the day travels back with the rows"
     r = _again(r)
     from widgets.agenda import data as _ag                    # V2-965: the row comes back by its id, never its title
@@ -42,7 +42,7 @@ def test_the_resolved_reference_carries_its_day():
 def test_a_day_he_or_the_model_already_gave_is_never_overwritten():
     _series()
     other = (TUE + dt.timedelta(weeks=1)).isoformat()
-    r = refs.resolve("agenda", "move_meeting", f"Abril's piano lesson on {TUE.isoformat()}", {"date": other})
+    r = refs.resolve("agenda", "move_event", f"Abril's piano lesson on {TUE.isoformat()}", {"date": other})
     assert r.payload["date"] == other
 
 
@@ -50,8 +50,8 @@ def test_the_re_sent_one_day_move_does_not_move_the_series():
     _series()
     ref = f"Abril's piano lesson on {TUE.isoformat()}"
     for _ in range(2):                                   # the move, then the same move re-sent a turn later
-        r = _again(refs.resolve("agenda", "move_meeting", ref, {"newDate": WED.isoformat()}))
-        said("move_meeting", r.payload)
+        r = _again(refs.resolve("agenda", "move_event", ref, {"newDate": WED.isoformat()}))
+        said("move_event", r.payload)
     ser = next(m for m in agenda.load_db()["meetings"] if isinstance(m.get("repeat"), dict))
     assert ser["date"] == TUE.isoformat() and ser["repeat"]["days"] == [1], ser
 

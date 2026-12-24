@@ -30,7 +30,7 @@ from tests.agent_headless.unit.switchboard.test_the_models_yes_is_never_his impo
 NOT_A_YES = {"es": ["no, quítalas todas", "sí, pero solo la de hoy", "¿cuál era esa?"],
              "en": ["no, remove all of them", "yes, but only today's", "which one was that?"]}
 HELD = [("contactos", "delete_group", {"group": "Climbing"}), ("musica", "delete_playlist", {"name": "Road trip"}),
-        ("agenda", "dedupe_meetings", {"title": "Gym"})]
+        ("agenda", "dedupe_events", {"title": "Gym"})]
 
 
 @pytest.fixture

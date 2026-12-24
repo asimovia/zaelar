@@ -205,8 +205,8 @@ def test_saying_yes_travels_as_an_rsvp_and_not_as_a_local_note(_page):
     _open_detail(_page, _invitation())
     _page.locator(".agpacts button", has_text="Sí, voy").click()
     calls = _page.evaluate("window.__calls")
-    assert calls and calls[0][0] == "rsvp_meeting", \
-        "update_meeting is a note he takes about THEM; this one has to reach the organizer"
+    assert calls and calls[0][0] == "reply_to_invite", \
+        "update_event is a note he takes about THEM; this one has to reach the organizer"
     assert calls[0][1]["answer"] == "accepted"
 
 

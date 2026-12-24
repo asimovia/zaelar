@@ -31,10 +31,10 @@ def test_a_window_undo_that_fails_half_way_never_puts_the_same_thing_back_twice(
     db = ag.load_db()
     db["meetings"][0]["repeat"]["freq"] = "daily"              # the series changed since: its skip cannot come back
     store.save("agenda", db)
-    first = ag.apply_action("restore_meeting", {"title": ""})
+    first = ag.apply_action("restore_event", {"title": ""})
     assert first.get("ok") is False, first
     assert len(_creates(google, "Dentista")) == 1, "the dentist is back once"
-    ag.apply_action("restore_meeting", {"title": ""})
+    ag.apply_action("restore_event", {"title": ""})
     assert len(_creates(google, "Dentista")) == 1, "a second undo never creates it again"
 
 
@@ -43,7 +43,7 @@ def test_several_rows_cut_from_a_day_are_all_checked_before_any_is_cut(ag, googl
     ours = {**SERIES, "googleSeriesId": "ownS", "googleCalendarId": "cal"}     # our series, in Google too
     _stored(ag, [ours], _pull([_inst(M, d) for d in DAYS]))
     ids = [m["meetingId"] for m in _rows(ag)]
-    r = ag.apply_action("cancel_meeting", {"meetingIds": ids, "from": DAYS[10]})
+    r = ag.apply_action("delete_event", {"meetingIds": ids, "from": DAYS[10]})
     assert r.get("ok") is False and "No he cambiado nada" in str(r), r
     own = next(m for m in _rows(ag) if m["title"] == "Piano")
     assert own["repeat"]["until"] == WK[-1], "our own series was not cut either"
@@ -52,7 +52,7 @@ def test_several_rows_cut_from_a_day_are_all_checked_before_any_is_cut(ag, googl
 
 def test_whole_false_with_a_day_takes_that_day_of_our_own_series_only(ag, google):
     _stored(ag, [dict(SERIES)])
-    r = ag.apply_action("cancel_meeting", {"meetingId": "own1", "date": WK[2], "whole": "false"})
+    r = ag.apply_action("delete_event", {"meetingId": "own1", "date": WK[2], "whole": "false"})
     assert r.get("ok") is not False, r
     (own,) = _rows(ag)
     assert own["repeat"].get("skip") == [WK[2]], own
@@ -66,7 +66,7 @@ def test_whole_is_read_in_one_place():
 
 def test_one_day_inside_a_plain_stretch_is_said_as_it_is_and_nothing_goes(ag, google):
     _stored(ag, [{"title": "Vacaciones", "date": DAYS[0], "endDate": DAYS[-1], "allDay": True, "meetingId": "hol"}])
-    r = ag.apply_action("cancel_meeting", {"meetingId": "hol", "date": DAYS[3]})
+    r = ag.apply_action("delete_event", {"meetingId": "hol", "date": DAYS[3]})
     assert r.get("ok") is False, r
     said = str(r.get("error") or r.get("detail") or "")
     assert "no cae" not in said and "is not on that day" not in said, said
@@ -87,17 +87,17 @@ def _trip(ag, shape):
 @pytest.mark.parametrize("shape", ["row", "fold"])
 def test_a_trip_named_by_its_first_day_is_one_question_in_either_shape_and_goes_whole_on_yes(ag, google, shape):
     tid = _trip(ag, shape)
-    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0]})
+    r = ag.apply_action("delete_event", {"meetingId": tid, "date": DAYS[0]})
     assert r.get("ok") is False and "stretch_is_one" in str(r), r
     assert "whole" in str(r) and google.calls == [] and len(_rows(ag)) == 1, (r, google.calls)
-    assert ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0], "whole": True}).get("ok") is not False
+    assert ag.apply_action("delete_event", {"meetingId": tid, "date": DAYS[0], "whole": True}).get("ok") is not False
     assert _rows(ag) == [], "the whole trip goes on the yes"
     assert google.calls == ([("delete", M)] if shape == "fold" else []), google.calls
 
 
 def test_only_one_day_of_a_folded_trip_is_said_as_such_and_takes_that_day(ag, google):
     tid = _trip(ag, "fold")
-    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[0], "whole": False})
+    r = ag.apply_action("delete_event", {"meetingId": tid, "date": DAYS[0], "whole": False})
     assert r.get("ok") is not False, r
     assert google.calls == [("delete", f"{M}_{DAYS[0].replace('-', '')}")], google.calls
     (left,) = _rows(ag)
@@ -108,10 +108,10 @@ def test_only_one_day_of_a_folded_trip_is_said_as_such_and_takes_that_day(ag, go
 @pytest.mark.parametrize("day", [2, 4], ids=["inside", "last"])
 def test_any_day_of_a_trip_is_the_same_question_and_whole_true_then_takes_all_of_it(ag, google, shape, day):
     tid = _trip(ag, shape)
-    r = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[day]})
+    r = ag.apply_action("delete_event", {"meetingId": tid, "date": DAYS[day]})
     assert r.get("ok") is False and "stretch_is_one" in str(r), r
     assert google.calls == [] and len(_rows(ag)) == 1
-    done = ag.apply_action("cancel_meeting", {"meetingId": tid, "date": DAYS[day], "whole": True})
+    done = ag.apply_action("delete_event", {"meetingId": tid, "date": DAYS[day], "whole": True})
     assert done.get("ok") is not False, done                  # what our own answer told it to send: never a dead end
     assert _rows(ag) == [], "the whole trip goes"
     assert google.calls == ([("delete", M)] if shape == "fold" else []), google.calls
@@ -127,9 +127,9 @@ def test_the_door_never_fills_an_absent_whole_so_a_day_of_a_trip_is_never_taken_
     from widgets import field_types
     from widgets.agenda import reach
     for sent in ({}, {"whole": None}, {"whole": ""}):
-        got = field_types.coerce("agenda", "cancel_meeting", {"meetingId": "trip", "date": DAYS[2], **sent})
+        got = field_types.coerce("agenda", "delete_event", {"meetingId": "trip", "date": DAYS[2], **sent})
         assert "whole" not in got and not reach.only_the_day(got), (sent, got)
-    got = field_types.coerce("agenda", "cancel_meeting", {"meetingId": "trip", "date": DAYS[2], "whole": "false"})
+    got = field_types.coerce("agenda", "delete_event", {"meetingId": "trip", "date": DAYS[2], "whole": "false"})
     assert got["whole"] is False and reach.only_the_day(got)
 
 

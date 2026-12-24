@@ -13,8 +13,8 @@ KEEP = 40
 
 #: The title as the CALL said it, set by `data.apply_action` before any normalisation (`series.normalize`,
 #: `edit.day_out_of_title`, `title_when.said_when` all rewrite it): the end state is rendered from the call's raw
-#: payload, so that is the spelling the entry must carry. The outermost call wins (an `update_meeting` that hands
-#: its hour to `move_meeting` re-enters with a payload already rewritten).
+#: payload, so that is the spelling the entry must carry. The outermost call wins (an `update_event` that hands
+#: its hour to `move_event` re-enters with a payload already rewritten).
 ASKED: contextvars.ContextVar = contextvars.ContextVar("agenda_asked_title", default=None)
 #: The appointment id the call named (`meetingId`), set the same way: the outermost call wins.
 ASKED_ID: contextvars.ContextVar = contextvars.ContextVar("agenda_asked_id", default=None)

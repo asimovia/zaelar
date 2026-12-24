@@ -1,8 +1,8 @@
 """V2-705 · A DESTRUCTIVE action with no selector is REFUSED at the single funnel — never widened to «all».
 
 Measured 2026-09-15 18:03:25 (session 878b0122): «remove the appointment tomorrow at seven — it was just a
-test» → `agenda.cancel_meeting` with `payload: {}` → every local appointment gone and **147 DELETE requests
-against the operator's real Google Calendar in sixty seconds, 100 accepted**. Every `cancel_meeting` the
+test» → `agenda.delete_event` with `payload: {}` → every local appointment gone and **147 DELETE requests
+against the operator's real Google Calendar in sixty seconds, 100 accepted**. Every `delete_event` the
 model had ever issued arrived empty (3 of 3 in fourteen days); the manifest declares `title: string`; no
 layer between the model and the handler read it.
 
@@ -44,7 +44,7 @@ def agenda(tmp_path, monkeypatch):
 # ── the classification: what counts as destructive, and which key is the selector ──────────────────────
 
 @pytest.mark.parametrize("wid,action,field", [
-    ("agenda", "cancel_meeting", "meetingId"),   # V2-965: its row by id
+    ("agenda", "delete_event", "meetingId"),   # V2-965: its row by id
     ("agenda", "drop", "taskId"),
     ("agenda", "drop_project", "projectId"),
     ("contactos", "remove_contact", "contactId"),
@@ -59,7 +59,7 @@ def test_a_destructive_action_declares_which_key_names_its_target(wid, action, f
 
 
 @pytest.mark.parametrize("wid,action", [
-    ("agenda", "add_meeting"),        # a creation: a missing hour is the handler's business
+    ("agenda", "add_event"),        # a creation: a missing hour is the handler's business
     ("agenda", "show_day"),           # a view
     ("agenda", "not_now"),            # its description says «no la quita» — prose is not the contract
     ("youtube", "filter_list"),       # «q vacío quita el filtro»: same trap
@@ -84,22 +84,22 @@ def test_an_optional_selector_is_not_demanded():
 # ── the refusal ────────────────────────────────────────────────────────────────────────────────────────
 
 def test_the_measured_call_is_refused(agenda):
-    r = contract.guard("agenda", "cancel_meeting", {})
+    r = contract.guard("agenda", "delete_event", {})
     assert r and r["ok"] is False and r["error"] == contract.SELECTOR_MISSING and r["field"] == "meetingId"
 
 
 def test_an_empty_string_is_as_empty_as_a_missing_key(agenda):
-    assert contract.guard("agenda", "cancel_meeting", {"meetingId": "   "})["error"] == contract.SELECTOR_MISSING
+    assert contract.guard("agenda", "delete_event", {"meetingId": "   "})["error"] == contract.SELECTOR_MISSING
     assert contract.guard("agenda", "drop", {"taskId": ""})["error"] == contract.SELECTOR_MISSING
 
 
 def test_a_named_target_goes_through(agenda):
     m1 = agenda.load_db()["meetings"][0]["meetingId"]
-    assert contract.guard("agenda", "cancel_meeting", {"meetingId": m1}) is None
+    assert contract.guard("agenda", "delete_event", {"meetingId": m1}) is None
 
 
 def test_the_refusal_lists_what_the_widget_itself_can_name(agenda):
-    r = contract.guard("agenda", "cancel_meeting", {})
+    r = contract.guard("agenda", "delete_event", {})
     assert any("Dentist" in o for o in r["options"]), r["options"]
     assert "Dentist" in r["message"], "the spoken sentence carries the menu, so the next turn can pick"
 
@@ -107,9 +107,9 @@ def test_the_refusal_lists_what_the_widget_itself_can_name(agenda):
 def test_the_sentence_he_hears_comes_from_the_language_table(agenda, monkeypatch):
     """V2-676/V2-689: a refusal is a text the operator HEARS, so it lives in the table that gets translated."""
     from i18n import langs
-    en = contract.guard("agenda", "cancel_meeting", {})["message"]
+    en = contract.guard("agenda", "delete_event", {})["message"]
     monkeypatch.setattr(langs, "spec", lambda code=None: langs.LANGUAGES["es"])   # the Castilian pack
-    es = contract.guard("agenda", "cancel_meeting", {})["message"]
+    es = contract.guard("agenda", "delete_event", {})["message"]
     assert en != es and "Dentist" in en and "Dentist" in es
     assert "which one" in en.lower() or "which of these" in en.lower()
 
@@ -117,7 +117,7 @@ def test_the_sentence_he_hears_comes_from_the_language_table(agenda, monkeypatch
 def test_the_guard_never_raises(monkeypatch):
     from widgets import runtime
     monkeypatch.setattr(runtime, "get", lambda wid: (_ for _ in ()).throw(RuntimeError("boom")))
-    assert contract.guard("agenda", "cancel_meeting", {}) is not None    # it answers instead of raising
+    assert contract.guard("agenda", "delete_event", {}) is not None    # it answers instead of raising
 
 
 # ── V2-710 T0.3 · and when the guard ITSELF fails, it fails CLOSED ──────────────────────────────────────
@@ -128,7 +128,7 @@ def test_the_guard_never_raises(monkeypatch):
 def test_a_destructive_action_is_REFUSED_when_the_contract_cannot_be_read(monkeypatch):
     from widgets import runtime
     monkeypatch.setattr(runtime, "get", lambda wid: (_ for _ in ()).throw(RuntimeError("boom")))
-    refused = contract.guard("agenda", "cancel_meeting", {"title": "Dentist"})
+    refused = contract.guard("agenda", "delete_event", {"title": "Dentist"})
     assert refused and refused["error"] == contract.GUARD_ERROR, refused
     assert refused["message"], "and the operator hears a sentence, not a code"
 
@@ -138,14 +138,14 @@ def test_a_harmless_action_still_goes_through_when_the_contract_cannot_be_read(m
     nothing to protect on a `show_view`."""
     from widgets import runtime
     monkeypatch.setattr(runtime, "get", lambda wid: (_ for _ in ()).throw(RuntimeError("boom")))
-    assert contract.guard("agenda", "add_meeting", {"title": "x"}) is None
+    assert contract.guard("agenda", "add_event", {"title": "x"}) is None
 
 
 def test_the_funnel_cannot_swallow_the_refusal(agenda, monkeypatch):
     """The guard's decision reaches the caller: no frame between it and the answer may drop it."""
     from widgets import runtime, server_api
     monkeypatch.setattr(runtime, "get", lambda wid: (_ for _ in ()).throw(RuntimeError("boom")))
-    res = asyncio.run(server_api.brain_action("agenda", "cancel_meeting", {"title": "Dentist"}))
+    res = asyncio.run(server_api.brain_action("agenda", "delete_event", {"title": "Dentist"}))
     assert res.get("ok") is False and res.get("error") == contract.GUARD_ERROR, res
     assert len(agenda.load_db()["meetings"]) == 3, "and nothing was removed while the contract was blind"
 
@@ -154,9 +154,9 @@ def test_the_sentence_for_a_blind_guard_comes_from_the_language_table(monkeypatc
     from i18n import langs
     from widgets import runtime
     monkeypatch.setattr(runtime, "get", lambda wid: (_ for _ in ()).throw(RuntimeError("boom")))
-    en = contract.guard("agenda", "cancel_meeting", {"title": "x"})["message"]
+    en = contract.guard("agenda", "delete_event", {"title": "x"})["message"]
     monkeypatch.setattr(langs, "spec", lambda code=None: langs.LANGUAGES["es"])   # the Castilian pack
-    es = contract.guard("agenda", "cancel_meeting", {"title": "x"})["message"]
+    es = contract.guard("agenda", "delete_event", {"title": "x"})["message"]
     assert en != es and en and es
 
 
@@ -167,7 +167,7 @@ def test_through_the_funnel_the_calendar_is_untouched_and_google_is_never_called
     calls = []
     monkeypatch.setattr(gcal, "delete_google", lambda m: calls.append(m) or True)
     from widgets import server_api
-    res = asyncio.run(server_api.brain_action("agenda", "cancel_meeting", {}))
+    res = asyncio.run(server_api.brain_action("agenda", "delete_event", {}))
     assert res.get("ok") is False and res.get("error") == contract.SELECTOR_MISSING
     assert len(agenda.load_db()["meetings"]) == 3, "the empty selector deleted nothing"
     assert calls == [], "and Google was never asked to delete anything"
@@ -178,7 +178,7 @@ def test_the_refusal_is_observable(agenda, monkeypatch):
     from voice import observer
     monkeypatch.setattr(observer, "emit", lambda cat, kind, **kw: seen.append((cat, kind, kw)))
     from widgets import server_api
-    asyncio.run(server_api.brain_action("agenda", "cancel_meeting", {}))
+    asyncio.run(server_api.brain_action("agenda", "delete_event", {}))
     labels = [k for _, k, _ in seen]
     assert "action_refused" in labels, labels
 
@@ -221,7 +221,7 @@ def test_the_menu_starts_with_the_soonest_appointment(tmp_path, monkeypatch):
     ]
     store.save(ag.WIDGET_ID, db)
 
-    menu = contract.guard("agenda", "cancel_meeting", {})["options"]
+    menu = contract.guard("agenda", "delete_event", {})["options"]
     assert menu, "the refusal has to offer something"
     assert "Dentist" in menu[0], f"the soonest appointment must lead the menu, got {menu}"
     assert menu.index([o for o in menu if "Cryptonite" in o][0]) < \
@@ -258,7 +258,7 @@ _DESTRUCTIVE_AND_FAST = {
     # V2-901 — one of his bikes, named: its rides are KEPT (left unassigned or moved to another bike), and a bike with
     # rides answers how many and waits for which before deleting anything.
     ("cycling", "delete_bike"),
-    # `agenda:cancel_meeting` left this set in V2-965: it declares `confirm: true`, and its radius (the ids it
+    # `agenda:delete_event` left this set in V2-965: it declares `confirm: true`, and its radius (the ids it
     # names) lets ONE id run while a batch of several asks once, naming each (test_every_row_act_names_its_row_by_id).
     ("agenda", "drop"),                    # a task the operator drops; the store snapshots what it wrote
     # V2-744 — ONE item out of one of his own lists («borra el ítem 2 de la compra»), and the whole point

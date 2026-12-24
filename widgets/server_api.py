@@ -372,7 +372,7 @@ async def _dispatch(wid: str, action: str, payload: dict):
     from . import text_home   # V2-807 T-09: a held message's text written on another card lands on its row
     if (home := text_home.route(wid, action, payload)) is not None:
         text_home.record(home); return await _dispatch(home["widget"], home["action"], home["payload"])  # noqa: E702
-    refused = contract.guard(wid, action, payload)
+    refused = contract.unknown_act(wid, action) or contract.guard(wid, action, payload)   # an undeclared act: refused
     if refused is not None:
         return _refused(wid, action, refused)
     # Step 0b (V2-707 F1): the GENERIC DATA DOOR. An operation the widget does not DECLARE — «delete every

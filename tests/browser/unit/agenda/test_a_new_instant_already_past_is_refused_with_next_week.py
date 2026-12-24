@@ -63,7 +63,7 @@ def _stored(title: str) -> list[dict]:
 ])
 def test_a_meeting_already_past_is_refused_with_the_same_weekday_one_week_on(at, now, payload, resolved, nxt):
     at(*now)
-    got = _add("add_meeting", payload)
+    got = _add("add_event", payload)
     assert got.get("ok") is False and got.get("error") == "in_the_past", got
     assert (got["resolved"], got["next"]) == (resolved, nxt) and "message" not in got and not got.get("say")
     assert not _stored(payload["title"]), "a past instant was stored"
@@ -78,7 +78,7 @@ def test_a_task_or_reminder_already_past_is_refused_too(at, action):
 
 def test_what_he_tells_of_as_done_is_kept_and_a_reminder_never_is(at):
     at(*WED_NOON)
-    assert _add("add_meeting", {"title": "w_dentist", "date": "2026-12-08", "startTime": "10:00",
+    assert _add("add_event", {"title": "w_dentist", "date": "2026-12-08", "startTime": "10:00",
                                 "happened": True}).get("ok") is not False
     assert _stored("w_dentist")
     assert _add("add_reminder", {"title": "w_pills", "date": "2026-12-08", "time": "10:00",
@@ -93,24 +93,24 @@ def test_what_he_tells_of_as_done_is_kept_and_a_reminder_never_is(at):
 ])
 def test_an_instant_still_to_come_is_stored(at, payload):
     at(*WED_NOON)
-    assert _add("add_meeting", payload).get("ok") is not False
+    assert _add("add_event", payload).get("ok") is not False
     assert _stored("w_later")
 
 
 def test_every_door_reads_the_same_refusal_before_asking(at):
     at(*WED_NOON)
     from widgets import contract
-    got = contract.would_refuse("agenda", "add_meeting", {"title": "w_x", "when": "wed 2026-12-09 09:00"})
+    got = contract.would_refuse("agenda", "add_event", {"title": "w_x", "when": "wed 2026-12-09 09:00"})
     assert got and got["error"] == "in_the_past" and got["next"] == "wed 2026-12-16 09:00", got
-    assert contract.would_refuse("agenda", "add_meeting", {"title": "w_x", "when": "wed 2026-12-16 09:00"}) is None
+    assert contract.would_refuse("agenda", "add_event", {"title": "w_x", "when": "wed 2026-12-16 09:00"}) is None
 
 
 @pytest.mark.parametrize("date", ["2026-02-31", "", "someday"])
 def test_what_names_no_instant_is_not_its_to_refuse(at, date):
     at(*WED_NOON)
     from widgets.agenda import past
-    assert past.refusal("add_meeting", {"title": "w", "date": date, "startTime": "09:00"}) is None
-    assert past.refusal("add_meeting", {"title": "w", "date": "2026-12-01", "startTime": "27:75"}) is None
+    assert past.refusal("add_event", {"title": "w", "date": date, "startTime": "09:00"}) is None
+    assert past.refusal("add_event", {"title": "w", "date": "2026-12-01", "startTime": "27:75"}) is None
 
 
 @pytest.mark.parametrize("payload", [{"title": "w_slot", "date": "2026-12-08", "startTime": "10:00"},   # yesterday
@@ -120,7 +120,7 @@ def test_a_past_slot_he_picks_on_the_screen_is_saved(at, payload):
     model's guess, so the act saves it — the refusal is asked only where a model writes."""
     at(*WED_NOON)
     from widgets.agenda import data as agenda
-    assert agenda.apply_action("add_meeting", dict(payload)).get("ok") is not False
+    assert agenda.apply_action("add_event", dict(payload)).get("ok") is not False
     assert _stored("w_slot")
 
 
@@ -130,10 +130,10 @@ def test_the_managers_door_refuses_a_past_instant_and_the_workers_reads_the_same
     import asyncio
     from widgets import contract, server_api
     at(*WED_NOON)
-    got = asyncio.run(server_api.brain_action("agenda", "add_meeting", {"title": "w_mgr", "when": "wed 2026-12-09 09:00"}))
+    got = asyncio.run(server_api.brain_action("agenda", "add_event", {"title": "w_mgr", "when": "wed 2026-12-09 09:00"}))
     assert got.get("error") == "in_the_past", got
     assert not _stored("w_mgr")
-    assert contract.would_refuse("agenda", "add_meeting", {"title": "w_mgr", "when": "wed 2026-12-09 09:00"})["error"] \
+    assert contract.would_refuse("agenda", "add_event", {"title": "w_mgr", "when": "wed 2026-12-09 09:00"})["error"] \
         == "in_the_past"
 
 
@@ -150,7 +150,7 @@ YEAR_END = dt.datetime(2026, 12, 31, 22, 0)
 ])
 def test_a_relative_day_already_gone_is_read_on_the_clock_given(payload, resolved, nxt):
     from widgets.agenda import past
-    got = past.refusal("add_meeting", {"title": "w_x", **payload}, now=YEAR_END)
+    got = past.refusal("add_event", {"title": "w_x", **payload}, now=YEAR_END)
     assert got and (got["resolved"], got["next"]) == (resolved, nxt), got
 
 
@@ -159,16 +159,16 @@ def test_a_relative_day_already_gone_is_read_on_the_clock_given(payload, resolve
                                      {"date": "thursday", "startTime": "21:00"}])    # 0c: today's hour gone → next week
 def test_a_relative_day_still_ahead_on_that_clock_passes(payload):
     from widgets.agenda import past
-    assert past.refusal("add_meeting", {"title": "w_x", **payload}, now=YEAR_END) is None
+    assert past.refusal("add_event", {"title": "w_x", **payload}, now=YEAR_END) is None
 
 
 def test_with_no_clock_given_it_is_the_agendas_and_an_explicit_one_wins(monkeypatch):
     from widgets.agenda import past
     monkeypatch.setattr(past, "_clock", lambda: YEAR_END)
-    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"})["resolved"] \
+    assert past.refusal("add_event", {"title": "w_x", "date": "today", "startTime": "21:00"})["resolved"] \
         == "thu 2026-12-31 21:00"
     early = dt.datetime(2026, 12, 31, 8, 0)                       # an explicit clock the same day, before 21:00
-    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=early) is None
+    assert past.refusal("add_event", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=early) is None
 
 
 def test_disarm_a_day_read_on_another_clock_misjudges_it(monkeypatch):
@@ -177,4 +177,4 @@ def test_disarm_a_day_read_on_another_clock_misjudges_it(monkeypatch):
     from widgets.agenda import past, when
     real, other = when._read_date, dt.datetime(2027, 12, 31, 22, 0)
     monkeypatch.setattr(when, "_read_date", lambda raw, at="", now=None: real(raw, at, other))
-    assert past.refusal("add_meeting", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=YEAR_END) is None
+    assert past.refusal("add_event", {"title": "w_x", "date": "today", "startTime": "21:00"}, now=YEAR_END) is None

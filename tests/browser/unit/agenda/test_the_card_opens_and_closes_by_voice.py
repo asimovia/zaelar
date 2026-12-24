@@ -1,7 +1,7 @@
 """V2-770 — rendered: «ábreme la cita del piano» puts that appointment's card on screen, on its day, and
 «cierra la ficha» takes it away without moving anything else.
 
-The data is the product's own `view_data()` after real `open_meeting` / `close_meeting` calls; the card is the
+The data is the product's own `view_data()` after real `open_event` / `close_event` calls; the card is the
 real `widget.js`, re-rendered with each new payload exactly as the canvas does when the store changes.
 """
 from __future__ import annotations
@@ -51,12 +51,12 @@ def views():
     gcal.svc = lambda: None
     try:
         agenda.apply_action("clear_all", {})
-        agenda.apply_action("add_meeting", {
+        agenda.apply_action("add_event", {
             "title": "Piano de Abril", "date": TUE.isoformat(), "startTime": "15:15", "endTime": "16:00",
             "repeat": "weekly", "until": (TUE + dt.timedelta(weeks=10)).isoformat()})
         plain = agenda.view_data()
-        opened = agenda.apply_action("open_meeting", {"title": "piano", "date": WK3.isoformat()})
-        closed = agenda.apply_action("close_meeting", {})
+        opened = agenda.apply_action("open_event", {"title": "piano", "date": WK3.isoformat()})
+        closed = agenda.apply_action("close_event", {})
         yield plain, opened, closed
         agenda.apply_action("clear_all", {})
     finally:

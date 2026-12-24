@@ -31,9 +31,9 @@ def _rows(ag, title):
 
 
 def test_the_all_day_twin_becomes_the_span(ag, span_view):
-    assert ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "startTime": "00:00",
+    assert ag.apply_action("add_event", {"title": "Anna vacation", "date": "2026-12-20", "startTime": "00:00",
                                            "endTime": "23:59", "allDay": True}).get("ok") is not False
-    r = ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "endDate": "2027-01-04",
+    r = ag.apply_action("add_event", {"title": "Anna vacation", "date": "2026-12-20", "endDate": "2027-01-04",
                                         "allDay": True})
     assert r.get("ok") is not False, r
     rows = _rows(ag, "Anna vacation")
@@ -47,8 +47,8 @@ def test_the_all_day_twin_becomes_the_span(ag, span_view):
 
 
 def test_the_timed_twin_takes_a_series(ag):
-    ag.apply_action("add_meeting", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00"})
-    r = ag.apply_action("add_meeting", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
+    ag.apply_action("add_event", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00"})
+    r = ag.apply_action("add_event", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
                                         "repeat": "weekly", "until": "2026-12-31"})
     assert r.get("ok") is not False, r
     rows = _rows(ag, "Yoga")
@@ -56,12 +56,12 @@ def test_the_timed_twin_takes_a_series(ag):
 
 
 def test_a_rule_the_row_already_has_is_not_overwritten_by_a_twin(ag):
-    ag.apply_action("add_meeting", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
+    ag.apply_action("add_event", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
                                     "repeat": "weekly", "until": "2026-12-31"})
-    ag.apply_action("add_meeting", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
+    ag.apply_action("add_event", {"title": "Yoga", "date": "2026-10-01", "startTime": "18:00", "endTime": "19:00",
                                     "repeat": "daily", "until": "2026-10-10"})
     rows = _rows(ag, "Yoga")
-    assert len(rows) == 1 and rows[0]["repeat"]["freq"] == "weekly", "changing a rule is update_meeting's, with his words"
+    assert len(rows) == 1 and rows[0]["repeat"]["freq"] == "weekly", "changing a rule is update_event's, with his words"
 
 
 def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag, span_view):
@@ -71,9 +71,9 @@ def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag, span
     the model had no name for. The declared shape — `allDay` + `date` + `until`, no `repeat` — is one row, every day."""
     import json
     from pathlib import Path
-    add = json.loads((Path(ag.__file__).parent / "manifest.json").read_text("utf-8"))["actions"]["add_meeting"]
+    add = json.loads((Path(ag.__file__).parent / "manifest.json").read_text("utf-8"))["actions"]["add_event"]
     assert "tramo" in add["payload"]["until"], "the span is not declared"   # read where it is filled: the field
-    r = ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "until": "2027-01-04",
+    r = ag.apply_action("add_event", {"title": "Anna vacation", "date": "2026-12-20", "until": "2027-01-04",
                                         "allDay": True})
     assert r.get("ok") is not False, r
     rows = _rows(ag, "Anna vacation")
@@ -85,11 +85,11 @@ def test_a_stay_of_several_days_is_declared_so_the_model_can_ask_for_it(ag, span
 def test_finding_a_free_slot_is_declared_a_question_not_a_booking(ag):
     """Demo passes 2026-09-28 (full12, full13 C2): «find me a free 45 minutes tomorrow afternoon to talk with rowan»
     booked «Call with Rowan» on his real calendar; the next order («ok book it, call it catch up with rowan») then
-    booked a SECOND one at the same hour and C4 had to ask which to move. The only description of `add_meeting`
+    booked a SECOND one at the same hour and C4 had to ask which to move. The only description of `add_event`
     the model reads said what it adds, never when it must not."""
     import json
     from pathlib import Path
-    desc = json.loads((Path(ag.__file__).parent / "manifest.json").read_text("utf-8"))["actions"]["add_meeting"]["desc"]
+    desc = json.loads((Path(ag.__file__).parent / "manifest.json").read_text("utf-8"))["actions"]["add_event"]["desc"]
     assert "SOLO cuando él pide" in desc and "es una PREGUNTA" in desc
 
 
@@ -97,9 +97,9 @@ def test_finding_free_time_is_an_action_that_books_nothing(ag, monkeypatch):
     """Demo passes 2026-09-28 (C2, three running): «find me a free 45 minutes tomorrow afternoon to talk with rowan»
     booked the meeting — the description said it was a question, but the agenda had no action that FINDS time, so
     the model took the nearest one, which writes. `find_free` answers the question and writes no meeting."""
-    ag.apply_action("add_meeting", {"title": "Weekly review", "date": "2026-10-06", "startTime": "09:00",
+    ag.apply_action("add_event", {"title": "Weekly review", "date": "2026-10-06", "startTime": "09:00",
                                     "endTime": "09:30"})
-    ag.apply_action("add_meeting", {"title": "Architecture", "date": "2026-10-06", "startTime": "15:00",
+    ag.apply_action("add_event", {"title": "Architecture", "date": "2026-10-06", "startTime": "15:00",
                                     "endTime": "15:30"})
     before = len(ag.load_db()["meetings"])
     got = ag.apply_action("find_free", {"date": "2026-10-06", "duration_min": 45, "from": "12:00",
@@ -117,9 +117,9 @@ def test_free_days_across_a_stretch_are_found_without_booking(ag):
     """full18 R3: «find me five days in her vacation where i'm free» — find_free looked at one day only, the model
     called nothing and the turn went to a worker. With `until` it reads every day of the stretch; her vacation
     (all-day) blocks nothing by the clock."""
-    ag.apply_action("add_meeting", {"title": "Anna vacation", "date": "2026-12-20", "until": "2027-01-04",
+    ag.apply_action("add_event", {"title": "Anna vacation", "date": "2026-12-20", "until": "2027-01-04",
                                     "allDay": True})
-    ag.apply_action("add_meeting", {"title": "Dentist", "date": "2026-12-22", "startTime": "10:00",
+    ag.apply_action("add_event", {"title": "Dentist", "date": "2026-12-22", "startTime": "10:00",
                                     "endTime": "11:00"})
     before = len(ag.load_db()["meetings"])
     got = ag.apply_action("find_free", {"date": "2026-12-20", "until": "2026-12-24"})
@@ -138,6 +138,6 @@ def test_a_free_time_search_with_no_day_is_refused_not_answered_for_today(ag):
 
 def test_dates_under_from_and_to_are_the_stretch(ag):
     """full21 R3: the model sent the vacation as {from: 2026-12-20, to: 2027-01-04} — dates, not clock times."""
-    ag.apply_action("add_meeting", {"title": "Dentist", "date": "2026-12-22", "startTime": "10:00", "endTime": "11:00"})
+    ag.apply_action("add_event", {"title": "Dentist", "date": "2026-12-22", "startTime": "10:00", "endTime": "11:00"})
     got = ag.apply_action("find_free", {"duration": "5 days", "from": "2026-12-20", "to": "2026-12-24"})
     assert got["ok"] and got["free_days"] == ["2026-12-20", "2026-12-21", "2026-12-23", "2026-12-24"], got

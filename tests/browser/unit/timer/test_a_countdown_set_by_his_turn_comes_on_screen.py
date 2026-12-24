@@ -8,7 +8,7 @@ derived — and the turn's one door (`canvas_visibility.present`, `reason=produc
 the card for them alone. `pause` and `reset` stay controls: no mount, and a show on them is still a drag.
 
 Why not «every ok act on a closed card shows it»: measured on the catalogue, 165 offered acts are writes (agenda's
-`add_meeting`, messaging's `archive`, contacts…); a default flip would open a card on every one of them.
+`add_event`, messaging's `archive`, contacts…); a default flip would open a card on every one of them.
 """
 from __future__ import annotations
 

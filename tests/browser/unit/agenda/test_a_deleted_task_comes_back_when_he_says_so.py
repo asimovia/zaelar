@@ -65,7 +65,7 @@ def test_deleting_a_task_never_asks_for_confirmation():
     """`confirm: true` is what makes the FlashBrain stop and ask (`widgets/actions.CONFIRM`). His rule says
     the agenda goes direct, so the two row verbs must not carry it."""
     m = json.loads((ENGINE / "widgets" / "agenda" / "manifest.json").read_text(encoding="utf-8"))
-    for name in ("delete_task", "add_task", "restore"):
+    for name in ("delete_task", "add_task", "restore_task"):
         assert m["actions"][name].get("confirm") is not True, f"«{name}» would stop and ask"
 
 
@@ -82,21 +82,21 @@ def test_the_delete_happens_at_once_and_says_it_can_be_undone(ag, obra):
 def test_the_row_comes_back_in_the_slot_it_was_read_from(ag, obra):
     assert _nos(ag, obra)[0] == (1, "comprar el pan")
     said("delete_task", {"task": "1", "list": "Obra"})
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     assert _nos(ag, obra) == [(1, "comprar el pan"), (2, "pintar el techo"), (3, "llamar al fontanero")]
 
 
 def test_a_middle_row_comes_back_to_the_middle(ag, obra):
     said("delete_task", {"task": "2", "list": "Obra"})
     assert _titles(ag, obra) == ["comprar el pan", "llamar al fontanero"]
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo", "llamar al fontanero"]
 
 
 def test_the_restored_row_is_the_same_row_and_not_a_copy_of_its_title(ag, obra):
     before = next(t for t in ag.load_db()["tasks"] if t["title"] == "comprar el pan")
     said("delete_task", {"task": "1", "list": "Obra"})
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     after = next(t for t in ag.load_db()["tasks"] if t["title"] == "comprar el pan")
     assert after == before, "the row came back rebuilt instead of restored"
 
@@ -105,21 +105,21 @@ def test_no_internal_bookkeeping_leaks_into_the_restored_row(ag, obra):
     """The slot travels in the trash entry, never in the task. A `_pos` left on the row would reach the
     render, the digest and Google's sync as a field of the operator's data."""
     said("delete_task", {"task": "1", "list": "Obra"})
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     assert all("_pos" not in t for t in ag.load_db()["tasks"])
 
 
 def test_emptying_a_list_is_undoable_whole(ag, obra):
     said("clear_list", {"list": "Obra"})
     assert _titles(ag, obra) == []
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo", "llamar al fontanero"]
 
 
 def test_deleting_a_list_brings_back_the_list_and_its_rows(ag, obra):
     said("delete_list", {"list": "Obra"})
     assert all(l["id"] != obra for l in ag.view_data()["tasks"]["lists"])
-    ag.apply_action("restore", {"what": "obra"})
+    ag.apply_action("restore_task", {"what": "obra"})
     assert any(l["id"] == obra for l in ag.view_data()["tasks"]["lists"])
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo", "llamar al fontanero"]
 
@@ -128,7 +128,7 @@ def test_the_list_comes_back_BEFORE_its_rows_or_they_are_homeless(ag, obra):
     """`migrate` moves a task whose list does not exist into General — so a restore that puts the rows back
     first and the list second loses them to the general list on the very next read."""
     said("delete_list", {"list": "Obra"})
-    ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
     from widgets.agenda import tasklists
     from widgets.agenda import task_read as _task_read_m
     assert _titles(ag, _task_read_m.GENERAL) == []
@@ -137,14 +137,14 @@ def test_the_list_comes_back_BEFORE_its_rows_or_they_are_homeless(ag, obra):
 def test_he_can_name_which_removal_he_wants_back(ag, obra):
     said("delete_task", {"task": "comprar el pan", "list": "Obra"})
     said("delete_task", {"task": "llamar al fontanero", "list": "Obra"})
-    ag.apply_action("restore", {"what": "comprar el pan"})
+    ag.apply_action("restore_task", {"what": "comprar el pan"})
     assert _titles(ag, obra) == ["comprar el pan", "pintar el techo"]
 
 
 def test_restoring_twice_does_not_duplicate_the_row(ag, obra):
     said("delete_task", {"task": "1", "list": "Obra"})
-    ag.apply_action("restore", {})
-    out = ag.apply_action("restore", {})
+    ag.apply_action("restore_task", {})
+    out = ag.apply_action("restore_task", {})
     assert _titles(ag, obra).count("comprar el pan") == 1
     assert "papelera" in json.dumps(out, ensure_ascii=False), "an empty trash has to SAY it is empty"
 
@@ -153,11 +153,11 @@ def test_an_empty_trash_refuses_and_names_what_it_has(ag, obra):
     from widgets.agenda import tasklists
     from widgets.agenda import task_read as _task_read_m
     db = ag.load_db()
-    out = tasklists.apply("restore", {"what": "una lista que nunca existió"}, db)
+    out = tasklists.apply("restore_task", {"what": "una lista que nunca existió"}, db)
     assert out["ok"] is False
     said("delete_task", {"task": "1", "list": "Obra"})
     db = ag.load_db()
-    out = tasklists.apply("restore", {"what": "una lista que nunca existió"}, db)
+    out = tasklists.apply("restore_task", {"what": "una lista que nunca existió"}, db)
     assert out["ok"] is False and "comprar el pan" in out["error"], "it has to say what it DOES hold"
 
 
@@ -175,7 +175,7 @@ def test_the_trash_is_bounded(ag, obra):
 def test_the_way_back_is_declared_where_the_model_can_pick_it():
     """V2-540 again: a capability the manifest does not name is one the model narrates instead of doing."""
     m = json.loads((ENGINE / "widgets" / "agenda" / "manifest.json").read_text(encoding="utf-8"))
-    assert "restore" in m["actions"]
+    assert "restore_task" in m["actions"]
     from widgets.agenda import tasklists
     from widgets.agenda import task_read as _task_read_m
-    assert "restore" in tasklists.ACTIONS
+    assert "restore_task" in tasklists.ACTIONS

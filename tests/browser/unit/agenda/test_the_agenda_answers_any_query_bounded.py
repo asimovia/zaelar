@@ -84,21 +84,21 @@ def test_a_daily_series_over_a_year_is_cut_in_time_order_and_says_how_many_more(
 def test_a_birthday_forever_is_read_three_years_out_and_its_series_ends_from_a_date(ag):
     today = _dt.date.today()
     first = _dt.date(today.year, 3, 4).isoformat()
-    res = ag.apply_action("add_meeting", {"title": "Cumpleaños de Ana", "date": first, "allDay": True,
+    res = ag.apply_action("add_event", {"title": "Cumpleaños de Ana", "date": first, "allDay": True,
                                           "repeat": "yearly", "category": "birthday"})
     assert res.get("ok") is not False, res
     out = _list({"date>=": f"{today.year + 3}-01-01", "date<=": f"{today.year + 3}-12-31", "kind": "birthday"})
     assert [(r["date"], r["kind"]) for r in out["rows"]] == [(f"{today.year + 3}-03-04", "birthday")]
     mid = out["rows"][0]["id"]                     # what the query hands back is what an edit names
-    one = ag.apply_action("cancel_meeting", {"meetingId": mid, "date": f"{today.year + 2}-03-04"})
+    one = ag.apply_action("delete_event", {"meetingId": mid, "date": f"{today.year + 2}-03-04"})
     assert one.get("ok") is not False, one
     span = {"date>=": f"{today.year + 1}-01-01", "date<=": f"{today.year + 2}-12-31", "kind": "birthday"}
     assert [r["date"][:4] for r in _list(span)["rows"]] == [str(today.year + 1)]
-    cut = ag.apply_action("cancel_meeting", {"meetingId": mid, "from": f"{today.year + 3}-01-01"})
+    cut = ag.apply_action("delete_event", {"meetingId": mid, "from": f"{today.year + 3}-01-01"})
     assert cut.get("ok") is not False, cut
     later = {"date>=": f"{today.year + 3}-01-01", "date<=": f"{today.year + 4}-03-31", "kind": "birthday"}
     assert _list(later)["n"] == 0
-    gone = ag.apply_action("cancel_meeting", {"meetingId": mid, "whole": True})
+    gone = ag.apply_action("delete_event", {"meetingId": mid, "whole": True})
     assert gone.get("ok") is not False, gone
     assert _list({"date>=": f"{today.year + 1}-01-01", "date<=": f"{today.year + 1}-12-31", "kind": "birthday"})["n"] == 0
 
@@ -107,7 +107,7 @@ def test_a_timed_stretch_is_one_row_on_every_day_it_covers(ag):
     d = _dt.date.today() + _dt.timedelta(days=30)
     fri = d + _dt.timedelta(days=(4 - d.weekday()) % 7)
     sun = fri + _dt.timedelta(days=2)
-    res = ag.apply_action("add_meeting", {"title": "Weekend trip", "date": fri.isoformat(), "startTime": "18:00",
+    res = ag.apply_action("add_event", {"title": "Weekend trip", "date": fri.isoformat(), "startTime": "18:00",
                                           "endTime": "20:00", "endDate": sun.isoformat()})
     assert res.get("ok") is not False, res
     rows = [m for m in ag.load_db()["meetings"] if m.get("title") == "Weekend trip"]
@@ -192,10 +192,10 @@ def test_the_read_names_the_collections_a_query_reads_and_takes_the_query_as_a_l
 def test_from_beside_whole_cuts_the_series_never_removes_it(ag):
     """Measured on the real model: «delete her birthday from 2029 on» came as {whole, from} and every year went."""
     y = _dt.date.today().year
-    ag.apply_action("add_meeting", {"title": "Cumpleaños de Ana", "date": f"{y + 1}-03-04", "allDay": True,
+    ag.apply_action("add_event", {"title": "Cumpleaños de Ana", "date": f"{y + 1}-03-04", "allDay": True,
                                     "repeat": "yearly", "category": "birthday"})
     mid = next(m["meetingId"] for m in ag.load_db()["meetings"] if "Ana" in m["title"])
-    res = ag.apply_action("cancel_meeting", {"meetingId": mid, "whole": True, "from": f"{y + 3}-01-01"})
+    res = ag.apply_action("delete_event", {"meetingId": mid, "whole": True, "from": f"{y + 3}-01-01"})
     assert res.get("ok") is not False, res
     left = [r["date"] for yr in range(y + 1, y + 5)            # a year a read: 400 days is the bound
             for r in _list({"date>=": f"{yr}-01-01", "date<=": f"{yr}-12-31", "kind": "birthday"})["rows"]]
@@ -214,8 +214,8 @@ def test_a_rule_sent_to_the_one_off_notice_names_the_act_that_takes_it(ag):
     from widgets import contract
     got = contract.undeclared("agenda", "add_reminder", {"payload": {"title": "", "notice_at": ""}},
                               {"title": "Ana", "recurrence": "yearly"}, field_scope="every act")
-    assert got["error"] == "field_unknown" and "add_meeting" in got["detail"]
-    assert contract.fold_aliases("agenda", "add_meeting", {"title": "Ana", "recurrence": "yearly"}).get("repeat") == "yearly"
+    assert got["error"] == "field_unknown" and "add_event" in got["detail"]
+    assert contract.fold_aliases("agenda", "add_event", {"title": "Ana", "recurrence": "yearly"}).get("repeat") == "yearly"
 
 
 @pytest.mark.parametrize("said", ["birthday", "Birthday", "cumpleaños", "Cumpleaños"])
@@ -223,12 +223,12 @@ def test_a_category_in_either_language_lands_as_its_one_declared_value(said):
     """The Advisor's patch-read of #782: `category` is a declared value set and each value's word in each language is in
     the pack (`values.agenda.category`), so «cumpleaños» and «birthday» are one value; one the set lacks is refused."""
     from widgets import field_types
-    assert field_types.coerce("agenda", "add_meeting", {"category": said})["category"] == "birthday"
-    assert field_types.coerce("agenda", "update_meeting", {"category": "trabajo"})["category"] == "work"
-    assert field_types.unknown_value("agenda", "add_meeting", {"category": said}) is None
+    assert field_types.coerce("agenda", "add_event", {"category": said})["category"] == "birthday"
+    assert field_types.coerce("agenda", "update_event", {"category": "trabajo"})["category"] == "work"
+    assert field_types.unknown_value("agenda", "add_event", {"category": said}) is None
     # his own word is kept as it came, a free colour with no kind: never refused (a refusal costs him a turn)
-    assert field_types.unknown_value("agenda", "add_meeting", {"category": "dentista"}) is None
-    assert field_types.coerce("agenda", "add_meeting", {"category": "dentista"})["category"] == "dentista"
+    assert field_types.unknown_value("agenda", "add_event", {"category": "dentista"}) is None
+    assert field_types.coerce("agenda", "add_event", {"category": "dentista"})["category"] == "dentista"
 
 
 def test_a_kind_is_what_the_record_declares_never_a_literal(ag, monkeypatch):
@@ -249,7 +249,7 @@ def test_a_rule_in_a_day_field_is_refused_naming_where_a_rule_goes(rule):
     `rule` — read from the manifest, never a hard-coded action."""
     from widgets import field_types
     detail = field_types.model_form("agenda", "add_reminder", {"title": "x", "when": rule})["detail"]
-    assert "`add_meeting.repeat`" in detail
+    assert "`add_event.repeat`" in detail
 
 
 def test_a_date_in_the_wrong_form_is_not_told_about_rules(monkeypatch):
@@ -261,7 +261,7 @@ def test_a_date_in_the_wrong_form_is_not_told_about_rules(monkeypatch):
 
 
 def test_his_own_category_is_kept_and_reads_back_with_no_kind(ag):
-    res = ag.apply_action("add_meeting", {"title": "Revisión", "date": _day(6), "startTime": "10:00",
+    res = ag.apply_action("add_event", {"title": "Revisión", "date": _day(6), "startTime": "10:00",
                                            "category": "dentista"})
     assert (res.get("stored") or {}).get("category") == "dentista", res
     row = [r for r in _list({"date": _day(6)})["rows"] if r.get("title") == "Revisión"]

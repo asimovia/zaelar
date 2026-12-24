@@ -161,9 +161,9 @@ def test_a_weekly_series_is_one_row_drawn_on_its_days_never_as_a_bar(ag):
 def test_the_whole_stretch_is_one_question_one_call_one_trash_entry_and_comes_back_once(ag, google):
     (row,) = _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
     from widgets.agenda import confirm
-    item = confirm.confirm_values("cancel_meeting", {"meetingId": row["meetingId"]})["item"]
+    item = confirm.confirm_values("delete_event", {"meetingId": row["meetingId"]})["item"]
     assert item.count("Ausencia") == 1 and " – " in item and "19" in item, item       # named ONCE, first and last
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"]})           # no scope: a stretch goes whole
+    r = ag.apply_action("delete_event", {"meetingId": row["meetingId"]})           # no scope: a stretch goes whole
     assert r.get("ok") is not False, r
     assert google.calls == [("delete", M)] and _rows(ag) == []
     assert len(ag.load_db()["meetingTrash"]) == 1
@@ -172,7 +172,7 @@ def test_the_whole_stretch_is_one_question_one_call_one_trash_entry_and_comes_ba
     assert db["meetings"] == []
     from widgets import store
     store.save("agenda", db)
-    assert ag.apply_action("restore_meeting", {"title": "Ausencia"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Ausencia"}).get("ok") is not False
     (create,) = [c for c in google.calls if c[0] == "create"]
     assert create[1]["start"] == {"date": DAYS[0]} and create[1]["end"] == {"date": "2027-01-20"}, create
     assert "recurrence" not in create[1], "a stretch comes back as ONE event with its real end"
@@ -184,9 +184,9 @@ def test_the_whole_stretch_is_one_question_one_call_one_trash_entry_and_comes_ba
 
 def test_one_day_takes_that_day_only(ag, google):
     (row,) = _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
-    asked = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "date": DAYS[4]})
+    asked = ag.apply_action("delete_event", {"meetingId": row["meetingId"], "date": DAYS[4]})
     assert asked.get("ok") is False and "stretch_is_one" in str(asked) and google.calls == [], asked   # V2-980-T10
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "date": DAYS[4], "whole": False})
+    r = ag.apply_action("delete_event", {"meetingId": row["meetingId"], "date": DAYS[4], "whole": False})
     assert r.get("ok") is not False, r
     assert google.calls == [("delete", f"{M}_{DAYS[4].replace('-', '')}")]
     (left,) = _rows(ag)
@@ -195,12 +195,12 @@ def test_one_day_takes_that_day_only(ag, google):
 
 def test_from_a_day_cuts_the_rule_and_the_undo_puts_it_back(ag, google):
     (row,) = _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "from": DAYS[10]})
+    r = ag.apply_action("delete_event", {"meetingId": row["meetingId"], "from": DAYS[10]})
     assert r.get("ok") is not False, r
     assert ("set_rule", ["RRULE:FREQ=DAILY;UNTIL=20270113"]) in google.calls, google.calls
     (left,) = _rows(ag)
     assert [d["date"] for d in left["googleDays"]] == DAYS[:10] and left["endDate"] == DAYS[9]
-    assert ag.apply_action("restore_meeting", {"title": "Ausencia"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Ausencia"}).get("ok") is not False
     assert google.calls[-1] == ("set_rule", ["RRULE:FREQ=DAILY;COUNT=16"])
     assert [d["date"] for d in _rows(ag)[0]["googleDays"]] == DAYS
 
@@ -208,7 +208,7 @@ def test_from_a_day_cuts_the_rule_and_the_undo_puts_it_back(ag, google):
 def test_a_cut_that_would_leave_an_added_day_behind_is_said_and_changes_nothing(ag, google):
     google.rule = ["RRULE:FREQ=DAILY;COUNT=16", "RDATE;VALUE=DATE:20270301"]
     (row,) = _stored(ag, pulled=_pull([_inst(M, d) for d in DAYS]))
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "from": DAYS[10]})
+    r = ag.apply_action("delete_event", {"meetingId": row["meetingId"], "from": DAYS[10]})
     assert r.get("ok") is False and "No he cambiado nada" in str(r), r
     assert not [c for c in google.calls if c[0] == "set_rule"] and len(_rows(ag)[0]["googleDays"]) == 16
 
@@ -217,12 +217,12 @@ def test_a_true_series_without_a_scope_is_a_question_and_its_whole_comes_back_wi
     google.rule = ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=6"]
     weeks = [(_dt.date(2027, 1, 5) + _dt.timedelta(days=7 * i)).isoformat() for i in range(6)]
     (row,) = _stored(ag, pulled=_pull([_inst("W", d, "Coro", timed="19:00") for d in weeks]))
-    r = ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"]})
+    r = ag.apply_action("delete_event", {"meetingId": row["meetingId"]})
     assert r.get("code") == "series_needs_scope" or "series_needs_scope" in str(r), r   # V2-769: never all of it
     assert google.calls == []
-    assert ag.apply_action("cancel_meeting", {"meetingId": row["meetingId"], "whole": True}).get("ok") is not False
+    assert ag.apply_action("delete_event", {"meetingId": row["meetingId"], "whole": True}).get("ok") is not False
     assert google.calls == [("rule", "W"), ("delete", "W")]
-    assert ag.apply_action("restore_meeting", {"title": "Coro"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Coro"}).get("ok") is not False
     (create,) = [c for c in google.calls if c[0] == "create"]
     assert create[1]["recurrence"] == ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=6"], create
     db = ag.load_db()                                     # the master stored, then Google's instances of it: one row
@@ -256,7 +256,7 @@ def test_renaming_an_imported_trip_keeps_its_end_in_google(ag, google):
                                 "end": {"date": "2027-02-07"}, "updated": "u"}, "cal")
     assert trip["endDate"] == "2027-02-06" and "lastDay" not in trip, "only endDate is written"
     (row,) = _stored(ag, [trip])
-    assert ag.apply_action("update_meeting", {"meetingId": row["meetingId"], "newTitle": "Viaje a la costa"}).get("ok") is not False
+    assert ag.apply_action("update_event", {"meetingId": row["meetingId"], "newTitle": "Viaje a la costa"}).get("ok") is not False
     (patch,) = [c for c in google.calls if c[0] == "patch"]
     assert patch[1]["end"] == {"date": "2027-02-07"}, patch
 
@@ -270,7 +270,7 @@ def test_a_fold_patches_its_master_never_its_first_to_last():
 # ── a stretch dictated ──────────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("key", ["until", "endDate"])
 def test_a_dictated_stay_is_one_row_and_one_google_event(ag, google, key):
-    r = ag.apply_action("add_meeting", {"title": "Fuera", "date": "2027-03-20", key: "2027-04-04", "allDay": True})
+    r = ag.apply_action("add_event", {"title": "Fuera", "date": "2027-03-20", key: "2027-04-04", "allDay": True})
     assert r.get("ok") is not False, r
     (row,) = _rows(ag)
     assert row.get("endDate") == "2027-04-04" and not row.get("repeat"), row
@@ -288,13 +288,13 @@ def test_a_daily_series_stored_before_reads_as_a_stretch_and_goes_whole(ag, goog
     bars = [m for m in ag.view_data()["meetings"] if m["title"] == "Fuera"]
     assert [(m["date"], m.get("endDate")) for m in bars] == [("2027-03-20", "2027-03-25")]
     assert store.load("agenda", {})["meetings"][0]["repeat"]["freq"] == "daily", "read as one, rewritten only if edited"
-    assert ag.apply_action("cancel_meeting", {"meetingId": "o1"}).get("ok") is not False
+    assert ag.apply_action("delete_event", {"meetingId": "o1"}).get("ok") is not False
     assert _rows(ag) == []
     skipped = {**old, "repeat": {**old["repeat"], "skip": ["2027-03-22"]}}          # with a hole it is a series
     db = store.load("agenda", {})
     db["meetings"] = [skipped]
     store.save("agenda", db)
-    assert "series_needs_scope" in str(ag.apply_action("cancel_meeting", {"meetingId": "o1"}))
+    assert "series_needs_scope" in str(ag.apply_action("delete_event", {"meetingId": "o1"}))
 
 
 # ── every order asks `reach` which days of each row it touches (Architect's probe, ef8189e3e) ───────────────────────
@@ -316,14 +316,14 @@ def _days_of(ag, title):
 
 def test_two_rows_and_a_true_series_without_a_scope_remove_nothing(ag, google):
     s, d = _class_and_dentist(ag, google)
-    r = ag.apply_action("cancel_meeting", {"meetingIds": [s["meetingId"], d["meetingId"]]})
+    r = ag.apply_action("delete_event", {"meetingIds": [s["meetingId"], d["meetingId"]]})
     assert r.get("code") == "series_needs_scope" or "series_needs_scope" in str(r), r
     assert google.calls == [] and len(_rows(ag)) == 2, "one series with no day stops the whole call"
 
 
 def test_two_rows_with_a_day_take_that_day_of_the_series_and_the_other(ag, google):
     s, d = _class_and_dentist(ag, google)
-    r = ag.apply_action("cancel_meeting", {"meetingIds": [s["meetingId"], d["meetingId"]], "date": WK[0]})
+    r = ag.apply_action("delete_event", {"meetingIds": [s["meetingId"], d["meetingId"]], "date": WK[0]})
     assert r.get("ok") is not False, r
     assert google.calls == [("delete", f"wk_{WK[0].replace('-', '')}")], google.calls
     assert _days_of(ag, "Ingles") == [WK[1:]] and _days_of(ag, "Dentista") == []
@@ -336,7 +336,7 @@ def test_clearing_a_day_takes_the_instance_in_google_and_one_trash_entry_brings_
     assert google.calls == [("delete", f"wk_{WK[0].replace('-', '')}")], google.calls
     assert _days_of(ag, "Ingles") == [WK[1:]] and _days_of(ag, "Dentista") == []
     assert len(ag.load_db()["meetingTrash"]) == 1
-    assert ag.apply_action("restore_meeting", {"title": ""}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": ""}).get("ok") is not False
     assert sorted(m["title"] for m in _rows(ag)) == ["Dentista", "Ingles", "Ingles"], "the dentist and that Thursday"
 
 
@@ -353,7 +353,7 @@ def test_clearing_a_window_over_the_stretch_is_one_delete_when_it_holds_all_of_i
 
 def test_moving_one_day_moves_that_instance_and_it_becomes_its_own_row(ag, google):
     s, _ = _class_and_dentist(ag, google)
-    r = ag.apply_action("move_meeting", {"meetingId": s["meetingId"], "date": WK[1], "newTime": "19:00"})
+    r = ag.apply_action("move_event", {"meetingId": s["meetingId"], "date": WK[1], "newTime": "19:00"})
     assert r.get("ok") is not False, r
     assert google.patched == [f"wk_{WK[1].replace('-', '')}"], google.calls
     one = next(m for m in _rows(ag) if m["title"] == "Ingles" and not m.get("googleDays"))
@@ -369,7 +369,7 @@ def test_moving_one_day_moves_that_instance_and_it_becomes_its_own_row(ag, googl
 
 def test_moving_the_whole_series_to_another_hour_is_its_master(ag, google):
     s, _ = _class_and_dentist(ag, google)
-    r = ag.apply_action("move_meeting", {"meetingId": s["meetingId"], "newTime": "19:00"})
+    r = ag.apply_action("move_event", {"meetingId": s["meetingId"], "newTime": "19:00"})
     assert r.get("ok") is not False, r
     assert google.calls == [("series_time", "wk", "19:00", "19:59")] or google.calls[0][:3] == ("series_time", "wk", "19:00")
     assert google.patched == [] and next(m for m in _rows(ag) if m["title"] == "Ingles")["startTime"] == "19:00"
@@ -379,7 +379,7 @@ def test_moving_the_whole_series_to_another_hour_is_its_master(ag, google):
 def test_what_google_has_to_change_is_refused_and_changes_nothing(ag, google, payload):
     s, _ = _class_and_dentist(ag, google)
     before = _rows(ag)
-    r = ag.apply_action("move_meeting" if "newDate" in payload else "update_meeting",
+    r = ag.apply_action("move_event" if "newDate" in payload else "update_event",
                         {"meetingId": s["meetingId"], **payload})
     from widgets.say import say
     key = "fold_days_are_googles" if "newDate" in payload else "fold_rule_is_googles"

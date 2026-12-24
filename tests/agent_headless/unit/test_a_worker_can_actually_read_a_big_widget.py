@@ -47,12 +47,12 @@ def _a_full_calendar(monkeypatch, n: int = 120):
     ⚠️ The first version of this read his real agenda and passed locally for the wrong reason: the root
     conftest moves `widgets.store.DATA_DIR` for the whole session (V2-673), so under pytest the agenda is
     empty — 2 203 bytes — and the case measured nothing at all. A test that needs a big widget has to
-    BUILD one, with the same `add_meeting` that produced the 55 666 bytes in the live session.
+    BUILD one, with the same `add_event` that produced the 55 666 bytes in the live session.
     """
     from widgets.agenda import data as agenda, gcal
     monkeypatch.setattr(gcal, "svc", lambda: None)      # never his real Google Calendar
     for i in range(n):
-        agenda.apply_action("add_meeting", {
+        agenda.apply_action("add_event", {
             "title": f"Reunión {i}", "date": f"2026-10-{(i % 28) + 1:02d}", "startTime": "10:00",
             "notes": "un detalle cualquiera que ocupa su sitio, como los de verdad",
             "location": "Sala 2", "attendees": ["Ana", "Luis"]})

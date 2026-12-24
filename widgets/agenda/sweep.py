@@ -117,7 +117,7 @@ def radius(action: str, payload: dict, db: dict) -> int | None:
     «and ask me for confirmation». A window is not an item, and only the widget can count what its own
     window holds. `None` means «I cannot count this one», and the caller keeps whatever it decided before."""
     try:
-        if action == "cancel_meeting":                     # the appointments it names by id: one each (V2-965)
+        if action == "delete_event":                     # the appointments it names by id: one each (V2-965)
             return len(ids_of(payload)) or None
         if action in ("clear_range", "clear"):
             return len([m for m in in_window(db, payload) if not kept(m, keep_list(payload))])
@@ -190,7 +190,7 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     gone, stuck_plain = gcal.delete_many(plain)
     stuck += stuck_plain
     meeting_trash.put(db, "delete", gone, into=parts)
-    meeting_trash.put_parts(db, parts)       # ONE trash entry for the sweep: `restore_meeting` brings all of it back
+    meeting_trash.put_parts(db, parts)       # ONE trash entry for the sweep: `restore_event` brings all of it back
     db["meetings"] = [m for m in db.get("meetings", []) if m not in gone]
     with _rem.rows_in_hand(db):              # E0: a notice a surviving twin still carries stays
         for m in gone:
@@ -263,10 +263,10 @@ def dup_key(m: dict) -> tuple:
             str(m.get("startTime") or ""), owner, m.get("googleCalendarId"))
 
 
-def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
+def dedupe_events(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     """KEEP ONE of each identical group and remove the copies. The action «simplify to one» needed (V2-710).
 
-    «Simplify to one» once removed BOTH: `cancel_meeting` removes every identical copy on purpose (eleven copies
+    «Simplify to one» once removed BOTH: `delete_event` removes every identical copy on purpose (eleven copies
     of one «Dentist» are a sync artifact), and there was no way to say «leave one». The gap was VOCABULARY.
 
     `meetingId`/`date` NARROW which groups are touched (the group of the appointment named by its id); with neither,
@@ -292,7 +292,7 @@ def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
         return {"ok": True, "removed": 0, "kept": len(groups),
                 "detail": "no duplicates to collapse — nothing was touched"}, []
     gone, stuck = [], []
-    for m in extra:                                        # the same order as `cancel_meeting`: Google first
+    for m in extra:                                        # the same order as `delete_event`: Google first
         if gcal.delete_google(m):
             with _rem.rows_in_hand(db):      # E0: the surviving row keeps the one job the twins shared
                 _data._cancel_reminder(m)
@@ -300,7 +300,7 @@ def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
         else:
             stuck.append(m)
     # BY IDENTITY, never by value: identical copies are EQUAL dicts, so `m not in gone` removes the one
-    # this action exists to keep. (`cancel_meeting` can use `in` because it wants every copy gone.)
+    # this action exists to keep. (`delete_event` can use `in` because it wants every copy gone.)
     _gone_ids = {id(m) for m in gone}
     db["meetings"] = [m for m in db.get("meetings", []) if id(m) not in _gone_ids]
     res = {"ok": True, "removed": len(gone), "kept": len(groups),
@@ -319,8 +319,8 @@ def every(payload: dict, hits: list[dict]) -> bool:
 
 def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[dict, list[dict]]:
     """Delete `hits` — every one when the order was plural (live 2026-10-28: 176 one-day «Comedor» rows and four
-    turns of «quitarlas todas» answered with «which one?»), and the tail of `cancel_meeting` otherwise. One trash
-    entry holds the set (`restore_meeting` brings it all back); a row Google refuses STAYS (the `clear_range` lesson)."""
+    turns of «quitarlas todas» answered with «which one?»), and the tail of `delete_event` otherwise. One trash
+    entry holds the set (`restore_event` brings it all back); a row Google refuses STAYS (the `clear_range` lesson)."""
     from . import data as _data, meeting_trash
     gone, stuck = gcal.delete_many(hits)                 # one Google client for the whole set (node 2.918)
     meeting_trash.put(db, "delete", gone)
@@ -338,7 +338,7 @@ def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[d
     return res, stuck
 
 
-def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
+def delete_event(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     """Cancel the appointments the payload NAMES BY ID (`meetingId`, or several in `meetingIds`), IN PLACE, and
     answer `(result, stuck)`. Nothing that is not named by its id is ever cancelled (V2-965): a title, a place or a
     word never reaches this function — the door resolved them to ids, and several ids were asked as ONE question
@@ -353,7 +353,7 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     from . import data as _data, edit, meeting_trash, reach, recur, series_days
     if not ids_of(payload):
         return {"ok": False, "error": "selector_missing",
-                "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
+                "detail": "delete_event needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
     rows, unknown = named(db, payload)
     hits = with_copies(db, _matches(db, payload))
     _gday = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
@@ -381,7 +381,7 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     # hay flauta»). Without one — or with `whole` — the series goes entirely, like any appointment.
     _day = _gday
     # V2-770 — «a partir de enero ya no hay piano»: the series ENDS the day before; nothing earlier is touched.
-    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_meeting)
+    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_event)
     _prev = {id(m): str((m.get("repeat") or {}).get("until") or "") for m in _ser}
     # A `from` beside `whole` is the cut, never the whole series: of two readings of one call, the one that touches less
     # (measured: «delete her birthday from 2029 on» came as {whole, from} and every year of it went).
@@ -427,7 +427,7 @@ def _with_folds(db: dict, payload: dict, rows: list[dict], folds: list[dict], da
     stuck: list[dict] = []
     rest = [m for m in rows if reach.kind(m) != reach.FOLD]
     if rest:
-        r, st = cancel_meeting(db, {**payload, ID: "", IDS: [str(m.get(ID) or "") for m in rest]})
+        r, st = delete_event(db, {**payload, ID: "", IDS: [str(m.get(ID) or "") for m in rest]})
         if not r.get("ok"):
             return r, st
         res["removed"] += int(r.get("removed") or 0)

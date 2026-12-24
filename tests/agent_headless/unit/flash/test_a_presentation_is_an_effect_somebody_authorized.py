@@ -60,7 +60,7 @@ def test_an_action_carries_the_effects_its_widget_declares():
     assert fx.of("musica", "volume_up") == {fx.DATA_WRITE}
     assert fx.of("musica", "open_view") == {fx.DATA_READ}        # a lens writes nothing to undo
     assert fx.of("agenda", "show_day") == {fx.DATA_READ, fx.PRESENT_MOUNT}   # a view that paints its own card (4d9002a7c)
-    assert fx.of("agenda", "add_meeting") == {fx.DATA_WRITE}
+    assert fx.of("agenda", "add_event") == {fx.DATA_WRITE}
 
 
 def test_an_action_nobody_declared_carries_nothing():
@@ -76,7 +76,7 @@ def test_the_mount_rides_the_channel_the_widget_names(monkeypatch):
     (a recorder writing to disk, a process) starts producing without anything having to be on screen.
     Deriving the mount from `produce` alone would put its card in front of the operator for nothing."""
     assert fx.carries("musica", "play", fx.PRESENT_MOUNT)
-    assert not fx.carries("agenda", "add_meeting", fx.PRESENT_MOUNT)
+    assert not fx.carries("agenda", "add_event", fx.PRESENT_MOUNT)
 
     from widgets import producers, runtime
     monkeypatch.setattr(runtime, "get", lambda wid: {"actions": {"start": {}},

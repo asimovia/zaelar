@@ -8,8 +8,8 @@ used, lands on the SAME row and never creates. Run through the host's own `call`
 resolver underneath:
   · the audited sequence: `add_reminder` → its #n → `task_change {task: #n, title}` → one row, #n kept, its words
     and title the new ones, its revision moved; varied with title and when together;
-  · the same for the agenda's own pairs: `add_task` → `update_task {taskId: <its id>}`, `add_meeting` →
-    `update_meeting {meetingId: <its id>}`, `add_list` → `rename_list {list: <its id>}` — one row each;
+  · the same for the agenda's own pairs: `add_task` → `update_task {taskId: <its id>}`, `add_event` →
+    `update_event {meetingId: <its id>}`, `add_list` → `rename_list {list: <its id>}` — one row each;
   · refusals, each by its own code and nothing made: a reminder already ringing (`in_course`), a row already
     stopped (`not_live`), a goal or a held act (`not_a_reminder`), nothing to change; the queue's door given an
     agenda id refuses by the row's identity (`not_open`). The agenda's door given a queue «#n» is the identity
@@ -112,8 +112,8 @@ def test_an_agenda_task_corrected_by_its_handle_is_the_same_row(tools):
 
 
 def test_an_appointment_corrected_by_its_handle_is_the_same_row(tools):
-    handle = _handle(_agenda(tools, "add_meeting", {"title": "w_dentist", "date": _DAY, "startTime": "10:00"}))
-    got = _agenda(tools, "update_meeting", {"meetingId": handle, "newTitle": "w_dentist check"})
+    handle = _handle(_agenda(tools, "add_event", {"title": "w_dentist", "date": _DAY, "startTime": "10:00"}))
+    got = _agenda(tools, "update_event", {"meetingId": handle, "newTitle": "w_dentist check"})
     assert got.status == "ok", got
     assert [(m.get("meetingId"), m["title"]) for m in _db()["meetings"]] == [(handle, "w_dentist check")]
 
@@ -173,7 +173,7 @@ def test_the_queues_door_given_an_agenda_id_refuses_and_makes_nothing(tools):
 
 #: the agenda's creates that make an object its edit acts name, with the call that makes one; `invite` adds guests
 #: to an appointment that already has its id (and sends mail), so it makes no object of its own
-CREATES = {"add_task": {"title": "w_t"}, "add_meeting": {"title": "w_m", "date": _DAY, "startTime": "10:00"},
+CREATES = {"add_task": {"title": "w_t"}, "add_event": {"title": "w_m", "date": _DAY, "startTime": "10:00"},
            "add_list": {"name": "w_l"}, "add_reminder": {"notice_at": _AT, "title": "w_r"}}
 
 

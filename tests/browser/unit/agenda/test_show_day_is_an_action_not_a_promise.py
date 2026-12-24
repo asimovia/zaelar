@@ -15,7 +15,7 @@ disobeying and was not hallucinating a result: the day tabs were DOM state insid
 no name in `manifest.json`, so there was no wrong tool to choose — there was NO tool. An undeclared capability
 is not one the model can decline; it is one it will narrate.
 
-`add_meeting` in that same session worked first time. The difference between the two is this file.
+`add_event` in that same session worked first time. The difference between the two is this file.
 """
 from __future__ import annotations
 

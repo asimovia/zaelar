@@ -39,7 +39,7 @@ def _which(db: dict, why: str, lst: dict | None = None) -> dict:
 #: planner verbs included, because «done» on a shopping item and «done» on a project task are the same verb
 #: and splitting them across two files is how they would drift.
 ACTIONS = ("add_task", "update_task", "delete_task", "done", "drop", "snooze", "not_now",
-           "add_list", "rename_list", "clear_list", "delete_list", "show_tasks", "restore")
+           "add_list", "rename_list", "clear_list", "delete_list", "show_tasks", "restore_task")
 
 
 # ── reading ────────────────────────────────────────────────────────────────────────────────────────────
@@ -231,7 +231,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
         if act == "delete_task":
             # The removal is DIRECT and it is remembered — the two halves of the operator's rule of
             # 2026-09-21 («cuando digo borrar esto, lo borras sin preguntar (...) otra cosa es que guardes un
-            # rastro de lo que habia»). Nothing here asks him anything; `restore` is what answers a mistake.
+            # rastro de lo que habia»). Nothing here asks him anything; `restore_task` is what answers a mistake.
             _to_trash(db, "delete_task", [t], str(t.get("title") or ""))
             db["tasks"] = [x for x in db.get("tasks", []) if x.get("id") != t["id"]]
             return {"ok": True, "task": t["id"], "list": t.get("listId"), "deleted": t.get("title"), "undo": True}
@@ -258,7 +258,7 @@ def apply(action: str, payload: dict, db: dict) -> dict:
             _task_read._details(t, p)
         return {"ok": True, "task": t["id"], "list": str(t.get("listId") or _task_read.GENERAL)}
 
-    if act == "restore":
+    if act == "restore_task":
         # «Restauralo» / «deshaz eso» — the other half of a removal that no longer asks. With no argument it
         # undoes the LAST one, which is the shape the mistake takes: he deletes, he sees it go, he says put
         # it back. A `what` narrows it to the most recent removal whose label he names, for the case where

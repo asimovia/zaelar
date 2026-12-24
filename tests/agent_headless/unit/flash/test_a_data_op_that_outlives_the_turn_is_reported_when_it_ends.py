@@ -40,7 +40,7 @@ def test_when_it_ends_well_the_operator_hears_the_count_and_the_turn_was_told_to
     async def wait_pending(token, timeout=None):
         return {"ok": True, "removed": 175}
     monkeypatch.setattr(server_api, "wait_pending", wait_pending)
-    res = asyncio.run(op_pending.still_running("agenda", "cancel_meeting", {"error": "timed out after 8s", "pending": "t"},
+    res = asyncio.run(op_pending.still_running("agenda", "delete_event", {"error": "timed out after 8s", "pending": "t"},
                                                seal=lambda ok: sealed.append(ok)))
     assert res == {"ok": True, "removed": 175} and sealed == [True]
     assert "still running" in notes[0][0] and notes[0][1].get("speak") is False and "175" in said[0]
@@ -52,7 +52,7 @@ def test_when_it_ends_badly_the_failure_is_said_once_and_nothing_is_claimed(monk
     async def wait_pending(token, timeout=None):
         return {"ok": False, "message": "Google no me dejó"}
     monkeypatch.setattr(server_api, "wait_pending", wait_pending)
-    res = asyncio.run(op_pending.still_running("agenda", "cancel_meeting", {"error": "timed out after 8s", "pending": "t"},
+    res = asyncio.run(op_pending.still_running("agenda", "delete_event", {"error": "timed out after 8s", "pending": "t"},
                                                seal=lambda ok: sealed.append(ok)))
     # V2-851 F2: the late refusal is ONE line of the out-of-turn mouth — no correction note, no second voice
     assert res.get("ok") is False and sealed == [False] and len(said) == 1
@@ -65,5 +65,5 @@ def test_when_it_never_answers_nothing_is_claimed_either(monkeypatch, mouth):
     async def wait_pending(token, timeout=None):
         return None
     monkeypatch.setattr(server_api, "wait_pending", wait_pending)
-    res = asyncio.run(op_pending.still_running("agenda", "cancel_meeting", {"error": "timed out after 8s", "pending": "t"}))
+    res = asyncio.run(op_pending.still_running("agenda", "delete_event", {"error": "timed out after 8s", "pending": "t"}))
     assert "timed out" in res["error"] and said == [] and sealed == []

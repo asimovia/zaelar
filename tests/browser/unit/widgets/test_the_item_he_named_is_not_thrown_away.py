@@ -6,11 +6,11 @@
 
     i=149  «Thursday, seventeenth. Please delete that appointment.»   (and before it: «A dentist.»,
                                                                        «At five o'clock in the afternoon.»)
-    i=219  widget data:cancel_meeting   payload: {}      → refused · selector_missing
+    i=219  widget data:delete_event   payload: {}      → refused · selector_missing
     i=222  «I couldn't tell which one to remove, so I left everything as it is. Which of these?
             Cita Agencia Tributaria…; renovar el seguro del coche; Dentist (cita 2026-09-17 17:00); New; New»
     i=209  «…why is so difficult? You're telling me everything that's in my agenda.»
-    i=309  cancel_meeting {}   i=351  cancel_meeting {}   i=390  cancel_meeting {}   i=427  cancel_meeting {}
+    i=309  delete_event {}   i=351  delete_event {}   i=390  delete_event {}   i=427  delete_event {}
 
 `Dentist (cita 2026-09-17 17:00)` is in the menu the product read out. The row it was asked to delete was
 one of the five it recited back.
@@ -25,7 +25,7 @@ one of the five it recited back.
         return RefResult(True, payload)          # ← «nothing to resolve», with `ref` unread
 
 `id_field_for_action` knew two ways to learn which payload key names a row — a declared `"ref"`, or the
-V2-026 convention of a key whose name ends in `id` — and `agenda.cancel_meeting` declares `title`/`date`
+V2-026 convention of a key whose name ends in `id` — and `agenda.delete_event` declares `title`/`date`
 and no `ref`. So it answered None, the reference was dropped on the floor, an empty payload went down the
 funnel, and the V2-705 contract refused it correctly and handed back the menu. The `[SISTEMA]` note then
 asked for a retry with the field filled; the model filled `item` again; the resolver dropped it again.
@@ -105,7 +105,7 @@ HIS_ORDER = ("Good. Now, please. Delete. There's an appointment tomorrow. A dent
 @pytest.fixture(autouse=True)
 def isolated_agenda(tmp_path, monkeypatch):
     """Never the operator's real agenda — and never his Google Calendar either. Nothing in this file
-    creates a meeting: `add_meeting` goes through `gcal.commit_meeting`, which writes to the connected
+    creates a meeting: `add_event` goes through `gcal.commit_meeting`, which writes to the connected
     calendar BEFORE the local store, so a store sandbox does not contain it. Measured the hard way."""
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     store.save("agenda", dict(FIXTURE))
@@ -119,7 +119,7 @@ def _title_of(mid: str) -> str:
 # ── 1 · the five turns he actually said ─────────────────────────────────────────────────────────────────
 
 def test_the_appointment_he_named_reaches_the_handler_by_its_name():
-    r = refs.resolve("agenda", "cancel_meeting", "Dentist", {})     # V2-965: his name → the row's id
+    r = refs.resolve("agenda", "delete_event", "Dentist", {})     # V2-965: his name → the row's id
     assert r.ok and _title_of(r.payload["meetingId"]) == "Dentist"
 
 
@@ -128,16 +128,16 @@ def test_words_that_only_look_like_the_row_go_back_to_the_model_with_it_first(re
     """INI-083 H5 corrects V2-708: the reference is resolved by IDENTITY. «the dentist one on Thursday» is the
     model's to turn into the row — its turn is paid — so the door hands it the rows, the likeliest first, and the
     model calls again with the row's `item`. Nothing is done by likeness, and he is not asked."""
-    r = refs.resolve("agenda", "cancel_meeting", ref, {})
+    r = refs.resolve("agenda", "delete_event", ref, {})
     assert not r.ok and r.rows and r.rows[0]["label"].startswith("Dentist"), (ref, r.needs, r.rows)
 
 
 def test_the_measured_failure_is_gone_end_to_end():
     """The exact shape of i=219: the tool fires with no item. What goes back is never the empty payload the
     contract has to refuse, nor his sentence read as a row: it is the rows, for the model to name one."""
-    r = refs.resolve("agenda", "cancel_meeting", "", {}, order=HIS_ORDER)
+    r = refs.resolve("agenda", "delete_event", "", {}, order=HIS_ORDER)
     assert not r.ok and r.needs == "ref" and any(x["label"].startswith("Dentist") for x in r.rows)
-    assert contract.guard("agenda", "cancel_meeting", {}) is not None, "…and the door still refuses a naked one"
+    assert contract.guard("agenda", "delete_event", {}) is not None, "…and the door still refuses a naked one"
 
 
 # ── 2 · the declaration the manifest already carried ────────────────────────────────────────────────────
@@ -160,9 +160,9 @@ def test_the_collection_says_which_key_names_a_row():
 
 
 def test_a_creation_still_resolves_nothing():
-    assert refs.id_field_for_action("agenda", "add_meeting") is None
+    assert refs.id_field_for_action("agenda", "add_event") is None
     assert refs.id_field_for_action("agenda", "add_task") is None
-    r = refs.resolve("agenda", "add_meeting", "", {"title": "Brand new thing", "date": "2026-09-20"},
+    r = refs.resolve("agenda", "add_event", "", {"title": "Brand new thing", "date": "2026-09-20"},
                      order="apunta una cosa nueva el domingo")
     assert r.ok and r.payload["title"] == "Brand new thing", "a new title must not have to already exist"
 
@@ -170,7 +170,7 @@ def test_a_creation_still_resolves_nothing():
 # ── 3 · the two halves of the machine answer the SAME question the same way ─────────────────────────────
 
 def test_the_door_and_the_resolver_never_disagree_about_the_selector():
-    """THE ratchet of this batch. `contract.selector_for` answered `title` for `agenda.cancel_meeting`
+    """THE ratchet of this batch. `contract.selector_for` answered `title` for `agenda.delete_event`
     while `refs.id_field_for_action` answered None — the door demanded a key the resolver said did not
     exist, and the gap between them is where the reference was lost for a week. Measured over the whole
     shipped catalog: where the door names a selector that the action really declares, the resolver has to
@@ -193,11 +193,11 @@ def test_one_reader_decides_whether_a_selector_is_OPTIONAL():
     `set_reminder` is the action that needs it: «avisos para todas las citas del jueves» names no meeting on purpose."""
     assert refs.ref_spec("agenda", "set_reminder")["optional"] is True
     assert refs.selector_is_optional("agenda", "set_reminder") is True
-    assert refs.selector_is_optional("agenda", "cancel_meeting") is False
+    assert refs.selector_is_optional("agenda", "delete_event") is False
     # The identity above is not enough — the disarm proved it: the DOOR has to be the one calling it, or a
     # whole-day reminder gets refused for «not naming which meeting».
     assert contract.selector_for("agenda", "set_reminder") == ""
-    assert contract.selector_for("agenda", "cancel_meeting") == "meetingId"
+    assert contract.selector_for("agenda", "delete_event") == "meetingId"
 
 
 def test_an_optional_selector_still_runs_without_a_name():
@@ -216,7 +216,7 @@ def test_the_agenda_names_its_key_and_still_refuses_POSITION():
     assert refs.positional("agenda") is False
     assert refs.positional("youtube") is True, "the video list PRINTS 1, 2, 3 — that is what made it safe"
     for q in ("la tercera", "3", "the first one", "la última"):
-        assert not refs.resolve("agenda", "cancel_meeting", q).ok, f"«{q}» resolved by position"
+        assert not refs.resolve("agenda", "delete_event", q).ok, f"«{q}» resolved by position"
 
 
 def test_a_widget_that_declares_nothing_keeps_position():
@@ -245,14 +245,14 @@ def test_a_reference_nobody_NAMED_has_to_name_the_row_WHOLE():
     label has to be fully named. Measured while building this — «avisos para todas las citas del jueves»
     scored «Jueves Santo» over the plain floor on the day word alone, which would have moved one reminder
     instead of the whole Thursday."""
-    r = refs.resolve("agenda", "cancel_meeting", "", {}, order="delete the appointment on thursday")
+    r = refs.resolve("agenda", "delete_event", "", {}, order="delete the appointment on thursday")
     assert not r.ok, "a day word is not a row"
-    r2 = refs.resolve("agenda", "cancel_meeting", "", {}, order="borra la cita del seguro del coche")
+    r2 = refs.resolve("agenda", "delete_event", "", {}, order="borra la cita del seguro del coche")
     assert not r2.ok, "his sentence never chooses a row: the model names it (INI-083 H5)"
 
 
 def test_an_explicit_item_is_the_reference_and_his_sentence_is_not_read():
-    r = refs.resolve("agenda", "cancel_meeting", "el seguro del coche", {}, order=HIS_ORDER)
+    r = refs.resolve("agenda", "delete_event", "el seguro del coche", {}, order=HIS_ORDER)
     assert not r.ok and r.rows[0]["label"] == "renovar el seguro del coche", "`item` orders the rows; `order` does not"
 
 
@@ -267,13 +267,13 @@ def test_indistinguishable_rows_are_NOT_a_question():
     exactly? I have Cita Agencia Tributaria…» — «delete one of those, I don't care which», «those are the
     same», «Are you stupid or what?». The door exists so we never act on the WRONG item; when the rows are
     interchangeable there is no wrong item, so asking IS the defect."""
-    r = refs.resolve("agenda", "cancel_meeting", "New", {})
+    r = refs.resolve("agenda", "delete_event", "New", {})
     assert r.ok, "two rows that differ in nothing are one answer"
     assert _title_of(r.payload["meetingId"]) == "New"
 
 
 def test_candidates_stay_clean_when_the_labels_already_differ():
-    r = refs.resolve("agenda", "cancel_meeting", "", {})
+    r = refs.resolve("agenda", "delete_event", "", {})
     assert r.candidates and all("(" not in c for c in r.candidates[:2]), \
         "the hint is only added when it is doing work"
 
@@ -282,6 +282,6 @@ def test_candidates_stay_clean_when_the_labels_already_differ():
 
 def test_the_agenda_manifest_declares_it_for_every_action_on_an_EXISTING_meeting():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text())["actions"]
-    for name in ("cancel_meeting", "move_meeting", "update_meeting", "rsvp_meeting", "set_reminder"):
+    for name in ("delete_event", "move_event", "update_event", "reply_to_invite", "set_reminder"):
         assert refs.ref_spec("agenda", name)["key"] == "meetingId", name
         assert refs.id_field_for_action("agenda", name) == "meetingId", name

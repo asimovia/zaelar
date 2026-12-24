@@ -67,8 +67,10 @@ def _calls(src: str, wrappers: str = ""):
         yield m.group(1), _keys(src[i:j - 1])
 
 
-def _refused(root: str, drop: tuple = ()) -> list:
-    """Every screen key its act refuses; `drop` removes `(widget, act, key)` declarations, for the negative control."""
+def _refused(root: str, drop: tuple = (), undeclare: tuple = ()) -> list:
+    """Every screen key its act refuses, and every act a screen calls that its manifest does not declare (the door
+    refuses it, `contract.unknown_act`); `drop` removes `(widget, act, key)` declarations and `undeclare` removes
+    `(widget, act)` acts, for the negative controls."""
     out = []
     for folder in sorted(glob.glob(os.path.join(root, "*", "manifest.json"))):
         wid = os.path.basename(os.path.dirname(folder))
@@ -78,12 +80,16 @@ def _refused(root: str, drop: tuple = ()) -> list:
             continue
         if not isinstance(acts, dict):
             continue
+        acts = {a: spec for a, spec in acts.items() if (wid, a) not in undeclare}
         srcs = {js: open(js, encoding="utf-8").read()
                 for js in sorted(glob.glob(os.path.join(os.path.dirname(folder), "**", "*.js"), recursive=True))}
         wrappers = "\n".join(srcs.values())          # a wrapper one file exports is called from another
         for js, src in srcs.items():
             for act, keys in _calls(src, wrappers):
                 spec = acts.get(act)
+                if act not in acts and not act.startswith("rows."):
+                    out.append(f"{wid}.{act} ({os.path.basename(js)}): the act is not declared")
+                    continue
                 if not isinstance(spec, dict):
                     continue
                 spec = {**spec, "payload": {k: v for k, v in (spec.get("payload") or {}).items()
@@ -109,3 +115,10 @@ def test_the_scan_sees_a_screen_key_the_act_does_not_declare():
     assert any("mensajeria.dismiss" in b and "messageId" in b
                for b in _refused(_ROOT, drop=(("mensajeria", "dismiss", "messageId"),)))
     assert _keys("platform: p, chatId: c, ...rest, nested: {a: 1, b: 2}") == ["platform", "chatId", "nested"]
+
+
+def test_the_scan_sees_a_screen_act_the_manifest_does_not_declare():
+    """Negative control: without its declaration, an act a card calls by name is caught — the door would refuse the
+    card's own button."""
+    assert any(b.startswith("timer.pause ") and "not declared" in b
+               for b in _refused(_ROOT, undeclare=(("timer", "pause"),)))

@@ -1,6 +1,6 @@
 """An act on a day field is read back at once, and a refused one owes nothing (INI-083, after #571).
 
-Measured on the Tester's lab: every accepted `add_meeting` took ~5 s from claim to receipt (10–17 ms before #571),
+Measured on the Tester's lab: every accepted `add_event` took ~5 s from claim to receipt (10–17 ms before #571),
 and the model was told the act failed when it was done. Two classes, both fixed in their owner:
 - the end state of a call the door REFUSED stayed open (it was opened before the op), so a later receipt waited out
   its deadline: a refused act's spec is withdrawn at the refusal (`data_ops.dispatch_and_report`), for every act;
@@ -61,8 +61,8 @@ def _act(action, payload):
 
 
 @pytest.mark.parametrize("action, payload", [
-    ("add_meeting", {"title": "w_Dentista", "date": f"{CODED} 10:00", "startTime": "10:00"}),
-    ("add_meeting", {"title": "w_Cena", "date": CODED, "startTime": "21:30"}),
+    ("add_event", {"title": "w_Dentista", "date": f"{CODED} 10:00", "startTime": "10:00"}),
+    ("add_event", {"title": "w_Cena", "date": CODED, "startTime": "21:30"}),
     ("add_task", {"title": "w_Caldera", "date": CODED}),
 ])
 def test_an_accepted_coded_day_is_read_back_met_within_ms(door, action, payload):
@@ -78,7 +78,7 @@ def test_a_refused_day_is_never_born_an_end_state(door, monkeypatch, date):
     from voice import observer
     seen: list = []
     monkeypatch.setattr(observer, "emit", lambda kind, label="", **k: seen.append((kind, label)))
-    res, entry, _ = _act("add_meeting", {"title": "w_Correr", "date": date, "startTime": "09:00"})
+    res, entry, _ = _act("add_event", {"title": "w_Correr", "date": date, "startTime": "09:00"})
     assert res.get("error") in ("day_mismatch", "day_form"), res
     assert entry is None and not spec.open_specs(), "a call the door refused owes nothing: no later receipt waits on it"
     assert not [x for x in seen if x[0] == "spec"], f"no end state is born for it, so none looks open forever: {seen}"
@@ -95,8 +95,8 @@ def test_an_end_state_withdrawn_after_its_birth_is_closed_on_the_timeline(door, 
 
 
 def test_after_a_refusal_the_corrected_call_is_read_back_at_once(door):
-    _act("add_meeting", {"title": "w_Correr", "date": WRONG, "startTime": "09:00"})
-    res, entry, t0 = _act("add_meeting", {"title": "w_Correr", "date": CODED, "startTime": "09:00"})
+    _act("add_event", {"title": "w_Correr", "date": WRONG, "startTime": "09:00"})
+    res, entry, t0 = _act("add_event", {"title": "w_Correr", "date": CODED, "startTime": "09:00"})
     assert res.get("ok") is not False, res
     assert circuit.confirm(entry, wait_s=3.0) == "met" and time.monotonic() - t0 < 1.0
     assert [e for e in spec.open_specs() if e is not entry] == []

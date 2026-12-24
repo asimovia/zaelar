@@ -27,7 +27,7 @@
    "say": "",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Revisión del proyecto",
@@ -43,7 +43,7 @@
    "answer": "Apuntado.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Cena en casa",
@@ -59,7 +59,7 @@
    "answer": "Hecho.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Café con Carmen Vidal",
@@ -73,7 +73,7 @@
    "say": "",
    "act": {
     "widget": "agenda",
-    "action": "move_meeting",
+    "action": "move_event",
     "payload_by": "hand",
     "payload": {
      "title": "Revisión del proyecto",

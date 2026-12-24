@@ -124,7 +124,7 @@ def test_the_widget_counts_what_the_call_would_delete(agenda):
     assert agenda.radius("clear_range", REAL) == 3        # the day minus Ivan's
     assert agenda.radius("clear_range", PHANTOM) == 4     # the phantom keeps nothing: the whole day
     assert agenda.radius("clear_range", {"from": "2026-09-20", "to": "2026-09-20"}) == 0
-    assert agenda.radius("add_meeting", {"title": "x"}) is None   # not a sweep: not counted
+    assert agenda.radius("add_event", {"title": "x"}) is None   # not a sweep: not counted
 
 
 def test_the_day_sweep_asks_because_it_touches_more_than_one(agenda):
@@ -210,11 +210,11 @@ def test_an_exception_wins_over_an_id_that_contradicts_it(agenda):
 
 def test_the_group_delete_asks_with_the_names_and_then_runs_one_by_one(agenda):
     """The whole shape the operator described: the radius gate asks with the count and the names, and each
-    row then goes through the widget's OWN `cancel_meeting` — so the Google mirror, the canvas refresh and
+    row then goes through the widget's OWN `delete_event` — so the Google mirror, the canvas refresh and
     the V2-705 contract all still happen, and the kept row is never in the group."""
     call = {"collection": "meetings", "where": {"date": TODAY}, "not": {"title~": "ivan"}}
     p = rows.plan("agenda", "delete", call)
-    assert p["n"] == 3 and p["confirm"] is True and p["via"] == "cancel_meeting"
+    assert p["n"] == 3 and p["confirm"] is True and p["via"] == "delete_event"
     assert "Meeting with Ivan Dorokhov" not in p["names"]
 
     asked = asyncio.run(rows.apply("agenda", "delete", call))

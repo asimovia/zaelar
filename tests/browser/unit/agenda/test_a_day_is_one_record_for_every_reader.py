@@ -64,7 +64,7 @@ def test_an_appointment_and_a_task_of_another_list_are_one_day_in_time_order(ag)
     from widgets.agenda import query
     ag.apply_action("add_list", {"name": "Obra"})
     tid = _task(ag, "Revisar presupuesto", list="Obra", time="09:15")
-    ag.apply_action("add_meeting", {"title": "Dentista", "date": TODAY, "startTime": "12:00", "endTime": "12:30"})
+    ag.apply_action("add_event", {"title": "Dentista", "date": TODAY, "startTime": "12:00", "endTime": "12:30"})
     items = ag.apply_action("show_day", {"day": TODAY})["result"]["items"]
     assert [(r["kind"], r["title"]) for r in items] == [("task", "Revisar presupuesto"), ("appointment", "Dentista")]
     mid = next(m["meetingId"] for m in ag.load_db()["meetings"] if m["title"] == "Dentista")
@@ -87,7 +87,7 @@ def test_the_days_rows_reach_the_model_as_fields_and_back_its_figures(ag):
     from nucleo.conversation_host.tools_read import _text_evidence
     _task(ag, "Llamar al fontanero", time="10:00")
     for i in range(4):
-        ag.apply_action("add_meeting", {"title": f"Reunión {i}", "date": TODAY, "startTime": f"1{i + 1}:00"})
+        ag.apply_action("add_event", {"title": f"Reunión {i}", "date": TODAY, "startTime": f"1{i + 1}:00"})
     got = receipt("agenda", ag.apply_action("show_day", {"day": "hoy"}), True)
     rows = got["result"]["items"]
     assert all(isinstance(r, dict) for r in rows if r != "…"), rows

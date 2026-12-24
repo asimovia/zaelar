@@ -40,7 +40,7 @@ def test_content_discovered_mid_task_is_scoped_to_the_declared_actions():
     from nucleo.workers.prompts import catalog
     from widgets import runtime
     for wid, act, key in (("stories", "write_chapter", "lines"), ("contactos", "update_contact", "notes"),
-                          ("mensajeria", "set_signature", "lines"), ("agenda", "add_meeting", "notes"),
+                          ("mensajeria", "set_signature", "lines"), ("agenda", "add_event", "notes"),
                           ("navegador", "type", "text"), ("archivos", "save_document", "text")):
         card = widget_card.card(wid)["result"]
         guide = _what_it_offers(wid, runtime.get(wid), full=False)["content_review"]

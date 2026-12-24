@@ -7,7 +7,7 @@ notice rang AT the appointment, and the act said it had done what was asked.
 
 Class: a value a declared field cannot read is resolved to a fallback in silence instead of being refused.
 
-Now `remind` (add_meeting) and `at` (set_reminder) are typed `notice` in the manifest (`field_types`):
+Now `remind` (add_event) and `at` (set_reminder) are typed `notice` in the manifest (`field_types`):
 a dated instant only in the day form (`<code> YYYY-MM-DD[ HH:MM]`, read as a `day` is: the weekday code is what
 catches a miscounted day, so the ISO `YYYY-MM-DDTHH:MM` and a bare date are refused, the detail teaching the coded form
 with that date's code), an hour (`HH:MM`) on the item's own day (the owner knows
@@ -15,7 +15,7 @@ the day, and it is the form people say) or a lead (`30`, `30m`, `1h`, `1d`). The
 refuses any other value silently (`day_form`, the form in the detail), and `asked_instant` no longer falls back to
 the item's hour for a value it cannot read.
 
-Varied: ES and EN items (by data, the titles), add_meeting and set_reminder, a lead in minutes and in hours, an
+Varied: ES and EN items (by data, the titles), add_event and set_reminder, a lead in minutes and in hours, an
 instant, an hour on the item's day; a dated instant as ISO, as a bare date with its hour, with a wrong weekday code; the model
 refused where the screen's bare date is accepted. Disarms seen red: the lead parse out of `asked_instant`; `notice` out
 of `uncoded_day`; the fallback to the item's start restored; the hour form out of `_in_form`; the ISO form back into
@@ -55,14 +55,14 @@ def _rings() -> list[str]:
 @pytest.mark.parametrize("lang", list(TITLES))
 @pytest.mark.parametrize("lead,before", [("30", "09:30"), ("1h", "09:00")])
 def test_a_lead_rings_that_long_before_the_item(lang, lead, before):
-    got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": lead})
+    got = _call("add_event", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": lead})
     assert not got.get("error") and not got.get("notice_error"), got
     assert _rings() == [f"{_DAY} {before}"], "a lead rings before the item, never at its hour"
 
 
 @pytest.mark.parametrize("lang", list(TITLES))
 def test_set_reminder_takes_a_lead_too(lang):
-    _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00"})
+    _call("add_event", {"title": TITLES[lang], "when": f"{_AT} 10:00"})
     got = _call("set_reminder", {"meetingId": mid(TITLES[lang]), "at": "1h"})
     assert not got.get("error"), got
     assert _rings() == [f"{_DAY} 09:00"]
@@ -71,7 +71,7 @@ def test_set_reminder_takes_a_lead_too(lang):
 @pytest.mark.parametrize("lang", list(TITLES))
 def test_an_hour_rings_on_the_items_own_day(lang):
     """«avísame a las 9» of Thursday's meeting: Thursday 09:00, on the first call."""
-    got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": "09:00"})
+    got = _call("add_event", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": "09:00"})
     assert not got.get("error") and not got.get("notice_error"), got
     assert _rings() == [f"{_DAY} 09:00"]
     got = _call("set_reminder", {"meetingId": mid(TITLES[lang]), "at": "8:30"})
@@ -87,7 +87,7 @@ _CODE = _CODES[_DAY.weekday()]
 def test_a_dated_notice_without_its_weekday_code_is_refused_and_taught_the_coded_form(lang, raw):
     """Measured: the model wrote `2026-12-11T12:00` and `<date> 09:00`. A dated notice has ONE form, the day's: the
     code is what catches a miscounted day. The detail gives the form and its rule, never the date's code (node 4.766)."""
-    got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": raw})
+    got = _call("add_event", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": raw})
     assert got.get("error") == contract.DAY_FORM and "message" not in got, got
     d = got.get("detail", "")
     assert "the weekday HE said" in d and f"is {_CODE}" not in d and f"`{_AT}" not in d, d          # no fact, no copy
@@ -98,14 +98,14 @@ def test_a_dated_notice_without_its_weekday_code_is_refused_and_taught_the_coded
 @pytest.mark.parametrize("lang", list(TITLES))
 def test_a_dated_notice_with_the_wrong_weekday_is_a_mismatch(lang):
     wrong = _CODES[(_DAY.weekday() + 1) % 7]
-    got = _call("add_meeting", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": f"{wrong} {_DAY} 08:15"})
+    got = _call("add_event", {"title": TITLES[lang], "when": f"{_AT} 10:00", "remind": f"{wrong} {_DAY} 08:15"})
     assert got.get("error") == contract.DAY_MISMATCH and "message" not in got, got
     assert agenda.load_db().get("meetings", []) == []
 
 
 def test_the_screens_bare_day_still_rings_where_the_models_is_refused():
     """His hand is untouched: the card's own funnel takes the forms the model's door refuses (a bare date and hour)."""
-    agenda.apply_action("add_meeting", {"title": TITLES["es"], "date": str(_DAY), "startTime": "10:00"})
+    agenda.apply_action("add_event", {"title": TITLES["es"], "date": str(_DAY), "startTime": "10:00"})
     got = said("set_reminder", {"title": TITLES["es"], "at": f"{_DAY} 08:15"})
     assert got.get("ok") is not False, got
     assert _rings() == [f"{_DAY} 08:15"]
@@ -126,16 +126,16 @@ def test_an_impossible_day_by_hand_is_no_instant():
 
 
 def test_an_instant_in_the_day_form_still_rings_there():
-    _call("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": f"{_AT} 08:15"})
+    _call("add_event", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": f"{_AT} 08:15"})
     assert _rings() == [f"{_DAY} 08:15"]
 
 
 @pytest.mark.parametrize("act,payload", [
-    ("add_meeting", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "sesenta"}),
-    ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "sixty"}),
+    ("add_event", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "sesenta"}),
+    ("add_event", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "sixty"}),
     ("set_reminder", {"meetingId": "m_any", "at": "soonish"}),
-    ("add_meeting", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "25:00"}),
-    ("add_meeting", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "2026-13-45T09:00"}),
+    ("add_event", {"title": TITLES["en"], "when": f"{_AT} 10:00", "remind": "25:00"}),
+    ("add_event", {"title": TITLES["es"], "when": f"{_AT} 10:00", "remind": "2026-13-45T09:00"}),
 ])
 def test_a_value_neither_form_reads_is_refused_silently_and_nothing_runs(act, payload):
     got = _call(act, payload)

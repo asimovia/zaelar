@@ -34,7 +34,7 @@ ENGINE = pathlib.Path(__file__).resolve().parents[4]
 # ── 1 · his own sentence, as the catalog answers it ─────────────────────────────────────────────────────
 
 _RUNS = [
-    ("agenda", "cancel_meeting", {"meetingId": "m_dentista"}, "borra la cita del dentista"),   # V2-965: by its id
+    ("agenda", "delete_event", {"meetingId": "m_dentista"}, "borra la cita del dentista"),   # V2-965: by its id
     ("contactos", "remove_contact", {"contactId": "c17"}, "borra el contacto Juan"),
     ("archivos", "delete_file", {"fileId": "f9"}, "borra el informe.pdf"),
     ("mensajeria", "trash", {"messageId": "email|ana@example.com|m3"}, "tira ese correo"),   # V2-965: by its id
@@ -50,7 +50,7 @@ _RUNS = [
 _STILL_ASK = [
     ("agenda", "clear_all", {}, "vacía la agenda"),
     ("agenda", "clear_range", {}, "borra las citas de octubre"),
-    ("agenda", "dedupe_meetings", {}, "quita las citas repetidas"),
+    ("agenda", "dedupe_events", {}, "quita las citas repetidas"),
     ("agenda", "drop_project", {"projectId": "p2"}, "congela el proyecto entero"),
     ("youtube", "clear_history", {}, "borra el historial"),
     ("mensajeria", "clear_signature", {}, "borra mi firma"),
@@ -89,15 +89,15 @@ def test_an_empty_selector_on_a_targeted_action_still_asks():
 
 
 def test_the_empty_selector_of_a_FAST_action_is_still_refused_where_it_always_was():
-    """⚠️ Measured while writing this file: `agenda:cancel_meeting` is FAST by design (V2-707 F1 — one row
+    """⚠️ Measured while writing this file: `agenda:delete_event` is FAST by design (V2-707 F1 — one row
     with a selector runs, N>1 asks by radius), so the consent rule never sees it and an empty `title` comes
     back FAST from here. That is not a hole: the V2-705 contract refuses it at the single funnel, one layer
     down, and that is where this belongs. Asserted here so the next reader does not mistake this door's
     silence for permission — the two rails are about different questions and both have to be true."""
     from widgets import contract
     # V2-965: with no id the agenda's radius names no row (None), so the door asks — and the funnel refuses it too.
-    assert fe.action_mode_now("agenda", "cancel_meeting", {"meetingId": "  "}) == wa.CONFIRM
-    refusal = contract.guard("agenda", "cancel_meeting", {"meetingId": "  "})
+    assert fe.action_mode_now("agenda", "delete_event", {"meetingId": "  "}) == wa.CONFIRM
+    refusal = contract.guard("agenda", "delete_event", {"meetingId": "  "})
     assert refusal is not None and refusal.get("error") == contract.SELECTOR_MISSING
 
 
@@ -145,7 +145,7 @@ def test_an_undeclared_action_is_still_undeclared_and_an_escalation_still_escala
 
 
 def test_a_plain_fast_action_is_untouched():
-    assert fe.action_mode_now("agenda", "add_meeting", {"title": "x"}) == wa.FAST
+    assert fe.action_mode_now("agenda", "add_event", {"title": "x"}) == wa.FAST
 
 
 def test_an_unreadable_verdict_keeps_the_friction_it_had_rather_than_dropping_it():

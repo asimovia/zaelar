@@ -6,7 +6,7 @@ Measured on `remember-and-remind-deadline` (2026-08-20 14:39), read from the san
                 «Renovar el seguro del coche» 2026-08-27]
 
 The difference is an article and a capital letter. V2-194 fixed exactly this shape for the BACKSTOP
-(`router_guards.already_in_agenda`, consulted before dispatching) and the model's OWN `add_meeting` had no such
+(`router_guards.already_in_agenda`, consulted before dispatching) and the model's OWN `add_event` had no such
 guard: two turns, two data-ops, nobody comparing. So the guard belongs next to the WRITE, where every writer —
 model, backstop, worker bridge, the card's own button — passes through it.
 
@@ -29,7 +29,7 @@ def _meetings():
 
 
 def _add(title, date="2026-08-27", start="17:00"):
-    agenda.apply_action("add_meeting", {"title": title, "date": date, "startTime": start})
+    agenda.apply_action("add_event", {"title": title, "date": date, "startTime": start})
 
 
 def test_the_measured_duplicate_lands_once():

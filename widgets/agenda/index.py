@@ -52,7 +52,7 @@ def ref_index() -> list[dict]:
     # V2-707 F0 — SOONEST FIRST, the order the digest and the calendar read them in: this index is also the menu a
     # refused destructive action offers (`contract.guard`). V2-769 — a SERIES is one row, named once by its next day.
     # V2-709 — identical copies (one `sweep.dup_key`) are ONE row here: «delete one of those, I don't care which»
-    # has one answer, the first copy's id; folding the rest is `dedupe_meetings`'.
+    # has one answer, the first copy's id; folding the rest is `dedupe_events`'.
     from . import recur, sweep
     _future = [(recur.next_occurrence(m, today), m) for m in db.get("meetings", []) if m.get("meetingId")]
     _seen: set = set()

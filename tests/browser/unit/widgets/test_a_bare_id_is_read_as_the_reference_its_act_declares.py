@@ -58,7 +58,7 @@ def test_every_read_whose_rows_name_their_identity_id_has_been_looked_at():
 
 
 @pytest.mark.parametrize("wid,act,call,key", [
-    ("agenda", "cancel_meeting", {"id": "f1c14acc53ae"}, "meetingId"),
+    ("agenda", "delete_event", {"id": "f1c14acc53ae"}, "meetingId"),
     ("agenda", "drop", {"id": "atk1"}, "taskId"),
     ("mensajeria", "reply", {"id": "42", "text": "ok"}, "messageId"),
 ])
@@ -69,26 +69,26 @@ def test_a_bare_id_is_renamed_into_the_acts_reference(wid, act, call, key):
 
 
 def test_the_trip_by_its_id_is_not_asked_which_one():
-    got = contract.action_payload("agenda", "cancel_meeting", {"id": "f1c14acc53ae"})
-    assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") != contract.SELECTOR_MISSING
+    got = contract.action_payload("agenda", "delete_event", {"id": "f1c14acc53ae"})
+    assert (contract.guard("agenda", "delete_event", got) or {}).get("error") != contract.SELECTOR_MISSING
 
 
 def test_the_same_identity_said_twice_is_said_once():
     call = {"meetingId": "830077ae5e3c", "id": "830077ae5e3c"}
-    got = contract.action_payload("agenda", "cancel_meeting", call)
+    got = contract.action_payload("agenda", "delete_event", call)
     assert got.get("meetingId") == "830077ae5e3c" and "id" not in got
-    assert contract.guard("agenda", "cancel_meeting", got) is None
+    assert contract.guard("agenda", "delete_event", got) is None
 
 
 def test_two_different_identities_in_a_removal_are_refused():
     call = {"meetingId": "830077ae5e3c", "id": "f1c14acc53ae"}
-    got = contract.action_payload("agenda", "cancel_meeting", call)
+    got = contract.action_payload("agenda", "delete_event", call)
     assert got == call
-    assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") == contract.FIELD_UNKNOWN
+    assert (contract.guard("agenda", "delete_event", got) or {}).get("error") == contract.FIELD_UNKNOWN
 
 
 @pytest.mark.parametrize("wid,act,call", [
-    ("agenda", "cancel_meeting", {"id": "a", "meetingId": "b"}),          # its own key wins
+    ("agenda", "delete_event", {"id": "a", "meetingId": "b"}),          # its own key wins
     ("mensajeria", "trash", {"id": "42", "messageIds": ["7"]}),           # another id of its own is filled
     ("archivos", "torrent_remove", {"id": "t1"}),                         # the act declares `id` itself
 ])
@@ -97,16 +97,16 @@ def test_an_act_with_an_id_of_its_own_is_left_as_it_came(wid, act, call):
 
 
 def test_a_title_still_resolves_nothing():
-    got = contract.action_payload("agenda", "cancel_meeting", {"title": "Viaje a Lisboa"})
-    assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") == contract.SELECTOR_MISSING
+    got = contract.action_payload("agenda", "delete_event", {"title": "Viaje a Lisboa"})
+    assert (contract.guard("agenda", "delete_event", got) or {}).get("error") == contract.SELECTOR_MISSING
 
 
 @pytest.mark.parametrize("wid,act,call", [
-    ("agenda", "cancel_meeting", {"id": "f1c14acc53ae"}),                          # a bare id
-    ("agenda", "cancel_meeting", {"meetingId": "830077ae5e3c", "id": "830077ae5e3c"}),   # said twice
+    ("agenda", "delete_event", {"id": "f1c14acc53ae"}),                          # a bare id
+    ("agenda", "delete_event", {"meetingId": "830077ae5e3c", "id": "830077ae5e3c"}),   # said twice
     ("agenda", "drop", {"id": "atk1"}),
     ("mensajeria", "reply", {"id": "42", "text": "ok"}),
-    ("agenda", "cancel_meeting", {"meetingId": "830077ae5e3c", "id": "f1c14acc53ae"}),   # two: refused at both
+    ("agenda", "delete_event", {"meetingId": "830077ae5e3c", "id": "f1c14acc53ae"}),   # two: refused at both
 ])
 def test_the_dry_door_reads_the_call_as_the_live_door_will(wid, act, call):
     """The brain's door (`server_api`) asks `would_refuse` BEFORE `_dispatch` folds: read raw, `{id}` was asked
@@ -119,7 +119,7 @@ def test_the_dry_door_reads_the_call_as_the_live_door_will(wid, act, call):
         assert dry not in (contract.SELECTOR_MISSING, contract.FIELD_UNKNOWN), dry
 
 
-@pytest.mark.parametrize("wid,act", [("agenda", "cancel_meeting"), ("agenda", "drop"), ("mensajeria", "reply")])
+@pytest.mark.parametrize("wid,act", [("agenda", "delete_event"), ("agenda", "drop"), ("mensajeria", "reply")])
 def test_every_act_a_bare_id_is_renamed_into_declares_its_ref(wid, act):
     from widgets import refs
     assert refs.ref_spec(wid, act)["key"], f"{wid}.{act}: the rename reads the declared `ref`, and it declares none"

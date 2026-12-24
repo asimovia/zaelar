@@ -51,7 +51,7 @@ def agenda(tmp_path, monkeypatch):
     from widgets.agenda import data as ag
     db = ag.load_db()
     # Titles are deliberately UNALIKE: the agenda declares `title` as its row id, so two rows sharing a
-    # word make `cancel_meeting` answer `ambiguous` and the generic door correctly does nothing — which
+    # word make `delete_event` answer `ambiguous` and the generic door correctly does nothing — which
     # would make the case below measure a refusal instead of a write.
     db["meetings"] = [{"id": "a1", "title": "Alpha", "date": "2026-09-17", "allDay": True},
                       {"id": "a2", "title": "Beta", "date": "2026-09-17", "allDay": True},
@@ -76,7 +76,7 @@ def test_a_sweep_that_RAN_is_in_the_ledger(agenda):
 
 def test_an_action_the_CONTRACT_refused_never_reaches_the_ledger(agenda):
     """The V2-705 contract answers before the funnel dispatches anything, so nothing can be written."""
-    res = _run("cancel_meeting", {})
+    res = _run("delete_event", {})
     assert res.get("ok") is False
     assert not done_ops.recent(), f"a refused action entered the book of what happened: {done_ops.recent()}"
 
@@ -85,7 +85,7 @@ def test_an_action_the_WIDGET_refused_is_not_remembered_as_done(agenda):
     """The same rule V2-707 F0 put on `brain._last_dataop`: a refusal is not an event — and this is the
     path that actually exercises it, because this call gets all the way to `apply_action` and comes back
     `ok: False` instead of being stopped at the door."""
-    res = _run("cancel_meeting", {"title": "a meeting that does not exist"})
+    res = _run("delete_event", {"title": "a meeting that does not exist"})
     assert res.get("ok") is False, res
     assert not done_ops.recent(), f"a refused action entered the book of what happened: {done_ops.recent()}"
 

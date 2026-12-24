@@ -41,5 +41,5 @@ def test_an_undeclared_action_on_his_widget_names_the_change_of_that_widget(monk
 
 
 def test_a_declared_action_is_itself_and_offers_no_change():
-    got = acts_widget._widget_target({"widget": "agenda", "action": "add_meeting", "payload": {}})
+    got = acts_widget._widget_target({"widget": "agenda", "action": "add_event", "payload": {}})
     assert not (hasattr(got, "data") and isinstance(got.data, dict) and "change" in got.data), got

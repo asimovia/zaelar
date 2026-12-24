@@ -103,7 +103,7 @@ def test_collapsing_local_twins_through_the_agenda_door_keeps_the_one_alarm(jour
     db = data.load_db()
     db["meetings"] = [dict(row), dict(row)]
     store.save("agenda", db)
-    assert said("dedupe_meetings", {"title": "Dentist"}).get("ok") is not False
+    assert said("dedupe_events", {"title": "Dentist"}).get("ok") is not False
     assert len(data.load_db()["meetings"]) == 1 and journal["cancelled"] == [], journal["cancelled"]
-    assert said("cancel_meeting", {"title": "Dentist", "date": DAY}).get("ok") is not False
+    assert said("delete_event", {"title": "Dentist", "date": DAY}).get("ok") is not False
     assert journal["cancelled"] == ["9"]

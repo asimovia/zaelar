@@ -21,7 +21,7 @@ def ag(tmp_path, monkeypatch):
 
 
 def _add(ag, title, date, start):
-    ag.apply_action("add_meeting", {"title": title, "date": date, "startTime": start})
+    ag.apply_action("add_event", {"title": title, "date": date, "startTime": start})
 
 
 def test_both_days_ride_each_under_its_date(ag):

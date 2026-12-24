@@ -84,8 +84,8 @@ def test_moving_an_hour_only_he_is_holding_just_happens(monkeypatch):
     `_policy_key` falls back to the declared class whenever the hook says nothing. A class declared in the
     manifest is a floor the hook cannot lower — so an action that is free by default declares none."""
     _world(monkeypatch, meeting={"title": "Dentist", "date": _AHEAD, "startTime": "17:00"})
-    assert ad.consent_scope("move_meeting", {"meetingId": mid("Dentist")}) == {}
-    assert _verdict({"meetingId": mid("Dentist"), "newTime": "10:00"}, action="move_meeting")["verdict"] == consent.RUN
+    assert ad.consent_scope("move_event", {"meetingId": mid("Dentist")}) == {}
+    assert _verdict({"meetingId": mid("Dentist"), "newTime": "10:00"}, action="move_event")["verdict"] == consent.RUN
 
 
 def test_with_no_meeting_named_the_invitation_goes_to_the_next_one_ahead_never_to_a_holiday(monkeypatch):
@@ -124,12 +124,12 @@ def test_putting_a_THIRD_person_in_the_room_asks(monkeypatch):
 
 def test_moving_an_hour_somebody_else_agreed_asks(monkeypatch):
     _world(monkeypatch)
-    assert ad.consent_scope("move_meeting", {"meetingId": mid("Meeting with Ivan Dorokhov")})["class"] == \
+    assert ad.consent_scope("move_event", {"meetingId": mid("Meeting with Ivan Dorokhov")})["class"] == \
         "calendar.reschedule_committed"
     # Nothing named → the hook says NOTHING. The move half reads the same lookup the action performs (a
     # its id is required), never the invitation's «next meeting ahead» fallback: otherwise «muévela» with no
     # title would be answered with «hay alguien más contando con esa hora» about a meeting he never named.
-    assert ad.consent_scope("move_meeting", {"newTime": "10:00"}) == {}
+    assert ad.consent_scope("move_event", {"newTime": "10:00"}) == {}
 
 
 def test_an_address_nobody_ever_gave_us_is_a_stranger_even_with_the_right_name(monkeypatch):

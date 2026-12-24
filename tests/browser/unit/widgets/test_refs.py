@@ -2,7 +2,7 @@
 
 These used to run against the LIVE agenda store, which was wrong twice over: they asserted on the
 operator's real tasks (so the assertions broke the moment those tasks changed, and the personal data
-had to live in the repo for the suite to pass) and `add_meeting` actually wrote into that real agenda
+had to live in the repo for the suite to pass) and `add_event` actually wrote into that real agenda
 and then tried to clean up after itself. A test must not depend on, nor mutate, someone's data.
 
 Now every case runs against an isolated store seeded with NEUTRAL fixtures. Same coverage, no personal
@@ -47,7 +47,7 @@ def test_id_field_from_manifest():
     # The id field of each action is derived from the payload declared in the agenda's real manifest.
     assert refs.id_field_for_action("agenda", "done") == "taskId"
     assert refs.id_field_for_action("agenda", "drop_project") == "projectId"
-    assert refs.id_field_for_action("agenda", "add_meeting") is None   # creates an item → nothing to resolve
+    assert refs.id_field_for_action("agenda", "add_event") is None   # creates an item → nothing to resolve
 
 
 def test_a_task_is_named_by_its_identity_and_words_go_back_to_the_caller():
@@ -67,7 +67,7 @@ def test_resolve_project_not_samename_task():
 
 
 def test_add_meeting_needs_no_ref():
-    r = refs.resolve("agenda", "add_meeting", "")
+    r = refs.resolve("agenda", "add_event", "")
     assert r.ok                                     # nothing to resolve
 
 
@@ -110,7 +110,7 @@ def test_agenda_add_meeting_persists_normalized():
     from widgets.agenda import data as a
     tomorrow = time.strftime("%Y-%m-%d", time.localtime(time.time() + 86400))
     assert a.load_db().get("meetings") == []
-    a.apply_action("add_meeting", {"title": "Dentist", "date": "mañana", "startTime": "cinco"})
+    a.apply_action("add_event", {"title": "Dentist", "date": "mañana", "startTime": "cinco"})
     ms = a.load_db().get("meetings", [])
     assert len(ms) == 1
     assert ms[0]["date"] == tomorrow and ms[0]["startTime"] == "17:00" and ms[0]["title"] == "Dentist"

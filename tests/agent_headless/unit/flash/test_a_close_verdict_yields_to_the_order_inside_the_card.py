@@ -1,8 +1,8 @@
 """A sure «close» verdict yields to the order INSIDE the card it would close (agenda-everyday-edits ES, 2026-10-11).
 
 Two red steps, one class. «Vale, ya la puedes cerrar» (the dentist's detail open) read canvas=close 1.00 AND
-`agenda:close_meeting` 1.00; «Y quita el piano entero, toda la serie» read canvas=close 0.91 AND
-`agenda:cancel_meeting` 0.71. The model called nothing and said «Hecho.»; the canvas completion
+`agenda:close_event` 1.00; «Y quita el piano entero, toda la serie» read canvas=close 0.91 AND
+`agenda:delete_event` 0.71. The model called nothing and said «Hecho.»; the canvas completion
 (`direct_action.complete_canvas`, both channels) ran FIRST and closed the whole agenda — the detail stayed «open»
 in the card's state and six piano lessons stayed in the calendar. `canvas_yields` (V2-781 pair 5) already said a
 sure inner op wins, but only at the data completion, which the canvas completion pre-empted.
@@ -44,7 +44,7 @@ def _agenda():
 
 def test_the_rename_field_is_the_new_title():
     spec = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))
-    act = spec["actions"]["update_meeting"]
+    act = spec["actions"]["update_event"]
     pay = act["payload"]
     # V2-965: the row is named by its id, never by its current title; `newTitle` is the only name the act reads
     assert "NUEVO" in pay["newTitle"] and "title" not in pay

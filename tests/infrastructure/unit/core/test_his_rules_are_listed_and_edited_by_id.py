@@ -92,7 +92,7 @@ def _his_rows():
         rules.add("messaging/email/send_new", "gate", "consent", "ask", text="pregúntame antes de mandar correos"),
         rules.add("messaging/*/send_new", "gate", "consent", "allow", except_=["messaging/telegram", "item:c7"]),
         rules.add("widget:youtube", "pref", "note", "nada de vídeos largos", text="nada de vídeos largos"),
-        rules.add("widget:agenda/add_meeting", "pref", "note", "reuniones de 30 minutos", text="reuniones de 30 minutos"),
+        rules.add("widget:agenda/add_event", "pref", "note", "reuniones de 30 minutos", text="reuniones de 30 minutos"),
         rules.add("item:c7", "gate", "consent", "never"),
         rules.add("voice", "pref", "fillers", "off"),
     ]

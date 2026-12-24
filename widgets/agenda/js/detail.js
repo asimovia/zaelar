@@ -7,7 +7,7 @@ import { tt, repeatLabel, fmtDate, fmtWhen, raf, parseYmd, mins, hhmm, el2, svgE
 // ── NEW APPOINTMENT, from a click on an empty half-hour (V2-693) ────────────────────────────────────────
 // Until today the only way to put something in this calendar was to SAY it. His ask is the plain one every
 // calendar answers: «asegúrate de que el widget permite clicar en algún punto para añadir un ítem». It sends
-// `add_meeting` — a DECLARED data-op — and nothing else: a button that promises what the API cannot do is
+// `add_event` — a DECLARED data-op — and nothing else: a button that promises what the API cannot do is
 // the failure this widget's own history is made of (V2-540).
 export function renderAdd(root, ctx, state, redraw){
   const at = state.add || {};  const veil = el2("div","agveil");
@@ -54,7 +54,7 @@ export function renderAdd(root, ctx, state, redraw){
     if(m == null){ err.textContent = tt("needs_time", null, "Esa hora no la entiendo."); err.hidden = false;
                    return; }
     const dur = Number(mins.value) || 60;  state.add = null;
-    Promise.resolve(ctx.action("add_meeting", {
+    Promise.resolve(ctx.action("add_event", {
       title: t, date: at.date, startTime: hhmm(m), endTime: hhmm(Math.min(24*60-1, m + dur)),
       meet: meet.checked ? true : undefined,
     })).then(nd => redraw(nd)).catch(()=>redraw());
@@ -186,17 +186,17 @@ export function renderDetail(root, ev, ctx, state, redraw){
     if(invited){
       if(ev.myRsvp !== "accepted"){
         const b = el2("button","ok","✓ " + tt("rsvp_accept", null, "Sí, voy"));
-        b.onclick = ()=>call("rsvp_meeting", {meetingId: ev.id, date: ev.date, answer: "accepted"});
+        b.onclick = ()=>call("reply_to_invite", {meetingId: ev.id, date: ev.date, answer: "accepted"});
         acts.appendChild(b);
       }
       if(ev.myRsvp !== "declined"){
         const b = el2("button",null,"✗ " + tt("rsvp_decline", null, "No puedo ir"));
-        b.onclick = ()=>call("rsvp_meeting", {meetingId: ev.id, date: ev.date, answer: "declined"});
+        b.onclick = ()=>call("reply_to_invite", {meetingId: ev.id, date: ev.date, answer: "declined"});
         acts.appendChild(b);
       }
     } else if(ev.status === "pending"){
       const b = el2("button",null,"✓ " + tt("mark_confirmed", null, "Ya está confirmada"));
-      b.onclick = ()=>call("update_meeting", {meetingId: ev.id, date: ev.date, status: "confirmed"});
+      b.onclick = ()=>call("update_event", {meetingId: ev.id, date: ev.date, status: "confirmed"});
       acts.appendChild(b);
     }
     if(!ev.remindAt && !ev.allDay){
@@ -209,10 +209,10 @@ export function renderDetail(root, ev, ctx, state, redraw){
       // V2-769 — one day of a series, or the whole series: two different deletions, two buttons.
       const yes = el2("button","risk", ev.repeat ? tt("delete_once", null, "Solo este día")
                                                  : tt("delete_yes", null, "Sí, cancélala"));
-      yes.onclick = ()=>call("cancel_meeting", {meetingId: ev.id, date: ev.date});
+      yes.onclick = ()=>call("delete_event", {meetingId: ev.id, date: ev.date});
       if(ev.repeat){
         const all = el2("button","risk", tt("delete_series", null, "Toda la serie"));
-        all.onclick = ()=>call("cancel_meeting", {meetingId: ev.id, whole: true});
+        all.onclick = ()=>call("delete_event", {meetingId: ev.id, whole: true});
         acts.appendChild(all);
       }
       const no = el2("button",null, tt("delete_no", null, "No"));

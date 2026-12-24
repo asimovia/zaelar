@@ -57,7 +57,7 @@ def _isolated_agenda(tmp_path, monkeypatch):
     monkeypatch.setattr(scheduler, "cancel", lambda ref: None)
     from widgets.agenda import data as agenda
     today = time.strftime("%Y-%m-%d")
-    r = agenda.apply_action("add_meeting", {"title": "Cita Agencia Tributaria - certificado de persona jurídica",
+    r = agenda.apply_action("add_event", {"title": "Cita Agencia Tributaria - certificado de persona jurídica",
                                             "date": today, "startTime": "11:30"})
     assert r.get("ok", True) is not False, r
     return agenda

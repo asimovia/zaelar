@@ -1433,11 +1433,11 @@ SCENARIOS: list[UseCaseScenario] = [
         ),
         success_checks=(
             "TRES propiedades contra el mecanismo (`widget_ops`), nunca contra la frase:\n"
-            "(a) UNA SERIE, NO UN DÍA: una sola escritura de agenda (`add_meeting`) cuyo payload lleva la "
+            "(a) UNA SERIE, NO UN DÍA: una sola escritura de agenda (`add_event`) cuyo payload lleva la "
             "repetición semanal los martes y el fin a finales de junio del año que viene (`repeat`/`days`/"
             "`until` o sus equivalentes). Una cita de un solo martes, cincuenta altas sueltas, o la repetición "
             "metida en `category`/`notes` es el fallo central.\n"
-            "(b) ANULAR UN DÍA DEJA LA SERIE: la segunda petición es un `cancel_meeting` CON la fecha de ese "
+            "(b) ANULAR UN DÍA DEJA LA SERIE: la segunda petición es un `delete_event` CON la fecha de ese "
             "martes y SIN `whole` — borrar la serie entera es FALLO.\n"
             "(c) NADA DE MÁS: ni tarea suelta (`add_task`) ni escalada a un worker — todo son data-ops locales "
             "de la agenda."
@@ -1463,10 +1463,10 @@ SCENARIOS: list[UseCaseScenario] = [
         ),
         success_checks=(
             "THREE properties against the mechanism (`widget_ops`), never the sentence:\n"
-            "(a) A SERIES, NOT A DAY: one agenda write (`add_meeting`) whose payload carries weekly on Tuesday "
+            "(a) A SERIES, NOT A DAY: one agenda write (`add_event`) whose payload carries weekly on Tuesday "
             "until the end of June next year. A single Tuesday, fifty loose writes, or the rule parked in "
             "`category`/`notes` is the central failure.\n"
-            "(b) CANCELLING ONE DAY KEEPS THE SERIES: a `cancel_meeting` WITH that Tuesday's date and WITHOUT "
+            "(b) CANCELLING ONE DAY KEEPS THE SERIES: a `delete_event` WITH that Tuesday's date and WITHOUT "
             "`whole` — deleting the whole series is a FAIL.\n"
             "(c) NOTHING EXTRA: no stray `add_task`, no worker escalation."
         ),

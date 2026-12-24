@@ -135,14 +135,14 @@ def test_the_verifier_reads_the_errands_OWN_slot_and_not_a_neighbour(env, monkey
     fact is how «done» stops meaning done."""
     from nucleo.errands import verify
     from widgets.agenda import data as agenda
-    agenda.apply_action("add_meeting", {"title": "Meeting with alguien", "date": "2026-09-15",
+    agenda.apply_action("add_event", {"title": "Meeting with alguien", "date": "2026-09-15",
                                         "startTime": "16:00"})
     row = _order(env)
     env.update(row["id"], done_when={"widget": "agenda", "has": "meeting", "at": "2026-09-15 17:00"})
 
     assert verify.check(env.get(row["id"])) is False, "nothing at 17:00 — it is NOT done"
 
-    agenda.apply_action("add_meeting", {"title": "Meeting with Iván", "date": "2026-09-15",
+    agenda.apply_action("add_event", {"title": "Meeting with Iván", "date": "2026-09-15",
                                         "startTime": "17:00"})
     assert verify.check(env.get(row["id"])) is True
 
@@ -191,7 +191,7 @@ def test_an_errand_that_still_OWES_the_link_is_not_done(env, monkeypatch):
     """
     from nucleo.errands import verify
     from widgets.agenda import data as agenda
-    agenda.apply_action("add_meeting", {"title": "Meeting with Iván", "date": "2026-09-15",
+    agenda.apply_action("add_event", {"title": "Meeting with Iván", "date": "2026-09-15",
                                         "startTime": "17:00"})
     row = _order(env)
     env.update(row["id"], done_when={"widget": "agenda", "has": "meeting",
@@ -207,7 +207,7 @@ def test_the_sweep_leaves_an_indebted_errand_OPEN(env, monkeypatch):
     """End to end over the sweep that actually closes things, because that is the caller that did it."""
     from nucleo.errands import verify
     from widgets.agenda import data as agenda
-    agenda.apply_action("add_meeting", {"title": "Meeting with Iván", "date": "2026-09-15",
+    agenda.apply_action("add_event", {"title": "Meeting with Iván", "date": "2026-09-15",
                                         "startTime": "17:00"})
     row = _order(env)
     env.bind("telegram", "987", row["id"], "c1")
@@ -228,7 +228,7 @@ def test_the_agenda_STAMPS_the_day_a_meeting_was_written(env):
     has never had. This case asks the PRODUCT to write it."""
     import time
     from widgets.agenda import data as agenda
-    agenda.apply_action("add_meeting", {"title": "Reunión con Iván", "date": "2026-09-15",
+    agenda.apply_action("add_event", {"title": "Reunión con Iván", "date": "2026-09-15",
                                         "startTime": "19:00"})
     m = agenda.load_db()["meetings"][0]
     assert m.get("created") == time.strftime("%Y-%m-%d")
@@ -280,7 +280,7 @@ def test_ANSWERING_something_that_arrived_is_still_gated(env):
 
 def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agendas_acts(env, monkeypatch):
     """An errand's answer is a worker task (2026-11-23): its worker books the agreed hour and calls it off with the
-    agenda's own `add_meeting` / `cancel_meeting`, which become the errand's when the task IS an errand (read off the
+    agenda's own `add_event` / `delete_event`, which become the errand's when the task IS an errand (read off the
     task's row, never a payload field): written inside the mandate, proposed to him without `schedule`. Any other
     worker's call is the plain agenda write. Disarmed (`errand_now` ignored), the errand records nothing."""
     from types import SimpleNamespace
@@ -298,24 +298,24 @@ def test_the_errands_worker_books_and_calls_off_its_own_meeting_through_the_agen
 
     def _on(day):
         return [m for m in agenda.view_data()["meetings"] if m.get("date") == day]
-    named = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "title": "w_call", "errand": "w_other"})
+    named = _card("add_event", {"date": "tue 2031-03-04", "startTime": "17:00", "title": "w_call", "errand": "w_other"})
     assert named.get("error") == "field_unknown" and not _on("2031-03-04"), "a payload never names the errand"
-    got = _card("add_meeting", {"date": "tue 2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call"})
+    got = _card("add_event", {"date": "tue 2031-03-04", "startTime": "17:00", "attendees": ["Iván"], "title": "w_call"})
     assert got["ok"], got
     assert [m["startTime"] for m in _on("2031-03-04")] == ["17:00"]
     assert env.get(row["id"])["state"] == "agreed" and env.get(row["id"])["done_when"]["at"] == "2031-03-04 17:00"
     mid = _on("2031-03-04")[0]["meetingId"]             # the worker names the row by its id (V2-965)
-    off = _card("cancel_meeting", {"meetingId": mid, "date": "tue 2031-03-04", "reason": "w_no"})
+    off = _card("delete_event", {"meetingId": mid, "date": "tue 2031-03-04", "reason": "w_no"})
     assert off["ok"] and not _on("2031-03-04"), off
     bare = env.start("tomar un café con Iván", kind="meeting", mandate={"channels": ["telegram"], "may": ["message"]})
     rec.uid = bare["id"]
-    got = _card("add_meeting", {"date": "wed 2031-03-05", "startTime": "10:00", "attendees": ["Iván"], "title": "w_coffee"})
+    got = _card("add_event", {"date": "wed 2031-03-05", "startTime": "10:00", "attendees": ["Iván"], "title": "w_coffee"})
     assert not got["ok"] and "NOT written" in got["error"] and not _on("2031-03-05"), got
     from nucleo.errands import proposals
     assert [p["errand_id"] for p in proposals.pending()] == [bare["id"]], "proposed to him for his yes"
-    assert not _card("cancel_meeting", {"meetingId": "w_coffee", "date": "wed 2031-03-05"})["ok"] \
+    assert not _card("delete_event", {"meetingId": "w_coffee", "date": "wed 2031-03-05"})["ok"] \
         and env.get(bare["id"])["state"] != "closed", \
         "a cancel it could not carry out leaves the errand (and its proposal) as they were"
     plain = SimpleNamespace(uid="w_not_an_errand", task_id="t-2", trace_id="")
-    assert _card("add_meeting", {"date": "thu 2031-03-06", "startTime": "09:00", "title": "w_dentist"}, plain)["ok"]
+    assert _card("add_event", {"date": "thu 2031-03-06", "startTime": "09:00", "title": "w_dentist"}, plain)["ok"]
     assert [m["title"] for m in _on("2031-03-06")] == ["w_dentist"], "any other worker: the plain agenda write"

@@ -25,7 +25,7 @@ def _add(title, date="2099-11-20", start="16:00", end="17:00"):
     p = {"title": title, "date": date, "startTime": start}
     if end:
         p["endTime"] = end
-    agenda.apply_action("add_meeting", p)
+    agenda.apply_action("add_event", p)
 
 
 def test_the_measured_vet_visit_lands_once_with_one_notice():

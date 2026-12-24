@@ -119,4 +119,4 @@ def test_an_open_set_keeps_his_own_word_and_folds_its_declared_ones(wid, action,
 
 
 def test_the_open_sets_are_found():
-    assert ("agenda", "add_meeting", "category") in {(w, a, f) for w, a, f, _ in OPEN_SETS}
+    assert ("agenda", "add_event", "category") in {(w, a, f) for w, a, f, _ in OPEN_SETS}

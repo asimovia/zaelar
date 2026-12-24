@@ -1,7 +1,7 @@
 """Two appointments of one title on the same day are two rows, named by the hour they are at NOW (2026-11-12).
 
 The multi-turn bench, «no, la otra»: a 10:00 and a 17:00 «Meeting with Mark» tomorrow. «Move the 10 am one to noon»
-went out as `move_meeting {title, date, newTime}` — nothing told the rows apart, so the move took whichever the list
+went out as `move_event {title, date, newTime}` — nothing told the rows apart, so the move took whichever the list
 held first; «no, the other one» re-sent the same call, the move took the row it had just moved, left it where it was,
 and the reply said «Done.». Three mechanisms, one per consequence:
 
@@ -43,7 +43,7 @@ def _agenda(monkeypatch):
     db["meetings"] = [m for m in db.get("meetings") or [] if "Mark" not in str(m.get("title") or "")]
     store.save(agenda.WIDGET_ID, db)
     for start, end in (("10:00", "11:00"), ("17:00", "18:00")):
-        assert agenda.apply_action("add_meeting", {"title": "Meeting with Mark", "date": DAY,
+        assert agenda.apply_action("add_event", {"title": "Meeting with Mark", "date": DAY,
                                                    "startTime": start, "endTime": end}).get("ok") is not False
     db = agenda.load_db()
     db.pop("focus", None)                 # the calendar as it stands, no conversation on either row yet
@@ -55,14 +55,14 @@ def _starts() -> list[str]:
 
 
 def test_the_hour_it_is_at_now_names_the_row():
-    res = said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "currentTime": "17:00",
+    res = said("move_event", {"title": "Meeting with Mark", "date": DAY, "currentTime": "17:00",
                                                "newTime": "12:00"})
     assert res.get("ok") is not False, res
     assert _starts() == ["10:00", "12:00"]
 
 
 def test_without_the_hour_two_rows_of_one_title_on_one_day_are_asked():
-    res = door("move_meeting", {"meetingId": "Meeting with Mark", "date": DAY, "newTime": "12:00"})
+    res = door("move_event", {"meetingId": "Meeting with Mark", "date": DAY, "newTime": "12:00"})
     assert res.get("ok") is False and res.get("error") == "which_one", res
     hints = [r["hint"] for r in res["rows"]]
     assert len({r["item"] for r in res["rows"]}) == 2, res["rows"]                # two rows, two ids
@@ -71,39 +71,39 @@ def test_without_the_hour_two_rows_of_one_title_on_one_day_are_asked():
 
 
 def test_a_move_that_changes_nothing_is_not_done():
-    assert said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "currentTime": "10:00",
+    assert said("move_event", {"title": "Meeting with Mark", "date": DAY, "currentTime": "10:00",
                                                 "newTime": "12:00"}).get("ok") is not False
     # «no, the other one» re-sent as the same move, on the row the conversation is now on
-    res = said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "newTime": "12:00"})
+    res = said("move_event", {"title": "Meeting with Mark", "date": DAY, "newTime": "12:00"})
     assert res.get("ok") is False and res.get("error") == "no_change", res
     assert _starts() == ["12:00", "17:00"]
 
 
 def test_the_row_the_conversation_is_on_is_named_with_its_hour():
-    said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "currentTime": "17:00",
+    said("move_event", {"title": "Meeting with Mark", "date": DAY, "currentTime": "17:00",
                                          "newTime": "15:00"})
     # «and make it end at four» — no title: the row just moved, not every row of its title
-    res = said("move_meeting", {"endTime": "16:30"})
+    res = said("move_event", {"endTime": "16:30"})
     assert res.get("ok") is not False, res
     rows = {m["startTime"]: m["endTime"] for m in agenda.load_db()["meetings"] if "Mark" in m.get("title", "")}
     assert rows == {"10:00": "11:00", "15:00": "16:30"}, rows
 
 
 def test_a_reference_that_names_its_hour_keeps_it():
-    got = ref_day.carried("agenda", "move_meeting", "Meeting with Mark 2026-11-13 17:00", {"meetingId": "m1"})
+    got = ref_day.carried("agenda", "move_event", "Meeting with Mark 2026-11-13 17:00", {"meetingId": "m1"})
     assert got.get("date") == "2026-11-13"
     assert "currentTime" not in got, "the id names the row: the act declares no hour-of-now key (V2-965)"
-    assert "currentTime" not in ref_day.carried("agenda", "add_meeting", "Lunch 13:00", {"title": "Lunch"})
+    assert "currentTime" not in ref_day.carried("agenda", "add_event", "Lunch 13:00", {"title": "Lunch"})
 
 
 def test_a_moved_row_says_where_it_was_so_the_move_back_is_one_move():
     """«…and leave the 10 am one as it was»: after the move the 10:00 row is at 12:00, and without its old hour on its
     line the model answered «there is no 10 am one». The digest names it while the conversation lasts."""
-    said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "currentTime": "10:00",
+    said("move_event", {"title": "Meeting with Mark", "date": DAY, "currentTime": "10:00",
                                          "newTime": "12:00"})
     line = next(ln for ln in agenda.prompt_digest().splitlines() if "12:00" in ln and "Mark" in ln)
     assert "10:00" in line, line
-    back = said("move_meeting", {"title": "Meeting with Mark", "date": DAY, "currentTime": "12:00",
+    back = said("move_event", {"title": "Meeting with Mark", "date": DAY, "currentTime": "12:00",
                                                 "newTime": "10:00"})
     assert back.get("ok") is not False and _starts() == ["10:00", "17:00"], back
 

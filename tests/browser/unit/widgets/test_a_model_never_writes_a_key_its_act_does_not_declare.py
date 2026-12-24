@@ -1,6 +1,6 @@
 """A model's call never carries a key its act does not declare, on any act (INI-083 F1) — node 4.764.
 
-Measured on a sandbox run: «put the dentist on Thursday at ten» became `agenda.add_meeting {"title": …, "start":
+Measured on a sandbox run: «put the dentist on Thursday at ten» became `agenda.add_event {"title": …, "start":
 "thu <date> 10:00"}`. `start` is a key the agenda's code READS (its own synonym table) but does not declare, and the
 `day` type only checks declared keys, so the coded day was never read as one: the meeting landed TODAY and the verdict
 said «met and verified». The field rule (`contract.undeclared`) refused an undeclared key only on an irreversible act
@@ -26,8 +26,8 @@ from widgets import contract, server_api
 
 _THU = dt.date.today() + dt.timedelta(days=(3 - dt.date.today().weekday()) % 7 or 7)
 CALLS = {
-    "agenda_es": ("agenda", "add_meeting", {"title": "w_Dentista", "start": f"thu {_THU} 10:00"}, "start"),
-    "agenda_en": ("agenda", "add_meeting", {"title": "w_Dentist", "start": f"thu {_THU} 10:00"}, "start"),
+    "agenda_es": ("agenda", "add_event", {"title": "w_Dentista", "start": f"thu {_THU} 10:00"}, "start"),
+    "agenda_en": ("agenda", "add_event", {"title": "w_Dentist", "start": f"thu {_THU} 10:00"}, "start"),
     "contacts_es": ("contactos", "add_contact", {"name": "w_Ana Prueba", "channel": "telegram"}, "channel"),
     "contacts_en": ("contactos", "add_contact", {"name": "w_Ann Test", "channel": "telegram"}, "channel"),
 }
@@ -60,7 +60,7 @@ def test_the_screen_keeps_the_funnels_scope(name):
 
 
 def test_the_same_order_in_declared_keys_passes_the_models_door():
-    assert contract.model_keys("agenda", "add_meeting", {"title": "w_Dentista", "when": f"thu {_THU} 10:00"}) is None
+    assert contract.model_keys("agenda", "add_event", {"title": "w_Dentista", "when": f"thu {_THU} 10:00"}) is None
     assert contract.model_keys("contactos", "add_contact", {"name": "w_Ann Test", "channels": ["telegram"]}) is None
 
 

@@ -142,7 +142,7 @@ def consent_scope(action: str, payload: dict, db: dict) -> dict:
     Returns `{"class": <genesis consent class>}`; the rule in `nucleo/consent.py` decides what to do with it,
     and the operator can override any of those classes by saying so.
     """
-    if action in ("move_meeting", "reschedule_meeting"):
+    if action in ("move_event", "reschedule_meeting"):
         # The other half of the same criterion, and the operator named it in the same breath: «cambiar de
         # hora». An hour only he is holding is his to move without asking; an hour somebody ELSE has already
         # blocked was agreed with them, and moving it is a change to that agreement.

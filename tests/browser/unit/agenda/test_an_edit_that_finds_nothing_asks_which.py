@@ -18,8 +18,8 @@ from tests.conversation.unit.convkit import Harness
 from widgets.agenda import data as agenda
 
 DAY = "2031-01-16"
-EDITS = {"move_meeting": {"newTime": "16:00"}, "update_meeting": {"newTitle": "x"},
-         "cancel_meeting": {}, "set_reminder": {"at": "10:00"}}
+EDITS = {"move_event": {"newTime": "16:00"}, "update_event": {"newTitle": "x"},
+         "delete_event": {}, "set_reminder": {"at": "10:00"}}
 
 
 @pytest.fixture(autouse=True)
@@ -33,8 +33,8 @@ def _isolated_store(tmp_path, monkeypatch):
 
 def _seed(lang: str) -> tuple[str, str]:
     meeting, dentist = ("Reunión del equipo", "Dentista") if lang == "es" else ("Team meeting", "Dentist")
-    agenda.apply_action("add_meeting", {"title": meeting, "date": DAY, "startTime": "11:00"})
-    agenda.apply_action("add_meeting", {"title": dentist, "date": "2031-01-20", "startTime": "16:00"})
+    agenda.apply_action("add_event", {"title": meeting, "date": DAY, "startTime": "11:00"})
+    agenda.apply_action("add_event", {"title": dentist, "date": "2031-01-20", "startTime": "16:00"})
     return meeting, dentist
 
 
@@ -55,7 +55,7 @@ def test_a_second_act_of_that_answer_is_held(lang):
     from conversation.store import MemoryStore
     store = MemoryStore()
     _meeting, dentist = _seed(lang)
-    asked = said("move_meeting", {"title": dentist, "date": DAY, "newTime": "16:00"})
+    asked = said("move_event", {"title": dentist, "date": DAY, "newTime": "16:00"})
     h = Harness(store, grace=False)
     h.tools.answers["agenda_add"] = ToolResult("rejected", data=receipt("agenda", asked, False))
     h.model.default = lambda ids: ([ToolCall("c1", "agenda_add", {"n": "w1"}), ToolCall("c2", "delete_all", {}), Done()]
@@ -76,7 +76,7 @@ def _declared(collection: str) -> list[str]:
         if spec.get("collection") == collection and spec.get("class") in ("edit", "remove"):
             to = spec["to"]
             out += list(to.values()) if isinstance(to, dict) else [to]
-    return sorted(set(out) - {"restore"})          # `restore` names what the bin holds, not a row by its selector
+    return sorted(set(out) - {"restore_task"})  # `restore_task` names what the bin holds, not a row by its selector
 
 
 TASK_EDITS = _declared("tasks")

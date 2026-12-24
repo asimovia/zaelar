@@ -167,7 +167,7 @@ def test_expiry_uses_the_action_owner_at_reservation_even_after_the_catalog_chan
     h.tools.specs.extend(catalog())
     h.tools.raises = {"widget_action": TimeoutError(), "show_images": TimeoutError()}
     calls = [("widget_action", {"widget": "agenda", "action": action, "payload": {}})
-             for action in ("show_day", "find_free", "add_meeting")]
+             for action in ("show_day", "find_free", "add_event")]
     calls.append(("show_images", {"query": "w_query"}))
     for n, (tool, args) in enumerate(calls):
         h.model.script = _Any([[ToolCall("t" + str(n), tool, args)], [reply("w_done"), Done()]])
@@ -179,7 +179,7 @@ def test_expiry_uses_the_action_owner_at_reservation_even_after_the_catalog_chan
     h.conv.gw.act_class = lambda *a: ""
     h.conv.sweep(max(e["updated_ms"] for e in effects) + h.conv.cfg.effect_unknown_ms + 1)
     assert all(e["state"] == "unresolved" for e in _effects(h))
-    write = next(e for e in effects if e["data"]["args"].get("action") == "add_meeting")
+    write = next(e for e in effects if e["data"]["args"].get("action") == "add_event")
     assert [k for k in h.owed.rows if k.startswith("conv:unknown:")] == ["conv:unknown:" + write["id"]]
 
 

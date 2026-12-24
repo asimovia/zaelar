@@ -1,6 +1,6 @@
 """V2-705 · The widget store keeps what it is about to overwrite.
 
-2026-09-15: one `cancel_meeting {}` emptied the agenda store and «what was there?» had no answer — the store
+2026-09-15: one `delete_event {}` emptied the agenda store and «what was there?» had no answer — the store
 kept nothing but its latest state, and the local-only appointments were gone for good. Every `save` now
 copies the file it replaces under `<widget>/history/`, bounded, and `restore` puts one back (snapshotting
 the current state first, so a restore is itself undoable). An idempotent save — the change gate that kills

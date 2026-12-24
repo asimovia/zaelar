@@ -1391,7 +1391,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # 2026-11-22 (Auditor): a line carrie
 _TOTAL_MAX -= 284   # 2026-11-23 (operator): ZAELAR_HOLD_OUTBOUND retired — no variable decides whether the agent works; the errand reply is a worker task, the autoresponder and the bounded stream turn are gone
 _TOTAL_MAX += 34    # 2026-11-23 (Auditor): a mandate covers only the conversation it is bound to (`mandate.reaches`, its `chats`)
 _PACKAGE_CEILINGS["nucleo/errands"] += 30   # same cause
-_TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_meeting/cancel_meeting (`book.meeting_act`, the errand read off the task's row)
+_TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_event/delete_event (`book.meeting_act`, the errand read off the task's row)
 _PACKAGE_CEILINGS["nucleo/errands"] += 82  # same cause
 _PACKAGE_CEILINGS["nucleo/cli"] += 3        # same cause: the worker bridge names the errand its task is (`book.acting_for`)
 _TOTAL_MAX -= 1024  # 2026-11-23 (operator): the modules the retired roads used go after the restart — errands/wake, errands/party, events/stream_reply, mensajeria/autorespond
@@ -1828,7 +1828,7 @@ _TOTAL_MAX += 28     # same, measured (re-measured: it had taken 6 from an older
 _PACKAGE_CEILINGS["widgets"] += 25       # 2026-11-27 (V2-950 S0, 4.701, sandbox pass 9): an irreversible act refuses a field it does not read, naming it (`contract._unknown_field`), and `when` folds into `at`
 _PACKAGE_CEILINGS["nucleo/workers"] += 2     # same: the exit door reads the call folded, as the act will, and hands the worker the refusal's detail
 _TOTAL_MAX += 24     # same, measured
-_PACKAGE_CEILINGS["widgets"] += 9        # 2026-11-27 (V2-950 S0): «who else do his words name» is a file of its own (`mensajeria/outbound/several.py`, its header), `targets.py` under its shape; `cancel_meeting` declares the `reason` its errand seam reads
+_PACKAGE_CEILINGS["widgets"] += 9        # 2026-11-27 (V2-950 S0): «who else do his words name» is a file of its own (`mensajeria/outbound/several.py`, its header), `targets.py` under its shape; `delete_event` declares the `reason` its errand seam reads
 _TOTAL_MAX += 6      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-27 (V2-950 S0, pass 12): a time the send cannot read is refused before asking; the card's own Send keeps the time
 _TOTAL_MAX += 1      # same, measured
@@ -3267,5 +3267,7 @@ _raise("widgets", 495)  # V2-980-T5: what is on the road ahead (`map/roads.py`):
 _raise("widgets", 9)  # V2-980-T4: `set_view`, how a guided trip is drawn (driving or overview), his for the trip; the route, its mode and its voice are not touched.
 _raise("widgets", 105)  # V2-980-T6: his places — `learn here` from the trip's fresh or stopped beat, named by his road and numbered, with the way he was going; `tell`; his places ahead as their own items (on his side, never at the ends; whether one is told is his setting, `place_voice` (tell_place/quiet_place, by id or saved name, and its toggle on each saved place of the card; `beside.py` keeps roads.py under its 400; stopped, a beat every 30 s, a stop taken for 60 s, a lost state beat sent again); a refusal says why and saves no other point), said once about 3 km ahead by `announce` kind place; the screen beats when he stops and moves again.
 _raise("widgets", 19)  # V2-980-T8: a row selector said as text resolves to the whole-number key the rows hold («1» → 1) unless a row holds that text; `where`, `ids`, exclusions and `select` read it once.
+_raise("widgets", 166)  # V2-980-T11: `agenda/names.py`, the one table of the acts' former names and the one-time rewrite of what his stores kept under them (rules with their exceptions, acts kept for later), both ways, and the agenda closed for a change until its store is marked; an act the agenda does not know is refused; a stretch begins only on its first day in either shape.
+_raise("widgets", 40)  # V2-980-T11 (+7 on the merge with main): `contract.unknown_act`, an act a widget does not declare is refused at the door for every widget and caller, with the acts it declares; the agenda runs a Python caller's former name as its new one (`names.current`).
 _raise("widgets", 26)  # V2-980-T13: `contract._bare_id`, a bare `id` read as the reference the act declares, the same one twice said once (one identity, two names: the read says `id`, the act its own key); +4 the dry door folds as the live one (`would_refuse`)
 _raise("widgets", 13)  # V2-980 (agenda reds): the Google series' six refusals read through the pack (`say`), `recur.on_date` (no caller) gone

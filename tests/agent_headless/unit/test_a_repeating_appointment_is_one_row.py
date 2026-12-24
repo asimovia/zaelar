@@ -3,7 +3,7 @@
 THE MEASUREMENT (operator's own agenda, 2026-09-25, session a96fdea7). He dictated «piano de Abril, los martes
 de 15:15 a 16:00, desde el 22 de septiembre hasta junio de 2027». The model sent exactly that —
 
-    add_meeting {title: "Piano de Abril", date: "2026-09-22", startTime: "15:15", endTime: "16:00",
+    add_event {title: "Piano de Abril", date: "2026-09-22", startTime: "15:15", endTime: "16:00",
                  recurrence: "weekly", repeatUntil: "2027-06-30", category: "familia"}
 
 — and the agenda wrote ONE Tuesday, dropped `recurrence` and `repeatUntil` without a word, and answered
@@ -60,7 +60,7 @@ def _piano(**extra):
     p = {"title": "Piano de Abril", "date": TUE.isoformat(), "startTime": "15:15", "endTime": "16:00",
          "recurrence": "weekly", "repeatUntil": UNTIL.isoformat(), "category": "familia"}
     p.update(extra)
-    return agenda.apply_action("add_meeting", p)
+    return agenda.apply_action("add_event", p)
 
 
 def _days(title: str) -> list[str]:
@@ -88,7 +88,7 @@ def test_the_calendar_shows_every_tuesday_until_the_end_and_none_after():
 def test_his_words_for_it_work_too():
     """«todos los jueves… hasta junio» — a Thursday series dictated on any day starts on a Thursday."""
     until = f"junio de {TODAY.year + 1}"
-    agenda.apply_action("add_meeting", {"title": "Flauta", "date": TODAY.isoformat(), "startTime": "15:30",
+    agenda.apply_action("add_event", {"title": "Flauta", "date": TODAY.isoformat(), "startTime": "15:30",
                                         "endTime": "16:15", "repeat": "todos los jueves", "until": until})
     row = agenda.load_db()["meetings"][0]
     assert row["repeat"]["days"] == [3] and row["repeat"]["until"] == f"{TODAY.year + 1}-06-30", row
@@ -127,7 +127,7 @@ def test_what_the_brain_reads_says_it_repeats_and_until_when():
 def test_cancelling_one_day_keeps_the_rest_of_the_series():
     _piano()
     wk2 = (TUE + dt.timedelta(weeks=1)).isoformat()
-    res = said("cancel_meeting", {"title": "piano", "date": wk2})
+    res = said("delete_event", {"title": "piano", "date": wk2})
     assert res.get("ok"), res
     days = _days("Piano de Abril")
     assert wk2 not in days and (TUE + dt.timedelta(weeks=2)).isoformat() in days and len(days) == 30
@@ -136,7 +136,7 @@ def test_cancelling_one_day_keeps_the_rest_of_the_series():
 def test_cancelling_a_series_with_no_day_is_a_question_not_a_deletion():
     """The live use case: «quítamelo solo ese día» arrived with no date, and every Tuesday went."""
     _piano()
-    res = said("cancel_meeting", {"title": "piano"})
+    res = said("delete_event", {"title": "piano"})
     assert res.get("ok") is False and "`date`" in res["error"] and "whole" in res["error"], res
     # …and what HE hears is a question, never the instruction to the model (the third live run read him
     # «vuelve a llamar con `date`» out loud).
@@ -146,7 +146,7 @@ def test_cancelling_a_series_with_no_day_is_a_question_not_a_deletion():
 
 def test_the_whole_series_goes_when_he_says_so():
     _piano()
-    said("cancel_meeting", {"title": "piano", "whole": True})
+    said("delete_event", {"title": "piano", "whole": True})
     assert _days("Piano de Abril") == []
 
 
@@ -162,20 +162,20 @@ def test_clearing_one_week_leaves_the_other_weeks():
 def test_the_end_date_alone_can_be_changed():
     _piano()
     new_end = TUE + dt.timedelta(weeks=5)
-    said("update_meeting", {"title": "piano", "until": new_end.isoformat()})
+    said("update_event", {"title": "piano", "until": new_end.isoformat()})
     assert len(_days("Piano de Abril")) == 6
 
 
 def test_it_can_stop_repeating():
     _piano()
-    said("update_meeting", {"title": "piano", "repeat": "none"})
+    said("update_event", {"title": "piano", "repeat": "none"})
     assert _days("Piano de Abril") == [TUE.isoformat()]
 
 
 def test_moving_the_series_moves_every_week():
     _piano()
     wed = TUE + dt.timedelta(days=1)
-    said("move_meeting", {"title": "piano", "newDate": wed.isoformat(), "newTime": "17:00"})
+    said("move_event", {"title": "piano", "newDate": wed.isoformat(), "newTime": "17:00"})
     row = agenda.load_db()["meetings"][0]
     assert row["repeat"]["days"] == [2] and row["startTime"] == "17:00"
     assert all(dt.date.fromisoformat(d).weekday() == 2 for d in _days("Piano de Abril"))
@@ -184,7 +184,7 @@ def test_moving_the_series_moves_every_week():
 # ── its notice ────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_series_that_started_in_the_past_gets_the_notice_of_its_next_day(_isolated):
     last_tue = TUE - dt.timedelta(weeks=2)
-    agenda.apply_action("add_meeting", {"title": "Piano", "date": last_tue.isoformat(), "startTime": "15:15",
+    agenda.apply_action("add_event", {"title": "Piano", "date": last_tue.isoformat(), "startTime": "15:15",
                                         "endTime": "16:00", "repeat": "weekly", "until": UNTIL.isoformat()})
     assert _isolated[-1][1] == recur.next_occurrence(agenda.load_db()["meetings"][0], TODAY.isoformat())
 
@@ -216,7 +216,7 @@ def test_the_whole_sentence_takes_back_what_a_piece_of_it_wrote(monkeypatch):
                                              text="recursiva los jueves"))
     assert any(t.get("title") == "Tarea semanal de los jueves" for t in agenda.load_db()["tasks"])
     asyncio.run(data_ops.dispatch_and_report(
-        "agenda", "add_meeting",
+        "agenda", "add_event",
         {"title": "Llevar a Abril a flauta travesera", "date": _next(3).isoformat(), "startTime": "15:30",
          "endTime": "16:15", "repeat": "weekly", "until": UNTIL.isoformat()},
         text="Vale, Johnny, créame una tarea recursiva los jueves de tres y media a cuatro y cuarto. "
@@ -246,7 +246,7 @@ def test_a_write_that_lost_a_field_is_corrected_to_the_model(monkeypatch):
         d = body["data"]
         return agenda.apply_action(d["action"], d["payload"])
     monkeypatch.setattr(widgets, "dispatch_tag", _dispatch)
-    asyncio.run(data_ops.dispatch_and_report("agenda", "add_meeting", {
+    asyncio.run(data_ops.dispatch_and_report("agenda", "add_event", {
         "title": "Dentista", "date": TUE.isoformat(), "startTime": "10:00", "colour": "azul"}, text="dentista"))
     notes = " ".join(str(n) for n in emitted)
     assert "SIN estos datos" in notes and "colour" in notes, notes
@@ -256,9 +256,9 @@ def test_a_write_that_lost_a_field_is_corrected_to_the_model(monkeypatch):
 def test_the_manifest_offers_the_rule_to_the_model():
     m = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))
     for key in ("repeat", "days", "until"):
-        assert key in m["actions"]["add_meeting"]["payload"], key
-        assert key in m["actions"]["update_meeting"]["payload"], key
-    assert "whole" in m["actions"]["cancel_meeting"]["payload"]
+        assert key in m["actions"]["add_event"]["payload"], key
+        assert key in m["actions"]["update_event"]["payload"], key
+    assert "whole" in m["actions"]["delete_event"]["payload"]
 
 
 def test_google_gets_one_recurring_event_and_the_sync_does_not_duplicate_it(monkeypatch):
@@ -289,7 +289,7 @@ def test_google_gets_one_recurring_event_and_the_sync_does_not_duplicate_it(monk
 def test_the_field_names_the_model_invents_are_understood():
     """The live use case, 2026-09-25: the model sees action NAMES, not their fields, and named them itself.
     With `startDate`/`start`/`dayOfWeek` unread, the series landed on the day it was said, all-day."""
-    res = agenda.apply_action("add_meeting", {
+    res = agenda.apply_action("add_event", {
         "title": "Piano de Abril", "frequency": "weekly", "dayOfWeek": "tuesday",
         "startDate": TUE.isoformat(), "endDate": UNTIL.isoformat(), "start": "15:15", "end": "16:00"})
     assert not res.get("ignored"), res.get("ignored")
@@ -315,7 +315,7 @@ def test_a_question_about_a_day_gets_that_days_record_and_an_empty_day_is_an_ans
     tomorrow = (TODAY + dt.timedelta(days=1)).isoformat()
     monday = (TODAY + dt.timedelta(days=2)).isoformat()
     for title, start, end in (("Meshcore architecture", "15:00", "16:00"), ("Product meeting", "11:00", "12:00")):
-        r = agenda.apply_action("add_meeting", {"title": title, "date": monday, "startTime": start, "endTime": end})
+        r = agenda.apply_action("add_event", {"title": title, "date": monday, "startTime": start, "endTime": end})
         assert "error" not in r, r
     # A weekly series on a weekday that is neither of the two days asked about. Pinned to TUE it fell on «tomorrow»
     # every Monday and the empty-day check failed one day a week.
@@ -342,7 +342,7 @@ def test_the_digest_says_how_far_each_day_is(monkeypatch):
     tomorrow = (TODAY + dt.timedelta(days=1)).isoformat()
     in3 = (TODAY + dt.timedelta(days=3)).isoformat()
     for title, day in (("Weekly review", tomorrow), ("Accountant", in3)):
-        assert "error" not in agenda.apply_action("add_meeting", {"title": title, "date": day, "startTime": "09:00",
+        assert "error" not in agenda.apply_action("add_event", {"title": title, "date": day, "startTime": "09:00",
                                                                   "endTime": "09:30"})
     d = agenda.prompt_digest()
     assert f"{tomorrow} (mañana, " in d and f"{in3} (" in d and "en 3 días) 09:00 «Accountant»" in d, d

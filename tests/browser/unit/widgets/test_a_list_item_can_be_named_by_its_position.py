@@ -43,9 +43,9 @@ def test_las_tres_acciones_de_youtube_ya_tienen_campo(action):
 
 
 def test_una_accion_que_CREA_sigue_sin_tener_nada_que_resolver():
-    """An action that only CREATES (`add_meeting`, `add_task`) or takes nothing (`play`) has no item to resolve:
+    """An action that only CREATES (`add_event`, `add_task`) or takes nothing (`play`) has no item to resolve:
     inventing a field for it would send every reference into a payload key the widget does not read."""
-    assert refs.id_field_for_action("agenda", "add_meeting") is None
+    assert refs.id_field_for_action("agenda", "add_event") is None
     assert refs.id_field_for_action("agenda", "add_task") is None
     assert refs.id_field_for_action("youtube", "play") is None
 
@@ -78,10 +78,10 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     V2-708 added FIVE more, and they are the whole blast radius of that batch: the agenda actions that act on
     a meeting that already exists. Every one of them declared `title` (no key ends in `id`) and answered
     None, so the resolver threw away the item the model named and dispatched an empty payload — five
-    `cancel_meeting {}` in one session over an index that held the appointment. No other widget moves:
+    `delete_event {}` in one session over an index that held the appointment. No other widget moves:
     `contactos` already names its key `contactId`, and the rest declare `ref` explicitly. That is what this
     list is for — if a name ever appears here without a batch that explains it, somebody widened the reach
-    of the resolver without saying so. `dedupe_meetings` joined them in V2-710: «simplify to one» is a sixth
+    of the resolver without saying so. `dedupe_events` joined them in V2-710: «simplify to one» is a sixth
     action on a meeting that already exists.
 
     V2-744 added FIVE more, and they are one batch again: the agenda's TASKS section. A task is named by
@@ -95,7 +95,7 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     segunda», «la de 720p»), so it declares `ref: item` — and a live download keeps `id`, a different field, so
     «la segunda» of the catalogue can never cancel the second download.
 
-    The demo week added SEVEN, each in its own batch (V2-778 F6-43 wrote them down): `agenda:open_meeting`
+    The demo week added SEVEN, each in its own batch (V2-778 F6-43 wrote them down): `agenda:open_event`
     (V2-770, a meeting named by its title, like its siblings above); `imagenes:select` and `map:select`
     (6be74d91, a picture or a place named by its position or title); `documento:goto` (761f5e2a, a passage
     named by its text); and `mensajeria:open` / `unread` / `forward` (7ba9f2f1, 5f6d2a81, a message named by

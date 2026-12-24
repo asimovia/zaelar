@@ -46,22 +46,22 @@ def _row(title):
 @pytest.mark.parametrize("lang", sorted(CASES))
 def test_moving_then_cancelling_carries_the_notice_along(agenda, _scheduler_never_touches_the_live_journal, lang):
     jobs, t = _scheduler_never_touches_the_live_journal, CASES[lang]["title"]
-    agenda.apply_action("add_meeting", {"title": t, "date": DAY, "startTime": "10:00"})
+    agenda.apply_action("add_event", {"title": t, "date": DAY, "startTime": "10:00"})
     assert _notices(jobs) == [f"{DAY} 08:00"]
-    said("update_meeting", {"title": t, "date": DAY, "startTime": "17:00"})
+    said("update_event", {"title": t, "date": DAY, "startTime": "17:00"})
     assert _notices(jobs) == [f"{DAY} 15:00"], "the notice moves WITH the appointment, never stays at the old hour"
     assert _row(t)["reminder_id"] in jobs
-    said("cancel_meeting", {"title": t, "date": DAY})
+    said("delete_event", {"title": t, "date": DAY})
     assert _notices(jobs) == [], "a cancelled appointment leaves no notice behind"
 
 
 @pytest.mark.parametrize("lang", sorted(CASES))
 def test_moving_only_the_notice_moves_that_rows_notice(agenda, _scheduler_never_touches_the_live_journal, lang):
     jobs, kid, near = (_scheduler_never_touches_the_live_journal, CASES[lang]["kid"], CASES[lang]["near"])
-    agenda.apply_action("add_meeting", {"title": near, "date": DAY, "startTime": "09:30"})
-    agenda.apply_action("add_meeting", {"title": kid, "date": DAY, "startTime": "15:00"})
+    agenda.apply_action("add_event", {"title": near, "date": DAY, "startTime": "09:30"})
+    agenda.apply_action("add_event", {"title": kid, "date": DAY, "startTime": "15:00"})
     assert _notices(jobs) == [f"{DAY} 07:30", f"{DAY} 13:00"]
-    agenda.apply_action("add_meeting", {"title": kid, "date": DAY, "startTime": "15:00", "remind": "12:00"})
+    agenda.apply_action("add_event", {"title": kid, "date": DAY, "startTime": "15:00", "remind": "12:00"})
     assert _notices(jobs) == [f"{DAY} 07:30", f"{DAY} 12:00"], "the asked hour lands on THAT row, the neighbour keeps its own"
     assert jobs[_row(kid)["reminder_id"]]["schedule"] == f"{DAY} 12:00"
     assert jobs[_row(near)["reminder_id"]]["schedule"] == f"{DAY} 07:30"
@@ -112,13 +112,13 @@ class _Ctx:
 def test_a_google_pass_never_saves_over_a_write_made_during_its_round_trip(
         agenda, _scheduler_never_touches_the_live_journal, monkeypatch, lang):
     jobs, t = _scheduler_never_touches_the_live_journal, CASES[lang]["title"]
-    g = _Google(during_fetch=lambda: agenda.apply_action("add_meeting", {"title": t, "date": DAY, "startTime": "10:00"}))
+    g = _Google(during_fetch=lambda: agenda.apply_action("add_event", {"title": t, "date": DAY, "startTime": "10:00"}))
     monkeypatch.setattr(ag_gcal, "svc", lambda: g)
     agenda.tick(_Ctx())
     rows = [m for m in agenda.load_db()["meetings"] if m["title"] == t]
     assert len(rows) == 1 and rows[0].get("created"), "the dictated row survives the pass (its stamp included)"
     assert _notices(jobs) == [f"{DAY} 08:00"], "one appointment, ONE notice — never a second for its Google twin"
-    said("cancel_meeting", {"title": t, "date": DAY})
+    said("delete_event", {"title": t, "date": DAY})
     assert _notices(jobs) == [], "cancelled: nothing is left to ring"
 
 
@@ -127,7 +127,7 @@ def test_the_tick_sweeps_a_notice_no_row_carries(agenda, _scheduler_never_touche
     jobs = _scheduler_never_touches_the_live_journal
     monkeypatch.setattr(scheduler, "pending_carrying", lambda key: [
         {"id": jid, "detail": {"origin": j["origin"]}} for jid, j in jobs.items() if j.get("origin")])
-    agenda.apply_action("add_meeting", {"title": "Dentista", "date": DAY, "startTime": "10:00"})
+    agenda.apply_action("add_event", {"title": "Dentista", "date": DAY, "startTime": "10:00"})
     scheduler.create("Recuérdale: «Taller» a las 10:00", f"{DAY} 08:00", name="aviso: Taller", origin="agenda")
     scheduler.create("Riega las plantas", f"{DAY} 08:00", name="plantas", origin="cron")
     agenda.tick(_Ctx())
@@ -152,7 +152,7 @@ def test_an_event_moved_in_google_moves_its_notice(agenda, _scheduler_never_touc
     put("e2", "Dentista", "15:00", "u1")
     agenda.tick(_Ctx())
     assert _notices(jobs) == [f"{DAY} 08:00", f"{DAY} 13:00"]
-    agenda.apply_action("add_meeting", {"title": "Dentista", "date": DAY, "startTime": "15:00", "remind": "12:00"})
+    agenda.apply_action("add_event", {"title": "Dentista", "date": DAY, "startTime": "15:00", "remind": "12:00"})
     assert _notices(jobs) == [f"{DAY} 08:00", f"{DAY} 12:00"]
     put("e1", "Taller", "17:00", "u2")                       # he moves both in Google
     put("e2", "Dentista", "18:00", "u2")

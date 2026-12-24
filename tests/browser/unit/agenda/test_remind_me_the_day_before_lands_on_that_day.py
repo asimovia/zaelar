@@ -1,7 +1,7 @@
 """«Note it for Thursday and remind me on Wednesday» schedules a notice ON Wednesday (V2-781 T513, 2026-10-03).
 
 Measured in the use-case pair `remember-and-remind-deadline` (ES + EN): both replies claimed the Wednesday
-notice and neither scheduled one. EN sent an undeclared `reminder` key inside `add_meeting` (dropped, only the
+notice and neither scheduled one. EN sent an undeclared `reminder` key inside `add_event` (dropped, only the
 default ~2 h notice on Thursday existed); ES wrote an all-day item plus a SECOND all-day entry named «Aviso»,
 and an all-day item could not carry a notice at all (`_schedule_reminder` needed a start hour even with `at`).
 The contract now has one declared field for «the notice goes on THIS day», and an all-day item can hold one.
@@ -53,7 +53,7 @@ def _live_stamps(calls) -> list[str]:
 
 
 def test_an_all_day_item_reminded_the_day_before_rings_that_day(fake_sched):
-    r = agenda.apply_action("add_meeting", {"title": "Renovar el seguro del coche", "date": THU, "remind": WED})
+    r = agenda.apply_action("add_event", {"title": "Renovar el seguro del coche", "date": THU, "remind": WED})
     assert r.get("ok") is not False, r
     (m,) = agenda.load_db()["meetings"]
     assert m.get("allDay") and m.get("reminder_id"), m
@@ -63,20 +63,20 @@ def test_an_all_day_item_reminded_the_day_before_rings_that_day(fake_sched):
 
 
 def test_a_timed_item_reminded_the_day_before_rings_at_its_own_hour_and_only_once(fake_sched):
-    agenda.apply_action("add_meeting", {"title": "Renew car insurance", "date": THU, "startTime": "09:00",
+    agenda.apply_action("add_event", {"title": "Renew car insurance", "date": THU, "startTime": "09:00",
                                         "remind": WED})
     assert _live_stamps(fake_sched) == [f"{WED} 09:00"], "the asked notice replaces the default ~2 h one"
 
 
 def test_the_key_the_model_sent_live_is_read_not_dropped(fake_sched):
-    r = agenda.apply_action("add_meeting", {"title": "Renew car insurance", "date": THU, "startTime": "09:00",
+    r = agenda.apply_action("add_event", {"title": "Renew car insurance", "date": THU, "startTime": "09:00",
                                             "reminder": f"{WED} 18:30"})
     assert "reminder" not in (r.get("ignored") or []), r
     assert _live_stamps(fake_sched) == [f"{WED} 18:30"]
 
 
 def test_set_reminder_reaches_an_all_day_item(fake_sched):
-    agenda.apply_action("add_meeting", {"title": "Renovar el seguro", "date": THU})
+    agenda.apply_action("add_event", {"title": "Renovar el seguro", "date": THU})
     assert _live_stamps(fake_sched) == [f"{THU} 09:00"], "an all-day item rings at 09:00 that day (2026-10-10)"
     r = said("set_reminder", {"title": "seguro", "at": WED})
     assert r.get("ok") is not False, r
@@ -89,7 +89,7 @@ def test_set_reminder_reaches_an_all_day_item(fake_sched):
 def test_a_date_that_is_the_notice_day_moves_the_notice_not_the_search(fake_sched):
     """Measured live (ES round, 2026-10-03 20:19): set_reminder {title, date: WED, time: 09:00} for Thursday's item
     answered «no encuentro esa cita» — the date filtered the item out instead of naming when it rings."""
-    agenda.apply_action("add_meeting", {"title": "Renovar el seguro del coche", "date": THU, "startTime": "09:00"})
+    agenda.apply_action("add_event", {"title": "Renovar el seguro del coche", "date": THU, "startTime": "09:00"})
     r = said("set_reminder", {"title": "Renovar el seguro del coche", "date": WED, "time": "09:00"})
     assert r.get("ok") is not False, r
     assert _live_stamps(fake_sched) == [f"{WED} 09:00"]
@@ -97,8 +97,8 @@ def test_a_date_that_is_the_notice_day_moves_the_notice_not_the_search(fake_sche
 
 def test_the_card_declares_the_field_and_says_it_is_never_a_second_entry():
     acts = json.loads((ENGINE / "widgets/agenda/manifest.json").read_text(encoding="utf-8"))["actions"]
-    assert "remind" in acts["add_meeting"]["payload"]
-    assert acts["add_meeting"]["types"]["remind"] == acts["set_reminder"]["types"]["at"] == "notice"   # node 4.765
+    assert "remind" in acts["add_event"]["payload"]
+    assert acts["add_event"]["types"]["remind"] == acts["set_reminder"]["types"]["at"] == "notice"   # node 4.765
 
 
 def test_a_dated_task_that_asks_for_a_notice_is_an_item_that_rings(fake_sched):
@@ -112,8 +112,8 @@ def test_a_dated_task_that_asks_for_a_notice_is_an_item_that_rings(fake_sched):
 
 def test_set_reminder_reads_the_same_keys_add_meeting_does(fake_sched):
     """V2-781 T519 (EN live): set_reminder {title, remind: "… 12:00"} was refused four times — «me falta cuándo
-    suena el aviso» — while add_meeting reads `remind` since T513. One vocabulary for «when it rings»."""
-    agenda.apply_action("add_meeting", {"title": "Kids dentist appointment", "date": THU, "startTime": "15:00"})
+    suena el aviso» — while add_event reads `remind` since T513. One vocabulary for «when it rings»."""
+    agenda.apply_action("add_event", {"title": "Kids dentist appointment", "date": THU, "startTime": "15:00"})
     r = said("set_reminder", {"title": "Kids dentist appointment", "remind": f"{THU} 12:00"})
     assert r.get("ok") is not False, r
     assert _live_stamps(fake_sched) == [f"{THU} 12:00"]

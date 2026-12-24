@@ -38,7 +38,7 @@ def _inline_rows():
 def test_the_first_op_opens_the_row_and_the_next_ops_reuse_it():
     def turn():
         rq.begin("book the dentist tomorrow at nine and tell Rowan")
-        a = rq.opened("agenda", "add_meeting")
+        a = rq.opened("agenda", "add_event")
         b = rq.opened("mensajeria", "send_to")
         return a, b
     a, b = _in_turn(turn)
@@ -49,12 +49,12 @@ def test_the_first_op_opens_the_row_and_the_next_ops_reuse_it():
 
 
 def test_a_turn_with_no_words_opens_nothing():
-    assert _in_turn(lambda: (rq.begin(""), rq.opened("agenda", "add_meeting"))[1]) == ""
+    assert _in_turn(lambda: (rq.begin(""), rq.opened("agenda", "add_event"))[1]) == ""
     assert _inline_rows() == []
 
 
 def test_a_failed_op_is_not_undone_by_a_later_good_one():
-    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_meeting"))[1])
+    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_event"))[1])
     circuit.settle(row=uid, verdict="unmet", outcome="no such meeting")
     circuit.settle(row=uid, verdict="met")
     row = ts.task_get(uid)
@@ -77,7 +77,7 @@ def test_the_door_settles_the_row_from_the_spec(monkeypatch, tmp_path):
 
     async def run():
         rq.begin("move the call to four")
-        await data_ops.dispatch_and_report("agenda", "move_meeting", {"meetingId": "m_call", "newTime": "16:00"},
+        await data_ops.dispatch_and_report("agenda", "move_event", {"meetingId": "m_call", "newTime": "16:00"},
                                            text="move the call to four")   # its row by id (V2-965)
     asyncio.run(run())
     row = _inline_rows()[0]
@@ -115,12 +115,12 @@ def test_an_unmet_spec_ends_its_row_when_the_circuit_settles_it(monkeypatch):
 
 def test_a_turns_parent_parents_the_rows_of_its_ops():
     uid = _in_turn(lambda: (rq.begin("Create a calendar event tomorrow at nine", parent="t:1"),
-                            rq.opened("agenda", "add_meeting"))[1])
+                            rq.opened("agenda", "add_event"))[1])
     assert ts.task_get(uid)["parent_id"] == "t:1"
 
 
 def test_the_board_shows_inline_rows_only_behind_the_switch():
-    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_meeting"))[1])
+    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_event"))[1])
     circuit.settle(row=uid, verdict="met")
     assert not any(r["id"] == uid for r in T.board("done"))
     assert any(r["id"] == uid for r in T.board("done", show_all=True))
@@ -128,7 +128,7 @@ def test_the_board_shows_inline_rows_only_behind_the_switch():
 
 def test_an_inline_row_is_pruned_after_two_days_and_a_worker_row_is_not():
     import time
-    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_meeting"))[1])
+    uid = _in_turn(lambda: (rq.begin("x"), rq.opened("agenda", "add_event"))[1])
     circuit.settle(row=uid, verdict="met")
     ts.task_put({"id": "w1", "goal": "find monitors", "kind": "web", "state": "done",
                  "finished_at": int(time.time())})

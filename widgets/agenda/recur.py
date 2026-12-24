@@ -1,7 +1,7 @@
 """widgets/agenda/recur.py — a REPEATING appointment: one row with a rule, expanded wherever it is read (V2-769).
 
 THE MEASUREMENT (2026-09-25): two weekly appointments dictated «until June 2027» were stored as ONE date each —
-the rule smuggled into `category`/`notes`, or sent as `recurrence` and dropped by `add_meeting` without a word.
+the rule smuggled into `category`/`notes`, or sent as `recurrence` and dropped by `add_event` without a word.
 
 THE SHAPE. A series is ONE meeting row carrying
 

@@ -7,7 +7,7 @@ measures word overlap between the turn and the PAYLOAD, and no natural play orde
 {"playlist": "true-blue"}. The missing discriminator is declared data plus grammar (V2-635 doctrine,
 never intent): the widget itself declares which actions start production (`runtime.produce`), and the
 turn either carries a conjugated media request or it does not. Agenda-class ops declare no production,
-so the guard's founding case («borra el reloj» dragging the dentist's add_meeting) stays dead.
+so the guard's founding case («borra el reloj» dragging the dentist's add_event) stays dead.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def test_the_declaration_is_read_not_hardcoded():
     """The escape rides `runtime.produce` — the declared list, exactly as producers.py reads it."""
     from widgets import producers
     assert producers.starts_production("musica", "play_playlist") is True
-    assert producers.starts_production("agenda", "add_meeting") is False
+    assert producers.starts_production("agenda", "add_event") is False
 
 
 # ── 2 · the voice provider consults the license inside the dedupe guard ──────────────────────────────────

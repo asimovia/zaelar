@@ -1,6 +1,6 @@
 """Free time on a day — the QUESTION «find me a free 45 minutes tomorrow afternoon» answered, nothing written.
 
-Demo passes 2026-09-28 (C2, three passes running): the question booked the meeting. `add_meeting`'s description
+Demo passes 2026-09-28 (C2, three passes running): the question booked the meeting. `add_event`'s description
 said in so many words that finding a slot is a question, and it did not matter: the agenda had no action that
 FINDS time, so the model reached for the nearest one it had, which writes. An undeclared capability is not one the
 model can decline. This is that capability: the free stretches of a day, inside a window, at least as long as asked.
@@ -97,7 +97,7 @@ def find(db: dict, day: str, payload: dict) -> dict:
                      for a, b in slots[:_MAX_SLOTS]],
             "busy": [{"from": _hhmm(s), "to": _hhmm(e), "title": t} for s, e, t in taken],
             "booked": False,
-            "note": "nothing was booked — say the free time and wait for him to ask to book it (add_meeting)"}
+            "note": "nothing was booked — say the free time and wait for him to ask to book it (add_event)"}
 
 
 def remember(db: dict, res: dict, payload: dict) -> dict:

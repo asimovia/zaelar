@@ -1,7 +1,7 @@
 """The pass that answers from what an op returned is told what the turn DID — and so stops narrating the rest (node 2.406).
 
 V2-834 T17, use case `what-does-my-week-look-like__us` (sandbox, 2026-11-02): «yes please, delete it and add a clean
-one with just the 9:30 start… then read it back» → the model called `agenda:cancel_meeting` only; the op-answer pass,
+one with just the 9:30 start… then read it back» → the model called `agenda:delete_event` only; the op-answer pass,
 reading his words and the card after the delete, said «the Dentist appointment is deleted, and I've added a clean one»
 — and the calendar had no dentist at all. The pass never knew which acts ran.
 
@@ -24,8 +24,8 @@ def test_the_pass_carries_what_the_turn_did(code, monkeypatch):
     monkeypatch.setenv("ZAELAR_LANGUAGE", code)
     label = langs.words("widget_read.did", code)
     assert label, f"{code}: no `widget_read.did` in the voice pack"
-    got = w.op_answer_system("LOCK", SAID[code], "agenda", {"meetings": []}, [("agenda::x", "cancel_meeting")])
-    assert f"{label}: agenda.cancel_meeting" in got, got
+    got = w.op_answer_system("LOCK", SAID[code], "agenda", {"meetings": []}, [("agenda::x", "delete_event")])
+    assert f"{label}: agenda.delete_event" in got, got
 
 
 def test_no_ops_no_line():

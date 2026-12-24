@@ -54,7 +54,7 @@ def meeting_shape(payload: dict, title: str) -> tuple[dict, str]:
         if not _d.re.match(r"^\d{1,2}[:h]\d{2}$|^\d{2}:\d{2}$", str(end)):
             # A DURATION is how he says the end («a 45-minute slot»): the model sent `duration: 45` and
             # the card answered «no sé guardar duration», wrote a one-hour row and told him so (V2-773
-            # final pass, C3). The same keys `move_meeting` already reads (`edit._DUR_KEYS`).
+            # final pass, C3). The same keys `move_event` already reads (`edit._DUR_KEYS`).
             _dur = next((str(payload.get(k) or "") for k in _d.edit._DUR_KEYS if str(payload.get(k) or "").strip()), "")
             _m = _d.re.search(r"\b\d{1,4}(?!\d)", _dur)
             if _m and 0 < int(_m.group()) <= 24 * 60:
@@ -76,7 +76,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
         # V2-652 — two audiences: `error` coaches the MODEL's retry and must never be spoken;
         # `message` is what the operator may hear (the turn's mouth, `reply.of_op`, never voices `error`).
         return {"ok": False,
-                "error": "no me ha llegado ningún dato de la cita — vuelve a llamar a add_meeting "
+                "error": "no me ha llegado ningún dato de la cita — vuelve a llamar a add_event "
                          "con el título, el día (YYYY-MM-DD) y la hora (HH:MM), sin preguntarle nada "
                          "al operador si ya te los dijo",
                 "message": _d._spoken("agenda_no_data")}
@@ -91,7 +91,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
     title = str(payload.get("title") or "").strip()
     if not title:
         return {"ok": False,
-                "error": "la cita no lleva título — vuelve a llamar a add_meeting con `title`, además "
+                "error": "la cita no lleva título — vuelve a llamar a add_event con `title`, además "
                          "del día (YYYY-MM-DD) y la hora (HH:MM); NO inventes un título genérico",
                 "message": _d._spoken("agenda_no_title")}
     _new, _why = meeting_shape(payload, title)
@@ -100,7 +100,7 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
     _d._apply_details(_new, payload)
     date = _new["date"]
     _extra = {"ignored": _d.series.ignored_keys(payload), "stored": dict(_new),
-              "revert": {"action": "cancel_meeting", "payload": {}}}   # its id, once the row has one (notice_actions)
+              "revert": {"action": "delete_event", "payload": {}}}   # its id, once the row has one (notice_actions)
     _d.default_status(_new)
     # The calendar he NAMED for this write, if any (optional `calendar`): unknown → the default one, and said.
     _cal = _mirror.calendar_named(db, payload.get("calendar"))
@@ -173,8 +173,8 @@ def _a_add_meeting(action, payload, db, _extra) -> dict:
 
 def _a_dedupe_meetings(action, payload, db, _extra) -> dict:
     # «Simplify to one» (V2-710): keeps one of each identical group. Same persist/answer shape as
-    # `cancel_meeting`, and the duplicate KEY is shared with it so the two cannot disagree.
-    res, stuck = _d.sweep.dedupe_meetings(db, payload)
+    # `delete_event`, and the duplicate KEY is shared with it so the two cannot disagree.
+    res, stuck = _d.sweep.dedupe_events(db, payload)
     if not res.get("ok"):
         return _d.answer(res)
     db["currentPlan"] = _d.compute_plan(db)
@@ -189,7 +189,7 @@ def _a_dedupe_meetings(action, payload, db, _extra) -> dict:
 def _a_cancel_meeting(action, payload, db, _extra) -> dict:
     # ONE appointment, never «all of them» (V2-705): the decision lives in `sweep.py` next to
     # `clear_range` — an ambiguous title is a question back to him, not a bulk delete. Persist + answer here.
-    res, stuck = _d.sweep.cancel_meeting(db, payload)
+    res, stuck = _d.sweep.delete_event(db, payload)
     if not res.get("ok"):
         if res.get("code") == "series_needs_scope":        # V2-769: he hears a question, the model its fix
             res = {**res, "message": _d._spoken("agenda_series_scope")}
@@ -342,7 +342,7 @@ def _name_taken(db: dict, m: dict, payload: dict) -> str:
     """The refusal when `newTitle` is ANOTHER appointment's name, else "".
 
     agenda-everyday-edits EN (2026-10-11): «Move next Tuesday's piano to Wednesday, just that week» was answered
-    with `update_meeting {item: piano, newTitle: "Dental checkup with Dr Ruiz"}` — the series took the dentist's
+    with `update_event {item: piano, newTitle: "Dental checkup with Dr Ruiz"}` — the series took the dentist's
     name, and every later order that named either one (skip a day, end the series, cancel Dr Ruiz) hit two
     appointments that were now indistinguishable. A rename that merges two appointments' identities is never
     what he asked; the model gets the reason and the right door, and nothing is written."""
@@ -352,13 +352,13 @@ def _name_taken(db: dict, m: dict, payload: dict) -> str:
     if not any(x is not m and str((x or {}).get("title") or "").strip().lower() == new for x in db.get("meetings") or []):
         return ""
     return (f"«{payload['newTitle']}» ya es el nombre de OTRA cita: renombrarla así juntaría las dos. Para cambiar "
-            f"el día o la hora usa move_meeting (en una que se repite, con date = solo ese día). No he cambiado nada.")
+            f"el día o la hora usa move_event (en una que se repite, con date = solo ese día). No he cambiado nada.")
 
 
 def _a_update_meeting(action, payload, db, _extra) -> dict:
     # V2-643 — the DETAILS of an appointment already in the agenda: «el dentista ya me lo ha
     # confirmado», «apunta que vienen cuatro», «es en la clínica Ruiz». Date and time are NOT edited
-    # here — moving an appointment reschedules its notice, and that belongs to move_meeting, which
+    # here — moving an appointment reschedules its notice, and that belongs to move_event, which
     # owns the reminder. One door per consequence.
     _hits = _d.edit.find(db, payload)
     if not _hits:

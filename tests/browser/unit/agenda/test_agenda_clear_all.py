@@ -3,14 +3,14 @@
 
 The operator asked «empty the agenda completely, today and forever» SIX times in four minutes, and it was not
 emptied. It was not a model failure: **this API did not know how to express that intent**. There were only
-single-item actions (`drop` a task, `cancel_meeting` an appointment, `drop_project` a project), so FlashBrain
+single-item actions (`drop` a task, `delete_event` an appointment, `drop_project` a project), so FlashBrain
 could only throw away ONE thing per turn — and each turn said «done», which was true of the action it triggered
 and false of what was requested:
 
     95,1s  data:drop            «I'm emptying the entire agenda: today and everything scheduled»   ← removed 1 task
-   125,4s  data:cancel_meeting  «There, I'm leaving everything truly clean right now»              ← removed 1 appointment
+   125,4s  data:delete_event  «There, I'm leaving everything truly clean right now»              ← removed 1 appointment
    191,8s  data:drop            «Done»                                                              ← removed 1 task
-   230,7s  data:cancel_meeting  «Done»                                                              ← removed 1 appointment
+   230,7s  data:delete_event  «Done»                                                              ← removed 1 appointment
    238,2s  operator: «No, it's not done; you're not checking that you're doing things»
 
 When a frequent intent does not fit in the declared vocabulary, the model has no way to get it right. These
@@ -130,32 +130,32 @@ def test_esta_declarada_y_pide_confirmacion():
 
 def test_a_datetime_glued_in_date_keeps_its_hour(agenda):
     A = agenda
-    A.apply_action("add_meeting", {"title": "Dentista niños", "date": "2026-09-08 15:00"})
+    A.apply_action("add_event", {"title": "Dentista niños", "date": "2026-09-08 15:00"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Dentista niños"][-1]
     assert m["date"] == "2026-09-08" and m["startTime"] == "15:00", m
-    said("cancel_meeting", {"title": "Dentista niños"})
+    said("delete_event", {"title": "Dentista niños"})
     # the T separator is the same natural shape
-    A.apply_action("add_meeting", {"title": "Revisión", "date": "2026-09-10T09:30"})
+    A.apply_action("add_event", {"title": "Revisión", "date": "2026-09-10T09:30"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Revisión"][-1]
     assert m["date"] == "2026-09-10" and m["startTime"] == "09:30", m
-    said("cancel_meeting", {"title": "Revisión"})
+    said("delete_event", {"title": "Revisión"})
 
 
 def test_an_explicit_startTime_outranks_the_glued_hour(agenda):
     A = agenda
-    A.apply_action("add_meeting", {"title": "Vacuna", "date": "2026-09-08 15:00", "startTime": "16:00"})
+    A.apply_action("add_event", {"title": "Vacuna", "date": "2026-09-08 15:00", "startTime": "16:00"})
     m = [x for x in A.load_db().get("meetings", []) if x.get("title") == "Vacuna"][-1]
     assert m["startTime"] == "16:00", m
-    said("cancel_meeting", {"title": "Vacuna"})
+    said("delete_event", {"title": "Vacuna"})
 
 
 def test_an_empty_payload_writes_nothing_and_says_why(agenda):
     A = agenda
     before = len(A.load_db().get("meetings", []))
-    res = A.apply_action("add_meeting", {})
+    res = A.apply_action("add_event", {})
     assert len(A.load_db().get("meetings", [])) == before, "defaults must not fabricate an appointment"
     err = str((res or {}).get("error") or "")
-    assert "YYYY-MM-DD" in err and "HH:MM" in err and "add_meeting" in err, \
+    assert "YYYY-MM-DD" in err and "HH:MM" in err and "add_event" in err, \
         f"the refusal teaches the retry shape: {res}"
     assert "payload" not in err, "round 4: the model parrots the error — it must survive being spoken"
 
@@ -180,7 +180,7 @@ def sched_log(monkeypatch):
 
 
 def test_adding_a_meeting_schedules_its_default_reminder(agenda, sched_log):
-    agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
     assert len(sched_log["created"]) == 1, sched_log
     job = sched_log["created"][0]
@@ -193,13 +193,13 @@ def test_adding_a_meeting_schedules_its_default_reminder(agenda, sched_log):
 
 def test_a_duplicate_meeting_does_not_double_the_reminder(agenda, sched_log):
     p = {"title": "Dentista niños", "date": "2099-09-08", "startTime": "15:00"}
-    agenda.apply_action("add_meeting", p)
-    agenda.apply_action("add_meeting", p)
+    agenda.apply_action("add_event", p)
+    agenda.apply_action("add_event", p)
     assert len(sched_log["created"]) == 1, "same meeting twice = one reminder"
 
 
 def test_set_reminder_moves_it_and_cancels_the_old_one(agenda, sched_log):
-    agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
     res = said("set_reminder", {"title": "dentista", "at": "12:00"})
     assert not (res or {}).get("error"), res
@@ -215,16 +215,16 @@ def test_set_reminder_without_a_findable_meeting_says_so(agenda, sched_log):
 
 
 def test_cancelling_the_meeting_cancels_its_reminder(agenda, sched_log):
-    agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
-    said("cancel_meeting", {"title": "Dentista niños"})
+    said("delete_event", {"title": "Dentista niños"})
     assert sched_log["cancelled"], "an orphan alarm fires a ghost appointment"
 
 
 def test_clear_all_cancels_every_meeting_reminder(agenda, sched_log):
-    agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Dentista niños", "date": "2099-09-08",
                                         "startTime": "15:00"})
-    agenda.apply_action("add_meeting", {"title": "Vacuna", "date": "2099-09-09", "startTime": "10:00"})
+    agenda.apply_action("add_event", {"title": "Vacuna", "date": "2099-09-09", "startTime": "10:00"})
     agenda.apply_action("clear_all", {})   # the confirm gate lives upstream (widgets/confirm.py)
     assert len(sched_log["cancelled"]) >= 2, sched_log
 
@@ -232,11 +232,11 @@ def test_clear_all_cancels_every_meeting_reminder(agenda, sched_log):
 def test_the_models_natural_time_key_is_read(agenda, sched_log):
     """V2-473 round 3: three probe samples in a row sent `time` (not the manifest's `startTime`) and the
     hour fell to the 17:00 default AGAIN. The unambiguous natural alias must not cost the fact (V2-341)."""
-    agenda.apply_action("add_meeting", {"title": "Dentista niños", "date": "2099-09-08", "time": "15:00"})
+    agenda.apply_action("add_event", {"title": "Dentista niños", "date": "2099-09-08", "time": "15:00"})
     m = [x for x in agenda.load_db().get("meetings", []) if x.get("title") == "Dentista niños"][-1]
     assert m["startTime"] == "15:00", m
     # explicit startTime still outranks the alias
-    agenda.apply_action("add_meeting", {"title": "Vacuna", "date": "2099-09-09",
+    agenda.apply_action("add_event", {"title": "Vacuna", "date": "2099-09-09",
                                         "time": "10:00", "startTime": "11:00"})
     m2 = [x for x in agenda.load_db().get("meetings", []) if x.get("title") == "Vacuna"][-1]
     assert m2["startTime"] == "11:00", m2
@@ -246,9 +246,9 @@ def test_a_retitled_retry_is_the_same_meeting(agenda, sched_log):
     """V2-473 round 5: «Dentista con los niños» then «Cita dentista con los niños» — same day, same hour,
     re-titled on a retry — landed as TWO meetings with TWO default reminders. The widget's own category
     noun is title noise, not identity."""
-    agenda.apply_action("add_meeting", {"title": "Dentista con los niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Dentista con los niños", "date": "2099-09-08",
                                         "time": "15:00"})
-    agenda.apply_action("add_meeting", {"title": "Cita dentista con los niños", "date": "2099-09-08",
+    agenda.apply_action("add_event", {"title": "Cita dentista con los niños", "date": "2099-09-08",
                                         "time": "15:00"})
     ms = [m for m in agenda.load_db().get("meetings", []) if "iños" in m.get("title", "")]
     assert len(ms) == 1, ms

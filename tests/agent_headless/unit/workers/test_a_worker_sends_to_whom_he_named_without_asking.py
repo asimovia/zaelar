@@ -60,5 +60,5 @@ def test_a_name_that_only_shares_his_words_is_not_his():
 
 
 def test_an_act_that_writes_to_nobody_is_not_this_gate():
-    assert _q("agenda", "add_meeting", {"title": "dentista"}) == ""
+    assert _q("agenda", "add_event", {"title": "dentista"}) == ""
     assert _q("mensajeria", "draft", {"n": 1, "text": "hola"}) == ""

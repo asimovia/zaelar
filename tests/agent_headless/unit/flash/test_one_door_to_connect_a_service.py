@@ -150,7 +150,7 @@ def test_the_prompt_sends_the_model_to_the_section_not_to_a_card_action():
 def test_disarmed_a_widget_declaring_connect_is_caught():
     """RED proof for the ratchet: a manifest that declares `connect`, `open_connectors` or a «conectar …» alias is
     named by the same function the green test runs over the disk."""
-    fake = _widget_manifests() + [("agenda", {"actions": {"connect": {}, "add_meeting": {}}, "aliases": ["conectar calendario"]}),
+    fake = _widget_manifests() + [("agenda", {"actions": {"connect": {}, "add_event": {}}, "aliases": ["conectar calendario"]}),
                                   ("archivos", {"actions": {"open_connectors": {}}}),
                                   ("mensajeria", {"aliases": ["connect whatsapp"]})]
     doors = _doors_in(fake)

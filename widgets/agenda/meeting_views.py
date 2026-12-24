@@ -8,7 +8,7 @@ from . import twins as _twins
 
 def _a_open_meeting(action, payload, db, _extra) -> dict:
     # V2-770 — the appointment's CARD, by voice: a view push like `show_day`, nothing else is written.
-    res = _d.edit.open_detail(db, payload) if action == "open_meeting" else _d.edit.close_detail(db)
+    res = _d.edit.open_detail(db, payload) if action == "open_event" else _d.edit.close_detail(db)
     if not res.get("ok"):
         return res
     _extra = res
@@ -33,7 +33,7 @@ def _a_invite(action, payload, db, _extra) -> dict:
 
 
 def _a_rsvp_meeting(action, payload, db, _extra) -> dict:
-    # V2-697 — ANSWER an invitation somebody else convened. Distinct from `update_meeting`'s `status`,
+    # V2-697 — ANSWER an invitation somebody else convened. Distinct from `update_event`'s `status`,
     # which is a note the operator takes about the OTHER party («el dentista ya me lo ha confirmado»);
     # this one travels to Google and tells the organizer. Two facts, two doors.
     #

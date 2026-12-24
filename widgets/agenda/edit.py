@@ -1,8 +1,8 @@
 """widgets/agenda/edit.py — the everyday edits an appointment gets after it is written (V2-770).
 
 Four ordinary edits had no door, and a missing door is a promise the model narrates (the V2-540 rule):
-  · open / close the DETAIL card by voice (`open_meeting` / `close_meeting`, a counter in `view`, honoured once);
-  · an END time («que dure hasta las cinco»), which `update_meeting` silently dropped;
+  · open / close the DETAIL card by voice (`open_event` / `close_event`, a counter in `view`, honoured once);
+  · an END time («que dure hasta las cinco»), which `update_event` silently dropped;
   · moving ONE day of a series: the series skips it and a single appointment holds the new day and hour;
   · cutting a series from a date on («a partir de enero ya no hay piano»).
 
@@ -19,8 +19,8 @@ from . import details as _details, recur
 from widgets.agenda import series as _series_m
 from .when import _m2, _resolve_date, _resolve_time, _today
 
-#: The keys that say WHEN — present in an `update_meeting`, they are a reschedule and go through the one
-#: door that owns the notice (`move_meeting`), instead of being dropped.
+#: The keys that say WHEN — present in an `update_event`, they are a reschedule and go through the one
+#: door that owns the notice (`move_event`), instead of being dropped.
 TIME_KEYS = ("newDate", "new_date", "newTime", "new_time", "startTime", "time", "endTime", "newEndTime",
              "new_end_time", "duration", "durationMinutes")
 _END_KEYS = ("newEndTime", "new_end_time", "endTime", "end")
@@ -34,7 +34,7 @@ FOCUS_TTL_S = 600
 
 
 def find(db: dict, payload: dict) -> list[dict]:
-    """The rows a call NAMES by id (`meetingId`, V2-965) — the SAME reader `cancel_meeting` uses.
+    """The rows a call NAMES by id (`meetingId`, V2-965) — the SAME reader `delete_event` uses.
 
     With NO id at all, the appointment this conversation is on: the one last written, opened, moved or
     edited, for `FOCUS_TTL_S`. Measured live (V2-770): «y apúntale en la descripción que lleve las
@@ -111,7 +111,7 @@ def undo_of(action: str, last: dict, nxt: dict) -> tuple[str, dict] | None:
     for a move, the move back of the row that move wrote, to where it was (`where_it_was`). None when the act is not a
     move, nothing was moved in this conversation, or the correcting act is about that very row (he is moving it again,
     not another one). Rows are named by their ids (V2-965), never by an hour."""
-    if action != "move_meeting":
+    if action != "move_event":
         return None
     m = _row_of(last)
     if m is None or not where_it_was(m) or _put_back(last):
@@ -120,13 +120,13 @@ def undo_of(action: str, last: dict, nxt: dict) -> tuple[str, dict] | None:
     if not other or other == str(m.get("meetingId") or ""):
         return None                          # nothing says the correcting act is about ANOTHER row
     was = where_it_was(m)
-    return "move_meeting", {"meetingId": str(m.get("meetingId") or ""), "newDate": was.get("date") or "",
+    return "move_event", {"meetingId": str(m.get("meetingId") or ""), "newDate": was.get("date") or "",
                             "newTime": was.get("startTime") or "", "endTime": was.get("endTime") or ""}
 
 
 def _put_back(last: dict) -> bool:
     """The last move's row sits again where that move took it from: the move is already undone."""
-    got = correction_owed("move_meeting", last)
+    got = correction_owed("move_event", last)
     return bool(got) and not any(c[1].get("meetingId") == str((last or {}).get("meetingId") or "") for c in got["calls"])
 
 
@@ -137,7 +137,7 @@ def correction_owed(action: str, last: dict) -> dict | None:
     row. `{"calls": [(action, payload), …], "open": [hours]}`: `open` lists the candidates when more than one row could
     be «the other» — nothing is guessed. None when the act is not a move or its record no longer reads against the
     calendar. Every call names its row by id (V2-965)."""
-    if action != "move_meeting":
+    if action != "move_event":
         return None
     from .data import load_db
     last = dict(last or {})
@@ -157,14 +157,14 @@ def correction_owed(action: str, last: dict) -> dict | None:
     came = lambda m: ((x.get("date"), x.get("startTime")) if (x := where_it_was(m)) else place(m))  # noqa: E731
     calls: list = []
     if place(mine) != (day, was):
-        calls.append(("move_meeting", {"meetingId": str(mine.get("meetingId") or ""), "newDate": day, "newTime": was,
+        calls.append(("move_event", {"meetingId": str(mine.get("meetingId") or ""), "newDate": day, "newTime": was,
                                        "endTime": w.get("endTime") or ""}))
     others = [m for m in rows if m is not mine and came(m)[0] == day and came(m)[1] not in (was, to)]
     if len(others) != 1:
         return {"calls": calls, "open": sorted(came(m)[1] for m in others)}
     o = others[0]
     if place(o) != (to_day, to):
-        calls.append(("move_meeting", {"meetingId": str(o.get("meetingId") or ""), "newDate": to_day, "newTime": to}))
+        calls.append(("move_event", {"meetingId": str(o.get("meetingId") or ""), "newDate": to_day, "newTime": to}))
     return {"calls": calls, "open": []}
 
 
