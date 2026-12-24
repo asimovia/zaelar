@@ -30,7 +30,7 @@ _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*["'](\w+)["']|\[\s*["'](\w
 # 2026-12-24 V2-980-T8: map 5 → 2 (rows it walks are named as rows, not `p`); mensajeria 6 → 7 (4f96165d3): the archive
 # reads `accountId` the engine passes from the row he picked, so a reply keeps its account; the model never sends it
 CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 13, "documento": 3, "map": 2,
-            "markets": 2, "mensajeria": 7, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
+            "markets": 2, "mensajeria": 7, "musica": 6, "navegador": 7, "results": 7, "youtube": 4}
 
 
 def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:

@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import time
+import unicodedata
 
 from loguru import logger
 
@@ -21,6 +23,10 @@ _COPIED = ("id", "rev")
 
 def _stamp(folder: str) -> tuple:
     return tuple(sorted((p, os.path.getmtime(os.path.join(d, p))) for d, _, names in os.walk(folder) for p in names if "__pycache__" not in d))
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold()))
 
 
 def answers(fn):
@@ -213,11 +219,10 @@ class Live:
         return {**no, "detail": f"his words name one of these: call again with it in `{catalog.ref_key(self.man, coll)[0]}`"}
 
     def he_named(self, coll: str, shown: list[dict]) -> bool:
-        """His last words hold the whole name of one of these rows. The word for any row names none of them."""
+        """His last words hold the whole name of one of these rows, accents too («te» is not «té»). The word for any row names none."""
         from nucleo import his_words
-        from widgets.his_data import fold
-        said, anyone = set(fold(" ".join(his_words.since(0)[-1:])).split()), self.any_one(coll)
-        return any((name := set(fold(r["label"]).split())) and name <= said for r in shown if r["label"].casefold() not in anyone)
+        said, anyone = _words(" ".join(his_words.since(0)[-1:])), self.any_one(coll)
+        return any((name := _words(r["label"])) and name <= said for r in shown if r["label"].casefold() not in anyone)
 
     def said(self, got: dict) -> dict:
         """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""
