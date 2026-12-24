@@ -63,4 +63,6 @@ def test_the_widget_he_sees_carries_its_acts_hints():
     from nucleo.conversation_host.memory_read import widget_facts
     acts = widget_facts("timer")["actions"]
     assert "remove_timer (ends a countdown before its time)" in acts and any(a.startswith("pause (") for a in acts), acts
-    assert all("(" not in n for n in brief.index() if n.startswith("timer ")), "the hints reached every turn's index"
+    hints = [str(a.get("hint") or "") for a in (runtime.get("timer")["actions"]).values()]
+    [line] = [n for n in brief.index() if n.startswith("timer ")]
+    assert not any(h and h[:20] in line for h in hints), "the hints reached every turn's index"
