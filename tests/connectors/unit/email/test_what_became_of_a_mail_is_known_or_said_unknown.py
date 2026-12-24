@@ -69,7 +69,7 @@ def test_a_mail_comes_back_from_the_bin_and_nothing_else_in_it_is_touched(box, c
     b.put("Trash", MAIL % b"<one@x>")
     marked = b.put("Trash", MAIL % b"<two@x>")
     b.folders["Trash"][marked][1].add("\\Deleted")               # another client marked it, and it is still there
-    assert b.mailbox().restore("<one@x>") == (True, "INBOX")
+    assert b.mailbox().restore("<one@x>") == (True, str(next(iter(b.folders["INBOX"]))))
     assert b.ids("INBOX") == ["<one@x>"]
     assert b.ids("Trash") == (["<one@x>"] if copy_stays else []) + ["<two@x>"]
 
@@ -175,6 +175,47 @@ def test_an_order_that_brings_its_mail_adds_nothing_to_it(box, monkeypatch, cut)
         assert not b.left and [m["ref"] for m in failed] == ["r1"] and "mail" not in failed[0], "a failure does not carry the mail about"
     else:
         assert _bytes(b) == [mail] and (out[0]["msgid"], out[0]["body"]) == (mid, "hi")
+
+
+def _key(msgid, uid):
+    return {"msgid": msgid, "messageId": str(uid), "accountId": ingest.account_ref("email", ME)}
+
+
+def test_a_mail_that_came_back_has_another_number_and_can_go_again_by_it(box):
+    b = box()
+    old = b.put("INBOX", MAIL % b"<one@x>")
+    assert b.mailbox().can_come_back([_key("<one@x>", old)]) == [True] and b.mailbox().trash([_key("<one@x>", old)])[0]
+    ok, new = b.mailbox().restore("<one@x>")
+    assert ok and new != str(old) and int(new) in b.folders["INBOX"]
+    assert b.mailbox().can_come_back([_key("<one@x>", new)]) == [True] and b.mailbox().trash([_key("<one@x>", new)])[0]
+
+
+def test_one_that_came_back_among_others_with_its_id_has_no_number_to_give(box):
+    b = box()
+    b.put("Trash", MAIL % b"<one@x>"), b.put("INBOX", MAIL % b"<one@x>")
+    assert b.mailbox().restore("<one@x>") == (True, "")
+
+
+def test_it_is_known_before_it_moves_whether_a_mail_can_come_back(box):
+    b = box()
+    b.put("INBOX", MAIL % b"<one@x>"), b.put("INBOX", MAIL % b"<two@x>"), b.put("Trash", MAIL % b"<two@x>")
+    b.put("INBOX", MAIL % b"<three@x>"), b.put("INBOX", MAIL % b"<three@x>"), b.put("INBOX", b"Subject: no id\r\n\r\nhi\r\n")
+    keys = [_key("<one@x>", 1), _key("<two@x>", 2), _key("<three@x>", 4), _key("", 6), _key("<gone@x>", 99)]
+    before = {name: b.ids(name) for name in FOLDERS}
+    assert b.mailbox().can_come_back(keys) == [True, False, False, False, False]
+    assert {name: b.ids(name) for name in FOLDERS} == before, "asking moves nothing"
+
+
+def test_with_no_bin_or_nothing_read_no_mail_can_come_back(box, monkeypatch):
+    b = box(folders={k: v for k, v in FOLDERS.items() if k != "Trash"})
+    b.put("INBOX", MAIL % b"<one@x>")
+    assert b.mailbox().can_come_back([_key("<one@x>", 1)]) == [False]
+    b = box()
+    b.put("INBOX", MAIL % b"<one@x>")
+    del b.folders["Trash"]                          # it is listed, and it does not open
+    assert b.mailbox().can_come_back([_key("<one@x>", 1)]) == [False]
+    b.close()
+    assert b.mailbox().can_come_back([_key("<one@x>", 1)] * 2) == [False, False]
 
 
 def test_an_order_whose_mail_is_for_somebody_else_is_told_as_not_sent(box, monkeypatch):
