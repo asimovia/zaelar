@@ -1,0 +1,1060 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<d2:payload xsi:type="sit:SituationPublication" lang="es" modelBaseVersion="3" profileName="DGT (Spain) Profile RTTI SituationPublication" profileVersion="3.7_3.1" xsi:schemaLocation="http://levelC/schema/3/d2Payload https://nap.dgt.es/datex2/v3/dgt/SituationPublication/xsd/3.7_1.0/LevelC_3_D2Payload.xsd" xmlns:com="http://levelC/schema/3/common" xmlns:loc="http://levelC/schema/3/locationReferencing" xmlns:cse="http://levelC/schema/3/commonSpanishExtension" xmlns:sse="http://levelC/schema/3/situationSpanishExtension" xmlns:d2="http://levelC/schema/3/d2Payload" xmlns:sit="http://levelC/schema/3/situation" xmlns:ns3="http://levelC/schema/3/locationExtension" xmlns:lse="http://levelC/schema/3/locationReferencingSpanishExtension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+    <com:publicationTime>2026-12-23T23:37:14.758+01:00</com:publicationTime>
+    <com:publicationCreator>
+        <com:country>es</com:country>
+        <com:nationalIdentifier>DGT</com:nationalIdentifier>
+    </com:publicationCreator>
+    <sit:situation id="s-yours">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-yours" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.020200</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.020000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-old">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-old" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T08:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060200</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-against">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-against" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>southBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.079800</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.080000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="a-fresh">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="a-fresh" version="2">
+            <sit:situationRecordCreationTime>2026-05-25T19:07:10.000+02:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T10:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-05-25T19:05:17.000+02:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>accident</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:accidentType>accident</sit:accidentType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>NOIA</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.100700</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>17.2</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.100500</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>16.997</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>laneClosures</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="a-old">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="a-old" version="2">
+            <sit:situationRecordCreationTime>2026-05-25T19:07:10.000+02:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T02:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-05-25T19:05:17.000+02:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>accident</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:accidentType>accident</sit:accidentType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>NOIA</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.150200</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>17.2</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.150000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>16.997</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>laneClosures</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-cross">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-cross" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>M-99</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.180200</loc:latitude>
+                            <loc:longitude>-2.999760</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.180000</loc:latitude>
+                            <loc:longitude>-2.999760</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="c-loose">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="c-loose" version="1">
+            <sit:situationRecordCreationTime>2023-11-21T18:50:51.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T07:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2023-11-21T18:50:51.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>roadMaintenance</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:roadMaintenanceType>roadworks</sit:roadMaintenanceType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>allLanesCompleteCarriageway</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>A-8003/A-8005</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>unknown</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.200000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>2.16</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.200000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>0.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>roadClosed</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="l-stale">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="l-stale" version="2">
+            <sit:situationRecordCreationTime>2025-12-12T08:11:34.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-11-01T10:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2025-12-12T08:05:19.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>roadMaintenance</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:roadMaintenanceType>roadworks</sit:roadMaintenanceType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>allLanesCompleteCarriageway</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.230200</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>37.3</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.230000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>37.1</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="l-yours">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="l-yours" version="2">
+            <sit:situationRecordCreationTime>2025-12-12T08:11:34.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T09:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2025-12-12T08:05:19.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>roadMaintenance</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:roadMaintenanceType>roadworks</sit:roadMaintenanceType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>allLanesCompleteCarriageway</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.260200</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>37.3</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.260000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>37.1</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-new">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-new" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:48:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060960</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.060760</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="c-long">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="c-long" version="1">
+            <sit:situationRecordCreationTime>2023-11-21T18:50:51.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T07:00:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2023-11-21T18:50:51.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>roadMaintenance</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:roadMaintenanceType>roadworks</sit:roadMaintenanceType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>allLanesCompleteCarriageway</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>A-8003/A-8005</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>unknown</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.250000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>2.16</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.050000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>0.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>roadClosed</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-loose">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-loose" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:54:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>unknown</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.120000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.120000</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+<sit:situation id="s-sure">
+        <sit:headerInformation>
+            <com:informationStatus>real</com:informationStatus>
+        </sit:headerInformation>
+        <sit:situationRecord xsi:type="sit:RoadOrCarriagewayOrLaneManagement" id="s-sure" version="1">
+            <sit:situationRecordCreationTime>2026-11-18T15:29:53.000+01:00</sit:situationRecordCreationTime>
+            <sit:situationRecordVersionTime>2026-12-23T11:30:00.000+01:00</sit:situationRecordVersionTime>
+            <sit:probabilityOfOccurrence>certain</sit:probabilityOfOccurrence>
+            <sit:source>
+                <com:sourceIdentification>DGT</com:sourceIdentification>
+            </sit:source>
+            <sit:validity>
+                <com:validityStatus>active</com:validityStatus>
+                <com:validityTimeSpecification>
+                    <com:overallStartTime>2026-11-18T15:29:53.000+01:00</com:overallStartTime>
+                </com:validityTimeSpecification>
+            </sit:validity>
+            <sit:cause>
+                <sit:causeType>vehicleObstruction</sit:causeType>
+                <sit:detailedCauseType>
+                    <sit:vehicleObstructionType>vehicleStuck</sit:vehicleObstructionType>
+                </sit:detailedCauseType>
+            </sit:cause>
+            <sit:locationReference xsi:type="loc:SingleRoadLinearLocation">
+                <loc:supplementaryPositionalDescription>
+                    <loc:carriageway>
+                        <loc:carriageway>unspecifiedCarriageway</loc:carriageway>
+                        <loc:lane>
+                            <loc:laneUsage>rightLane</loc:laneUsage>
+                        </loc:lane>
+                    </loc:carriageway>
+                    <loc:roadInformation>
+                        <loc:roadDestination>AUTOBÚS AVERIADO, SIN HERIDOS. AVERÍA MECÁNICA,. OCUPA CARRIL DERECHO SENTIDO CRECIENTE.</loc:roadDestination>
+                        <loc:roadName>A-9</loc:roadName>
+                    </loc:roadInformation>
+                </loc:supplementaryPositionalDescription>
+                <loc:tpegLinearLocation>
+                    <loc:tpegDirection>northBound</loc:tpegDirection>
+                    <loc:tpegLinearLocationType>segment</loc:tpegLinearLocationType>
+                    <loc:to xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.120960</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>11.0</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:to>
+                    <loc:from xsi:type="loc:TpegNonJunctionPoint">
+                        <loc:pointCoordinates>
+                            <loc:latitude>40.120760</loc:latitude>
+                            <loc:longitude>-3.000000</loc:longitude>
+                        </loc:pointCoordinates>
+                        <loc:_tpegNonJunctionPointExtension>
+                            <loc:extendedTpegNonJunctionPoint>
+
+                                <lse:kilometerPoint>10.9</lse:kilometerPoint>
+
+
+                            </loc:extendedTpegNonJunctionPoint>
+                        </loc:_tpegNonJunctionPointExtension>
+                    </loc:from>
+                    <loc:_tpegLinearLocationExtension>
+                        <loc:extendedTpegLinearLocation>
+                            <lse:tpegDirectionRoad>unknown</lse:tpegDirectionRoad>
+                        </loc:extendedTpegLinearLocation>
+                    </loc:_tpegLinearLocationExtension>
+                </loc:tpegLinearLocation>
+            </sit:locationReference>
+            <sit:complianceOption>mandatory</sit:complianceOption>
+            <sit:forVehiclesWithCharacteristicsOf>
+                <com:vehicleType>anyVehicle</com:vehicleType>
+            </sit:forVehiclesWithCharacteristicsOf>
+            <sit:roadOrCarriagewayOrLaneManagementType>narrowLanes</sit:roadOrCarriagewayOrLaneManagementType>
+        </sit:situationRecord>
+    </sit:situation>
+</d2:payload>

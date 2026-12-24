@@ -277,7 +277,8 @@ def _apply(action: str, payload: dict = None) -> dict:
             receipt["status"] = "location_off — his location switch is off, so no position leaves the screen"
         return {"ok": True, **receipt}
     save = lambda row: store.save(WID, row)    # noqa: E731
-    receipt = navigation.trip_act(action, db, p, get=_get, stamp=_stamp, save=save, location_on=_location_on)
+    receipt = navigation.trip_act(action, db, p, get=_get, stamp=_stamp, save=save, location_on=_location_on,
+                                  fetch=_access.of(WID).fetch)
     if receipt is None and ((receipt := places.pin_act(action, db, p, place_id, _stamp, _places_in,
                                                        lambda rows, near: _locate(rows, near, deadline))) or {}).get("ok"):
         save(db)                                # a pin's act is kept only when it landed
