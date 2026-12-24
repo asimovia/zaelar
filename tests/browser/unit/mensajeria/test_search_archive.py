@@ -25,11 +25,14 @@ def _isolated_store(tmp_path, monkeypatch):
 def _seed_school_month():
     now = time.time()
     archive.record("email", "school", [
-        {"messageId": "e1", "from": "CRA EL VALLE", "body": "menú del comedor de octubre", "ts": now - 20 * 86400},
-        {"messageId": "e2", "from": "CRA EL VALLE", "body": "reunión de padres el jueves", "ts": now - 2 * 86400},
+        {"messageId": "e1", "from": "CRA EL VALLE", "body": "menú del comedor de octubre", "ts": now - 20 * 86400,
+         "accountId": "acc1"},
+        {"messageId": "e2", "from": "CRA EL VALLE", "body": "reunión de padres el jueves", "ts": now - 2 * 86400,
+         "accountId": "acc1", "msgid": "<e2@valle.example>"},
     ], direction="in", chat_name="CRA EL VALLE")
     archive.record("email", "school", [
-        {"messageId": "o1", "body": "asistiré a la reunión", "ts": now - 1 * 86400},
+        {"messageId": "o1", "body": "asistiré a la reunión", "ts": now - 1 * 86400,
+         "accountId": "acc1", "replyTo": "<e2@valle.example>"},
     ], direction="out", chat_name="CRA EL VALLE")
     return now
 
@@ -53,11 +56,19 @@ def test_did_we_answer_it_is_a_direction_query():
 
 
 def test_did_we_answer_it_is_a_join_that_names_the_date():
+    """Only an outgoing message LINKED to the hit is its answer (4f96165d3): the provider's reply link, same account."""
     _seed_school_month()
-    res = data.answer_action("search_archive", {"q": "comedor", "check_reply": True})["result"]
-    assert res["reply"] is not None, "an outgoing message in the same chat after the hit IS the answer"
+    res = data.answer_action("search_archive", {"q": "reunión de padres", "check_reply": True})["result"]
+    assert res["reply"] is not None, "an outgoing message that replies to the hit IS the answer"
     assert len(res["reply"]["when"]) == 16 and "asistiré" in res["reply"]["body"]
     assert "SÍ se contestó" in res["detail"] and res["reply"]["when"] in res["detail"]
+
+
+def test_a_later_message_with_no_link_is_not_an_answer():
+    _seed_school_month()
+    res = data.answer_action("search_archive", {"q": "comedor", "check_reply": True})["result"]
+    assert res["reply"] is None and res.get("later_message") is True, res
+    assert "SÍ se contestó" not in res["detail"]
 
 
 def test_an_unanswered_message_is_stated_not_invented():
