@@ -317,7 +317,7 @@ def where_he_is(db):
         return None, "here_no_trip"
     here, now = _HERE.get(g["trip"]) or {}, time.time()
     if not (at := here.get("at")) or at["t"] < now - POSITION_S or not (at["stopped"] or at["t"] >= now - FRESH_S):
-        return None, "here_moving"
+        return None, "here_unknown"
     on = (route := _prepared(here.get("route"))) and roads.on_line(route, at["lat"], at["lon"], roads.PLACE_M)
     return {"lat": at["lat"], "lon": at["lon"], "way": on[1] if on else None, "road": on[2] if on else ""}, ""
 

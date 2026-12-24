@@ -83,11 +83,22 @@
   "actions": {
     "learn": {
       "direct": true, "effects": ["data.write"], "ref": {"key": "placeId", "optional": true},
-      "hint": "save a place or where he is; tell it on the way or not",
-      "desc": "Save a place of his («guarda X», «guarda dónde estoy», «save where I am») and whether it is said when a route passes it («avísame de X», «no me avises de X», «don't tell me about X»). Provide a pin id, an address, exact coordinates, or `here` for where he is now. A saved id updates only that place. Its receipt's `told_on_route` says whether a route passing it tells him: say that too. When it refuses, say why and save no other point instead",
+      "hint": "save a place of his, or where he is now",
+      "desc": "Save a place of his («guarda X», «guarda dónde estoy», «save where I am»). Provide a pin id, an address, exact coordinates, or `here` for where he is now. A saved id updates only that place. Its receipt's `told_on_route` says whether a route passing it tells him (where he is: yes; any other: not until he asks, `tell_place`): say that too. When it refuses, say why and save no other point instead",
       "payload": {"name": "Place name", "aliases": "Optional list of aliases", "placeId": "Pin or saved id", "address": "Address or map link", "point": "{lat, lon} from a device fix or exact coordinates",
-                  "here": "true: where he is now («guarda dónde estoy», «save where I am»), only on a trip; with no name of his it takes the road's, numbered",
-                  "tell": "true or false (a boolean): said when a route passes it — «avísame de X» true, «no me avises de X» / «don't tell me about X» false; with its saved placeId or its saved name (and no `here`) it changes only that one"},
+                  "here": "true: where he is now («guarda dónde estoy», «save where I am»), only on a trip; with no name of his it takes the road's, numbered"},
+      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+    },
+    "tell_place": {
+      "direct": true, "hint": "turn on the notice of a saved place of his, for later trips",
+      "desc": "Say this saved place of his when a route passes it («avísame de X», «avísame al pasar por X», «tell me about X when I pass it»). His setting on that one place, by its saved id or its saved name; it changes nothing else of it. A name he has not saved is refused and said",
+      "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
+      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+    },
+    "quiet_place": {
+      "direct": true, "hint": "turn off the notice of a saved place of his",
+      "desc": "Stop saying this saved place of his when a route passes it («no me avises de X», «don't tell me about X»). It stays saved: only whether it is said changes, by its saved id or its saved name. A name he has not saved is refused and said",
+      "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
       "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
     },
     "forget": {
@@ -298,6 +309,7 @@
       "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers", "turn": "repeat_turn", "road": "road_ahead"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
+      "place_voice": {"class": "set", "by": "as", "to": {"told": "tell_place", "quiet": "quiet_place"}},
       "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
       "guidance_view": {"class": "set", "by": "as", "to": {"view": "set_view"}},
       "show": {

@@ -70,7 +70,7 @@ def _here(db):
     """Where he is, as a point to save (`learn here`): a trip's fresh position, else refused and said why."""
     got, why = navigation.where_he_is(db)
     if not got:
-        raise Refusal(why, say=f"widgets.map.{why}", status="say why, and only that: start no trip and save no other point for it")
+        raise Refusal(why, say=f"widgets.map.{why}", status="say it, and only that: nothing was saved; start no trip and save no other point for it")
     road = got.pop("road")
     base = _text("widgets.map.stop_on", "Stop on the {road}").format(road=road) if road else _text("widgets.map.stop", "Stop")
     return {**got, "auto": base}
@@ -92,8 +92,6 @@ def _numbered(saved, base):
 
 def _learn(db, p, current, locate):
     saved = db["saved"]
-    if "tell" in p and not {"placeId", "point", "address"} & set(p) and (row := named(saved, p.get("name"))):
-        p = {**p, "placeId": row["placeId"], "here": False}    # «no me avises de X»: his saved X, by its name
     point = _here(db) if p.get("here") is True and not p.get("placeId") else _point(p, saved + current, locate)
     old = next((row for row in saved if row["placeId"] == point.get("placeId")), None)
     if old and ("point" in p or p.get("address") or p.get("here") is True):
@@ -111,8 +109,8 @@ def _learn(db, p, current, locate):
     labels = [str(x).strip()[:120] for x in aliases if isinstance(x, str) and x.strip()]
     entry = {"name": name, "aliases": list(dict.fromkeys(labels)), "address": point.get("address") or "",
              "lat": point["lat"], "lon": point["lon"],
-             # said on the way: his word, else the place's own, else yes for where he was (a stop of his trip)
-             "tell": p["tell"] if isinstance(p.get("tell"), bool) else (old or {}).get("tell", "auto" in point)}
+             # said on the way: where he was (a stop of his trip) always; any other, as it was, else not until he asks
+             "tell": "auto" in point or (old or {}).get("tell") is True}
     if point.get("way") is not None:                    # the way he was going there: the other side is not his
         entry["way"] = point["way"]
     for other in saved:
@@ -128,7 +126,11 @@ def _learn(db, p, current, locate):
     else:
         entry["placeId"] = runtime_ids.new_id("plc", {r.get("placeId") for r in saved})   # stored ones stay opaque
         saved.append(entry)
-    return {"place": entry, "told_on_route": entry["tell"] is True}   # said to him with the receipt: told or not
+    return _told(entry)
+
+
+def _told(place):   # its receipt: whether a route passing it says it, in words — a setting, never a pass
+    return {"place": place, "told_on_route": place["tell"], "status": f"a setting for his next trips: a route that goes by it will {'' if place['tell'] else 'not '}announce it"}
 
 
 def _route(db, target, screen=""):
@@ -162,6 +164,12 @@ def change(action, db, p, identify, locate, get, stamp, screen=""):
         return {"place": place, "destination": f"{place['lat']},{place['lon']}"}
     if action == "learn":
         return _learn(db, p, pins(db, identify), locate)
+    if action in ("tell_place", "quiet_place"):           # his setting on one saved place: only whether it is said
+        place = _by_id(saved, pid) if pid else named(saved, p.get("name"))
+        if not place:
+            raise Refusal("place_not_saved", say="widgets.map.place_not_saved", status="say it; change nothing else")
+        place["tell"] = action == "tell_place"
+        return _told(place)
     before = db.get("mode"), db.get("origin")
     if action == "set_mode" or (action == "navigate" and "mode" in p):
         if not travel.supports(p.get("mode")):

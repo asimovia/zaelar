@@ -185,17 +185,26 @@
 
 ## 2026-12-24 V2-980-T6 · his places, saved from where he is and said on the way
 
-- `learn` gains `here` and `tell`; no new act. `here` takes the trip's last beat (`navigation.where_he_is`) only when
+- `learn` gains `here`. `here` takes the trip's last beat (`navigation.where_he_is`) only when
   he is stopped (the screen beats when he stops, under 1 m/s — read off his metres along the route over 5 s when the browser gives no speed, and unknown is never stopped —, at most every 15 s, and always when he moves again,
   over 2 m/s) or it is at most 20 s
-  old (`FRESH_S`); moving otherwise, refused and said «when you stop»; with no trip, refused and said (the engine's
+  old (`FRESH_S`); otherwise refused and said as it is: no exact position right now, nothing saved (`here_unknown`; a
+  stopped browser that sends no new fix is told the same, never «when you stop»); with no trip, refused and said (the engine's
   own `here` is rounded to ~1 km: no point to save). The place he asked for goes to disk; the trip's position stays
   in memory.
 - With no name of his, the place takes the road's (`stop_on`, «Parada en la A-2»), numbered when taken («… 2»),
   never asked; no reverse geocoder (it would send his exact position to a third party). It keeps the way the route
   ran there (`way`), compared on the way with the route's (`roads._way`): the area across the motorway is not his.
-- `tell`: his word, else the place's own, else yes for a place saved with `here`. «Don't tell me about X» is `learn`
-  with its id and `tell: false`.
+- Whether a place is said on the way is his setting, its own act `place_voice` (class `set`, like `guidance_voice`:
+  reversible, it changes nothing else of the place) — `tell_place` / `quiet_place`, by its saved id or its saved
+  name; a name he has not saved is refused and said (`place_not_saved`). `learn` never sets it: a place saved with
+  `here` is told, any other not until he asks; its receipt's `told_on_route` says which. Measured: a `tell` inside
+  `learn` came false unasked in 4 of 56 calls, and the «did he ask?» reader, which sees only `widget.act` ids, gave
+  «no me avises de X» to no name of an edit act (`place_alert` read it as `forget`).
+- Open, until V2-980-T11 lands: the act ids say neither object nor effect, and the reader picks by id. «Guárdame esta
+  área de servicio» reaches `learn` 0–1 of 8 (it goes to `archivos.save_document`); `save_place` / `forget_place` /
+  `clear_shown` take it 8 of 8 with every negative still none. The rename goes in its own change, with the agenda's
+  kept-names migration made one piece of `widgets/` for both — never a copy.
 - Ahead (`roads.places`): a place with `tell` within 400 m of the line (`PLACE_M`; service areas lie 100–400 m off),
   ahead of him and not against his way is its own item (`kind: place`, its row in `KINDS` with its reach, 3 km);
   never within 500 m (`ENDS_M`) of the route's start, its end or his destination. Not a row of `SOURCES`: no gap, and

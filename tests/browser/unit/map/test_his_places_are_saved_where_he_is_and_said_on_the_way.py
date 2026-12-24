@@ -40,9 +40,10 @@ def trip(monkeypatch):
         return navigation.trip_act("road_beat", db, {"trip": "t1", "route": "r1", "dev": DEV, "stopped": stopped,
                                    "at": {"lat": lat, "lon": EAST}}, get=None, stamp=lambda x: 1, save=lambda _: None,
                                    location_on=lambda: True, fetch=lambda url, **_: {"status": 503, "text": ""})
-    def learn(p):
+    def learn(p, action="learn"):
         try:
-            return places.change("learn", db, p, lambda row: row.get("id"), None, None, lambda x: 1)
+            return places.change(action, db, p, lambda row: row.get("id"), lambda a: {"lat": 40.1, "lon": EAST}, None,
+                                 lambda x: 1)
         except places.Refusal as exc:
             return {"refused": str(exc)}
     yield db, clock, beat, learn
@@ -51,10 +52,10 @@ def trip(monkeypatch):
 
 def test_save_where_he_is_only_stopped_or_seconds_old_and_named_by_his_road(trip):
     db, clock, beat, learn = trip
-    assert learn({"here": True}) == {"refused": "here_moving"}, "a trip with no beat yet: when you stop"
+    assert learn({"here": True}) == {"refused": "here_unknown"}, "a trip with no beat yet: when you stop"
     beat(40.15)
     clock[0] += 30
-    assert learn({"here": True}) == {"refused": "here_moving"}, "moving, a beat 30 s old is not where he is"
+    assert learn({"here": True}) == {"refused": "here_unknown"}, "moving, a beat 30 s old is not where he is"
     beat(40.15, stopped=True)
     clock[0] += 120                                         # stopped two minutes: his last beat is where he is
     first = learn({"here": True})["place"]
@@ -75,17 +76,25 @@ def test_with_no_trip_where_he_is_is_refused_and_said(trip):
 
 
 def test_dont_tell_me_about_one_changes_only_that_one(trip):
+    """«No me avises de X» / «avísame de X»: his setting on that one place (`place_voice`), by id or by its saved name;
+    a name he has not saved is refused; `learn` never sets it — where he is is told, any other place not until he asks."""
     db, clock, beat, learn = trip
     beat(40.15, stopped=True)
     learn({"here": True})
     learn({"here": True})
     one, two = db["saved"]
-    quiet = learn({"placeId": two["placeId"], "tell": False})
+    quiet = learn({"placeId": two["placeId"]}, "quiet_place")
     assert quiet["place"]["tell"] is False and quiet["told_on_route"] is False, "his receipt says it will not be told"
     assert one["tell"] is True and two["tell"] is False and two["way"] == 0, "the other kept, its way kept"
-    assert places.named(db["saved"], "stop on the a-9 2") is two
-    assert learn({"name": "Stop on the A-9", "tell": False, "here": True})["place"]["placeId"] == one["placeId"]
-    assert one["tell"] is False and len(db["saved"]) == 2, "by its saved name: that one, never a new place here"
+    assert learn({"name": "stop on the a-9"}, "quiet_place")["place"] is one and one["tell"] is False, "by its name"
+    assert learn({"name": "Ana's house"}, "tell_place") == {"refused": "place_not_saved"}, "not his: refused, said"
+    assert len(db["saved"]) == 2
+    home = learn({"address": "Calle Mayor 1", "name": "Home", "tell": True})
+    assert home["told_on_route"] is False and home["place"]["tell"] is False, "learn never takes a tell: not until he asks"
+    told = learn({"name": "Home"}, "tell_place")
+    assert told["told_on_route"] is True and "will announce" in told["status"], "a setting, never «passed»"
+    assert learn({"placeId": home["place"]["placeId"], "name": "Home", "aliases": ["casa"]})["place"]["tell"] is True, \
+        "an edit keeps his setting"
 
 
 def _place(name, lat, lon=EAST, way=0, tell=True):
