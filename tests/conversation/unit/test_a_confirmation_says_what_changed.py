@@ -22,8 +22,8 @@ def facts(monkeypatch):
     return told
 
 
-@pytest.mark.parametrize("widget, action, did", [("timer", "set_timer", "added «pasta»"), ("agenda", "add_meeting", "added «dentist»"),
-                                                 ("agenda", "update_meeting", "changed «dentist»")])
+@pytest.mark.parametrize("widget, action, did", [("timer", "set_timer", "1 added"), ("agenda", "add_meeting", "1 added"),
+                                                 ("agenda", "update_meeting", "1 changed")])
 def test_what_changed_is_said_and_without_it_nothing_moves(facts, widget, action, did):
     bare = facts(widget, action)
     assert bare.endswith("»: met") and facts(widget, action, did=did) == f"{bare}: {did}"
@@ -31,5 +31,5 @@ def test_what_changed_is_said_and_without_it_nothing_moves(facts, widget, action
 
 
 def test_a_removal_and_one_that_already_was_keep_their_own_words(facts):
-    assert facts("agenda", "x", kind="remove", did="removed «dentist»").endswith("»: removed")
-    assert facts("agenda", "x", outcome="already", did="added «dentist»").endswith("»: it already was so")
+    assert facts("agenda", "x", kind="remove", did="1 removed").endswith("»: removed")
+    assert facts("agenda", "x", outcome="already", did="1 added").endswith("»: it already was so")
