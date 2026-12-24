@@ -6,6 +6,7 @@ queue. Time is given by hand.
 from __future__ import annotations
 
 import asyncio
+import json
 from email import message_from_bytes
 from pathlib import Path
 
@@ -39,6 +40,7 @@ class World:
         monkeypatch.setattr("i18n.runtime.active_code", lambda: "en")
         monkeypatch.setattr(orders._svc, "_send_inbox", ingest.SendInbox("email"))
         monkeypatch.setattr(sends, "_heard", {})
+        monkeypatch.setattr(sends, "_missed", {})
         self.place = tmp_path / "w"
         self.place.mkdir()
         self.live = self.open()
@@ -130,7 +132,7 @@ def test_one_refused_whole_is_said_once_and_never_in_the_words_of_the_server(wor
     id = world.ask()
     world.yes(id), world.beat(), world.beat()
     assert world.state(id) == O.REJECTED and world.voice == []
-    assert world.heard == [f"The mail “hello” to {ANA} did not leave. The server refused it: check that the address is right."]
+    assert world.heard == [f"The mail “hello” to {ANA} did not leave. The server did not accept it. Tell me whether to try again."]
     assert world.outbox()[0]["error"] == "refused" and "ignore" not in repr((world.outbox(), world.events))
 
 
@@ -193,7 +195,7 @@ def test_what_was_cut_half_way_is_said_once_by_whoever_goes_on(world, monkeypatc
 def test_the_looks_it_has_had_are_not_forgotten_by_the_next_engine(world, monkeypatch):
     looks = []
     id = world.unknown("loses the text")
-    monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: looks.append(mid))
+    monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: bool(looks.append(mid)))
     world.beat(sends.LOOKS[-1]), world.beat()
     world.live.close()
     world.live = world.open()
@@ -214,10 +216,69 @@ def test_one_that_may_have_left_is_said_and_looked_for_and_not_sent_again(world)
 def test_one_that_is_not_in_sent_stays_unknown_and_is_looked_for_so_many_times(world, monkeypatch):
     looks = []
     id = world.unknown("loses the text")
-    monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: looks.append(mid))
+    monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: bool(looks.append(mid)))
     for _ in range(12):
         world.beat(sends.LOOKS[-1])
     assert len(looks) == len(sends.LOOKS) and world.state(id) == O.UNCERTAIN and len(world.heard) == 1
+
+
+def test_a_look_with_no_mailbox_is_not_one_and_it_is_looked_for_when_it_is_back(world, monkeypatch):
+    id = world.unknown()
+    with monkeypatch.context() as m:
+        m.setattr(config, "mailbox", lambda: None)
+        for _ in range(30):
+            assert sends.look([world.live]) == 0
+            world.clock += sends.LOOKS[-1]
+    assert world.live.rows.outbox.read(id)["looks"] == 0
+    assert world.beat() == 1 and world.state(id) == O.ACCEPTED
+
+
+def test_a_look_where_sent_could_not_be_read_is_made_again_later_and_not_for_ever(world, monkeypatch):
+    id, looks = world.unknown(), []
+    with monkeypatch.context() as m:
+        m.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: looks.append(world.clock))
+        world.beat(sends.LOOKS[0])
+        for _ in range(30):
+            world.beat(1)
+        assert len(looks) == 1 and world.live.rows.outbox.read(id)["looks"] == 0, "neither at each beat nor spent"
+        world.beat(sends.LOOKS[-1])
+        assert len(looks) == 2 and world.live.rows.outbox.read(id)["looks"] == 0
+        with monkeypatch.context() as back:
+            back.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: False)
+            world.beat(sends.LOOKS[-1])
+            assert world.live.rows.outbox.read(id)["looks"] == 1, "one that was made counts"
+        for _ in range(100):
+            world.beat(sends.LOOKS[-1])
+        assert len(looks) < 20 and world.live.rows.outbox.read(id)["looks"] == len(sends.LOOKS)
+    assert world.state(id) == O.UNCERTAIN
+
+
+def test_one_answer_that_cannot_be_taken_does_not_lose_the_others(world, monkeypatch):
+    first, second = world.ask(), world.ask("o2")
+    world.yes(first), world.yes(second)
+    asyncio.run(orders._drain_sends(world.box.mailbox()))
+    came = sends.came
+
+    def fails(live, id, *a, **kw):
+        if id == first:
+            raise RuntimeError("the disk is full")
+        return came(live, id, *a, **kw)
+    monkeypatch.setattr(sends, "came", fails)
+    world.beat(connector=False)
+    assert (world.state(first), world.state(second)) == (O.RECORDED, O.ACCEPTED)
+
+
+def _leaves_by_here(manifest: Path) -> list[str]:
+    acts = json.loads(manifest.read_text()).get("acts") or {}
+    return [a for a, spec in acts.items() if isinstance(spec, dict) and isinstance(to := spec.get("to"), dict)
+            and (to.get("connector"), to.get("op")) in sends.ROADS]
+
+
+def test_no_widget_of_ours_leaves_by_here_yet():
+    """Taken out when the connector says why with a code of its own, and he is asked about one nobody found."""
+    assert _leaves_by_here(PILOT / "widget.json"), "the pilot does, so it would be seen"
+    ours = sorted(Path(store.__file__).parent.glob("*/widget.json"))
+    assert ours and not {m.parent.name: a for m in ours if (a := _leaves_by_here(m))}
 
 
 def test_his_second_try_is_the_same_mail_byte_by_byte(world, monkeypatch):

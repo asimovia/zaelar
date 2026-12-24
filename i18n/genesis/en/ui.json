@@ -1710,7 +1710,7 @@
  "widgets.host.sent_after_all": "The mail “{what}” to {who} did leave.",
  "widgets.host.sent_not_again": "The mail “{what}” to {who} had already left, so I did not send it again.",
  "widgets.host.not_sent": "The mail “{what}” to {who} did not leave. {why}",
- "widgets.host.why_refused": "The server refused it: check that the address is right.",
+ "widgets.host.why_refused": "The server did not accept it. Tell me whether to try again.",
  "widgets.host.why_no_account": "There is no mail account connected: connect it and tell me to send it.",
  "widgets.host.why_other_account": "It was to leave from a mailbox that is not the one connected now: connect that one, or ask me to prepare it from this one.",
  "widgets.host.why_no_file": "One of its files is missing: add it again and I will prepare it.",

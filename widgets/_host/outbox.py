@@ -142,7 +142,7 @@ class Outbox:
             self.store.db.execute("UPDATE part SET told=? WHERE id=?", (state, id))
 
     def look(self, id: str) -> None:
-        """One more time it is looked for: counted before, so that a look that fails is not made for ever."""
+        """One more time it was looked for."""
         with self.store.lock:
             self.store.db.execute("UPDATE part SET looks=looks+1 WHERE id=?", (id,))
 
