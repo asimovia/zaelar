@@ -12,7 +12,7 @@
 # Drive can be re-listed on demand; Google Photos cannot (see `providers.py`). So THIS facade is not a thin
 # pass-through — it owns the import pipeline (picker session → download thumbnails while the signed URL is
 # still valid → persist into `store.py`) and answers browse/search from the LOCAL index, never from a live
-# Google call. `list_page`/`search` therefore never touch the network at all.
+# Google call. `list_page`/`find` therefore never touch the network at all.
 #
 from __future__ import annotations
 
@@ -177,18 +177,25 @@ def list_page(offset: int = 0, size: int = PAGE_SIZE) -> dict:
 def label_last_batch(label: str) -> dict:
     bid = _store.last_batch_id()
     if not bid:
-        return {"ok": False, "error": "todavía no has importado ninguna foto que etiquetar"}
+        return {"ok": False, "error": "no_batch", "detail": "no photos imported yet: nothing to label"}
     _store.label_batch(bid, label)
     return {"ok": True, "batch_id": bid, "label": label}
 
 
-def search(query: str) -> dict:
-    """Date-range + label/filename matching over the LOCAL index — never the model, never Google (see the
-    module docstring for why full content search is not on the table this pass)."""
-    date_from, date_to, residue = _parse_date_hint(query)
-    matches = _store.filter_items(date_from, date_to, residue)
-    return {"ok": True, "count": len(matches), "date_from": date_from, "date_to": date_to,
-            "label": residue, "items": [_public_item(it) for it in matches[:60]]}
+def find(date_from: str = "", date_to: str = "", label: str = "") -> dict:
+    """Photos taken between two calendar days (inclusive, `YYYY-MM-DD`, either may be "") whose batch label or
+    filename contains `label` — over the LOCAL index, never the model, never Google. The caller fills the three
+    fields; nothing here reads a request's words (no content recognition either: a beach is not a label)."""
+    matches = _store.filter_items(date_from, date_to, label)
+    return {"ok": True, "count": len(matches), "items": [_public_item(it) for it in matches[:60]]}
+
+
+def last_batch() -> dict:
+    """The newest imported batch, as `{label, count}` ({} before any import): what `label_last_batch` names."""
+    d = _store.load()
+    bid = _store.last_batch_id()
+    b = (d.get("batches") or {}).get(bid) if bid else None
+    return {"label": str(b.get("label") or ""), "count": len(b.get("item_ids") or [])} if b else {}
 
 
 def _public_item(it: dict) -> dict:
@@ -196,96 +203,3 @@ def _public_item(it: dict) -> dict:
     has_thumb = bool(it.get("has_thumb")) or _store.thumb_path(iid).exists()
     return {"id": iid, "filename": it.get("filename") or "", "taken_at": it.get("taken_at") or "",
             "provider": it.get("provider") or "", "thumb": f"/api/photos/thumb/{iid}" if has_thumb else ""}
-
-
-# ── a small, PAST-oriented date-range parser ──────────────────────────────────────────────────────────────
-# `nucleo/pulse/scheduler.py::parse_when` looks similar but is strictly FUTURE-facing (reminders: "tomorrow", "next
-# Thursday") and returns a single point in time, not a range — the wrong shape for "last year's trip" or "in
-# June". This is intentionally small: year + last/this year + a month name (± year) + "N years ago". Anything
-# else falls through as a plain label search, which is the honest v1 scope agreed with the operator.
-_MONTHS = {
-    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
-    "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
-    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7, "august": 8,
-    "september": 9, "october": 10, "november": 11, "december": 12,
-}
-_RE_YEAR = re.compile(r"\b(19|20)\d{2}\b")
-_RE_YEARS_AGO = re.compile(r"\bhace\s+(\d{1,2})\s+a[ñn]os?\b|\b(\d{1,2})\s+years?\s+ago\b", re.I)
-_RE_LAST_YEAR = re.compile(r"\b(el\s+)?a[ñn]o\s+pasado\b|\blast\s+year\b", re.I)
-_RE_THIS_YEAR = re.compile(r"\beste\s+a[ñn]o\b|\bthis\s+year\b", re.I)
-
-
-def _strip(text: str) -> str:
-    import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c)).lower()
-
-
-def _parse_date_hint(text: str, now: float | None = None) -> tuple[str, str, str]:
-    """(date_from, date_to, residual_label_text) — bounds are "" when nothing date-shaped was found, and the
-    WHOLE input becomes the label search in that case.
-
-    The date phrase is matched against `n`, an accent-stripped/lowercased copy of `raw` — but the SPANS are
-    used to blank out characters in `raw` itself, never a string substitution of the matched (accent-free)
-    text. `raw.replace(consumed, "")` would silently fail to remove "el año pasado" because the match found
-    on `n` reads "el ano pasado" (no ñ) — accent-folding a Spanish phrase and then re-searching for it in the
-    ORIGINAL, accented text finds nothing, and the date phrase leaks into the label search untouched. Index
-    alignment holds because NFKD-decomposing then dropping combining marks turns one accented codepoint into
-    exactly one plain one (e.g. "ñ" -> "n"), so `n` and `raw` are always the same length."""
-    now = now if now is not None else time.time()
-    year_now = int(time.strftime("%Y", time.localtime(now)))
-    raw = text or ""
-    n = _strip(raw)
-    spans: list[tuple[int, int]] = []
-
-    m = _RE_YEARS_AGO.search(n)
-    if m:
-        spans.append(m.span())
-        y = year_now - int(m.group(1) or m.group(2))
-        return f"{y}-01-01", f"{y}-12-31", _residue(raw, spans)
-
-    m = _RE_LAST_YEAR.search(n)
-    if m:
-        spans.append(m.span())
-        y = year_now - 1
-        return f"{y}-01-01", f"{y}-12-31", _residue(raw, spans)
-
-    m = _RE_THIS_YEAR.search(n)
-    if m:
-        spans.append(m.span())
-        return f"{year_now}-01-01", f"{year_now}-12-31", _residue(raw, spans)
-
-    ym = _RE_YEAR.search(n)
-    for name, num in _MONTHS.items():
-        mm = re.search(rf"\b{name}\b", n)
-        if mm:
-            spans.append(mm.span())
-            if ym:
-                spans.append(ym.span())
-            year = int(ym.group(0)) if ym else (year_now if num <= int(time.strftime("%m", time.localtime(now)))
-                                                 else year_now - 1)
-            last_day = 31 if num in (1, 3, 5, 7, 8, 10, 12) else (30 if num != 2 else 29)
-            return f"{year:04d}-{num:02d}-01", f"{year:04d}-{num:02d}-{last_day:02d}", _residue(raw, spans)
-
-    if ym:
-        spans.append(ym.span())
-        y = ym.group(0)
-        return f"{y}-01-01", f"{y}-12-31", _residue(raw, spans)
-
-    return "", "", raw.strip()
-
-
-def _residue(raw: str, spans: list[tuple[int, int]]) -> str:
-    """The label text with the recognized date-phrase SPANS blanked out, so "fotos de Marruecos el año
-    pasado" searches the label for "Marruecos" instead of failing to match a batch literally called that plus
-    a leftover date phrase."""
-    chars = list(raw)
-    for s, e in spans:
-        for i in range(s, min(e, len(chars))):
-            chars[i] = " "
-    out = re.sub(r"\s+", " ", "".join(chars)).strip()
-    for stop in ("fotos de", "fotos del", "photos of", "photos from", "de", "del", "of", "from", "en", "in"):
-        m = re.match(rf"^{re.escape(stop)}\b\s*", out, flags=re.I)
-        if m:
-            out = out[m.end():]
-            break
-    return out.strip()

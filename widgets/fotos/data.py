@@ -16,10 +16,12 @@ the moment the session resolves (imported or expired) there is nothing left to p
 have standing access to a library it could otherwise watch. A gallery with nothing pending costs nothing per
 tick beyond a local-file check.
 
-Search covers dates, batch labels and filenames. It does not recognize image content.
+Search filters by a day range and a label (a batch's name or a filename), the fields the model fills; it never
+reads a request's words and does not recognise what a photo shows.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import time
 
 from .. import store
@@ -30,7 +32,7 @@ from i18n import langs as _langs   # V2-778 F3-30: hints are read back aloud, in
 logger = logging.getLogger("zaelar.widgets.fotos")
 
 WIDGET_ID = "fotos"
-DB_VERSION = 1
+DB_VERSION = 2   # 2: the applied filter is {from, to, label} (1 kept the request's words in `query`)
 PAGE_SIZE = 120
 _QUERY_LIMIT = 200
 
@@ -39,12 +41,22 @@ def _seed() -> dict:
     return {
         "connected": False, "app_configured": False, "session_pending": False,
         "years": [], "items": [], "cursor": 0, "has_more": False, "total": 0,
-        "active_filter": {}, "error": "", "reason": "", "updated": 0,
+        "active_filter": {}, "last_batch": {}, "picker_url": "", "error": "", "reason": "", "updated": 0,
     }
 
 
+def _migrate(db: dict, from_v: int) -> dict:
+    """v1 → v2: `active_filter` {date_from, date_to, label, query} becomes {from, to, label}; the label is the one v1
+    searched with (`label`, or the whole `query` when it had none). Idempotent; other keys stay as they were."""
+    f = db.get("active_filter")
+    if from_v < 2 and isinstance(f, dict) and f and not {"from", "to"} & set(f):
+        db["active_filter"] = {"from": str(f.get("date_from") or ""), "to": str(f.get("date_to") or ""),
+                               "label": " ".join(str(f.get("label") or f.get("query") or "").split())}
+    return db
+
+
 def _load() -> dict:
-    return store.load(WIDGET_ID, _seed(), version=DB_VERSION)
+    return store.load(WIDGET_ID, _seed(), version=DB_VERSION, migrate=_migrate)
 
 
 def _save(db: dict) -> dict:
@@ -67,20 +79,56 @@ def _text(raw, cap: int = 200) -> str:
     return " ".join(str(raw or "").split())[:cap]
 
 
-def _query(payload, cap=_QUERY_LIMIT):
-    return _text(payload.get("query") or payload.get("q"), cap)
+def _day(value, field: str):
+    """A calendar day as sent (`YYYY-MM-DD`), "" when absent; a refusal naming the field otherwise."""
+    v = str(value or "").strip()
+    if not v:
+        return "", None
+    if len(v) == 10 and v[4] == v[7] == "-":
+        try:
+            return _dt.date.fromisoformat(v).isoformat(), None
+        except ValueError as e:
+            return "", _err("bad_date", f"«{field}» is not a calendar day: {e}", field=field)
+    return "", _err("bad_date", f"«{field}» must be a calendar day YYYY-MM-DD", field=field)
+
+
+def filter_of(payload: dict, cap: int = _QUERY_LIMIT):
+    """The search's three declared fields → `({from, to, label}, None)` or `(None, refusal)`. A label is never parsed
+    for dates; a bare year typed in the card's box is the one shape the card turns into a range, by FORMAT."""
+    out = {}
+    for key in ("from", "to"):
+        out[key], bad = _day(payload.get(key), key)
+        if bad:
+            return None, bad
+    if out["from"] and out["to"] and out["from"] > out["to"]:
+        return None, _err("bad_range", "«from» is after «to»", field="from")
+    raw = " ".join(str(payload.get("label") or "").split())
+    if len(raw) > cap:
+        return None, _err("label_too_long", f"a label has at most {cap} characters", field="label")
+    out["label"] = raw
+    if not any(out.values()):
+        return None, _err("nothing_to_search", "give a day range (from/to), a label, or both", field="label")
+    return out, None
+
+
+def filter_key(f: dict | None) -> str:
+    """The applied filter as ONE comparable value ("" = none): what the `search` end state reads."""
+    f = f or {}
+    if not any(str(f.get(k) or "") for k in ("from", "to", "label")):
+        return ""
+    return f"{f.get('from') or ''}|{f.get('to') or ''}|{f.get('label') or ''}"
 
 
 def spec_call(action, payload):
-    """Match the applied filter. A shortened request cannot attest the original query."""
+    """The `search` end state names the filter the card will apply; one it would refuse attests nothing."""
     if action == "search":
-        query = _query(payload, _QUERY_LIMIT + 1)
-        payload["query"] = query if len(query) <= _QUERY_LIMIT else None
+        f, bad = filter_of(payload)
+        payload["filter_key"] = None if bad else filter_key(f)
     return action, payload
 
 
-def _err(msg: str, **extra) -> dict:
-    out = {"ok": False, "error": _text(msg, 300)}
+def _err(code: str, detail: str = "", **extra) -> dict:
+    out = {"ok": False, "error": code, "detail": _text(detail, 300)}
     out.update(extra)
     return out
 
@@ -91,6 +139,8 @@ def _sync_status(db: dict, svc) -> dict:
     db["app_configured"] = bool(st.get("app_configured"))
     db["session_pending"] = bool(st.get("session_pending"))
     db["total"] = int(st.get("item_count", db.get("total")) or 0)
+    last = getattr(svc, "last_batch", None)
+    db["last_batch"] = last() if callable(last) else (db.get("last_batch") or {})
     return db
 
 
@@ -119,9 +169,12 @@ def view_data(q: str = ""):
         "has_more": bool(db.get("has_more")),
         "total": int(db.get("total") or 0),
         "active_filter": db.get("active_filter") or {},
-        # The query on screen as a VALUE ("" when no search is applied): the `search` end state reads it, and a key
-        # the view omitted would read «unverifiable», never unmet.
-        "query": str((db.get("active_filter") or {}).get("query") or ""),
+        # The filter on screen as VALUES ("" when no search is applied): the end states read them, and a key the
+        # view omitted would read «unverifiable», never unmet.
+        "query": str((db.get("active_filter") or {}).get("label") or ""),
+        "filter_key": filter_key(db.get("active_filter")),
+        "last_batch_label": str((db.get("last_batch") or {}).get("label") or ""),
+        "picker_url": str(db.get("picker_url") or "") if db.get("session_pending") else "",
         "error": db.get("error") or "",
         "reason": db.get("reason") or "",
         "updated": int(db.get("updated") or 0),
@@ -144,114 +197,48 @@ def ref_index() -> list[dict]:
 
 def prompt_digest() -> str:
     db = _load()
-    q = str((db.get("active_filter") or {}).get("query") or "").strip()
-    if not (db.get("connected") or db.get("total") or db.get("items") or q):
-        return "FOTOS: Google Photos no está conectado todavía."
+    f = db.get("active_filter") or {}
+    if not (db.get("connected") or db.get("total") or db.get("items") or filter_key(f)):
+        return "PHOTOS: Google Photos is not connected yet."
     total = int(db.get("total") or 0)
-    if not total and not q:
-        return "FOTOS: sin ninguna foto importada todavía (usa pick para elegir una tanda)."
+    if not total and not filter_key(f):
+        return "PHOTOS: none imported yet (pick opens Google's picker to import a batch)."
     years = db.get("years") or []
     by_year = ", ".join(f"{y['year']}: {y['count']}" for y in years[:6])
-    head = f"FOTOS: {total} importadas" if total else "FOTOS"
+    head = f"PHOTOS: {total} imported" if total else "PHOTOS"
     if by_year:
         head += f" — {by_year}"
-    items = db.get("items") or []
-    if not q:
+    last = db.get("last_batch") or {}
+    if last:
+        head += f"; last batch {last.get('count', 0)} photos, label «{str(last.get('label') or '')[:40]}»"
+    if db.get("session_pending"):
+        head += "; Google's picker is waiting for his choice"
+    if not filter_key(f):
         return head
-    # V2-861 — what a search FOUND, numbered as he says them («the third one», «the one from Marrakech»): the brain
-    # answers «which ones?» from here instead of searching again.
+    # V2-861 — what a search FOUND, numbered as he says them («the third one»): the brain answers «which ones?» from
+    # here instead of searching again.
+    items = db.get("items") or []
     rows = [f"  {n}. {str(it.get('filename') or '')[:60]}" + (f" — {str(it.get('taken_at'))[:10]}" if it.get("taken_at") else "")
             for n, it in enumerate(items[:DIGEST_FOUND], 1)]
     more = len(items) - len(rows)
-    return "\n".join([head, f"BÚSQUEDA EN PANTALLA («{q[:60]}», {len(items)} fotos):"] + rows
-                      + ([f"  (y {more} más)"] if more > 0 else []))
+    shown = " ".join(x for x in (f.get("from") and f"from {f['from']}", f.get("to") and f"to {f['to']}",
+                                 f.get("label") and f"label «{f['label'][:60]}»") if x)
+    return "\n".join([head, f"SEARCH ON SCREEN ({shown}, {len(items)} photos):"] + rows
+                      + ([f"  (and {more} more)"] if more > 0 else []))
 
 
 # ── write ──────────────────────────────────────────────────────────────────────────────────────────────────
+from .actions import (_a_refresh, _a_pick, _a_more, _a_search,  # noqa: E402 — the handlers read this module
+                      _a_clear_search, _a_label_batch)
+
+ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}   # the manifest's acts, one `_a_<act>` each
+
+
 def apply_action(action: str, payload: dict | None = None):
-    payload = payload or {}
-    act = str(action or "").strip()
-    svc = _svc()
-    if svc is None:
-        if act == "search":
-            # The connector is a PREFERENCE for reading, never a gate: what was already imported is ours, so a search
-            # still answers from the local index (or, failing that, from what the card already holds).
-            return _search_offline(payload)
-        return _err("el conector de fotos no está disponible en esta instalación")
-    db = _load()
-    db = _sync_status(db, svc)
-
-    if act == "refresh":
-        if db.get("session_pending"):
-            res = svc.poll_session()
-            if res.get("ready"):
-                db["session_pending"] = False
-                db = _load_page(db, svc, 0)
-                _save(db)
-                return {"ok": True, "imported": res.get("imported", 0), "total": db["total"]}
-            if not res.get("pending"):
-                db["session_pending"] = False
-        db = _load_page(db, svc, 0)
-        _save(db)
-        return {"ok": True, "total": db["total"], "pending": db.get("session_pending")}
-
-    if act == "pick":
-        res = svc.start_session()
-        if not res.get("ok"):
-            out = _err(res.get("error") or "no pude abrir el selector de Google Photos",
-                       needs_app=bool(res.get("needs_app")), needs_connect=bool(res.get("needs_connect")))
-            if out["needs_app"] or out["needs_connect"]:
-                # Not a dead stop: the connect path stays, and the reply OFFERS what works without Google.
-                out["alternatives"] = [dict(a) for a in _PICK_ALTERNATIVES]
-                out["message"] = _offer_text()
-            return out
-        db["session_pending"] = True
-        _save(db)
-        # `url` travels back so the CARD can open the picker window (widget.js never touches the network).
-        return {"ok": True, "url": res.get("picker_uri")}
-
-    if act == "more":
-        if not db.get("has_more"):
-            return _err("no hay más fotos que cargar")
-        res = svc.list_page(int(db.get("cursor") or 0), PAGE_SIZE)
-        db["items"] = (db.get("items") or []) + (res.get("items") or [])
-        db["cursor"] = res.get("next_offset") or db["cursor"]
-        db["has_more"] = bool(res.get("has_more"))
-        db["total"] = int(res.get("total") or db.get("total") or 0)
-        _save(db)
-        return {"ok": True, "count": len(db["items"]), "has_more": db["has_more"]}
-
-    if act == "search":
-        q = _query(payload)
-        if not q:
-            return _err("dime qué fotos busco: una fecha, un viaje, o los dos")
-        res = svc.search(q)
-        db["items"] = res.get("items") or []
-        db["has_more"] = False
-        db["cursor"] = 0
-        db["active_filter"] = {"date_from": res.get("date_from"), "date_to": res.get("date_to"),
-                                "label": res.get("label"), "query": q}
-        _save(db)
-        # The matches TRAVEL BACK (V2-541): "do I have Morocco photos?" is a question.
-        return {"ok": True, "query": q, "count": res.get("count", 0),
-                "matches": (res.get("items") or [])[:20]}
-
-    if act == "clear_search":
-        db = _load_page(db, svc, 0)
-        _save(db)
-        return {"ok": True, "total": db["total"]}
-
-    if act == "label_batch":
-        label = _text(payload.get("label"), 120)
-        if not label:
-            return _err("dime qué nombre le pongo a la última tanda importada")
-        res = svc.label_last_batch(label)
-        if not res.get("ok"):
-            return _err(res.get("error") or "no pude etiquetar la última tanda")
-        return {"ok": True, "label": label}
-
-    return _err(f"acción desconocida: «{act}». Las que hay: refresh, pick, more, search, clear_search, "
-                f"label_batch")
+    handler = ACTIONS.get(action) if isinstance(action, str) else None
+    if handler is None:
+        return {"ok": False, "error": "unknown_action", "action": action}
+    return handler(action, dict(payload or {}))
 
 
 # ── without the connector / without a connection ──────────────────────────────────────────────────────────
@@ -272,27 +259,18 @@ def _offer_text() -> str:
         return ""
 
 
-def _search_offline(payload: dict) -> dict:
-    """`search` with the connector package unavailable: the local index first, then the card's own cached items.
-    Filename / batch-label matching only (the date parser lives in the connector)."""
-    q = _query(payload)
-    if not q:
-        return _err("dime qué fotos busco: una fecha, un viaje, o los dos")
-    db = _load()
+def _find_offline(db: dict, f: dict) -> list[dict]:
+    """`search` with the connector package unavailable: the local index first, then the card's own cached items."""
     try:
         from connectors.photos import store as _pstore
-        hits = [{"id": str(it.get("id") or ""), "filename": it.get("filename") or "",
+        return [{"id": str(it.get("id") or ""), "filename": it.get("filename") or "",
                  "taken_at": it.get("taken_at") or "", "provider": it.get("provider") or "", "thumb": ""}
-                for it in _pstore.filter_items("", "", q)[:60]]
+                for it in _pstore.filter_items(f["from"], f["to"], f["label"])[:60]]
     except Exception:  # noqa: BLE001 — not even the local index: what the card already shows
-        needle = q.lower()
-        hits = [it for it in (db.get("items") or []) if needle in str(it.get("filename") or "").lower()][:60]
-    db["items"] = hits
-    db["has_more"] = False
-    db["cursor"] = 0
-    db["active_filter"] = {"date_from": "", "date_to": "", "label": q, "query": q}
-    _save(db)
-    return {"ok": True, "query": q, "count": len(hits), "matches": hits[:20], "source": "local"}
+        needle, lo, hi = f["label"].lower(), f["from"], f["to"]
+        return [it for it in (db.get("items") or [])
+                if needle in str(it.get("filename") or "").lower()
+                and (not lo or str(it.get("taken_at") or "") >= lo) and (not hi or (str(it.get("taken_at") or "") or "~") <= hi)][:60]
 
 
 # ── background (V2-034) ───────────────────────────────────────────────────────────────────────────────────
@@ -308,8 +286,10 @@ def tick(ctx) -> None:
     res = svc.poll_session()
     if res.get("ready"):
         db["session_pending"] = False
+        db["picker_url"] = ""
         db = _load_page(db, svc, 0)
         _save(db)
     elif not res.get("pending"):
         db["session_pending"] = False
+        db["picker_url"] = ""
         _save(db)

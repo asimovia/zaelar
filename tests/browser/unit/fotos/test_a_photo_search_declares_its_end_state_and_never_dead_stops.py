@@ -1,7 +1,8 @@
 """The photo gallery declares the end state of each move and never dead-stops on its provider (operator, 2026-11-08).
 
-  · `search` / `pick` / `more` / `clear_search` declare `done_when` on fields the view carries as VALUES — a key the view
-    omits reads «unverifiable», never unmet, so the search's query travels as `query` ("" with no search on screen).
+  · `search` / `pick` / `more` / `clear_search` / `label_batch` declare `done_when` on fields the view carries as VALUES —
+    a key the view omits reads «unverifiable», never unmet, so the applied filter travels as `filter_key` ("" with no
+    search on screen) and the last batch's name as `last_batch_label`.
   · Google Photos is a PREFERENCE: with the connector package missing, `search` still answers from what was imported;
     `pick` with nothing connected OFFERS what works without Google (local images, the files card) beside the connect
     path, in the agent's language, instead of a bare `needs_connect` stop.
@@ -58,9 +59,9 @@ class _Svc:
     def years(self):
         return []
 
-    def search(self, q):
-        hits = [it for it in self.items if q.lower() in it["filename"]]
-        return {"ok": True, "count": len(hits), "date_from": "", "date_to": "", "label": q, "items": hits}
+    def find(self, date_from="", date_to="", label=""):
+        hits = [it for it in self.items if label.lower() in it["filename"]]
+        return {"ok": True, "count": len(hits), "items": hits}
 
 
 def _actions() -> dict:
@@ -74,19 +75,19 @@ def _dw(action, payload):
 
 def test_every_declared_end_state_reads_a_key_the_view_writes_as_a_value(data):
     view = data.view_data()
-    for action in ("search", "pick", "more", "clear_search"):
+    for action in ("search", "pick", "more", "clear_search", "label_batch"):
         dw = _actions()[action].get("done_when")
         assert dw and dw.get("widget") == "fotos", action
         assert dw["field"].split(".", 1)[0] in view, f"{action}: «{dw['field']}» is not in the view"
-    assert view["query"] == "", "no search on screen is a VALUE, never a missing key"
+    assert view["filter_key"] == "" and view["query"] == "", "no search on screen is a VALUE, never a missing key"
 
 
 def test_a_search_is_met_only_once_its_query_is_on_screen(data, monkeypatch):
     from nucleo.circuit import verify
     monkeypatch.setattr(data, "_svc", lambda: _Svc(items=_ITEMS))
-    assert verify.check(_dw("search", {"query": "marruecos"})) is False, "nothing searched yet: unmet, not unreadable"
-    assert data.apply_action("search", {"query": "marruecos"})["ok"]
-    assert verify.check(_dw("search", {"query": "marruecos"})) is True
+    assert verify.check(_dw("search", {"label": "marruecos"})) is False, "nothing searched yet: unmet, not unreadable"
+    assert data.apply_action("search", {"label": "marruecos"})["ok"]
+    assert verify.check(_dw("search", {"label": "marruecos"})) is True
     assert verify.check(_dw("clear_search", {})) is False, "a filter is on"
     assert data.apply_action("clear_search", {})["ok"]
     assert verify.check(_dw("clear_search", {})) is True
@@ -108,7 +109,7 @@ def test_a_search_answers_from_what_was_imported_with_no_connector(data, monkeyp
     from connectors.photos import store as pstore
     monkeypatch.setattr(data, "_svc", lambda: None)
     monkeypatch.setattr(pstore, "filter_items", lambda a, b, q, d=None: [it for it in _ITEMS if q in it["filename"]])
-    out = data.apply_action("search", {"query": "marruecos"})
+    out = data.apply_action("search", {"label": "marruecos"})
     assert out["ok"] is True and out["source"] == "local", out
     assert [m["id"] for m in out["matches"]] == ["p1"]
     assert data.view_data()["query"] == "marruecos"
@@ -139,22 +140,43 @@ def test_the_applied_filter_distinguishes_index_keys(data, monkeypatch, offline,
              for i, name in enumerate(("cafe azul", "café azul", "sun path"))]
     monkeypatch.setattr(store, "load", lambda: {"items": {it["id"]: it for it in items}})
     monkeypatch.setattr(data, "_svc", lambda: None if offline else _Svc(items=items))
-    assert data.apply_action("search", {"query": "cafe azul"})["matches"][0]["id"] == "0"
-    goal = _dw("search", {"query": next_query})
+    assert data.apply_action("search", {"label": "cafe azul"})["matches"][0]["id"] == "0"
+    goal = _dw("search", {"label": next_query})
     assert verify.check(goal) is False
-    result = data.apply_action("search", {"query": next_query})
+    result = data.apply_action("search", {"label": next_query})
     assert [it["id"] for it in result["matches"]] == ["1" if next_query == "café azul" else "2"]
     assert verify.check(goal) is True
-    assert verify.check({"widget": "fotos", "field": "query", "is": result["query"].upper()}) is True
-    assert data.apply_action("search", {"query": "unmatched"})["matches"] == []
+    assert verify.check({"widget": "fotos", "field": "query", "is": result["filter"]["label"].upper()}) is True
+    assert data.apply_action("search", {"label": "unmatched"})["matches"] == []
     assert verify.check(goal) is False
-    assert verify.check(_dw("search", {"query": "unmatched"})) is True
+    assert verify.check(_dw("search", {"label": "unmatched"})) is True
 
 
-def test_a_truncated_filter_does_not_confirm_a_longer_query(data, monkeypatch):
+def test_a_label_over_the_limit_is_refused_and_attests_nothing(data, monkeypatch):
     from nucleo.circuit import verify
     monkeypatch.setattr(data, "_svc", lambda: _Svc(items=[]))
     limit = "x" * data._QUERY_LIMIT
-    assert data.apply_action("search", {"query": limit + "y"})["query"] == limit
-    assert verify.check(_dw("search", {"q": limit})) is True
-    assert _dw("search", {"query": limit + "y"}) is None
+    out = data.apply_action("search", {"label": limit + "y"})
+    assert out["ok"] is False and out["error"] == "label_too_long" and data.view_data()["filter_key"] == ""
+    assert _dw("search", {"label": limit + "y"}) is None, "a search the card refuses has no end state to meet"
+    assert data.apply_action("search", {"label": limit})["ok"] and verify.check(_dw("search", {"label": limit})) is True
+
+
+def test_a_pick_by_voice_says_it_opens_on_his_tap_and_the_card_carries_the_button(data, monkeypatch):
+    """A browser opens a window only inside a tap: asked by voice, `pick` never claims the picker opened."""
+    monkeypatch.setattr(data, "_svc", lambda: _Svc(items=_ITEMS))
+    out = data.apply_action("pick", {})
+    assert out["ok"] is True and out["opens"] == "on_tap" and "taps" in out["detail"]
+    assert data.view_data()["picker_url"] == "https://photos.google.com/picker/s1"
+    monkeypatch.setattr(data, "_svc", lambda: _Svc(items=_ITEMS, pick={"ok": True, "picker_uri": "javascript:x"}))
+    data.apply_action("pick", {})
+    assert data.view_data()["picker_url"] == "", "only an https address becomes a link on the card"
+
+
+def test_a_v1_filter_is_read_as_its_label_and_days(data):
+    from widgets import store
+    store.save("fotos", {"active_filter": {"date_from": "2025-01-01", "date_to": "2025-12-31", "label": "Marruecos",
+                                           "query": "fotos de Marruecos el año pasado"}, "items": []})
+    view = data.view_data()
+    assert view["filter_key"] == "2025-01-01|2025-12-31|Marruecos" and view["query"] == "Marruecos"
+    assert data.view_data() == view, "a second read is the same"

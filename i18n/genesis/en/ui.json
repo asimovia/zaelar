@@ -1315,6 +1315,8 @@
  "widgets.fotos.confirm.disconnect": "Shall I disconnect Google Photos? The photos already imported stay, but you'll have to grant permission again to pick more.",
  "widgets.fotos.connect": "Connect Google Photos",
  "widgets.fotos.empty": "No photos imported yet.",
+ "widgets.fotos.open_picker": "Open the picker",
+ "widgets.fotos.no_match": "No imported photo matches this filter.",
  "widgets.fotos.label_batch": "Label the last batch",
  "widgets.fotos.label_prompt": "What should I call the last imported batch?",
  "widgets.fotos.more": "More",

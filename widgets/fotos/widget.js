@@ -11,21 +11,22 @@ import { bar as hbBar } from "/frontend/app/lib/toolbar.js";   // V2-882: the ho
 const STYLE_ID = "hb-fotos-style";
 
 const CSS = `
-.fts{display:flex;flex-direction:column;height:100%;min-height:0;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial;color:var(--hb-ink,#0d1622)}
+.fts{display:flex;flex-direction:column;height:100%;min-height:0;font:13px/1.45 var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);color:var(--hb-ink,#0d1622)}
 .fts-bar{padding:8px 10px;border-bottom:1px solid var(--hb-line,#eef1f6);flex:0 0 auto}
 .fts-find{display:flex;align-items:center;gap:4px;background:var(--hb-bg-soft,#f5f7fb);border:1px solid var(--hb-line,#eef1f6);border-radius:8px;padding:3px 6px;flex:1 1 200px;min-width:120px}
 .fts-find input{border:0;background:none;outline:none;font:inherit;color:var(--hb-ink,#0d1622);width:100%}
 .fts-btn{border:1px solid var(--hb-line,#eef1f6);background:var(--hb-bg,#fff);color:var(--hb-ink,#0d1622);border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit;line-height:1.6}
 .fts-btn:hover{background:var(--hb-bg-soft,#f5f7fb)}
 .fts-btn[disabled]{opacity:.4;cursor:default}
-.fts-count{color:var(--hb-muted,#67707d);font-size:11.5px;white-space:nowrap}
+.fts-count{color:var(--hb-muted,#67707d);font-size:var(--fs-micro,12.75px);white-space:nowrap}
 .fts-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative}
 .fts-canvas{position:relative}
 .fts-year{position:absolute;left:0;right:0;font-weight:700;font-size:15px;padding:6px 10px;color:var(--hb-ink,#0d1622);background:var(--hb-bg,#fff)}
-.fts-tile{position:absolute;border-radius:10px;overflow:hidden;background:var(--hb-bg-soft,#f5f7fb);cursor:pointer}
+.fts-tile{position:absolute;border-radius:10px;overflow:hidden;background:var(--hb-bg-soft,#f5f7fb)}
 .fts-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .fts-tile .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--hb-muted-2,#9aa4b2);font-size:20px}
 .fts-note{margin:10px;padding:10px 12px;border-radius:10px;background:var(--hb-bg-soft,#f5f7fb);border:1px solid var(--hb-line,#eef1f6);color:var(--hb-muted,#67707d)}
+.fts-note .hb-btn{margin-left:8px}
 .fts-note.bad{border-color:var(--hb-risk,#d64545);color:var(--hb-risk,#d64545)}
 .fts-cx{padding:16px;text-align:center}
 .fts-cx p{margin:0 0 12px;color:var(--hb-muted,#67707d);font-size:12.5px}
@@ -101,7 +102,7 @@ export function render(root, data, ctx) {
   clearTimeout(root._ftsSay);                       // a paint invalidates what the previous one left armed
   if (root._ftsRO) { root._ftsRO.disconnect(); root._ftsRO = null; }
   const say = reporter(ctx, d, root);
-  if (!d.connected && !d.total && !d.items?.length && !d.active_filter?.query) {
+  if (!d.connected && !d.total && !d.items?.length && !d.filter_key) {
     wrap.appendChild(connectPanel(d, act, ctx));
     say("", true);
     return;
@@ -116,11 +117,12 @@ export function render(root, data, ctx) {
 function reporter(ctx, d, root) {
   let owed = false;                         // an applied report is owed until sent: a scroll never cancels it
   const f = d.active_filter || {}, items = d.items || [];
+  const filter = d.filter_key ? [f.label, f.from && f.to ? `${f.from}..${f.to}` : f.from || f.to].filter(Boolean).join(" ") : "";
   return (year, applied) => {
     if (!ctx || typeof ctx.state !== "function") return;
     clearTimeout(root._ftsSay); owed = owed || applied;
     root._ftsSay = setTimeout(() => { try {
-      Promise.resolve(ctx.state({ filter: String(f.query || f.label || "").slice(0, 40), shown: Math.min(items.length, 9999),
+      Promise.resolve(ctx.state({ filter: filter.slice(0, 40), shown: Math.min(items.length, 9999),
         year: String(year || "").slice(0, 10) }, { of: d, ...(owed ? { applied: true } : {}) })).catch(() => {});
       owed = false;
     } catch (_) {} }, owed ? 0 : 300);
@@ -145,12 +147,16 @@ function toolbar(d, act, ctx) {
   const input = document.createElement("input");
   input.type = "text";
   input.placeholder = tt("search_ph", null, "fotos del año pasado, o de un viaje…");
-  input.value = (d.active_filter && d.active_filter.query) || "";
+  const f = d.active_filter || {};
+  input.value = f.label || (f.from && f.to && f.from.slice(0, 4) === f.to.slice(0, 4) && f.from.endsWith("-01-01") && f.to.endsWith("-12-31") ? f.from.slice(0, 4) : "");
   find.appendChild(input);
   lead.appendChild(find);
 
   const searchBtn = el("button", "fts-btn", tt("search", null, "Buscar"));
-  searchBtn.onclick = () => { const q = input.value.trim(); if (q) act("search", { query: q }); };
+  // What he types is a LABEL (a trip's name, part of a file name); a bare year is the one shape read as days, by its
+  // FORMAT, never by words.
+  searchBtn.onclick = () => { const q = input.value.trim(); if (!q) return;
+    act("search", /^\d{4}$/.test(q) ? { from: `${q}-01-01`, to: `${q}-12-31` } : { label: q }); };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") searchBtn.click(); });
   lead.appendChild(searchBtn);
 
@@ -178,7 +184,7 @@ function toolbar(d, act, ctx) {
   };
   aux.appendChild(addBtn);
 
-  const n = d.active_filter?.query ? d.items.length : d.total || 0;
+  const n = d.filter_key ? (d.items || []).length : d.total || 0;
   aux.appendChild(el("span", "fts-count", tt("count", {n}, `${n} fotos`))); tray.appendChild(aux);
   bar.append(lead, tray); return hbBar(bar, { more: tt("more", null, "Más") });   // V2-882: the search leads, the rest steps aside
 }
@@ -187,10 +193,18 @@ function gallery(d, act, say, root) {
   const wrap = el("div", "fts-scroll");
   const items = d.items || [];
   if (d.session_pending) {
-    wrap.appendChild(el("div", "fts-note", tt("waiting_picker", null, "Esperando a que termines de elegir en el selector de Google…")));
+    const note = wrap.appendChild(el("div", "fts-note", tt("waiting_picker", null, "Esperando a que termines de elegir en el selector de Google…")));
+    // Asked by voice, the picker cannot open itself (a browser opens a window only inside a tap): this is HIS tap.
+    if (d.picker_url && /^https:\/\//.test(d.picker_url)) {
+      const a = el("a", "hb-btn hb-btn--primary hb-btn--sm", tt("open_picker", null, "Abrir el selector"));
+      a.href = d.picker_url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      note.appendChild(a);
+    }
   }
   if (!items.length) {
-    wrap.appendChild(el("div", "fts-note", d.session_pending ? "" : tt("empty", null, "Todavía no hay fotos importadas.")));
+    const none = d.filter_key ? tt("no_match", null, "Ninguna foto importada encaja con este filtro.")
+      : tt("empty", null, "Todavía no hay fotos importadas.");
+    wrap.appendChild(el("div", "fts-note", d.session_pending ? "" : none));
     say("", true);
     return wrap;
   }

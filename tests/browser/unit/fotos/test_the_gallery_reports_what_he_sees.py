@@ -61,7 +61,7 @@ def test_two_screens_each_its_year_and_a_search_waits_for_each_ack(fotos, a, b):
     assert _say(a, 1, filter="", shown=120, year="2024") == 200 and _say(b, 1, filter="", shown=120, year="2022") == 200
     assert state_render.clause("fotos", dev=a).endswith(': shown=120, year="2024"')
     assert state_render.clause("fotos", dev=b).endswith(': shown=120, year="2022"')
-    db = store.load("fotos", {}); db["active_filter"] = {"query": "viaje a Lisboa", "label": "viaje a Lisboa"}
+    db = store.load("fotos", {}); db["active_filter"] = {"label": "viaje a Lisboa"}
     store.save("fotos", db)                                                          # a search lands
     for d in (a, b):
         assert "filter=?ordered" in state_render.clause("fotos", dev=d), f"a search read as shown on {d}"
@@ -96,7 +96,7 @@ def test_a_search_then_a_page_reads_the_new_gallery_after_the_dust_settles(fotos
     on(a, b)
     mount(card_page, "fotos", {**data.view_data(), "_rev": state.stamp("fotos")}, a)
     settle(card_page, "fotos")
-    db = store.load("fotos", {}); db.update(active_filter={"query": "playa", "label": "playa"}, items=ITEMS[:12])
+    db = store.load("fotos", {}); db.update(active_filter={"label": "playa"}, items=ITEMS[:12])
     store.save("fotos", db)                                                           # a search lands
     push(card_page, {**data.view_data(), "_rev": state.stamp("fotos")})
     settle(card_page, "fotos")

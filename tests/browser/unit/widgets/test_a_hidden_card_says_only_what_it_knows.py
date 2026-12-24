@@ -46,12 +46,12 @@ def test_a_hidden_sheet_does_not_say_a_passage(card_page, tmp_store):  # noqa: F
 
 def test_a_hidden_gallery_still_says_what_it_holds(card_page, tmp_store):  # noqa: F811
     d = {"connected": True, "items": [{"id": f"p{i}", "url": "", "date": "2024-05-01"} for i in range(3)],
-         "active_filter": {"query": "playa"}}
+         "active_filter": {"label": "playa"}, "filter_key": "||playa"}
     mount(card_page, "fotos", {**d, "_rev": 1}, DEV)
     posts(card_page)
     _hide(card_page)                                 # a hidden tab renders nothing: no resize observer ever fires
     card_page.evaluate("() => { window.ResizeObserver = class { observe() {} disconnect() {} }; }")
-    push(card_page, {**d, "active_filter": {"query": "montaña"}, "_rev": 2})
+    push(card_page, {**d, "active_filter": {"label": "montaña"}, "filter_key": "||montaña", "_rev": 2})
     card_page.wait_for_timeout(400)
     said = _patches(card_page)
     assert said and said[-1]["filter"] == "montaña", f"a hidden gallery said nothing: {said}"

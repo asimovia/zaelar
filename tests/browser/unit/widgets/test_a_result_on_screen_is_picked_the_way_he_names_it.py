@@ -66,8 +66,8 @@ def test_the_gallery_digest_numbers_what_a_search_found(monkeypatch):
     from widgets.fotos import data as photos
     monkeypatch.setattr(photos, "_load", lambda: {
         "connected": True, "total": 40, "years": [{"year": 2024, "count": 40}],
-        "active_filter": {"query": "Marrakech"},
+        "active_filter": {"from": "", "to": "", "label": "Marrakech"},
         "items": [{"id": "p1", "filename": "IMG_0101.jpg", "taken_at": "2024-04-02T10:00:00Z"},
                   {"id": "p2", "filename": "IMG_0102.jpg", "taken_at": "2024-04-03T11:00:00Z"}]})
     d = photos.prompt_digest()
-    assert "BÚSQUEDA EN PANTALLA («Marrakech», 2 fotos)" in d and "2. IMG_0102.jpg — 2024-04-03" in d
+    assert "SEARCH ON SCREEN (label «Marrakech», 2 photos)" in d and "2. IMG_0102.jpg — 2024-04-03" in d

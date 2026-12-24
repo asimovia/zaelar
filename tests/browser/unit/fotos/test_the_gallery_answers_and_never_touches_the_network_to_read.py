@@ -50,6 +50,7 @@ class _Svc:
         self.has_more = has_more
         self.session_pending = session_pending
         self.calls = []
+        self.label = None
 
     def status(self):
         return {"ok": True, "provider": "google-photos", "app_configured": True, "connected": self.connected,
@@ -71,13 +72,18 @@ class _Svc:
     def years(self):
         return [{"year": "2024", "count": len(self.items)}]
 
-    def search(self, query):
-        self.calls.append(("search", query))
-        hits = [it for it in self.items if query.lower() in (it.get("filename") or "").lower()]
-        return {"ok": True, "count": len(hits), "date_from": "", "date_to": "", "label": query, "items": hits}
+    def find(self, date_from="", date_to="", label=""):
+        self.calls.append(("find", date_from, date_to, label))
+        hits = [it for it in self.items if label.lower() in (it.get("filename") or "").lower()
+                and (not date_from or it["taken_at"] >= date_from) and (not date_to or it["taken_at"] <= date_to)]
+        return {"ok": True, "count": len(hits), "items": hits}
+
+    def last_batch(self):
+        return {"label": self.label, "count": 2} if self.label is not None else {}
 
     def label_last_batch(self, label):
         self.calls.append(("label_batch", label))
+        self.label = label
         return {"ok": True, "batch_id": "b1", "label": label}
 
     def disconnect(self):
@@ -101,11 +107,8 @@ _ITEMS = [
 
 # ── the contract with the brain ────────────────────────────────────────────────────────────────────────────
 def test_every_declared_action_is_handled_and_every_handled_one_is_declared():
-    src = (_WIDGET / "data.py").read_text(encoding="utf-8")
-    handled = set(re.findall(r'act == "([a-z_]+)"', src))
-    for grp in re.findall(r"act in \(([^)]*)\)", src):
-        handled |= {x.strip().strip('"') for x in grp.split(",") if x.strip()}
-    assert set(_manifest()["actions"]) == handled
+    from widgets.fotos import data as mod
+    assert set(_manifest()["actions"]) == set(mod.ACTIONS)
 
 
 def test_the_actions_that_ANSWER_A_LOOK_are_view_actions():
@@ -144,34 +147,67 @@ def test_usage_states_the_real_search_scope_so_the_brain_never_overclaims():
     """The widget cannot recognize what is IN a photo. If `usage` doesn't say so, the brain narrates a
     capability that does not exist the first time somebody asks "find the photos with a camel"."""
     m = _manifest()
-    assert "fecha" in m["usage"].lower() and ("etiqueta" in m["usage"].lower() or "viaje" in m["usage"].lower())
+    assert "no reconoce" in m["usage"].lower() and {"from", "to", "label"} <= set(m["actions"]["search"]["payload"])
 
 
 # ── answering, not just repainting ────────────────────────────────────────────────────────────────────────
 def test_a_search_hands_its_matches_BACK(data, monkeypatch):
     _wire(data, _Svc(items=_ITEMS), monkeypatch)
-    out = data.apply_action("search", {"query": "camel"})
+    out = data.apply_action("search", {"label": "camel"})
     assert out["ok"] and out["count"] == 1
     names = [m["filename"] for m in out["matches"]]
     assert "camel.jpg" in names, "«do I have Morocco photos?» is a QUESTION, not a repaint (V2-541)"
 
 
-def test_a_search_with_no_words_is_refused_with_a_sentence(data, monkeypatch):
+def test_a_search_with_nothing_to_filter_is_refused_naming_the_field(data, monkeypatch):
     _wire(data, _Svc(items=_ITEMS), monkeypatch)
-    out = data.apply_action("search", {"query": "   "})
-    assert out["ok"] is False and "busco" in out["error"]
+    out = data.apply_action("search", {"label": "   "})
+    assert out["ok"] is False and out["error"] == "nothing_to_search" and out["field"] == "label"
+
+
+@pytest.mark.parametrize("payload, field", [({"from": "June"}, "from"), ({"to": "2024-02-30"}, "to"),
+                                            ({"from": "2024-07-01", "to": "2024-06-01"}, "from")])
+def test_a_day_that_is_not_a_calendar_day_is_refused_and_nothing_changes(data, monkeypatch, payload, field):
+    _wire(data, _Svc(items=_ITEMS), monkeypatch)
+    data.apply_action("refresh", {})
+    out = data.apply_action("search", payload)
+    assert out["ok"] is False and out["field"] == field, out
+    assert data.view_data()["filter_key"] == "" and len(data.view_data()["items"]) == 2
+
+
+def test_a_day_range_finds_the_photos_of_those_days_whatever_the_words(data, monkeypatch):
+    """«las fotos de junio» used to leave «las fotos de» as a literal label and find nothing: the range is a field."""
+    svc = _wire(data, _Svc(items=_ITEMS), monkeypatch)
+    out = data.apply_action("search", {"from": "2024-06-02", "to": "2024-06-30"})
+    assert [m["id"] for m in out["matches"]] == ["p2"] and svc.calls[-1] == ("find", "2024-06-02", "2024-06-30", "")
+    assert data.view_data()["filter_key"] == "2024-06-02|2024-06-30|"
+
+
+def test_a_label_that_matches_nothing_says_the_gallery_does_not_see_content(data, monkeypatch):
+    _wire(data, _Svc(items=_ITEMS), monkeypatch)
+    out = data.apply_action("search", {"label": "beach"})
+    assert out["ok"] is True and out["count"] == 0 and "does not recognise" in out["detail"]
 
 
 def test_label_batch_without_a_name_teaches_the_shape_instead_of_guessing(data, monkeypatch):
     _wire(data, _Svc(items=_ITEMS), monkeypatch)
     out = data.apply_action("label_batch", {})
-    assert out["ok"] is False and "nombre" in out["error"]
+    assert out["ok"] is False and out["error"] == "label_missing" and out["field"] == "label"
 
 
-def test_an_unknown_action_lists_the_ones_that_exist(data, monkeypatch):
+def test_a_label_is_met_only_once_the_last_batch_carries_it(data, monkeypatch):
+    from nucleo.circuit import spec, verify
+    _wire(data, _Svc(items=_ITEMS), monkeypatch)
+    goal = spec.render("fotos", "label_batch", {"label": "Lisboa"})
+    assert verify.check(goal) is False, "not labelled yet: unmet, never unreadable"
+    assert data.apply_action("label_batch", {"label": "Lisboa"}) == {"ok": True, "label": "Lisboa", "photos": 2}
+    assert verify.check(goal) is True
+
+
+def test_an_unknown_action_is_refused_by_its_code(data, monkeypatch):
     _wire(data, _Svc(), monkeypatch)
     out = data.apply_action("teleport", {})
-    assert out["ok"] is False and "search" in out["error"]
+    assert out == {"ok": False, "error": "unknown_action", "action": "teleport"}
 
 
 # ── the references the model resolves against ────────────────────────────────────────────────────────────
@@ -184,7 +220,7 @@ def test_ref_index_never_lets_the_model_invent_a_photo_id(data, monkeypatch):
 
 def test_the_digest_names_the_totals_when_connected_and_says_so_when_not(data, monkeypatch):
     _wire(data, _Svc(connected=False), monkeypatch)
-    assert "conectado" in data.prompt_digest()
+    assert "not connected" in data.prompt_digest()
     _wire(data, _Svc(items=_ITEMS, total=2), monkeypatch)
     data.apply_action("refresh", {})
     assert "2" in data.prompt_digest()
@@ -231,6 +267,6 @@ def test_the_card_does_no_network_calls_and_builds_its_dom_safely():
 def test_cold_search_reports_local_matches_even_after_disconnect(data, monkeypatch):
     svc = _Svc(connected=False, items=[{"id": "p", "filename": "Hills.jpg"}])
     monkeypatch.setattr(data, "_svc", lambda: svc)
-    assert data.apply_action("search", {"query": "hill"})["count"] == 1
+    assert data.apply_action("search", {"label": "hill"})["count"] == 1
     assert "Hills.jpg" in data.prompt_digest()
     assert data.view_data()["total"] == 1

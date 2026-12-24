@@ -1315,6 +1315,8 @@
  "widgets.fotos.confirm.disconnect": "¿Desconecto Google Photos? Las fotos ya importadas se quedan, pero tendrás que volver a dar permiso para elegir más.",
  "widgets.fotos.connect": "Conectar Google Photos",
  "widgets.fotos.empty": "Todavía no hay fotos importadas.",
+ "widgets.fotos.open_picker": "Abrir el selector",
+ "widgets.fotos.no_match": "Ninguna foto importada encaja con este filtro.",
  "widgets.fotos.label_batch": "Etiquetar última tanda",
  "widgets.fotos.label_prompt": "¿Qué nombre le pongo a la última tanda importada?",
  "widgets.fotos.more": "Más",

@@ -1,21 +1,15 @@
 """V2-564 — the Google Photos connector: the picker's session lifecycle, the local index that makes
 browsing possible at all (Google never re-serves "the whole library" — see `connectors/photos/providers.py`),
-and the past-oriented date parser that is deliberately NOT `nucleo/pulse/scheduler.py::parse_when` (that one is
-future-only, built for reminders).
+and `find`, which filters by the day range and label the model filled (it reads no request's words).
 
 What is guarded here is the reasoning, not "the HTTP call works" — that needs a real Google account and lives
 behind a `live: True` node. The traps this connector has to avoid:
 
   · A session with nothing picked yet is NOT an error (T1 from the workflow doc) — `poll_session` on a
     pending session that hasn't finished must say so without raising.
-  · A date phrase in Spanish carries accents ("año"), and the regex matching happens on an ACCENT-STRIPPED
-    copy of the text. Removing the matched phrase from the ORIGINAL (accented) string by string substitution
-    silently fails — this was caught and fixed while writing these tests, not before.
   · A thumbnail is a signed, time-limited Google URL; only the local cached JPEG path survives past that.
 """
 from __future__ import annotations
-
-import time
 
 import pytest
 
@@ -176,45 +170,22 @@ def test_a_client_that_blows_up_degrades_instead_of_raising(wired, monkeypatch):
     assert out["ok"] is False and "503" in out["error"]
 
 
-# ── the past-oriented date parser — deliberately NOT nucleo.pulse.scheduler.parse_when ─────────────────────────────
-_NOW = time.mktime((2026, 9, 3, 12, 0, 0, 0, 0, -1))   # a fixed "today" so "last year"/"this June" are stable
+# ── find: the fields the model filled, never a request's words ──────────────────────────────────────────────
+def test_find_filters_by_the_declared_days_and_label_and_never_reads_words(idx):
+    bid = idx.add_batch(["1", "2", "3"], "google-photos", label="Marruecos")
+    idx.upsert_items([_item("1", "2025-06-02"), _item("2", "2025-11-30"), _item("3", "")], bid)
+    other = idx.add_batch(["4"], "google-photos")
+    idx.upsert_items([_item("4", "2025-06-15", filename="junio.jpg")], other)
+    june = service.find("2025-06-01", "2025-06-30")
+    assert sorted(it["id"] for it in june["items"]) == ["1", "4"], "a day range alone: no leftover words filter it"
+    assert [it["id"] for it in service.find("", "", "marruecos")["items"]] == ["2", "1", "3"], "newest first, undated last"
+    assert [it["id"] for it in service.find("2025-06-01", "2025-06-30", "Marruecos")["items"]] == ["1"]
+    assert [it["id"] for it in service.find("", "2025-07-01")["items"]] == ["4", "1"], "an upper bound skips undated"
+    assert not hasattr(service, "_parse_date_hint"), "the connector reads no request's words"
 
 
-def test_last_year_with_a_label_strips_the_date_phrase_even_with_the_accent():
-    date_from, date_to, label = service._parse_date_hint("fotos de Marruecos el año pasado", _NOW)
-    assert (date_from, date_to) == ("2025-01-01", "2025-12-31")
-    assert label == "Marruecos", (
-        "removing the matched phrase by re.sub(consumed_stripped_of_accents, raw) silently fails on 'año' — "
-        "this must remove by INDEX SPAN, not by re-searching the original text for the accent-free match")
-
-
-def test_this_year_in_english():
-    date_from, date_to, label = service._parse_date_hint("photos from this year", _NOW)
-    assert (date_from, date_to) == ("2026-01-01", "2026-12-31")
-
-
-def test_years_ago():
-    date_from, date_to, _ = service._parse_date_hint("hace 2 años", _NOW)
-    assert (date_from, date_to) == ("2024-01-01", "2024-12-31")
-
-
-def test_a_bare_month_resolves_to_a_past_or_current_occurrence_never_the_future():
-    # "now" is September 2026: June (month 6) has already happened this year.
-    date_from, date_to, residue = service._parse_date_hint("en junio", _NOW)
-    assert (date_from, date_to) == ("2026-06-01", "2026-06-30")
-    assert residue == "", "a pure date phrase leaves nothing for the label filter to (wrongly) match against"
-
-    # December (month 12) has NOT happened yet this year -> must resolve to LAST december, not a future one.
-    date_from, date_to, _ = service._parse_date_hint("en diciembre", _NOW)
-    assert date_from.startswith("2025-12")
-
-
-def test_a_bare_year_is_a_whole_year_range():
-    date_from, date_to, _ = service._parse_date_hint("2019", _NOW)
-    assert (date_from, date_to) == ("2019-01-01", "2019-12-31")
-
-
-def test_no_date_shape_makes_the_whole_text_the_label():
-    date_from, date_to, label = service._parse_date_hint("la boda de mi hermana", _NOW)
-    assert date_from == "" and date_to == ""
-    assert label == "la boda de mi hermana"
+def test_the_last_batch_is_what_a_label_names(idx):
+    assert service.last_batch() == {} and service.label_last_batch("x")["error"] == "no_batch"
+    idx.add_batch(["1", "2"], "google-photos")
+    assert service.label_last_batch("Lisboa")["ok"] is True
+    assert service.last_batch() == {"label": "Lisboa", "count": 2}

@@ -70,13 +70,19 @@ def set_pending_session(session: dict | None) -> None:
 
 
 # ── batches (one per import — what a voice-given trip label attaches to) ─────────────────────────────────────
-def new_batch_id() -> str:
-    return f"b{int(time.time() * 1000)}"
+def new_batch_id(taken=()) -> str:
+    """Unique among `taken`: two imports in the same millisecond must not overwrite one batch with the other."""
+    base = bid = f"b{int(time.time() * 1000)}"
+    n = 1
+    while bid in taken:
+        n += 1
+        bid = f"{base}-{n}"
+    return bid
 
 
 def add_batch(item_ids: list[str], provider: str, label: str = "") -> str:
     d = load()
-    bid = new_batch_id()
+    bid = new_batch_id(d.get("batches") or {})
     d["batches"][bid] = {
         "id": bid, "created_at": int(time.time()), "provider": provider,
         "label": str(label or "").strip(), "item_ids": list(item_ids or []),
@@ -100,7 +106,8 @@ def last_batch_id() -> str:
     batches = d.get("batches") or {}
     if not batches:
         return ""
-    return max(batches.values(), key=lambda b: b.get("created_at") or 0).get("id") or ""
+    # Two batches of the same second: the one added later (dict order) is the last one.
+    return max(enumerate(batches.values()), key=lambda nb: (nb[1].get("created_at") or 0, nb[0]))[1].get("id") or ""
 
 
 def batch_label_for_item(item_id: str, d: dict | None = None) -> str:
@@ -177,7 +184,7 @@ def filter_items(date_from: str = "", date_to: str = "", label_substr: str = "",
             continue
         if date_to and ta and ta > date_to:
             continue
-        if date_from and not ta:      # a date-bounded search skips undated items rather than guessing
+        if (date_from or date_to) and not ta:   # a date-bounded search skips undated items rather than guessing
             continue
         if needle:
             label = batch_label_for_item(str(it.get("id") or ""), d).lower()

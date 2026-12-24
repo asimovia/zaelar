@@ -3,18 +3,34 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"filter": "active_filter"},
+    "order": {
+      "filter": "active_filter"
+    },
     "report": {
-      "filter": {"type": "text:40", "follows": "filter", "rest": ""},
-      "shown": {"type": "int:0-9999", "follows": "filter"},
-      "year": {"type": "text:10", "rest": ""}
+      "filter": {
+        "type": "text:40",
+        "follows": "filter",
+        "rest": ""
+      },
+      "shown": {
+        "type": "int:0-9999",
+        "follows": "filter"
+      },
+      "year": {
+        "type": "text:10",
+        "rest": ""
+      }
     }
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "owner": "Zaelar",
   "created": "2026-09-03",
   "licence": "SUL-1.0",
-  "uses": ["connector:fotos", "engine:connectors", "engine:i18n"],
+  "uses": [
+    "connector:fotos",
+    "engine:connectors",
+    "engine:i18n"
+  ],
   "title": "Fotos",
   "description": "Galería de fotos importadas de Google Photos: navega por año, pide una tanda nueva desde el selector de Google y busca por fecha o por la etiqueta que le hayas puesto a un viaje.",
   "whenToUse": "When the user asks to SEE his photos, import/choose photos from Google Photos, or find photos by date or by a trip/tag he already named. BORDER: finding images on the internet → `imagenes`; a video → `youtube`.",
@@ -39,10 +55,13 @@
   "background": {
     "every": "20s"
   },
-  "usage": "Galería de las fotos ya IMPORTADAS de Google Photos, buscable por fecha y por etiqueta de viaje — NO reconoce el contenido de una foto (no distingue una playa de una montaña). `pick` abre el selector de Google en una pestaña nueva para elegir fotos (requiere haber dado permiso una vez en Configuración → Conectores); `more` pide la siguiente página; `search` filtra por fecha («el año pasado», «en junio») y por la etiqueta puesta a la última tanda, y DEVUELVE lo que encaja en `result.matches`; `label_batch` pone un nombre a la tanda importada más reciente («esto es de Marruecos»).",
+  "usage": "Galería de las fotos ya IMPORTADAS de Google Photos. NO reconoce lo que sale en una foto (no distingue una playa de una montaña): `search` filtra por días (`from`/`to`, que calculas tú: «el año pasado», «en junio», «last summer») y por `label` (el nombre puesto a una tanda o parte del nombre del fichero), y DEVUELVE lo que encaja en `matches`. `pick` deja listo el selector de Google para importar una tanda: se abre cuando él toca «Abrir el selector» en la tarjeta (requiere haber conectado Google Photos en Conectores). `more` carga la siguiente página; `label_batch` nombra la ÚLTIMA tanda importada.",
   "actions": {
     "refresh": {
-      "done_when": {"door": "answer", "reads": "the photos the provider gives back now"},
+      "done_when": {
+        "door": "answer",
+        "reads": "the photos the provider gives back now"
+      },
       "direct": true,
       "desc": "vuelve a leer la galería (o comprueba si el selector de Google ya ha terminado)",
       "payload": {},
@@ -50,7 +69,8 @@
     },
     "pick": {
       "direct": true,
-      "desc": "abre el selector de fotos de Google para elegir una tanda («elige más fotos», «quiero añadir las del viaje»). Conectar la cuenta NO es esto: es show_panel(panel='conectores', connector='google-photos')",
+      "desc": "deja listo el selector de Google Photos para IMPORTAR una tanda nueva; se abre cuando él toca «Abrir el selector» en la tarjeta. Conectar la cuenta NO es esto: es show_panel(panel='conectores', connector='google-photos')",
+      "hint": "imports new photos from Google; he taps to open it",
       "payload": {},
       "done_when": {
         "widget": "fotos",
@@ -67,19 +87,23 @@
         "widget": "fotos",
         "field": "cursor",
         "expect": "changed"
-      }
+      },
+      "hint": "next page of the gallery"
     },
     "search": {
       "direct": true,
-      "desc": "BUSCA por fecha («el año pasado», «en junio») y por la etiqueta del viaje, y CONTESTA con lo que encaja",
+      "desc": "FILTRA las fotos importadas por días y/o etiqueta y CONTESTA con lo que encaja; no ve lo que sale en la foto",
+      "hint": "by days from/to and a trip label; not by content",
       "payload": {
-        "query": "lo que se busca, p.ej. «fotos de Marruecos el año pasado»"
+        "from": "primer día, YYYY-MM-DD (opcional; «el año pasado» → 1 de enero)",
+        "to": "último día incluido, YYYY-MM-DD (opcional)",
+        "label": "nombre de la tanda o parte del nombre del fichero, p.ej. «Marruecos» (opcional; nunca palabras como «fotos de»)"
       },
       "view": true,
       "done_when": {
         "widget": "fotos",
-        "field": "query",
-        "is": "{query}",
+        "field": "filter_key",
+        "is": "{filter_key}",
         "exact": true
       }
     },
@@ -92,13 +116,21 @@
         "widget": "fotos",
         "field": "active_filter",
         "expect": "absent"
-      }
+      },
+      "hint": "back to the whole gallery"
     },
     "label_batch": {
-      "done_when_unreadable": "the label goes on the imported batch's rows, which the card's page of photos may not carry",
-      "desc": "pone una etiqueta a la última tanda de fotos importada",
+      "direct": true,
+      "desc": "pone (o cambia) el nombre de la ÚLTIMA tanda importada; no toca otras tandas",
+      "hint": "names the last imported batch only",
       "payload": {
         "label": "el nombre del viaje o la ocasión"
+      },
+      "done_when": {
+        "widget": "fotos",
+        "field": "last_batch_label",
+        "is": "{label}",
+        "exact": true
       }
     }
   },
