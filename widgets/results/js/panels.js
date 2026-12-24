@@ -28,9 +28,9 @@ export function paintResults(panel, data, ctx, nav){
 
   const primary = all.filter(it => it && it.primary);
   const rest = all.filter(it => !it || !it.primary);
-  const choose = data.choosable ? { root: panel, ctx, picked: findFocused(items, data.chosenId || data.chosen) } : null;
-  // ONE layout for the whole list, decided from ALL the items: choosing per card would put a photo column on
-  // some rows and not on others, which is precisely the ragged look the grid exists to prevent.
+  // A held pick is always marked (`choose` writes it on any sheet); `open` (choosable) only offers click-to-choose.
+  const picked = findFocused(items, data.chosenId || data.chosen), open = !!data.choosable, choose = (open || picked) ? { root: panel, ctx, picked, open } : null;
+  // ONE layout for the whole list, from ALL the items: per card, some rows would get a photo column and others not.
   const lay = layoutFor(all, data.kind, data.layout);
 
   // ONE GRID, featured results first and the SAME box (V2-703): «si un resultado solo ya ocupa toda la pantalla,
@@ -270,7 +270,7 @@ export function paintBrowser(panel, data, ctx){
   }
   if(br.question){
     const q = elem("div","hr-navq","❓ " + br.question);
-    q.appendChild(elem("small","",tt("answer_voice", null, "Responde por voz.")));
+    q.appendChild(elem("small","",tt("answer_in_page", null, "Contéstala en la página, en la ventana de Chrome.")));
     nav.appendChild(q);
   }
   wrap.appendChild(nav);

@@ -39,7 +39,7 @@
   capture would outlive its browser. `{}` once the errand ends; the tab keeps only its persisted history.
 - The browser's interaction moved here too: `auth_done` (declared action) forwards «Ya he iniciado sesión» to the
   navegador owner's mailbox via `widgets/supervisor.enqueue` — the sheet never writes the browser's state. A
-  pending question renders with «Responde por voz»; a wall renders with its reason.
+  pending question renders with «answer it on the page» (no voice turn collects it); a wall renders with its reason.
 - V2-797: only a tab NO errand drives keeps its monitor card (manual browsing), or an errand whose deliverable is
   not a sheet. An errand's tab opens no card at start; a wall or a login raises (opens) the errand's sheet.
 
