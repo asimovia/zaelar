@@ -185,8 +185,29 @@ class _DisposeMixin:
         finally:
             _logout(im)
 
+    def can_come_back(self, keys: list[dict]) -> list[bool]:
+        """Before anything is moved: which of these mails `restore` could bring back from the bin. That takes a bin, and a Message-ID
+        that one mail of INBOX has and none in the bin does. What could not be read is a no: whoever asks then asks him."""
+        im = None
+        try:
+            im = self._imap()
+            folder = self._folder_for(im, "trash")
+            if not folder or im.select("INBOX", readonly=True)[0] != "OK":
+                return [False] * len(keys)
+            here = [self._uid_in_inbox(im, k) for k in keys]
+            ids = [_header_id(im, u) if u and not isinstance(u, Unlocated) else "" for u in here]
+            if im.select(f'"{folder}"', readonly=True)[0] != "OK":
+                return [False] * len(keys)
+            return [bool(i) and not _found(im, i) for i in ids]
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Email: whether a mail can come back could not be read ({type(e).__name__})")
+            return [False] * len(keys)
+        finally:
+            _logout(im)
+
     def restore(self, msgid: str) -> tuple[bool, str]:
-        """The way back of `trash`: that mail, from the bin to INBOX. Returns (ok, "INBOX"|reason).
+        """The way back of `trash`: that mail, from the bin to INBOX. Returns (True, the UID it has there now) or (False, why not).
+        It is never the UID it had; '' when it came back and its new one could not be read.
 
         Nothing else in the bin is touched: a plain EXPUNGE would delete for good whatever another client had marked there,
         so with neither MOVE nor UIDPLUS the bin keeps its copy."""
@@ -206,11 +227,19 @@ class _DisposeMixin:
                 return False, "the mailbox refused it"
             if "MOVE" not in can and "UIDPLUS" in can and im.uid("STORE", uids[0], "+FLAGS", "(\\Deleted)")[0] == "OK":
                 im.uid("EXPUNGE", uids[0])
-            return True, "INBOX"
+            return True, self._now_in_inbox(im, msgid)
         except Exception as e:  # noqa: BLE001
             return False, str(e) or type(e).__name__
         finally:
             _logout(im)
+
+    @staticmethod
+    def _now_in_inbox(im, msgid: str) -> str:
+        try:
+            uids = _found(im, msgid) if im.select("INBOX", readonly=True)[0] == "OK" else []
+        except Exception:  # noqa: BLE001 — it came back all the same
+            uids = []
+        return uids[0] if len(uids) == 1 else ""
 
     def _dispose(self, keys, kind):
         results = self.dispose_each(keys, kind) if keys else []
