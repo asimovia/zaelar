@@ -325,6 +325,11 @@
   "open": "`open(url)`: the host's page shows the address and takes his tap; no tap is asked for a host the widget already reaches by `net:`",
   "close": "`close()`: takes the widget off the screen"
  },
+ "theme": {
+  "--ground": "behind everything", "--soft": "a surface over it", "--ink": "text", "--muted": "text that matters less",
+  "--line": "a border", "--accent": "what he may press", "--on-accent": "text over the accent", "--good": "it went well",
+  "--warn": "careful", "--risk": "it went badly, or removes"
+ },
  "view_text": ["textContent", "innerText", "title", "detail", "label", "text", "placeholder", "ariaLabel", "alt"],
  "rules": {
   "W101": "The folder holds what the contract names, and nothing else",

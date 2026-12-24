@@ -231,6 +231,8 @@ nothing of the network and holds no other frame. Its modules import by name, fro
 | `empty` | text | what is said when there is nothing |
 | `picture` | blob, alt | an image, from a `blob` or from what `ctx.media` gave |
 
+Colours, as CSS variables that follow his theme: `--ground`, behind everything; `--soft`, a surface over it; `--ink`, text; `--muted`, text that matters less; `--line`, a border; `--accent`, what he may press; `--on-accent`, text over the accent; `--good`, it went well; `--warn`, careful; `--risk`, it went badly, or removes.
+
 | Host part |  |
 | --- | --- |
 | `commit` | the send button: shows the final destination and takes his tap |
