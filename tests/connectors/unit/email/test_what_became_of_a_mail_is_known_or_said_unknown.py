@@ -114,3 +114,44 @@ def test_a_mail_taken_for_some_says_for_whom_it_was_not(box):
     ok, mid = b.mailbox().send_reply("ana@example.invalid", "hello", "hi", cc=["cy@example.invalid"])
     assert ok and mid.refused == () and "refused" not in orders._taken(mid)
     assert b.mailbox().send_message("bo@example.invalid", "hello", "hi")[0] is False, "nobody took it: it did not leave"
+
+
+def _bytes(b):
+    return [text for _, text in b.left]
+
+
+@pytest.mark.parametrize("reply", ["", "<one@x>"])
+def test_a_mail_that_was_kept_leaves_twice_with_the_same_bytes(box, monkeypatch, reply):
+    b = box()
+    mail, mid = b.mailbox().compose("Ána <ana@example.invalid>", "héllo", "hi\n.\nthere", reply, ["bo@example.invalid"])
+    monkeypatch.setattr("connectors.email.mailbox.smtp.formatdate", lambda **_: "another day")
+    assert b.mailbox().send_kept(mail) == b.mailbox().send_kept(mail) == (True, mid)
+    assert len(b.left) == 2 and _bytes(b)[0] == _bytes(b)[1] and [to for to, _ in b.left] == [["ana@example.invalid", "bo@example.invalid"]] * 2
+    assert _bytes(b)[0].replace(b"\r\n..\r\n", b"\r\n.\r\n") == mail and (b"In-Reply-To: <one@x>" in mail) is bool(reply)
+
+
+def test_a_mail_that_cannot_be_written_says_why_and_nothing_leaves(box):
+    b = box()
+    assert b.mailbox().compose("", "hello", "hi") == (None, "sin destinatario")
+    mail, why = b.mailbox().compose("ana@example.invalid", "hello", "hi", attachments=["/no/such/file"])
+    assert mail is None and why and b.left == []
+
+
+@pytest.mark.parametrize("cut", ["", "refuses the text"])
+def test_an_order_that_brings_its_mail_adds_nothing_to_it(box, monkeypatch, cut):
+    b, out, failed = box(), [], []
+    b.cut = cut
+    mb = b.mailbox()
+    mail, mid = mb.compose("ana@example.invalid", "hello", "hi")
+    order = {"platform": "email", "to": "ana@example.invalid", "text": "hi", "ref": "r1", "mid": mid, "mail": mail}
+    monkeypatch.setattr(orders._svc, "_send_inbox", type("Inbox", (), {"drain": staticmethod(lambda: [order])}))
+    monkeypatch.setattr(orders.config, "signature_lines", lambda: ["a new signature"])
+    monkeypatch.setattr(orders, "_tell_the_voice", lambda text: None)
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(ingest, "publish_msg_out", lambda p, m: out.append(m))
+    monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, m, **_: failed.append(m) if topic == ingest.TOPIC_SEND_FAILED else None)
+    asyncio.run(orders._drain_sends(mb))
+    if cut:
+        assert not b.left and [m["ref"] for m in failed] == ["r1"] and "mail" not in failed[0], "a failure does not carry the mail about"
+    else:
+        assert _bytes(b) == [mail] and (out[0]["msgid"], out[0]["body"]) == (mid, "hi")

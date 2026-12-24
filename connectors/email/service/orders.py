@@ -154,17 +154,19 @@ async def _drain_sends(mb) -> None:
             continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
-        if not to or not text.strip():
+        if not to or not (text.strip() or r.get("mail")):
             continue
         lines = config.signature_lines()
-        if lines:
+        if lines and not r.get("mail"):
             text = text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines)
         subject = str(r.get("subject") or "").strip() or "Hola"
         # V2-718 — the same queue carries an INVITATION when the order brings one: the difference is not the
         # recipient or the words, it is that the message has a calendar object inside it that the other
         # person's client can accept. Anything without `ics` takes the byte-identical path it always took.
         ics = str(r.get("ics") or "")
-        if ics.strip():
+        if r.get("mail"):                                # written before, and kept by whoever ordered it: it leaves as it is
+            ok, info = await asyncio.to_thread(mb.send_kept, r["mail"])
+        elif ics.strip():
             ok, info = await asyncio.to_thread(mb.send_invitation, to, subject, text, ics,
                                                str(r.get("ics_method") or "REQUEST"), None, **_known_id(r))
         else:

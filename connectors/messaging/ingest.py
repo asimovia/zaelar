@@ -182,7 +182,8 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
     try:
         from connectors.messaging import calls
         order = dict(order or {})
-        order.pop("_file_ref", None)
+        for own in ("_file_ref", "mail"):
+            order.pop(own, None)
         calls.handoff(bus, TOPIC_SEND_FAILED, {**order, "reason": str(reason or "")[:300],
                                           **({"code": str(code)} if code else {})}, "failed")
     except Exception:

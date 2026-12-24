@@ -1,13 +1,17 @@
 """SMTP: opening the connection (with an IPv4-only second attempt), authenticating it, and the three sends. Mixed into
 `Mailbox`; `_connect_smtp` / `_smtp_login` / `_deliver` are the seams a test stubs to keep the network out."""
 import base64
+import io
 import smtplib
 import socket
 import ssl
+from email.generator import BytesGenerator
+from email.header import decode_header, make_header
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formatdate, make_msgid
+from email.parser import BytesHeaderParser
+from email.utils import formatdate, getaddresses, make_msgid
 
 _SMTP_CONNECT_TIMEOUT = 30
 
@@ -85,6 +89,21 @@ def _tell_the_text(s, handed: list) -> None:
         s.data = data
 
 
+def _written(msg) -> bytes:
+    """A mail as it travels: what is kept to leave is exactly this."""
+    out = io.BytesIO()
+    BytesGenerator(out, policy=msg.policy.clone(linesep="\r\n")).flatten(msg)
+    return out.getvalue()
+
+
+def _hand_over(s, msg, kept: bytes | None) -> dict:
+    """Gives the mail to the server: one that was kept, byte by byte. Who it did not take it for."""
+    if kept is None:
+        return s.send_message(msg)
+    who = [a for _, a in getaddresses([str(make_header(decode_header(h))) for h in msg.get_all("To", []) + msg.get_all("Cc", [])])]
+    return s.sendmail(msg["From"], who, kept)
+
+
 # ── Building a message ──────────────────────────────────────────────────────────────────────────────────────────
 def _cc_header(cc: list | None, to_addr: str) -> list[str]:
     """The Cc list without blanks and without the main recipient."""
@@ -159,7 +178,7 @@ class _SmtpMixin:
         msg["Message-ID"] = mid = mid or self.new_message_id()
         return mid
 
-    def _deliver(self, msg, mid: str) -> tuple[bool, str]:
+    def _deliver(self, msg, mid: str, kept: bytes | None = None) -> tuple[bool, str]:
         """One connection per send: connect, log in, send, close. Returns (ok, message_id|error), the error `Uncertain` when
         the mail may have left: an answer of the server is a refusal, a silence after the text is not. The one SMTP seam,
         so the connector call is recorded here (`connectors/messaging/calls.sent`): reply or send, ok, ms, cause."""
@@ -174,7 +193,7 @@ class _SmtpMixin:
             try:
                 self._smtp_login(s)
                 _tell_the_text(s, handed)
-                refused = s.send_message(msg) or {}
+                refused = _hand_over(s, msg, kept) or {}
             finally:
                 _close_quietly(s)
         except Exception as e:
@@ -188,6 +207,19 @@ class _SmtpMixin:
         _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=error, mid=mid, account=account)
         unknown = handed and not isinstance(error, smtplib.SMTPResponseException)
         return False, (Uncertain if unknown else str)(str(error) or type(error).__name__)
+
+    def compose(self, to_addr: str, subject: str, body: str, in_reply_to: str = "", cc: list | None = None,
+                attachments: list | None = None, *, references=()) -> tuple[bytes | None, str]:
+        """A mail written whole, to be kept and to leave as it is, once or twice: (its bytes, its Message-ID), or (None, why not).
+        A reply when it says to what."""
+        msg, mid = self._reply(to_addr, subject, body, in_reply_to, cc, attachments, references=references) if in_reply_to else \
+            self._message(to_addr, subject, body, attachments, cc)
+        return (_written(msg), mid) if msg is not None else (None, mid)
+
+    def send_kept(self, mail: bytes) -> tuple[bool, str]:
+        """Sends what `compose` wrote. Nothing is added or changed: neither its date nor his signature."""
+        msg = BytesHeaderParser().parsebytes(mail)
+        return self._deliver(msg, str(msg["Message-ID"]), mail)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,
                         method: str = "REQUEST", cc: list | None = None, *, mid: str = "") -> tuple[bool, str]:
@@ -228,17 +260,21 @@ class _SmtpMixin:
 
         `attachments` are local paths, each with its own filename and a type guessed from it. A path that cannot be
         read fails the send rather than dropping the file in silence. Returns (ok, message_id|error)."""
+        msg, mid = self._message(to_addr, subject, body, attachments, mid=mid)
+        return self._deliver(msg, mid) if msg is not None else (False, mid)
+
+    def _message(self, to_addr, subject, body, attachments=None, cc=None, mid=""):
+        """(the mail, its Message-ID), or (None, why not)."""
         from connectors.email import attachments as _att
         to_addr = (to_addr or "").strip()
         if not to_addr:
-            return False, "sin destinatario"
+            return None, "sin destinatario"
         msg = MIMEMultipart("mixed")
         msg.attach(MIMEText(body or "", "plain", "utf-8"))
         err = _att.attach(msg, attachments)
         if err:
-            return False, err
-        mid = self._stamp(msg, to_addr, subject or "", mid=mid)
-        return self._deliver(msg, mid)
+            return None, err
+        return msg, self._stamp(msg, to_addr, subject or "", cc, mid)
 
     def send_reply(self, to_addr: str, subject: str, body: str, in_reply_to: str = "",
                    cc: list | None = None, attachments: list | None = None, *, references=(), mid: str = "") -> tuple[bool, str]:
@@ -247,17 +283,22 @@ class _SmtpMixin:
         `cc` (V2-680) makes it a reply-ALL: the original's other recipients, already stripped of the sender and of
         our own address at parse time. Absent or empty → a plain reply. The Cc HEADER is all that is needed:
         `send_message` derives the envelope from To+Cc+Bcc itself."""
+        msg, mid = self._reply(to_addr, subject, body, in_reply_to, cc, attachments, references=references, mid=mid)
+        return self._deliver(msg, mid) if msg is not None else (False, mid)
+
+    def _reply(self, to_addr, subject, body, in_reply_to="", cc=None, attachments=None, *, references=(), mid=""):
+        """(the mail, its Message-ID), or (None, why not)."""
         to_addr = (to_addr or "").strip()
         if not to_addr:
-            return False, "sin destinatario"
+            return None, "sin destinatario"
         subj = subject or ""
         if not subj.lower().startswith("re:"):
             subj = f"Re: {subj}" if subj else "Re:"
         msg, err = _with_text(body, attachments)
         if err:
-            return False, err
+            return None, err
         mid = self._stamp(msg, to_addr, subj, cc, mid)
         if in_reply_to:
             msg["In-Reply-To"] = in_reply_to
             msg["References"] = " ".join(dict.fromkeys([*references, in_reply_to]))
-        return self._deliver(msg, mid)
+        return msg, mid
