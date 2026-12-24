@@ -31,10 +31,10 @@ def test_a_window_undo_that_fails_half_way_never_puts_the_same_thing_back_twice(
     db = ag.load_db()
     db["meetings"][0]["repeat"]["freq"] = "daily"              # the series changed since: its skip cannot come back
     store.save("agenda", db)
-    first = ag.apply_action("undo_delete_event", {"title": ""})
+    first = ag.apply_action("restore_event", {"title": ""})
     assert first.get("ok") is False, first
     assert len(_creates(google, "Dentista")) == 1, "the dentist is back once"
-    ag.apply_action("undo_delete_event", {"title": ""})
+    ag.apply_action("restore_event", {"title": ""})
     assert len(_creates(google, "Dentista")) == 1, "a second undo never creates it again"
 
 

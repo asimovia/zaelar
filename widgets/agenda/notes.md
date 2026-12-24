@@ -453,11 +453,14 @@ the sync stored its sixteen instances as loose rows.
   never picked `cancel_meeting` (a trip is no meeting), so the delete he asked for was read as not asked. The acts
   of an event and of the task bin were renamed, the whole family at once (renaming only the deletes made the model
   invent `update_event` and `add_event`): `add_event`, `delete_event`, `move_event`, `update_event`,
-  `undo_delete_event`, `undo_delete_task`, `dedupe_events`, `reply_to_invite`, `open_event`, `close_event`. The
-  one table of former names is `names.RENAMED`. A name that starts with `undo_` puts back what a removal took, so
-  `contract.is_destructive` does not read it as a removal.
-- **A former name runs nowhere:** the agenda refuses an act it does not know (`unknown_action`), at every door.
-  Before, an unknown name was recomputed, saved and answered as done.
+  `restore_event`, `restore_task`, `dedupe_events`, `reply_to_invite`, `open_event`, `close_event`. The
+  one table of former names is `names.RENAMED`. `restore_*`, not `undo_delete_*`: the reader picks them alike
+  (es/en, 8 runs each), and a name with «delete» in it reads as a removal (`contract.is_destructive`).
+- **A former name runs nowhere from outside:** the door refuses an act the manifest does not declare
+  (`contract.unknown_act`, every widget), so a name kept from before the rename is refused and said. The agenda's
+  own Python callers (`nucleo/errands/book.py`) call `apply_action` straight with the former names; there
+  `names.current` runs them as the new ones. A name in neither table is refused by the agenda itself
+  (`unknown_action`): before, an unknown name was recomputed, saved and answered as done.
 - **What keeps the former word:** the record of what landed (`writes.note`, and each manifest `done_when` that reads
   `writes` by `action`) is the name of the RECORD, not of the act. A task born before the rename and finished after
   still closes.

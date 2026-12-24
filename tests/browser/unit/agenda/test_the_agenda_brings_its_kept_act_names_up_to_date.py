@@ -68,7 +68,7 @@ def test_his_rules_and_the_kept_acts_take_the_current_names_and_the_agenda_is_ma
     _old_world()
     got = data.on_start()
     assert got["rules"] == 2 and got["kept"] == 2 and got["marked"], got
-    assert _scopes() == [("widget:agenda", ("widget:agenda/undo_delete_event", "widget:agenda/show_day")),
+    assert _scopes() == [("widget:agenda", ("widget:agenda/restore_event", "widget:agenda/show_day")),
                          ("widget:agenda/delete_event", ()), ("widget:contactos/delete_contact", ())]
     assert [_kept_act(u) for u in ("sch_1", "sch_2", "sch_3")] == ["delete_event", "move_event", "add_task"]
     assert names.marked(data.load_db())
@@ -118,11 +118,25 @@ def test_a_rewrite_that_fails_leaves_the_agenda_reading_only_and_says_so(monkeyp
 
 
 @pytest.mark.parametrize("former", ["cancel_meeting", "add_meeting", "restore", "restore_meeting"])
-def test_a_former_name_is_refused_and_runs_nothing(former):
+def test_a_former_name_is_refused_at_the_door(former):
+    import asyncio
+    from widgets import contract, server_api
     from widgets.agenda import data
     data.on_start()
-    r = data.apply_action(former, {"meetingId": "m1"})
-    assert r.get("ok") is False and r["error"] == "unknown_action", r
+    r = asyncio.run(server_api._dispatch("agenda", former, {"meetingId": "m1"}))
+    assert r.get("ok") is False and r["error"] == contract.ACT_UNKNOWN, r
+
+
+def test_a_python_caller_s_former_name_runs_as_its_new_one():
+    from widgets.agenda import data
+    data.on_start()
+    r = data.apply_action("add_meeting", {"title": "Dentista", "date": "2099-01-05", "startTime": "10:00"})
+    assert r.get("ok") is not False, r
+    mine = [m for m in data.load_db().get("meetings") or [] if m.get("title") == "Dentista"]
+    assert len(mine) == 1
+    r = data.apply_action("cancel_meeting", {"meetingId": mine[0]["meetingId"], "date": "2099-01-05"})
+    assert r.get("ok") is not False, r
+    assert not [m for m in data.load_db().get("meetings") or [] if m.get("title") == "Dentista"]
 
 
 def test_the_table_names_only_acts_the_manifest_declares_and_no_former_one():

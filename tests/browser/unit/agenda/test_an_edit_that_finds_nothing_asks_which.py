@@ -76,7 +76,7 @@ def _declared(collection: str) -> list[str]:
         if spec.get("collection") == collection and spec.get("class") in ("edit", "remove"):
             to = spec["to"]
             out += list(to.values()) if isinstance(to, dict) else [to]
-    return sorted(set(out) - {"undo_delete_task"})  # `undo_delete_task` names what the bin holds, not a row by its selector
+    return sorted(set(out) - {"restore_task"})  # `restore_task` names what the bin holds, not a row by its selector
 
 
 TASK_EDITS = _declared("tasks")

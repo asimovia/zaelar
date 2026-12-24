@@ -15,13 +15,19 @@ RENAMED = {
     "cancel_meeting": "delete_event",
     "move_meeting": "move_event",
     "update_meeting": "update_event",
-    "restore_meeting": "undo_delete_event",
-    "restore": "undo_delete_task",
+    "restore_meeting": "restore_event",
+    "restore": "restore_task",
     "dedupe_meetings": "dedupe_events",
     "rsvp_meeting": "reply_to_invite",
     "open_meeting": "open_event",
     "close_meeting": "close_event",
 }
+
+
+def current(action):
+    """The act's name today: a former name (`RENAMED`) becomes its new one, anything else is kept. Only for the
+    agenda's Python callers, which call `apply_action` straight; the door refuses a former name before it gets here."""
+    return RENAMED.get(action, action) if isinstance(action, str) else action
 
 
 def table(back: bool = False) -> dict[str, str]:

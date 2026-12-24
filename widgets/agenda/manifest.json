@@ -222,7 +222,7 @@
     "delete_event": {
       "hint": "removes the appointments named by id; or one day of a series",
       "direct": true,
-      "desc": "cancela/elimina las citas que nombra por su id — una (`meetingId`) o varias en UNA sola llamada (`meetingIds`: «borra todas las de gimnasio del viernes» = sus ids); UNA va directa (se deshace con undo_delete_event); varias se le preguntan juntas, nombrando cada una. Un id se lleva la cita con TODAS sus copias idénticas (mismo título, día y hora). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»); `whole` = la serie entera",
+      "desc": "cancela/elimina las citas que nombra por su id — una (`meetingId`) o varias en UNA sola llamada (`meetingIds`: «borra todas las de gimnasio del viernes» = sus ids); UNA va directa (se deshace con restore_event); varias se le preguntan juntas, nombrando cada una. Un id se lleva la cita con TODAS sus copias idénticas (mismo título, día y hora). Si se REPITE: `date` = anula SOLO ese día («este jueves no hay flauta»); `from` = la termina desde ese día («a partir de enero ya no hay piano»); `whole` = la serie entera",
       "ref": {"key": "meetingId"},
       "payload": {
         "meetingId": "el id de la cita (`meetingId`, como lo dan rows.list y la propia agenda)",
@@ -246,7 +246,7 @@
         "expect": "added"
       }
     },
-    "undo_delete_event": {"done_when": {"widget": "agenda", "collection": "meetings", "where": {"title~": "{title}"}},
+    "restore_event": {"done_when": {"widget": "agenda", "collection": "meetings", "where": {"title~": "{title}"}},
       "hint": "brings back the last cancelled appointment",
       "direct": true,
       "desc": "DEVUELVE la última cita cancelada («restáurala», «deshaz eso», «vuelve a ponerme la del dentista»): la cita tal cual estaba, el día de una serie que se quitó, o la serie que se terminó antes. Sin argumentos deshace la última cancelación",
@@ -556,7 +556,7 @@
       },
       "confirm": false
     },
-    "undo_delete_task": {"done_when": {"any": [{"widget": "agenda", "collection": "tasks", "where": {"title~": "{what}"}}, {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{what}"}}]},
+    "restore_task": {"done_when": {"any": [{"widget": "agenda", "collection": "tasks", "where": {"title~": "{what}"}}, {"widget": "agenda", "collection": "taskLists", "where": {"name~": "{what}"}}]},
       "hint": "brings back the last deleted tasks",
       "direct": true,
       "desc": "DEVUELVE lo último que se borró de las tareas («restáuralo», «deshaz eso», «vuelve a ponerme la lista de la compra»). Sin argumentos deshace el último borrado; con `what` el más reciente que se llame así. Devuelve la fila tal cual estaba, con su mismo número",
@@ -757,7 +757,7 @@
       "replan": {"class": "read", "to": "replan"},
       "add_event": {"class": "add", "collection": "meetings", "to": "add_event"},
       "edit_meeting": {"class": "edit", "collection": "meetings", "by": "change",
-                       "to": {"when": "move_event", "details": "update_event", "reminder": "set_reminder", "restored": "undo_delete_event"}},
+                       "to": {"when": "move_event", "details": "update_event", "reminder": "set_reminder", "restored": "restore_event"}},
       "remove_meeting": {"class": "remove", "collection": "meetings", "by": "what",
                          "to": {"one": "delete_event", "range": "clear_range", "duplicates": "dedupe_events"}},
       "remove_all": {"class": "remove", "collection": "meetings", "to": "clear_all"},
@@ -767,7 +767,7 @@
       "add_reminder": {"class": "add", "collection": "reminders", "to": "add_reminder"},
       "add_task": {"class": "add", "collection": "tasks", "to": "add_task"},
       "edit_task": {"class": "edit", "collection": "tasks", "by": "as",
-                    "to": {"done": "done", "dropped": "drop", "snoozed": "snooze", "not_now": "not_now", "fields": "update_task", "restored": "undo_delete_task"}},
+                    "to": {"done": "done", "dropped": "drop", "snoozed": "snooze", "not_now": "not_now", "fields": "update_task", "restored": "restore_task"}},
       "remove_task": {"class": "remove", "collection": "tasks", "to": "delete_task"},
       "add_list": {"class": "add", "collection": "lists", "to": "add_list"},
       "edit_list": {"class": "edit", "collection": "lists", "to": "rename_list"},

@@ -172,7 +172,7 @@ def test_the_whole_stretch_is_one_question_one_call_one_trash_entry_and_comes_ba
     assert db["meetings"] == []
     from widgets import store
     store.save("agenda", db)
-    assert ag.apply_action("undo_delete_event", {"title": "Ausencia"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Ausencia"}).get("ok") is not False
     (create,) = [c for c in google.calls if c[0] == "create"]
     assert create[1]["start"] == {"date": DAYS[0]} and create[1]["end"] == {"date": "2027-01-20"}, create
     assert "recurrence" not in create[1], "a stretch comes back as ONE event with its real end"
@@ -200,7 +200,7 @@ def test_from_a_day_cuts_the_rule_and_the_undo_puts_it_back(ag, google):
     assert ("set_rule", ["RRULE:FREQ=DAILY;UNTIL=20270113"]) in google.calls, google.calls
     (left,) = _rows(ag)
     assert [d["date"] for d in left["googleDays"]] == DAYS[:10] and left["endDate"] == DAYS[9]
-    assert ag.apply_action("undo_delete_event", {"title": "Ausencia"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Ausencia"}).get("ok") is not False
     assert google.calls[-1] == ("set_rule", ["RRULE:FREQ=DAILY;COUNT=16"])
     assert [d["date"] for d in _rows(ag)[0]["googleDays"]] == DAYS
 
@@ -222,7 +222,7 @@ def test_a_true_series_without_a_scope_is_a_question_and_its_whole_comes_back_wi
     assert google.calls == []
     assert ag.apply_action("delete_event", {"meetingId": row["meetingId"], "whole": True}).get("ok") is not False
     assert google.calls == [("rule", "W"), ("delete", "W")]
-    assert ag.apply_action("undo_delete_event", {"title": "Coro"}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": "Coro"}).get("ok") is not False
     (create,) = [c for c in google.calls if c[0] == "create"]
     assert create[1]["recurrence"] == ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=6"], create
     db = ag.load_db()                                     # the master stored, then Google's instances of it: one row
@@ -336,7 +336,7 @@ def test_clearing_a_day_takes_the_instance_in_google_and_one_trash_entry_brings_
     assert google.calls == [("delete", f"wk_{WK[0].replace('-', '')}")], google.calls
     assert _days_of(ag, "Ingles") == [WK[1:]] and _days_of(ag, "Dentista") == []
     assert len(ag.load_db()["meetingTrash"]) == 1
-    assert ag.apply_action("undo_delete_event", {"title": ""}).get("ok") is not False
+    assert ag.apply_action("restore_event", {"title": ""}).get("ok") is not False
     assert sorted(m["title"] for m in _rows(ag)) == ["Dentista", "Ingles", "Ingles"], "the dentist and that Thursday"
 
 

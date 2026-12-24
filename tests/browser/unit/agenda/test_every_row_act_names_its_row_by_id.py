@@ -120,7 +120,7 @@ def test_a_batch_of_three_is_one_question_naming_each_and_nothing_goes_before_th
 
 
 def test_one_named_appointment_runs_without_a_question(agenda):
-    """One clear appointment is cancelled at once, by voice and by a worker: `undo_delete_event` undoes it (golden rule
+    """One clear appointment is cancelled at once, by voice and by a worker: `restore_event` undoes it (golden rule
     3, ask only in doubt). Only a batch asks — the radius, not the act's name."""
     from nucleo.acts import frontend
     from nucleo.cli import worker_policy as wp

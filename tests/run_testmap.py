@@ -4352,7 +4352,7 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ['tests/infrastructure/unit/core/test_a_locked_database_delays_the_record_never_loses_it.py']},
         # V2-831 audit A2 — disarmed 2026-11-01 (a loop reader asks; the brief carries no follow-ups; the hard door asks
         # on the loop) → red each.
-        {"id": "2.916", "title": "An order in the PLURAL («quítalas todas», «kill all entries like this») cancels every appointment the title matches (`all: true`): one trash entry holds the set and undo_delete_event brings it all back, Google is asked row by row and a refused row stays; without `all` the V2-705 question stands and an empty title never means «every» (live 2026-10-28 T11-T15, 176 rows)",
+        {"id": "2.916", "title": "An order in the PLURAL («quítalas todas», «kill all entries like this») cancels every appointment the title matches (`all: true`): one trash entry holds the set and restore_event brings it all back, Google is asked row by row and a refused row stays; without `all` the V2-705 question stands and an empty title never means «every» (live 2026-10-28 T11-T15, 176 rows)",
             "ch": UNIT, "paths": ['tests/browser/unit/agenda/test_an_order_in_the_plural_cancels_every_match.py']},
         {"id": "2.913", "title": "A channel he does not follow still OPENS: `open_channel` resolves the name on the public channel search and opens its page without storing a follow; an unresolvable name is not_found (live 2026-10-28 T30–T35: «No sigo ese canal» four turns in a row)",
             "ch": UNIT, "paths": ['tests/browser/unit/youtube/test_a_channel_he_does_not_follow_still_opens.py']},
@@ -4710,6 +4710,8 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_the_agenda_brings_its_kept_act_names_up_to_date.py"]},
         {"id": "4.873", "title": "A stretch begins only on its first day, in either shape (V2-980-T11): a trip as one row and the same trip folded by Google both begin on day one, are on every day, and a folded weekly series still begins on each of its days. Disarm: the old `starts_on` → red",
             "ch": UNIT, "paths": ["tests/browser/unit/agenda/test_a_stretch_begins_only_on_its_first_day.py"]},
+        {"id": "4.874", "title": "An act a widget does not declare is refused at the one door every caller takes (V2-980-T11): refused with the acts it declares and a sentence from the language table, the widget never runs it, a name from before a rename too; a declared act still runs, the generic data door passes, a widget the engine does not know keeps its own answer",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_an_act_a_widget_does_not_declare_is_refused_at_the_door.py"]},
         {"id": "4.203", "title": "La mitad de TAREAS son dos paneles delimitados con una tabla dentro — y el ＋ "
                                  "de «nueva lista» no puede irse de la pantalla con 100 listas",
             "ch": UNIT,

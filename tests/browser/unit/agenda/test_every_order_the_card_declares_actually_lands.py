@@ -67,11 +67,11 @@ _SCRIPT = [
     ("drop", {"task": "pintar el techo", "list": "Obra"}, None),
     ("rename_list", {"list": "Obra", "newName": "La obra"}, None),
     ("delete_task", {"task": "comprar pan y leche", "list": "La obra"}, None),
-    ("undo_delete_task", {}, None),
+    ("restore_task", {}, None),
     ("clear_list", {"list": "La obra"}, None),
-    ("undo_delete_task", {}, None),
+    ("restore_task", {}, None),
     ("delete_list", {"list": "La obra"}, None),
-    ("undo_delete_task", {}, None),
+    ("restore_task", {}, None),
     ("add_event", {"title": "Reunión con Iván", "date": "TOM", "startTime": "10:00",
                      "endTime": "11:00"}, None),
     ("set_reminder", {"title": "Reunión con Iván", "date": "TOM", "at": "09:30"}, None),
@@ -92,7 +92,7 @@ _SCRIPT = [
     ("close_event", {}, None),
     ("reply_to_invite", {"title": "Reunión con Iván", "date": "TOM", "answer": "yes"}, "invitación"),
     ("delete_event", {"title": "Reunión con Iván", "date": "TOM"}, None),
-    ("undo_delete_event", {}, None),
+    ("restore_event", {}, None),
     ("delete_event", {"title": "Reunión con Iván", "date": "TOM"}, None),
     ("clear_range", {"from": "TOM", "to": "TOM"}, None),
     ("drop_project", {"projectId": "p1"}, None),
@@ -158,7 +158,7 @@ def test_a_write_verb_really_changes_the_store(ag):
     assert titles() == ["comprar pan y leche"]
     said("delete_task", {"task": "1", "list": "Obra"})
     assert titles() == []
-    ag.apply_action("undo_delete_task", {})
+    ag.apply_action("restore_task", {})
     assert titles() == ["comprar pan y leche"]
 
 

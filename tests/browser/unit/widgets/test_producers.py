@@ -107,9 +107,10 @@ def catalogo(monkeypatch):
     """Synthetic catalog of two widgets on the SAME channel (the speaker) + one that does not produce."""
     man = [
         {"id": "vid", "runtime": {"output": "audio", "produce": ["play", "load"], "suspend": "pause",
-                                  "active_when": {"paused": False}}},
+                                  "active_when": {"paused": False}},
+         "actions": {a: {} for a in ("play", "load", "pause", "volume_down")}},     # the door runs declared acts only
         {"id": "mus", "runtime": {"output": "audio", "produce": ["play"], "suspend": "pause",
-                                  "active_when": {"paused": False}}},
+                                  "active_when": {"paused": False}}, "actions": {a: {} for a in ("play", "pause")}},
         {"id": "reloj"},
     ]
     monkeypatch.setattr(producers.runtime, "catalog", lambda: man)

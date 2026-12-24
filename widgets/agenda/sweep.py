@@ -190,7 +190,7 @@ def clear_range(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     gone, stuck_plain = gcal.delete_many(plain)
     stuck += stuck_plain
     meeting_trash.put(db, "delete", gone, into=parts)
-    meeting_trash.put_parts(db, parts)       # ONE trash entry for the sweep: `undo_delete_event` brings all of it back
+    meeting_trash.put_parts(db, parts)       # ONE trash entry for the sweep: `restore_event` brings all of it back
     db["meetings"] = [m for m in db.get("meetings", []) if m not in gone]
     with _rem.rows_in_hand(db):              # E0: a notice a surviving twin still carries stays
         for m in gone:
@@ -320,7 +320,7 @@ def every(payload: dict, hits: list[dict]) -> bool:
 def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[dict, list[dict]]:
     """Delete `hits` — every one when the order was plural (live 2026-10-28: 176 one-day «Comedor» rows and four
     turns of «quitarlas todas» answered with «which one?»), and the tail of `delete_event` otherwise. One trash
-    entry holds the set (`undo_delete_event` brings it all back); a row Google refuses STAYS (the `clear_range` lesson)."""
+    entry holds the set (`restore_event` brings it all back); a row Google refuses STAYS (the `clear_range` lesson)."""
     from . import data as _data, meeting_trash
     gone, stuck = gcal.delete_many(hits)                 # one Google client for the whole set (node 2.918)
     meeting_trash.put(db, "delete", gone)
@@ -381,7 +381,7 @@ def delete_event(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     # hay flauta»). Without one — or with `whole` — the series goes entirely, like any appointment.
     _day = _gday
     # V2-770 — «a partir de enero ya no hay piano»: the series ENDS the day before; nothing earlier is touched.
-    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (undo_delete_event)
+    _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_event)
     _prev = {id(m): str((m.get("repeat") or {}).get("until") or "") for m in _ser}
     # A `from` beside `whole` is the cut, never the whole series: of two readings of one call, the one that touches less
     # (measured: «delete her birthday from 2029 on» came as {whole, from} and every year of it went).

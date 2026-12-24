@@ -218,7 +218,7 @@ ACTIONS = {
     "decline_proposal": _a_proposal,
     "show_day": _a_show_day,
     "find_free": _a_find_free,
-    "undo_delete_event": _a_restore_meeting,
+    "restore_event": _a_restore_meeting,
     "set_default_calendar": _a_connection,
 }
 
@@ -232,6 +232,7 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
     tid = writes.ASKED_ID.set(str((payload or {}).get("meetingId") or "")) if writes.ASKED_ID.get() is None else None
     try:
         with store.mutating(WIDGET_ID), reminders.rows_in_hand(None):
+            action = names.current(action)        # a Python caller's former name runs as its new one (book.py)
             return names.gate(action) or _apply_action(action, payload)
     finally:
         if tok is not None:

@@ -69,6 +69,8 @@ ORDER_REF = "order_ref"
 #: says «name which one», this one says «I could not check, so I did not do it» — a different thing for the
 #: caller to act on, and a different thing for the operator to hear.
 GUARD_ERROR = "guard_error"
+#: An act the widget's manifest does not declare (V2-980-T11): refused at the door, for every widget and every caller.
+ACT_UNKNOWN = "act_unknown"
 
 _MAX_OPTIONS = 8
 #: An act whose call fills NONE of the slots it declares (V2-879): the call speaks its own vocabulary. Measured: «pon un
@@ -126,10 +128,7 @@ def is_destructive(spec: dict | None, name: str = "") -> bool:
     # The NAME only — never the prose. Measured on the whole catalog the day this shipped: reading the
     # description's own clause dragged in `not_now` («no la quita»), `filter_list` («q vacío quita el
     # filtro»), `create_playlist` («lista vacía») and `read` («quita el no-leído»), none of which removes a
-    # thing. An action's name is the contract; its sentence is guidance about it. An act that UNDOES one
-    # (`undo_delete_event`) puts back what a removal took: its name says the removal it reverses, not one it does.
-    if str(name or "").strip().lower().startswith("undo_"):
-        return False
+    # thing. An action's name is the contract; its sentence is guidance about it.
     return bool(_DESTRUCTIVE_RE.search(str(name or "").replace("_", " ")))
 
 
@@ -455,6 +454,33 @@ def _takes_it(widget_id: str, action: str, field: str) -> list[str]:
         if name != action and any(field == k or field in _ALIASES.get(k, ()) for k in pl):
             out.append(name)
     return out[:3]
+
+
+def unknown_act(widget_id: str, action: str) -> dict | None:
+    """The refusal for an act the widget does not declare, or None. A name its manifest does not hold never reaches
+    its `apply_action`: whatever the widget did with it went back as done (a name kept from before a rename ran
+    nowhere and read as success). It names the acts the widget declares, so the caller calls again right. The
+    generic data door (`rows.*`) resolves to a declared act and passes; a widget the engine does not know is left
+    to the run's own answer. Never raises."""
+    wid, act = str(widget_id or "").strip().lower(), str(action or "").strip()
+    try:
+        from . import runtime
+        man = runtime.get(wid)
+    except Exception:  # noqa: BLE001 — `guard` right after judges a runtime it could not read
+        return None
+    if act.startswith("rows.") or not isinstance(man, dict):
+        return None
+    acts = man.get("actions") if isinstance(man.get("actions"), dict) else {}
+    if act in acts:
+        return None
+    try:
+        from i18n import langs as _langs
+        said = str(_langs.words("contract.act_unknown", default="") or "")
+    except Exception:  # noqa: BLE001
+        said = ""
+    return {"ok": False, "error": ACT_UNKNOWN, "widget": wid, "action": act, "outcome": "not_run",
+            "actions": sorted(acts), "message": said,
+            "detail": f"`{wid}` declares no act `{act}` — nothing was done; its acts: {', '.join(sorted(acts))}"}
 
 
 def guard(widget_id: str, action: str, payload: dict | None) -> dict | None:

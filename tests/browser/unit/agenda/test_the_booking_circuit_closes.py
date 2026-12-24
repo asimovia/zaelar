@@ -4,7 +4,7 @@ C2 «find me a free 45 minutes tomorrow afternoon… after my last meeting» and
 found lived only in the spoken reply, so when the reply went wrong the booking invented 11:45 — beside a 15:00 the
 card knew about. The card now KEEPS the slot it found and «book it» with no hour takes it; a booking over another
 appointment says so; «the afternoon» is a window, not 08:00; and a cancellation — one appointment, one day of a
-series, or the end of a series — goes to a trash that `undo_delete_event` brings back as it was.
+series, or the end of a series — goes to a trash that `restore_event` brings back as it was.
 """
 from __future__ import annotations
 from tests.browser.unit.agenda.door import said  # noqa: E402
@@ -81,18 +81,18 @@ def test_a_booking_over_another_appointment_says_so(ag):
 def test_a_cancelled_appointment_comes_back(ag):
     said("delete_event", {"title": "Architecture", "date": "2026-10-06"})
     assert not _rows(ag, "Architecture")
-    r = ag.apply_action("undo_delete_event", {})
+    r = ag.apply_action("restore_event", {})
     assert r.get("ok") is not False, r
     row = _rows(ag, "Architecture")[0]
     assert (row["date"], row["startTime"], row["endTime"]) == ("2026-10-06", "15:00", "16:00")
-    assert ag.apply_action("undo_delete_event", {}).get("ok") is False, "the trash is empty now"
+    assert ag.apply_action("restore_event", {}).get("ok") is False, "the trash is empty now"
 
 
 def test_a_skipped_day_of_a_series_comes_back(ag):
     ag.apply_action("add_event", {"title": "Flute", "date": "2026-10-08", "startTime": "18:00", "repeat": "weekly"})
     said("delete_event", {"title": "Flute", "date": "2026-10-15"})
     assert "2026-10-15" in _rows(ag, "Flute")[0]["repeat"].get("skip", [])
-    ag.apply_action("undo_delete_event", {"title": "flute"})
+    ag.apply_action("restore_event", {"title": "flute"})
     assert "2026-10-15" not in (_rows(ag, "Flute")[0]["repeat"].get("skip") or [])
 
 
@@ -101,7 +101,7 @@ def test_a_series_cut_short_comes_back(ag):
                                     "until": "2027-06-30"})
     said("delete_event", {"title": "Piano", "from": "2027-01-01"})
     assert _rows(ag, "Piano")[0]["repeat"]["until"] == "2026-12-31"
-    ag.apply_action("undo_delete_event", {})
+    ag.apply_action("restore_event", {})
     assert _rows(ag, "Piano")[0]["repeat"]["until"] == "2027-06-30"
 
 
@@ -110,7 +110,7 @@ def test_the_manifest_declares_the_restore():
     from pathlib import Path
     import widgets.agenda as pkg
     acts = json.loads((Path(pkg.__file__).parent / "manifest.json").read_text("utf-8"))["actions"]
-    assert "undo_delete_event" in acts and acts["undo_delete_event"].get("confirm") is False
+    assert "restore_event" in acts and acts["restore_event"].get("confirm") is False
 
 
 def test_a_stretch_asked_by_its_length_searches_the_stretch(ag):

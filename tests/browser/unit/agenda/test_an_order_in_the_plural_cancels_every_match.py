@@ -4,7 +4,7 @@ set, never «which one?» (node 2.916), and since V2-965 the set is the ids the 
 Live, 2026-10-28 16:43 (T11-T15): another agent had written 176 one-day «Comedor del niño» rows into his Google
 calendar by mistake. Four turns of «hay que quitarlas todas» were each answered with «Which one exactly?». The order
 is now ONE act over the ids of every row it names (asked once, naming each: see
-`test_every_row_act_names_its_row_by_id`); one trash entry holds the set (`undo_delete_event` brings all back), Google
+`test_every_row_act_names_its_row_by_id`); one trash entry holds the set (`restore_event` brings all back), Google
 is asked row by row and a row it refuses STAYS. A title is no key of the act: nothing is ever cancelled because a
 word looked like it, and an empty selector never means «every».
 
@@ -72,7 +72,7 @@ def test_restore_brings_the_whole_set_back_as_one(agenda, monkeypatch):
     _seed(agenda, _rows(3))
     agenda.apply_action("delete_event", {"meetingIds": _ids(agenda)})
     assert len(agenda.load_db()["meetings"]) == 1
-    agenda.apply_action("undo_delete_event", {})
+    agenda.apply_action("restore_event", {})
     assert len(agenda.load_db()["meetings"]) == 4
 
 

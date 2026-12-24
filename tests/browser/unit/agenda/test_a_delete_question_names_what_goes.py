@@ -54,11 +54,11 @@ def test_a_days_sweep_names_its_rows_the_day_in_words_and_the_calendar(agenda):
 
 def test_what_the_sweep_takes_comes_back_as_the_question_says(agenda):
     """«If you change your mind, I can bring them back» is TRUE: the sweep leaves one trash entry and
-    `undo_delete_event` puts the day back (the agenda goes direct, a bounded trash undoes it — CRIT-C3)."""
+    `restore_event` puts the day back (the agenda goes direct, a bounded trash undoes it — CRIT-C3)."""
     from widgets.agenda import data as ag
     ag.apply_action("clear_range", {"from": DAY, "to": DAY})
     assert not [m for m in ag.load_db().get("meetings", []) if m.get("date") == DAY]
-    ag.apply_action("undo_delete_event", {})
+    ag.apply_action("restore_event", {})
     assert sorted(m["title"] for m in ag.load_db().get("meetings", []) if m.get("date") == DAY) == sorted(EVENTS)
 
 
