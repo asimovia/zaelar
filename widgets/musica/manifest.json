@@ -13,7 +13,7 @@
       "playing_id": {"type": "id", "follows": "video"},
       "muted": {"type": "bool", "follows": ["muted", "file_muted", "file_seq"]},
       "volume": {"type": "int:0-100", "follows": "volume"},
-      "screen": {"type": "enum:now|library|queue|playlist|collection|search|artist|album|connect", "follows": "view", "rest": "library"},
+      "screen": {"type": "enum:home|now|library|queue|playlist|collection|search|artist|album|connect", "follows": "view", "rest": "home"},
       "title": {"type": "text:60", "follows": "title", "rest": ""}
     },
     "facts": {"audio_blocked": {"tell": "music.audio_blocked"}}
@@ -636,6 +636,7 @@
       "view": {
         "kind": "section",
         "values": [
+          "home",
           "now",
           "library",
           "queue",

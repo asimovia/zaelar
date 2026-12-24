@@ -243,9 +243,9 @@ def test_what_the_widget_reports_it_shows_cannot_carry_the_link():
     """The card tells the server what it shows (the state line, the session replay) through DECLARED fields only: a
     face, two tabs, a folder and the open chat's name — none is the link, and the client fills them from the header."""
     man = json.loads((pathlib.Path(__file__).parents[4] / "widgets" / "mensajeria" / "manifest.json").read_text())
-    assert set(man["state"]["report"]) == {"thread_open", "screen", "kind", "platform", "folder"}
+    assert set(man["state"]["report"]) == {"thread_open", "screen", "kind", "platform", "folder", "tab"}
     js = (pathlib.Path(__file__).parents[4] / "widgets" / "mensajeria" / "widget.js").read_text()
-    assert "ctx.state({thread_open, screen, kind, platform, folder}" in js and "gilnk" not in js
+    assert "ctx.state({thread_open, screen, kind, platform, folder, tab}" in js and "gilnk" not in js
     from widgets.mensajeria import data as md
     link_box.put("telegram", TG, SECRET)
     said = md.facts({"platform": "telegram", "chat": {"platform": "telegram", "chatId": TG}}, {}, {"threads": {}})

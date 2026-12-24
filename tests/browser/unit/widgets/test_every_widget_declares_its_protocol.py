@@ -107,7 +107,7 @@ _GENERIC_RESOLVER = {("contactos", "contact"), ("contactos", "members"), ("archi
                      ("map", "place")}
 #: Targets the card cannot confirm (`done_when_unreadable`): its report does not carry what they move yet (the state's
 #: level 1 adds those fields). Shrinks only.
-_UNCONFIRMED = {("mensajeria", "folder"), ("mensajeria", "group_tab"), ("mensajeria", "more"), ("mensajeria", "tab"),
+_UNCONFIRMED = {("mensajeria", "more"), ("mensajeria", "tab"),
                 ("agenda", "back"), ("agenda", "day"), ("agenda", "list"), ("agenda", "meeting"),
                 ("contactos", "list"), ("archivos", "file_folder"), ("archivos", "search_cleared"),
                 ("documento", "section"), ("youtube", "channel_tab"), ("youtube", "filter"),

@@ -126,7 +126,7 @@ def test_what_the_brain_reads_is_that_it_is_open_and_how_many_never_a_row(box):
     said = picker.describe(face)
     assert "60" in said and "anna" in said and "w_handle" not in said and "Roca" not in said
     man = json.loads((ROOT / "widgets" / "mensajeria" / "manifest.json").read_text())
-    assert set(man["state"]["report"]) == {"thread_open", "screen", "kind", "platform", "folder"}, "no field of the report can carry a row"
+    assert set(man["state"]["report"]) == {"thread_open", "screen", "kind", "platform", "folder", "tab"}, "no field of the report can carry a row"
     assert "w_handle" not in json.dumps(box.facts({"platform": "all"}, {}, box.load_db()))
 
 
