@@ -103,13 +103,14 @@ def test_whatsapp_a_phone_becomes_the_jid_the_bridge_keys_the_chat_by(card, monk
     orders = _open_and_send(card, monkeypatch, "whatsapp", "34600000101")
     seen = []
 
-    async def send(chat_id, text, files):
-        seen.append(chat_id)
-        return {"messageId": "m1"}
+    async def send(chat_id, text, files, account=""):
+        seen.append((chat_id, account))
+        return {"messageId": "m1", "accountId": account}
+    monkeypatch.setattr(wa, "_account_id", "an-account")
     monkeypatch.setattr(wa, "_send", send)
     monkeypatch.setattr(wa, "_send_inbox", _Inbox(orders))
     asyncio.run(wa._drain_sends())
-    assert seen == ["34600000101@s.whatsapp.net"]
+    assert seen == [("34600000101@s.whatsapp.net", "an-account")]
     _one_conversation(card, "whatsapp", "34600000101@s.whatsapp.net")
 
 
