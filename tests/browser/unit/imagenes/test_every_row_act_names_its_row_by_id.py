@@ -54,7 +54,7 @@ def test_a_spoken_place_or_title_resolves_to_the_pictures_id(viewer):
 def test_an_id_no_picture_has_is_refused(viewer):
     for rid in ("https://img.invalid/z.jpg", "2", "Empty beach"):
         got = viewer.apply_action("select", {"url": rid})
-        assert got["ok"] is False and "En pantalla:" in got["error"], rid
+        assert got["ok"] is False and got["error"] == "not_on_screen" and got["on_screen"][0]["no"] == 1, rid
 
 
 def test_replacing_a_slideshow_with_local_files_starts_still(viewer, monkeypatch):
@@ -90,7 +90,7 @@ def test_an_empty_append_speaks_its_own_refusal(viewer, monkeypatch, lang, messa
     monkeypatch.setenv("ZAELAR_LANGUAGE", lang)
     reply = viewer.apply_action("add", {"items": PICS})
     assert reply["say"] == "widgets.imagenes.refusal_no_new"
-    assert reply["error"] == message
+    assert reply["error"] == "no_new" and reply["detail"] == message
 
 
 def test_a_printed_position_binds_to_one_picture_even_when_the_sites_match(viewer):

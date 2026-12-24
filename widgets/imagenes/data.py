@@ -17,8 +17,7 @@ from __future__ import annotations
 
 import os
 
-from .. import say as _say, store
-from . import held as _held
+from .. import store
 
 WIDGET_ID = "imagenes"
 DB_VERSION = 1
@@ -56,6 +55,7 @@ def _clean(it) -> dict:
         "page": str(it.get("page") or "").strip()[:400],
         "w": _n(it.get("w")), "h": _n(it.get("h")),
         "weight": str(it.get("weight") or "").strip()[:16],
+        **({"local": True} if it.get("local") is True else {}),   # on this computer: the card names it in his language
     }
 
 
@@ -115,10 +115,6 @@ def _by_url(items: list, url) -> "int | None":
     return next((k for k, it in enumerate(items) if want and it.get("url") == want), None)
 
 
-def _menu(items: list) -> str:
-    return " · ".join(f"{i}: {str(it.get('title') or it.get('site') or '?')[:40]}" for i, it in enumerate(items[:6], 1))
-
-
 def prompt_digest() -> str:
     """Which picture is IN FRONT, as a fact the brain reads (open cards only, `refs.prompt_digest`).
 
@@ -132,7 +128,9 @@ def prompt_digest() -> str:
     i = int(db.get("i") or 0)
     cur = items[i] if i < len(items) else {}
     name = str(cur.get("title") or cur.get("site") or "").strip()
-    front = f"EN EL VISOR: nº {i + 1} de {len(items)}" + (f" — «{name[:70]}»" if name else "")
+    site = "this computer" if cur.get("local") else str(cur.get("site") or "").strip()
+    front = (f"IN THE VIEWER: no. {i + 1} of {len(items)}" + (f" — «{name[:70]}»" if name else "")
+             + (f" (from {site[:40]})" if site and site != name else ""))
     from widgets import refs as _refs           # a digest replaces the items line in the brief: keep the pictures
     return "\n".join(x for x in (front, _refs.items_line("imagenes")) if x)
 
@@ -143,7 +141,7 @@ def ref_index() -> list[dict]:
     db = _load()
     out = []
     for k, it in enumerate(db.get("items") or [], 1):
-        label = str(it.get("title") or "").strip() or str(it.get("site") or "").strip() or f"foto {k}"
+        label = str(it.get("title") or "").strip() or str(it.get("site") or "").strip() or f"#{k}"
         out.append({"id": it["url"], "label": label, "field": "url", "no": k, "hint": str(it.get("site") or "").strip()})
     return out
 
@@ -160,154 +158,27 @@ def _local_files() -> list:
     except OSError:
         return []
     return [{"url": f"/widgets/{WIDGET_ID}/asset/{n}", "title": os.path.splitext(n)[0],
-             "site": "en este equipo", "page": ""} for n in names[:_MAX]]
+             "site": "", "page": "", "local": True} for n in names[:_MAX]]
 
 
-def _refused(what: str, error: str, n: int = 0) -> dict:
-    """A refusal: `error` is for the model, `say` the bundle key the operator hears (`refusal_line.speakable`)."""
-    return {"ok": False, "say": f"widgets.imagenes.refusal_{what}", "error": error, "n": n}
+def _refused(what: str, detail: str, n: int = 0, **extra) -> dict:
+    """A refusal: `error` is its code, `detail` says it to the model in English, `say` is the bundle key the operator
+    hears (`refusal_line.speakable`)."""
+    return {"ok": False, "say": f"widgets.imagenes.refusal_{what}", "error": what, "detail": detail, "n": n, **extra}
+
+
+from .actions import (_a_show, _a_add, _a_local, _a_move as _a_select, _a_wallpaper,  # noqa: E402 — they read this module
+                      _a_wallpaper_clear, _a_slideshow, _a_slideshow_stop, _a_clear)
+
+_a_next = _a_previous = _a_select   # one move, three names: by position, forward, back
+ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}
 
 
 def apply_action(action: str, payload: dict = None) -> dict:
-    p = payload or {}
-    a = str(action or "").strip().lower()
-    db = _load()
-    items = db.get("items") or []
-
-    if a == "show":
-        rows = _rows(p.get("items"))
-        # An empty `show` must not blank a set that IS on screen: the operator would be left staring at an
-        # empty card with no way back, and the honest report is that nothing was found (V2-377's lesson,
-        # applied to pictures). But a set already held that answers the request IS the show (`held`).
-        if not rows and not (held := _held.answers_show(db, p)):
-            return _refused("none", "no llegó ninguna imagen", len(items))
-        db["set_seq"] = int(db.get("set_seq") or 0) + 1   # one more set on screen: the end state of a show
-        if not rows:
-            store.save(WIDGET_ID, _clamp(db))
-            return held
-        db.update({"items": rows, "i": 0, "auto": False,   # a fresh set starts STILL (V2-589)
-                   "title": " ".join(str(p.get("title") or p.get("query") or "").split())[:120],
-                   "query": " ".join(str(p.get("query") or "").split())[:120],
-                   "source": str(p.get("source") or "")[:40]})
-        store.save(WIDGET_ID, _clamp(db))
-        return {"ok": True, "n": len(rows), "shown": rows[0].get("title") or rows[0].get("site") or ""}
-
-    if a == "add":
-        rows = _rows(items + _rows(p.get("items")))
-        added = len(rows) - len(items)
-        if not added:
-            error = _say.say("imagenes", "refusal_no_new", "No new picture fits in this set.")
-            return _refused("no_new", error, len(items))
-        if not items:  # The first append after clearing starts a different set.
-            db["set_seq"] = int(db.get("set_seq") or 0) + 1
-        db["items"] = rows
-        store.save(WIDGET_ID, _clamp(db))
-        return {"ok": True, "added": added, "n": len(rows)}
-
-    if a == "local":
-        rows = _rows(_local_files())
-        if not rows:
-            return _refused("no_local", "no hay imágenes guardadas en este equipo", len(items))
-        db.update({"items": rows, "i": 0, "auto": False, "title": _say.say("imagenes", "saved_title", "Saved images"), "query": "", "source": "local",
-                   "set_seq": int(db.get("set_seq") or 0) + 1})
-        store.save(WIDGET_ID, _clamp(db))
-        return {"ok": True, "n": len(rows), "source": "local"}
-
-    if a in ("select", "next", "previous"):
-        if not items:
-            return _refused("empty", "no hay ninguna imagen en pantalla")
-        if a == "select":
-            # An explicit choice STOPS the slideshow: a viewer that keeps advancing after the operator picked
-            # a photo is fighting the operator (V2-551's rule). next/previous keep it — same gesture as the pase.
-            if db.get("auto"):
-                db["auto"] = False
-            k = _by_url(items, p.get("url"))
-            if k is None:
-                # The refusal NAMES what is on screen (V2-463): with the choices in the error, the next model turn
-                # can actually pick one (through its id, which `ref_index` gives).
-                pide = ("dime cuál (su url)" if not str(p.get("url") or "").strip()
-                        else f"no encuentro «{str(p.get('url'))[:60]}»")
-                return {"ok": False, "error": f"{pide}. En pantalla: {_menu(items)}", "n": len(items)}
-        elif a == "next":
-            k = (int(db.get("i") or 0) + 1) % len(items)
-        else:
-            k = (int(db.get("i") or 0) - 1) % len(items)
-        db["i"] = k
-        store.save(WIDGET_ID, _clamp(db))
-        cur = items[k]
-        return {"ok": True, "i": k + 1, "n": len(items),
-                "shown": cur.get("title") or cur.get("site") or "", "url": cur.get("url") or ""}
-
-    if a in ("wallpaper", "set_wallpaper"):
-        # V2-641 — «usa la número 3 de fondo»: the DESKTOP wallpaper is set from the picture the operator is
-        # looking at, named by its id exactly like `select` (its url — a number or title resolved to it — or, with none, the one
-        # currently shown). The widget only RESOLVES; the persisted value goes through config.settings'
-        # sanitizer (the CSS-injection seam), and the live push rides the same widget event channel as show/close.
-        if not items:
-            return _refused("empty", "no hay ninguna imagen en pantalla que poner de fondo")
-        wants = str(p.get("url") or "").strip()
-        k = _by_url(items, wants)
-        if k is None:
-            if wants:
-                return {"ok": False, "error": f"no encuentro «{wants[:60]}». En pantalla: {_menu(items)}", "n": len(items)}
-            k = int(db.get("i") or 0)          # «ponla de fondo» → the one being viewed
-        it = items[k]
-        url = str(it.get("url") or it.get("thumb") or "").strip()
-        # The framework owns persistence + the live push (widgets/desktop_props.py): data.py stays
-        # stdlib-only, which the validator enforces — importing `config` here is how this broke on day one.
-        from widgets import desktop_props as _props
-        stored = _props.set_wallpaper(url, str(it.get("title") or ""))
-        if not stored.get("url"):
-            return {"ok": False, "error": "esa imagen no tiene una URL utilizable como fondo", "n": len(items)}
-        db["i"] = k                            # the viewer shows what the desktop now wears
-        store.save(WIDGET_ID, _clamp(db))
-        out = {"ok": True, "wallpaper": stored["url"], "i": k + 1, "n": len(items),
-               "shown": it.get("title") or it.get("site") or ""}
-        if stored.get("copied") is False:
-            out["warning"] = (f"{it.get('site') or 'ese sitio'} no me deja descargar la imagen: el fondo puede no "
-                              "verse. Dilo así y ofrece otra de las que hay en pantalla")
-        try:
-            w, hgt = int(it.get("w") or 0), int(it.get("h") or 0)
-            if 0 < w < 1200:
-                out["note"] = (f"la imagen es pequeña ({w}x{hgt}) y puede verse borrosa de fondo; "
-                               "puedo buscar una más grande")
-        except Exception:
-            pass
-        return out
-
-    if a in ("wallpaper_clear", "clear_wallpaper"):
-        from widgets import desktop_props as _props
-        _props.clear_wallpaper()          # clearing nothing is a no-op, not a write
-        return {"ok": True, "wallpaper": ""}
-
-    if a == "slideshow":
-        # V2-589 — the capability the model PROMISED four times in one live session («voy a ponerlas en modo
-        # presentación») with zero tools behind it: it did not exist, so narrating was the only move available.
-        # The index stays server-owned; widget.js only re-arms a timer that calls the ordinary `next`.
-        if not items:
-            return _refused("empty", "no hay ninguna imagen en pantalla que pasar")
-        if len(items) < 2:
-            return {"ok": False, "error": "solo hay una imagen — no hay nada que pasar", "n": 1}
-        try:
-            every = int(p.get("every_s") or 0)
-        except Exception:  # noqa: BLE001
-            every = 0
-        db["auto"] = True
-        db["every_s"] = max(2, min(60, every)) if every else int(db.get("every_s") or 6)
-        store.save(WIDGET_ID, _clamp(db))
-        return {"ok": True, "auto": True, "every_s": db["every_s"], "n": len(items)}
-
-    if a == "slideshow_stop":
-        was = bool(db.get("auto"))
-        db["auto"] = False
-        store.save(WIDGET_ID, _clamp(db))
-        return {"ok": True, "auto": False, "was_running": was, "n": len(items)}
-
-    if a == "clear":
-        store.save(WIDGET_ID, {**_seed(), "set_seq": int(db.get("set_seq") or 0) + 1})
-        return {"ok": True, "n": 0}
-
-    return {"ok": False, "error": f"acción desconocida: {action}"}
+    handler = ACTIONS.get(action) if isinstance(action, str) else None
+    if handler is None:
+        return {"ok": False, "error": "unknown_action", "action": action}
+    return handler(action, dict(payload or {}))
 
 
 def facts(order: dict, report: dict, store: dict) -> dict:

@@ -53,6 +53,7 @@
   },
   "actions": {
     "show": {
+      "hint": "replaces the set; the first picture large",
       "direct": true,
       "desc": "enseña un conjunto de fotos (reemplaza lo que hubiera) y deja la primera en grande",
       "payload": {
@@ -78,6 +79,7 @@
       }
     },
     "add": {
+      "hint": "adds pictures, keeps the set",
       "fills": ["items"],
       "done_when": {"widget": "imagenes", "collection": "items", "where": {"url": "{url}"}, "expect": "present"},
       "direct": true,
@@ -104,6 +106,7 @@
       }
     },
     "next": {
+      "hint": "next picture",
       "done_when": {"widget": "imagenes", "field": "report.shown", "expect": "changed"},
       "direct": true,
       "desc": "pasa a la foto siguiente",
@@ -111,6 +114,7 @@
       "view": true
     },
     "previous": {
+      "hint": "previous picture",
       "done_when": {"widget": "imagenes", "field": "report.shown", "expect": "changed"},
       "direct": true,
       "desc": "vuelve a la foto anterior",
@@ -118,6 +122,7 @@
       "view": true
     },
     "local": {
+      "hint": "pictures saved on this computer; no web search",
       "direct": true,
       "desc": "abre las imágenes guardadas en este equipo (no busca en la web)",
       "payload": {},
@@ -138,6 +143,7 @@
       }
     },
     "slideshow": {
+      "hint": "pictures advance on their own",
       "direct": true,
       "desc": "pasa las fotos SOLAS (modo presentación) cada pocos segundos, en bucle",
       "payload": {
@@ -186,11 +192,9 @@
   "name": "Imágenes",
   "aliases": [
     "imágenes",
-    "fotos",
     "fondo de pantalla",
     "wallpaper",
     "el visor de fotos",
-    "la galería",
     "visor de imágenes",
     "images",
     "pictures",

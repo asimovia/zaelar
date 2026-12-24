@@ -154,9 +154,8 @@ def test_las_acciones_declaradas_son_EXACTAMENTE_las_que_hace(data):
     with open(os.path.join(here, "manifest.json"), encoding="utf-8") as fh:
         m = json.load(fh)
     declaradas = set(m["actions"])
-    for a in declaradas:
-        assert data.apply_action(a, {}) .get("error") != f"acción desconocida: {a}", a
-    assert data.apply_action("inventada", {})["ok"] is False
+    assert declaradas == set(data.ACTIONS), "the table is the dispatch the gate reads"
+    assert data.apply_action("inventada", {}) == {"ok": False, "error": "unknown_action", "action": "inventada"}
 
 
 def test_los_items_en_pantalla_se_pueden_nombrar_por_voz(data):
@@ -190,14 +189,14 @@ def test_un_select_sin_item_pide_y_ENSEÑA_el_menu(data):
     data.apply_action("show", {"items": _items(2)})
     r = data.apply_action("select", {})
     assert r["ok"] is False
-    assert "None" not in r["error"]
-    assert "dime cuál" in r["error"] and "1:" in r["error"] and "Ferrari" in r["error"]
+    assert r["error"] == "which_one" and "None" not in r["detail"]
+    assert r["on_screen"][0]["no"] == 1 and "Ferrari" in r["on_screen"][0]["title"]
 
 
 def test_un_select_imposible_dice_que_no_y_enseña_lo_que_hay(data):
     data.apply_action("show", {"items": _items(2)})
     r = data.apply_action("select", {"url": "un koala"})
-    assert r["ok"] is False and "koala" in r["error"] and "1:" in r["error"]
+    assert r["ok"] is False and r["error"] == "not_on_screen" and "koala" in r["detail"] and r["on_screen"]
 
 
 # ── V2-465 — keyboard ────────────────────────────────────────────────────────────────────────────────────
@@ -236,10 +235,10 @@ def test_el_ritmo_se_acota_a_2_60_segundos(data):
 
 def test_sin_fotos_o_con_una_sola_se_niega_y_lo_dice(data):
     r = data.apply_action("slideshow", {})
-    assert not r["ok"] and "no hay" in r["error"]
+    assert not r["ok"] and r["error"] == "empty"
     data.apply_action("show", {"items": _items(1)})
     r = data.apply_action("slideshow", {})
-    assert not r["ok"] and "una imagen" in r["error"]
+    assert not r["ok"] and r["error"] == "one_only"
 
 
 def test_elegir_una_foto_PARA_el_pase(data):
@@ -329,7 +328,7 @@ def test_no_item_means_the_picture_being_viewed(data, wall):
 def test_a_lost_reference_names_the_choices(data, wall):
     data.apply_action("show", {"items": _items(2)})
     r = data.apply_action("wallpaper", {"url": "la del cañón"})
-    assert not r["ok"] and "En pantalla:" in r["error"], "the refusal must NAME the choices (V2-463)"
+    assert not r["ok"] and r["error"] == "not_on_screen" and r["on_screen"], "the refusal must NAME the choices (V2-463)"
 
 
 def test_a_small_image_warns_it_will_blur(data, wall):
@@ -351,7 +350,7 @@ def test_clearing_removes_the_wallpaper_everywhere(data, wall):
 
 def test_an_empty_viewer_answers_honestly(data, wall):
     r = data.apply_action("wallpaper", {"url": _u(0)})
-    assert not r["ok"] and "no hay ninguna imagen" in r["error"]
+    assert not r["ok"] and r["error"] == "empty"
 
 
 def test_clearing_a_saved_set_preserves_the_store_schema(data):

@@ -55,3 +55,27 @@ can be dragged (a drag is not a click), and the current photo's thumbnail scroll
 ⚠️ No backticks inside the injected `<style>` template: one in a comment killed the whole module (caught by 4.213).
 
 - Clearing the displayed set keeps its schema version so the reset remains a normal save.
+
+## V2-980-T15 (2026-12-24) — one owner per name, refusals by code
+
+- **Aliases:** «fotos» and «la galería» named both this viewer and the `fotos` gallery (an alias belongs to exactly
+  one piece, `widgets/aliases.py`). They stay with `fotos`, his imported library; this card keeps «el visor de
+  fotos», «imágenes», «photo viewer». Keywords «foto(s)» stay: they route «una foto del Ferrari» here.
+  «gallery» stays here (no other card holds it). Open: in Spanish «galería» is `fotos`, in English «gallery» is
+  this viewer; one of the two should move, measured first.
+- **Words of one language out of the data:** a local picture's row carried `site: "en este equipo"`, painted as is
+  in any language; it now carries `local: true` and the card says `widgets.imagenes.this_computer`. The thumbnail's
+  fallback title is `widgets.imagenes.photo_n`. The digest the model reads is English and names the picture's site.
+- **Refusals:** `error` is a code (`none`, `no_new`, `no_local`, `empty`, `which_one`, `not_on_screen`,
+  `one_only`, `no_usable_url`, `unknown_action`) with an English `detail`; a missing pick lists `on_screen`
+  (number, url, title) so the next call can name one. The dispatch is a table (`actions.py`); the two undeclared
+  aliases `set_wallpaper` / `clear_wallpaper` had no caller and are gone.
+- **Left, its class written:** `held.py` decides by word overlap whether an empty `show` asks for the set on
+  screen; the empty `show` comes from the core's promise repair, which goes away with INI-104.
+
+### What it reads from the engine (seams)
+
+`widgets.store` · `widgets.say` (the operator's lines: `refusal_no_new`, `saved_title`) · `widgets.refs.items_line`
+(the digest) · `widgets.desktop_props` (`set_wallpaper`, `clear_wallpaper`). The card: `ctx.t`, `ctx.action`,
+`ctx.state`. The engine reads from it: `view_data`, `apply_action`, `spec_call`, `ref_index`, `prompt_digest`,
+`facts`; its pictures come from the turn tool `show_images` (`fill`).

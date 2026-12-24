@@ -1333,6 +1333,8 @@
  "widgets.imagenes.prev": "Anterior",
  "widgets.imagenes.preview": "· vista previa",
  "widgets.imagenes.preview_hint": "El original ya no carga; esta es la copia del buscador, más pequeña.",
+ "widgets.imagenes.this_computer": "En este equipo",
+ "widgets.imagenes.photo_n": "Foto {n}",
  "widgets.mensajeria._days": " días",
  "widgets.mensajeria._to_handle": " que atender ✓",
  "widgets.mensajeria.activity_": "Actividad · ",

@@ -1333,6 +1333,8 @@
  "widgets.imagenes.prev": "Previous",
  "widgets.imagenes.preview": "· preview",
  "widgets.imagenes.preview_hint": "The original no longer loads; this is the search engine's smaller copy.",
+ "widgets.imagenes.this_computer": "On this computer",
+ "widgets.imagenes.photo_n": "Photo {n}",
  "widgets.mensajeria._days": " days",
  "widgets.mensajeria._to_handle": " to handle ✓",
  "widgets.mensajeria.activity_": "Activity · ",

@@ -98,7 +98,7 @@ CEILINGS["map"] = (1794, 1275)   # V2-980 T2–T6: a guided trip — its route, 
 #                                  `drive.js`, `guidance.js`); nothing found unused
 CEILINGS["contactos"] = (4628, 1617)   # js +5 2026-12-21 (921cfbd2e): a position resolves from the row ids on screen
 CEILINGS["documento"] = (709, 418)     # js +18 2026-12-21 (4593e25e3…9f3c44f46): a source passage is found again
-CEILINGS["imagenes"] = (372, 250)      # py +2 2026-12-21 (261c26799): a continuation follows what the viewer shows
+CEILINGS["imagenes"] = (417, 252)      # py +2 2026-12-21 (261c26799): a continuation follows what the viewer shows; +47 py +2 js 2026-12-24 V2-980-T15: its acts are a table (`actions.py`), a refusal carries its code and the pictures on screen, a local picture names this computer in his language
 CEILINGS["results"] = (3351, 1628)     # py +9 2026-12-21 (b534adf97…921cfbd2e): an act's row is named before its payload
 
 def _lines(p: Path) -> int:

@@ -115,11 +115,13 @@ export function render(el, data, ctx){
   // The operator asked for the source to be visible ("including the source itself"). It names the SITE
   // and links the PAGE, because a bare image URL tells you a CDN hostname and not who published it.
   const src = txt("div","imgsrc");
-  if(cur.site){
+  // A picture of this computer names it in his language (the row carries `local`, never a word of one language).
+  const site = cur.local ? tt("this_computer", null, "On this computer") : cur.site;
+  if(site){
     if(cur.page){
-      const a=document.createElement("a"); a.textContent=String(cur.site);
+      const a=document.createElement("a"); a.textContent=String(site);
       a.href=String(cur.page); a.target="_blank"; a.rel="noopener noreferrer"; src.appendChild(a);
-    } else src.appendChild(txt("span",null,String(cur.site)));
+    } else src.appendChild(txt("span",null,String(site)));
   }
   if(cur.w && cur.h) src.appendChild(txt("span","imgdim", `· ${cur.w}×${cur.h}`));
   if(cur.weight) src.appendChild(txt("span",null, `· ${cur.weight}`));
@@ -181,7 +183,7 @@ export function render(el, data, ctx){
     strip.dataset.strip="";                 // scrolls sideways on its own — the phone never wraps it
     items.forEach((it,k)=>{
       const b=txt("button","imgthumb"+(k===i?" on":""));
-      b.title=String(it.title||it.site||`Foto ${k+1}`);
+      b.title=String(it.title||it.site||tt("photo_n", {n: k+1}, `Photo ${k+1}`));
       const t=document.createElement("img");
       t.src=String(it.thumb||it.url||""); t.alt=""; t.loading="lazy"; t.referrerPolicy="no-referrer";
       t.draggable=false;   // the browser's own image drag cancelled the strip's drag after a few pixels
