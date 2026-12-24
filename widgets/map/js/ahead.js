@@ -2,20 +2,21 @@
 // start, every 3 min and after a reroute); the screen draws it and says each item once, from its own positions like
 // the turns, through the out-of-turn mouth (`announce`, kind alert: his mute keeps alerts). Several items in one
 // stretch are one warning. What the engine marks as not to be said (old, another kind, its way unknown) is only drawn.
-const EVERY_MS = 180000, STRETCH_M = 1000, STOP_GAP_MS = 15000, RUN_MS = 5000;
+const EVERY_MS = 180000, STOPPED_MS = 30000, STRETCH_M = 1000, STOP_GAP_MS = 15000, RUN_MS = 5000;
 const NAMES = {stopped:"stopped vehicle", accident:"accident", obstacle:"obstacle on the road", congestion:"slow traffic",
   closure:"road closed", lane_closed:"lane closed", camera:"fixed speed camera on this road",
   camera_section:"average speed camera", works:"roadworks", weather:"bad weather", other:"incident"};
 
 export function roadAhead(ctx, target, t, mark, lost){
-  let items = [], asked = 0, revision = "", pending = false, stopped = false, run = null, along = null;
+  let items = [], asked = 0, revision = "", pending = false, stopped = false, run = null, along = null, told = false;
   const said = new Set();          // per trip: a reroute does not say again what was said
   const ask = async (fix, screen) => {
     pending = true; asked = Date.now();
+    const sent = stopped;
     try{
       const got = await ctx.action("road_beat", {trip:target.trip, route:revision, dev:screen, stopped,
         at:{lat:fix.lat, lon:fix.lon}});
-      if(got?.ok){ items = got.items || []; show(); }
+      if(got?.ok){ items = got.items || []; show(); told = sent; }
       else if(got?.error === "route_unknown") lost();       // an engine that no longer has this route: ask a new one
     }catch(_){ /* the next beat asks again */ }
     pending = false;
@@ -54,7 +55,8 @@ export function roadAhead(ctx, target, t, mark, lost){
       if(!run || Date.now() - run.t >= RUN_MS){ along = run ? (run.left - left) / ((Date.now() - run.t) / 1000) : null; run = {left, t:Date.now()}; }
       const speed = Number.isFinite(fix.speed) ? fix.speed : along;
       if(speed === null ? stopped : stopped ? speed > 2 : speed < 1 && (!asked || Date.now() - asked > STOP_GAP_MS)){ stopped = !stopped; asked = 0; }
-      if(!pending && Date.now() - asked > EVERY_MS) ask(fix, screen);
+      // one beat at a time; a state the engine has not taken (its beat lost) is sent again on the next fix
+      if(!pending && (stopped !== told || Date.now() - asked > (stopped ? STOPPED_MS : EVERY_MS))) ask(fix, screen);
       const reach = Math.max(2000, (fix.speed || 0) * 60);        // about 2 km or a minute ahead, whichever is farther
       const kept = items.filter(x => (x.end ?? x.left) < left + 50);   // all of it passed: off the map
       if(kept.length !== items.length){ items = kept; show(); }

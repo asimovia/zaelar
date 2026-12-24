@@ -219,5 +219,11 @@
   pasar por casa de Ana» neither (0 of 4: `start_task`, or it asks where); in English «don't tell me about the petrol
   station» calls nothing (0 of 10), and «tell me when I pass Ana's house» calls `tell_place` 8 of 10 but answers
   «you've just passed Ana's house» in 7 of those 8, the receipt saying it is a setting for later trips.
+- A place saved by its address or a pin carries no way (only `here` knows which way he was going): with its notice
+  on it is said from either carriageway. His answer gives a place of his by its name and distance only.
+- Stopped, the screen beats every 30 s and the engine takes a stop as where he is only while its last beat is at
+  most 60 s old (`STOP_S`): a locked screen, and he drove off, is refused and said. A state beat that fails (a
+  tunnel) is sent again on the next fix, one at a time. The 30 s beats read no source before its period (a good
+  read holds 180 s; a failed one is tried again after 30 s, as before).
 - Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
   today); written as a limit.

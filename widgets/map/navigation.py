@@ -306,17 +306,18 @@ _SAID = {"place": "his saved place", "stopped": "stopped vehicle", "congestion":
          "weather": "bad weather", "obstacle": "obstacle on the road", "other": "incident"}
 
 
-FRESH_S = 20          # moving, a beat this old is still where he is for `learn here`; stopped, his last beat is
+FRESH_S = 20          # moving, a beat this old is still where he is for `learn here`
+STOP_S = 60           # stopped, the screen beats every 30 s: a stop with no beat for longer is a silent screen, not him
 
 
 def where_he_is(db):
-    """Where he is for `learn here`: the trip's last beat if he is stopped (the screen beats when he stops and when he
-    moves again) or it is seconds old, with the way the route runs there and its road; else (None, why)."""
+    """Where he is for `learn here`: the trip's last beat if it is seconds old, or a stop's while the screen keeps
+    beating (every 30 s stopped; a locked screen and he drove off: no beats, refused), with the way the route runs there and its road; else (None, why)."""
     g = db.get("guidance")
     if not g:
         return None, "here_no_trip"
     here, now = _HERE.get(g["trip"]) or {}, time.time()
-    if not (at := here.get("at")) or at["t"] < now - POSITION_S or not (at["stopped"] or at["t"] >= now - FRESH_S):
+    if not (at := here.get("at")) or at["t"] < now - (STOP_S if at["stopped"] else FRESH_S):
         return None, "here_unknown"
     on = (route := _prepared(here.get("route"))) and beside.on_line(route, at["lat"], at["lon"], beside.PLACE_M)
     return {"lat": at["lat"], "lon": at["lon"], "way": on[1] if on else None, "road": on[2] if on else ""}, ""
@@ -330,10 +331,11 @@ def _forget():
 
 def _told(ahead):
     """His answer: each item with its road, distance, way, source and hour; a stretch with no data said as such."""
-    items = [{"what": f"his saved place «{x['name']}»" if x["kind"] == "place" else _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
-              "way": {"yours": "his way", "both": "both ways"}.get(x["way"], "way not confirmed"),
-              "since": _clock(x["since"]), "source": x["source"], **({"inside": "he is in it now"} if x.get("inside")
-                                                                    else {})} for x in ahead["items"]]
+    items = [{"what": f"his saved place «{x['name']}»", "km_ahead": round(x["ahead"] / 1000, 1)} if x["kind"] == "place"
+             else {"what": _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
+                   "way": {"yours": "his way", "both": "both ways"}.get(x["way"], "way not confirmed"),
+                   "since": _clock(x["since"]), "source": x["source"],
+                   **({"inside": "he is in it now"} if x.get("inside") else {})} for x in ahead["items"]]
     unread = sorted({r["source"] for r in ahead["read"] if not r["ok"]})
     no_data = [f"{g['km']} km without {g['gives']} data" + (" (its source did not answer)" if g["why"] == "unread"
                else "") for g in ahead["gaps"]]
@@ -343,8 +345,8 @@ def _told(ahead):
             "sources": sorted({r["source"] for r in ahead["read"] if r["ok"]}),
             "status": ("first say where there is no data (no_data, unread): there, nothing is known, which is never "
                        "«nothing listed»; then " if no_data or unread else "") +
-                      "say what is ahead as listed, nearest first, each with its source and hour; a way not confirmed "
-                      "is said as such; never that the road is clear"}
+                      "say what is ahead as listed, nearest first, each with its source and hour (his own saved place: its name and distance "
+                      "only); a way not confirmed is said as such; never that the road is clear"}
 
 
 def trip_act(action, db, p, *, get, stamp, save, location_on, fetch=None):

@@ -57,7 +57,7 @@ def test_save_where_he_is_only_stopped_or_seconds_old_and_named_by_his_road(trip
     clock[0] += 30
     assert learn({"here": True}) == {"refused": "here_unknown"}, "moving, a beat 30 s old is not where he is"
     beat(40.15, stopped=True)
-    clock[0] += 120                                         # stopped two minutes: his last beat is where he is
+    clock[0] += 45                                          # stopped, its beat under a minute old: where he is
     first = learn({"here": True})["place"]
     assert first["name"] == "Stop on the A-9" and first["way"] == 0 and first["tell"] is True, first
     assert (first["lat"], first["lon"]) == (40.15, EAST)
@@ -122,7 +122,7 @@ def test_the_heartbeat_gives_his_places_and_no_gap_for_them(trip):
     assert all(g["gives"] != "place" for g in got["gaps"]), "a place is no source: it counts in no gap"
     told = navigation.trip_act("road_ahead", db, {}, get=None, stamp=lambda x: 1, save=lambda _: None,
                                location_on=lambda: True, fetch=lambda url, **_: {"status": 503, "text": ""})
-    assert told["ahead"][0]["what"] == "his saved place «area»" and told["ahead"][0]["km_ahead"] == 5.6
+    assert told["ahead"][0] == {"what": "his saved place «area»", "km_ahead": 5.6}, "his place: its name and distance"
 
 
 def test_on_the_card_his_place_is_said_once_about_3_km_ahead_alone(card_page):
@@ -249,3 +249,58 @@ def test_on_the_card_each_saved_place_has_its_notice_toggle(his_store, card_page
     pg.click(button)
     pg.wait_for_timeout(300)
     assert data._load()["saved"][0]["tell"] is False and len(data._load()["saved"]) == 1, "quiet: it stays saved"
+
+
+def test_a_stop_is_where_he_is_only_while_the_screen_keeps_beating(trip):
+    """Stopped, the screen beats every 30 s; a stop whose last beat is over 60 s old is not where he is: a screen that
+    went silent (locked, then he drove off) is refused and said, never his point of minutes ago."""
+    db, clock, beat, learn = trip
+    beat(40.15, stopped=True)
+    clock[0] += 45
+    assert learn({"here": True})["place"]["name"] == "Stop on the A-9", "a beat 45 s old, stopped: where he is"
+    clock[0] += 30                                           # 75 s with no beat
+    assert learn({"here": True}) == {"refused": "here_unknown"}, "a silent screen is no stop"
+
+
+def test_stopped_the_screen_beats_every_30_s_and_a_lost_state_beat_is_sent_again_at_once(card_page):
+    """The beat of «moving again» lost (a tunnel): sent again on the next fix, never three minutes later, and one at a
+    time; stopped, a beat every 30 s, so the engine's 60 s holds while he stands."""
+    pg = card_page
+    route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""(route) => {
+      window.beats = []; window.fail = false; window.open = 0; window.most = 0;
+      let now = 1_000_000; Date.now = () => now; window.tick = ms => { now += ms; };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => {
+        if(name === 'directions') return route;
+        if(name !== 'road_beat') return {ok: true};
+        window.open++; window.most = Math.max(window.most, window.open);
+        await new Promise(r => setTimeout(r, 5)); window.open--;
+        window.beats.push([p.stopped, window.fail]);
+        if(window.fail) throw new Error('no network');
+        return {ok: true, items: []};
+      };
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
+        trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
+    }""", route)
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    def fix(speed, ms=2000):
+        pg.evaluate("([ms, f]) => { window.tick(ms); window.fix(f); }", [ms, {"lat": 40.05, "lon": -3.0, "accuracy": 5,
+                                                                          "speed": speed, "heading": 0}])
+        pg.wait_for_timeout(30)
+    fix(25)
+    for _ in range(9):                                       # 18 s standing: the stop beat
+        fix(0)
+    for _ in range(16):                                      # 32 s more standing: one more beat, every 30 s
+        fix(0)
+    stops = [b for b in pg.evaluate("() => window.beats") if b[0] is True]
+    assert len(stops) == 2, pg.evaluate("() => window.beats")
+    pg.evaluate("() => { window.fail = true; }")
+    fix(15)                                                  # off again: its beat lost
+    pg.evaluate("() => { window.fail = false; }")
+    fix(15)
+    beats = pg.evaluate("() => window.beats")
+    assert beats[-2:] == [[False, True], [False, False]], beats
+    assert pg.evaluate("() => window.most") == 1, "one beat at a time"
