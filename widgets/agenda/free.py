@@ -1,11 +1,9 @@
 """Free time on a day — the QUESTION «find me a free 45 minutes tomorrow afternoon» answered, nothing written.
 
-Demo passes 2026-09-28 (C2, three passes running): the question booked the meeting. `add_meeting`'s description
-said in so many words that finding a slot is a question, and it did not matter: the agenda had no action that
-FINDS time, so the model reached for the nearest one it had, which writes. An undeclared capability is not one the
-model can decline. This is that capability: the free stretches of a day, inside a window, at least as long as asked.
-Stdlib only; what is taken is the day's record (`day.record`), the one every reader of a day uses."""
+The daily record includes both appointments and timed tasks. Only a unique slot can
+supply an omitted time. A search result never grants permission to book."""
 from __future__ import annotations
+import time
 
 _DAY_START, _DAY_END = "08:00", "20:00"
 _MAX_SLOTS = 5
@@ -32,7 +30,7 @@ def _hhmm(v: int) -> str:
     return f"{v // 60:02d}:{v % 60:02d}"
 
 
-def _minutes(payload: dict) -> int:
+def _duration(payload: dict) -> int:
     for k in ("duration_min", "minutes", "duration", "length"):
         raw = payload.get(k)
         try:
@@ -40,7 +38,7 @@ def _minutes(payload: dict) -> int:
         except (TypeError, ValueError):
             v = _m(raw) or 0                       # «00:45»
         if v > 0:
-            return min(v, 12 * 60)
+            return v
     return 30
 
 
@@ -80,7 +78,7 @@ def _yes(v) -> bool:
 
 
 def find(db: dict, day: str, payload: dict) -> dict:
-    need = _minutes(payload)
+    need = min(_duration(payload), 12 * 60)
     lo, hi = _window(payload)
     taken = busy(db, day)
     if _yes(payload.get("after_last")) and taken:
@@ -97,34 +95,42 @@ def find(db: dict, day: str, payload: dict) -> dict:
                      for a, b in slots[:_MAX_SLOTS]],
             "busy": [{"from": _hhmm(s), "to": _hhmm(e), "title": t} for s, e, t in taken],
             "booked": False,
-            "note": "nothing was booked — say the free time and wait for him to ask to book it (add_meeting)"}
+            "note": "Availability only. Report the fit and stop unless booking was requested. A selection uses date from DAYS, startTime and endTime of that fit."}
 
 
 def remember(db: dict, res: dict, payload: dict) -> dict:
-    """Keep the first slot found, so «ok book it» books THAT (demo pass 109, C3: it lived only in the reply, the
-    reply went wrong, and the booking invented 11:45 beside a 15:00 the card knew about). Returns `res`."""
-    import time as _t
+    """Only a unique offer may supply an omitted time. A list has no implicit selection."""
     db.pop("proposed", None)  # Only the latest search can supply a booking.
     first = ((res or {}).get("free") or [{}])[0].get("first_fit") or ""
     if "-" in first:
         a, b = first.split("-", 1)
         db["proposed"] = {"date": res["date"], "startTime": a, "endTime": b, "minutes": res.get("minutes"),
-                          "at": _t.time()}
+                          "at": time.time(), "windows": [[s["from"], s["to"]] for s in res["free"]]}
     return res
 
 
-def with_the_slot_found(db: dict, payload: dict, resolve_date) -> dict:
-    """A booking that names no hour, right after this card found a slot (same day, or none said), takes that slot
-    — and spends it: a later booking with no hour is a new question, not the same slot twice."""
-    import time as _t
+def with_the_slot_found(db: dict, payload: dict, resolve_date) -> dict | None:
+    """Resolve the same proposal for preview and commit. None means a time must be specified."""
     p = db.get("proposed") or {}
-    if not p or any(str(payload.get(k) or "").strip() for k in ("startTime", "time", "start", "allDay")):
-        return payload
-    if _t.time() - float(p.get("at") or 0) > FRESH_S:
+    if not p or payload.get("allDay") or time.time() - float(p.get("at") or 0) > FRESH_S:
         return payload
     said = str(payload.get("date") or "").strip()
     if said and str(resolve_date(said)) != str(p.get("date")):
         return payload
+    hour = str(payload.get("startTime") or payload.get("time") or payload.get("start") or "").strip()
+    windows = p.get("windows") or [(p["startTime"], p["endTime"])]
+    if hour:
+        from .when import _resolve_time
+        at = _resolve_time(hour)
+        if any(start <= at < end for start, end in windows):
+            db.pop("proposed", None)
+        return payload
+    # Another writer (including calendar sync) may have occupied the offered interval.
+    start, end = _m(p["startTime"]), _m(p["endTime"])
+    if len(windows) != 1:
+        return payload if said else None
+    if start is None or end is None or any(a < end and start < b for a, b, _ in busy(db, p["date"])):
+        return None
     from . import edit
     db.pop("proposed", None)
     booked = {**payload, "date": p["date"], "startTime": p["startTime"]}
@@ -153,12 +159,7 @@ def span_end(meetings: list, day: str, payload: dict) -> str:
     {date, duration_min: 7200} with the stretch only in words, and one day was searched. A length of a day or more
     with no `until` is a stretch: the all-day span that covers `day` ends it, else the days the length adds up to."""
     import datetime as _dt
-    need = 0
-    for k in ("duration_min", "minutes", "duration", "length"):
-        try:
-            need = need or int(float(str(payload.get(k)).strip()))
-        except (TypeError, ValueError):   # `_minutes` caps a slot at 12 h: a stretch is read uncapped
-            continue                      # not a number in this key — the next key may carry it
+    need = _duration(payload)
     if need < 24 * 60:
         return ""
     try:

@@ -123,7 +123,7 @@ def test_the_rendered_card_says_its_face_through_the_door(agenda, card_page):
         "a repaint over the revision already acked re-sent the full snapshot"
     deliver("agenda", sent)
 
-    ag.apply_action("show_day", {"day": "month"})                                    # the voice: the month
+    ag.apply_action("show_day", {"day": "month", "anchor": "2026-11-10"})          # the fixture month
     assert "view=?ordered" in state_render.clause("agenda", dev=a)
     pushed = {**_WEEK, "view": ag.view_data()["view"], "_rev": state.stamp("agenda")}
     push(card_page, pushed)

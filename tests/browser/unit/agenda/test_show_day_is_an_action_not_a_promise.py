@@ -145,4 +145,5 @@ def test_a_week_or_a_month_is_shown_around_the_day_it_names_not_always_today(age
     view = agenda.load_db()["view"]
     assert view["sel"] == "week" and view["anchor"] == tomorrow
     agenda.apply_action("show_day", {"day": "mes"})
-    assert "anchor" not in agenda.load_db()["view"]
+    view = agenda.load_db()["view"]
+    assert view["sel"] == "month" and view["anchor"] == _today
