@@ -63,7 +63,7 @@ class _Apply:
             if ev.get("code") == ingest.NO_RIGHTS and ev.get("platform") and ev.get("chatId") is not None:
                 msgstore.rights_refused(ev["platform"], ev["chatId"])   # the platform said it: known from now, dated
             # The contact's other connected channels, OFFERED — never a resend through one of them on his behalf.
-            if ev.get("kind") != "unsend":      # a message that could not be taken back offers no other channel
+            if ev.get("kind") != "unsend" and ev.get("code") != ingest.UNCERTAIN:      # nothing to say again elsewhere: taken back, or it may have left
                 _f._offer_after_failure(ev)
 
     def _apply_external_reads(self) -> None:

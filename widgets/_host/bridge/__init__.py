@@ -10,7 +10,7 @@ import threading
 from loguru import logger
 
 from widgets import paths
-from widgets._host.bridge import alarms
+from widgets._host.bridge import alarms, sends
 
 _lives: dict[str, object] = {}
 _guard = threading.Lock()
@@ -56,7 +56,22 @@ def start() -> None:
     from nucleo.pulse import syncs
     route.claimant(events.CRON_DUE, "widgets", alarms.claim)
     pump.obeys("widgets", alarms.on_claimed)
+    sends.listen()
+    sends.woke(_all())
+    syncs.register("widgets:sends", LOOK_S, lambda: asyncio.to_thread(lambda back: sends.look(_all(), back), sends.answers()),
+                   why="what widgets sent", empty=lambda did: not did)
     syncs.register("widgets:clocks", LOOK_S, lambda: asyncio.to_thread(look), why="widget clocks", empty=lambda did: not did)
+
+
+def _all() -> list:
+    """Every installed widget that opens."""
+    out = []
+    for inner in paths.contract_ids():
+        try:
+            out.append(live(inner))
+        except Exception as e:  # noqa: BLE001 — one that does not open never keeps the others waiting
+            logger.warning(f"widgets: {inner} could not be opened ({type(e).__name__}: {e})")
+    return out
 
 
 def look() -> int:

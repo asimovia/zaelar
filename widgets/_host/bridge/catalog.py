@@ -43,7 +43,7 @@ def changed_in(act: dict) -> tuple[str, str]:
 def id_field(act: dict) -> tuple[str, str]:
     """`(field, collection)` of the row of its own an act is about."""
     for name, text in act.get("in", {}).items():
-        t = S.parse_type(text)
+        t = S.type_of(text)
         if t.name == "id" and not t.widget:
             return name, t.collection
     return "", ""
@@ -117,7 +117,7 @@ def manifest(folder: str | Path) -> dict:
 
 
 def _act(inner: str, name: str, act: dict, words: dict, colls: dict, named: str) -> dict:
-    fields = {n: S.parse_type(t) for n, t in act.get("in", {}).items()}
+    fields = {n: S.type_of(t) for n, t in act.get("in", {}).items()}
     out = {"direct": act["effect"] != "send", "hint": words["hint"], "desc": words["hint"].capitalize() + ".",
            "payload": {named if n == id_field(act)[0] else n: _says(t, colls) for n, t in fields.items()}}
     if types := {n: k for n, t in fields.items() if (k := _kind(t))}:
@@ -174,7 +174,7 @@ def _state(man: dict, said: dict) -> dict:
     for name, spec in part(man, "state").items():
         if isinstance(spec, dict) and spec.get("per"):
             continue
-        t = S.parse_type(spec["type"] if isinstance(spec, dict) else spec)
+        t = S.type_of(spec)
         kind = {"bool": "bool", "int": f"int:{t.low}-{t.high}", "enum": "enum:" + "|".join(t.words), "text": f"text:{min(t.size, 60)}"}.get(t.name)
         if kind:
             report[name] = {"type": kind, "follows": name}

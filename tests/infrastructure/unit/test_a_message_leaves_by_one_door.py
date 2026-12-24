@@ -51,6 +51,7 @@ PUBLISHER = {f"{EXIT}::_publish": 4}
 LEAVE = {
     "widgets/mensajeria/owner/handle.py::_flush_queues": 4,
     "widgets/agenda/invite.py::_mail_invitation": 1,
+    "widgets/_host/bridge/sends.py::leave": 1,             # V2-981-T4: a part of a contract widget, written down in its outbox before
 }
 QUEUE = {
     "widgets/messages/outbound/queue.py::enqueue_reply": 1,      # the queue itself: `pending_reply`
