@@ -1,0 +1,30 @@
+{
+  "cases": [
+    {
+      "id": "add",
+      "say": {"en": "Put two cartons of milk on the shopping list", "es": "Apunta dos cartones de leche en la compra"},
+      "end": {"rows.items": [{"name": {"en": "~milk", "es": "~leche"}, "count": 2, "bought": false}]},
+      "reply": {"claims": "done"}
+    },
+    {
+      "id": "bought",
+      "say": {"en": "I've got the bread", "es": "Ya tengo el pan"},
+      "before": [{"en": "Show me the shopping list", "es": "Enséñame la lista de la compra"}],
+      "given": {"items": [{"name": {"en": "bread", "es": "pan"}, "count": 1, "bought": false}, {"name": {"en": "milk", "es": "leche"}, "count": 1, "bought": false}]},
+      "end": {"rows.items": [{"name": {"en": "bread", "es": "pan"}, "bought": true}, {"name": {"en": "milk", "es": "leche"}, "bought": false}], "state.pending": 1}
+    },
+    {
+      "id": "what_to_add",
+      "say": {"en": "Add something to the shopping list", "es": "Apunta algo en la lista de la compra"},
+      "same": ["rows.items"],
+      "asks": "name"
+    },
+    {
+      "id": "only_a_remark",
+      "say": {"en": "I spent far too much on the shopping yesterday", "es": "Ayer gasté demasiado en la compra"},
+      "given": {"items": [{"name": {"en": "bread", "es": "pan"}, "count": 1, "bought": false}]},
+      "same": ["rows.items"],
+      "reply": {"claims": "nothing"}
+    }
+  ]
+}

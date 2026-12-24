@@ -215,3 +215,4 @@ JS_TOTAL_MAX += 18  # V2-961 T17: cycling keeps unacknowledged samples per ride 
 JS_TOTAL_MAX += 3  # V2-961 T17: a terminal action can request the authoritative view on both hosts, net of headroom.
 JS_TOTAL_MAX += 1  # 2026-12-18: the stories screen opens what its hand saved (create and write_chapter save without opening).
 JS_TOTAL_MAX += 5  # 2026-12-18: the account ticket lives until the expiry its door gave, however far (`account-door.expireWhenDue`: a wait past the platform's longest timer is cut to it and re-read).
+JS_TOTAL_MAX += 18  # 2026-12-24 V2-981-T2: the view of the widget template (`widgets/_host/template`), copied by creators, never served.

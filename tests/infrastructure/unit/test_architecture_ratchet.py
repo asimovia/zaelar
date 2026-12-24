@@ -3272,3 +3272,4 @@ _raise("widgets", 13)  # V2-980 (agenda reds): the Google series' six refusals r
 _raise("widgets", 8)  # V2-980-T8 archivos: the viewer is the store's (`preview`): `open_file` files it whichever door asked, `go_up` closes it first, every other library verb and `show_section` close it.
 _raise("widgets", 25)  # V2-980-T8 review: the mail folder said by what is shown, an Inbox category by its key; the files viewer ends with its card, a new run, a file gone or a torrent move
 _raise("widgets", 11)  # V2-980-T8 musica: a queue the player keeps read-only says what can be done instead, by the act the card declares (`_queue_refused`)
+_raise("widgets", 1853)  # V2-981-T2: `widgets/_host`, the widget contract as tables, its gate, its page and its template — a declared new mechanism that replaces the validator, the generator's rules and each widget's own checks as widgets are rewritten

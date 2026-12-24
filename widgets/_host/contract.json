@@ -1,0 +1,359 @@
+{
+ "contract": {"major": 1, "minor": 0, "status": "rc"},
+ "folder": {
+  "widget.json": {"required": true, "is": "everything declared; a key the contract does not have is an error"},
+  "logic.py": {"required": true, "is": "one function for each act; everything it reaches comes in `ctx`"},
+  "logic/<name>.py": {"required": false, "is": "more of its Python, imported as `from logic.<name> import …`"},
+  "view.js": {"required": true, "is": "the screen, inside a closed frame"},
+  "view/<name>.js": {"required": false, "is": "more of its view"},
+  "view.css": {"required": false, "is": "its style"},
+  "i18n/en.json": {"required": true, "is": "every word a person reads or hears"},
+  "i18n/<language>.json": {"required": false, "is": "the same in another language; ours carry `es`"},
+  "phrases.json": {"required": true, "is": "what people really say, and what must be true after"},
+  "icon.svg": {"required": true, "is": "its icon"},
+  "notes.md": {"required": false, "is": "why it is as it is; the host does not read it"}
+ },
+ "types": {
+  "text": {"written": "text:N", "is": "a string of at most N characters"},
+  "int": {"written": "int:a..b", "is": "a whole number from a to b"},
+  "number": {"written": "number", "is": "a finite number"},
+  "bool": {"written": "bool", "is": "true or false"},
+  "enum": {"written": "enum:a|b", "is": "one of the words listed"},
+  "time": {"written": "time", "is": "an instant: whole seconds since 1970, UTC"},
+  "date": {"written": "date", "is": "a day: `YYYY-MM-DD`"},
+  "duration": {"written": "duration", "is": "whole seconds, 0 or more"},
+  "id": {"written": "id:<collection>", "is": "the id of a row; of another widget, `id:<widget>/<collection>`"},
+  "list": {"written": "list:<type>:N", "is": "at most N values of one type; a list holds no list"},
+  "blob": {"written": "blob", "is": "a handle to bytes the host keeps; never the bytes"}
+ },
+ "plain_types": ["number", "bool", "time", "date", "duration", "blob"],
+ "keys": {
+  "widget": {
+   "contract": {"required": true, "is": "`\"1.<minor>\"`: the lowest minor it needs"},
+   "id": {"required": true, "is": "`<author>.<name>`, each `[a-z][a-z0-9_]{1,31}`"},
+   "version": {"required": true, "is": "`major.minor.patch`"},
+   "acts": {"required": true, "is": "what it can be asked to do"},
+   "data": {"required": true, "is": "`shape`, `collections`, `settings`"},
+   "state": {"required": false, "is": "typed fields the conversation knows of it"},
+   "uses": {"required": false, "is": "what it reaches outside itself"},
+   "time": {"required": false, "is": "`{\"every\": \"15m\", \"always\": false}`: a period of at least a minute; `always` also with no screen"},
+   "screen": {"required": true, "is": "`min` per size, `parts`"},
+   "offers": {"required": false, "is": "`read` (collections) and `events` (name to typed facts) for other widgets"}
+  },
+  "act": {
+   "in": {"required": false, "is": "typed fields"},
+   "effect": {"required": true, "is": "exactly one: view, read, write, send"},
+   "done": {"required": false, "is": "what proves it; required for `write` and `send`"},
+   "to": {"required": false, "is": "`send` only: `{connector, op}`"},
+   "was": {"required": false, "is": "former names"},
+   "hand": {"required": false, "is": "`\"screen\"`: only the view may call it"},
+   "errors": {"required": false, "is": "its refusal codes"}
+  },
+  "field": {
+   "type": {"required": true, "is": "the type"},
+   "from": {"required": false, "is": "`\"composed\"`: content written for him"},
+   "was": {"required": false, "is": "former names"}
+  },
+  "state": {
+   "type": {"required": true, "is": "the type"},
+   "per": {"required": false, "is": "`\"screen\"`: reported by the view"},
+   "private": {"required": false, "is": "never shown to the model"}
+  },
+  "data": {
+   "shape": {"required": true, "is": "a whole number, from 1"},
+   "collections": {"required": true, "is": "its rows"},
+   "settings": {"required": false, "is": "typed fields with a default"}
+  },
+  "collection": {
+   "fields": {"required": true, "is": "typed fields"},
+   "says": {"required": false, "is": "the fields a person names a row by"},
+   "his": {"required": false, "is": "true: personal data, kept by a reset"},
+   "source": {"required": false, "is": "`own` (when absent) or `connector:<family>.<set>`"},
+   "was": {"required": false, "is": "former names"}
+  },
+  "setting": {
+   "type": {"required": true, "is": "the type"},
+   "default": {"required": true, "is": "its value until he changes it"},
+   "was": {"required": false, "is": "former names"}
+  },
+  "screen": {"min": {"required": true, "is": "`[width, height]` for each size"}, "parts": {"required": false, "is": "host parts it places"}},
+  "offers": {"read": {"required": false, "is": "collections"}, "events": {"required": false, "is": "name to typed facts"}},
+  "time": {"every": {"required": true, "is": "a number and `s`, `m`, `h` or `d`"}, "always": {"required": false, "is": "true: also when it is on no screen"}},
+  "i18n": {
+   "name": {"required": true, "is": "its name, as he says it"},
+   "about": {"required": true, "is": "what it is for, in one sentence"},
+   "aliases": {"required": false, "is": "other names he may use"},
+   "acts": {"required": true, "is": "for each act: `hint`, when it is the one he means; `fields`, the label of each field (a `send` needs them)"},
+   "errors": {"required": false, "is": "for each refusal code, what he hears"},
+   "collections": {"required": false, "is": "for each collection, `{one, other}`: how its rows are called when they are counted"},
+   "settings": {"required": false, "is": "for each setting, its label"},
+   "text": {"required": false, "is": "every other sentence: `host.t`, `ctx.t`, `ctx.say`, `say`, the reason of a gone act"}
+  },
+  "i18n_act": {"hint": {"required": false, "is": "one line"}, "fields": {"required": false, "is": "labels"}},
+  "phrase": {
+   "id": {"required": true, "is": "its name", "kind": "text"},
+   "say": {"required": true, "is": "his words, by language: `{en, es}`", "kind": "object"},
+   "before": {"required": false, "is": "what he said just before: a list of `{en, es}`", "kind": "list"},
+   "given": {"required": false, "is": "the rows there were: `{<collection>: [row]}`", "kind": "object"},
+   "end": {
+    "required": false,
+    "is": "what is true after: `rows.<collection>` (exactly those rows, each by the fields written) or `state.<field>`",
+    "kind": "object"
+   },
+   "same": {"required": false, "is": "what did not change: `rows.<collection>` or `state.<field>`", "kind": "list"},
+   "asks": {"required": false, "is": "the field it has to ask him for", "kind": "text"},
+   "reply": {"required": false, "is": "`mentions` (words by language that must be in the answer) and `claims`", "kind": "object"},
+   "via": {"required": false, "is": "the act it should go by; the effect is what judges", "kind": "text"}
+  },
+  "reply": {"mentions": {"required": false, "is": "`{en: [...], es: [...]}`"}, "claims": {"required": false, "is": "`done`, `not_done` or `nothing`"}}
+ },
+ "effects": {
+  "view": "changes what is shown, nothing kept",
+  "read": "answers a question; changes nothing",
+  "write": "changes its rows, sets or cancels an alarm, emits an event, starts a job",
+  "send": "prepares what leaves the house; the host asks, sends and keeps the receipt"
+ },
+ "later": {"output": "sound and picture arrive with the first player"},
+ "done": {
+  "rows.<collection>": {"effect": "write", "values": ["added", "changed", "removed"], "is": "at least one of its rows was added, changed or removed by this call"},
+  "job": {"effect": "write", "values": ["<name>"], "is": "the long work of that name was started: `ctx.job(name)`"},
+  "parts": {"effect": "send", "values": ["accepted"], "is": "the connector took every part"}
+ },
+ "sizes": {"compact": [0, 480], "medium": [480, 900], "expanded": [900, null]},
+ "row_keys": ["id", "rev"],
+ "host_collections": {
+  "_jobs": {"is": "its long work", "fields": ["id", "name", "state", "progress"]},
+  "_outbox": {"is": "its send parts", "fields": ["id", "act", "state", "part", "error"]},
+  "_alarms": {"is": "its pending alarms; the id is the key", "fields": ["id", "at", "facts"]}
+ },
+ "verbs": {
+  "open": "brings it to the screen",
+  "close": "takes it off the screen; nothing is lost",
+  "back": "the screen before this one",
+  "refresh": "asks its sources again",
+  "search": "finds in what it holds or reaches",
+  "next": "the one after",
+  "previous": "the one before",
+  "play": "starts or goes on sounding",
+  "pause": "holds the work in course; `resume` goes on from there",
+  "resume": "goes on with what was held",
+  "stop": "ends the work in course"
+ },
+ "ends_work": ["stop", "pause"],
+ "active": "active",
+ "act_name_max": 24,
+ "handlers": {
+  "view": {"takes": ["ctx", "q"], "when": "to paint: reads its collections, no network, writes nothing"},
+  "state": {"takes": ["ctx"], "when": "the declared `state` fields, from its rows"},
+  "on": {"takes": ["ctx", "event"], "when": "something happened: see the events"},
+  "step": {"takes": ["ctx", "job"], "when": "one step of long work"}
+ },
+ "events": {
+  "time": "`missed`: how many periods passed unheard",
+  "time.due": "`key`, `at`, `facts`, `late` (seconds)",
+  "time.cancelled": "`key`, `at`, `facts`: cancelled from outside the widget",
+  "start": "nothing: the host is up, or the widget has just been installed or updated",
+  "connector": "`family`, `event`, `facts`",
+  "widget": "`widget`, `event`, `facts`",
+  "part": "`id`, `state`, `error`: what became of a send part",
+  "grant": "`entry`, `granted`",
+  "undone": "`act`, `rows`: what was taken back",
+  "said": "`key`, `state`: how a sentence of its own went"
+ },
+ "uses": {
+  "net:<host>": {"options": [], "gives": "`ctx.fetch`: GET and HEAD to that host"},
+  "connector:<family>": {"options": [], "gives": "its reads, its events and the ops named in `to`"},
+  "widget:<id>/rows/<collection>": {"options": [], "gives": "`ctx.widget`: reads those rows"},
+  "widget:<id>/event/<event>": {"options": [], "gives": "hears that event in `on`"},
+  "speak": {"options": ["per_hour"], "gives": "`ctx.say`"}
+ },
+ "floors": {
+  "view_ms": {"value": 300, "says": "`view` has 300 ms"},
+  "view_bytes": {"value": 256000, "says": "and 256 KB for its answer"},
+  "act_s": {"value": 8, "says": "an act 8 s"},
+  "event_s": {"value": 10, "says": "an event or a step 10 s"},
+  "period_s": {"value": 60, "says": "the shortest period is 60 s"},
+  "row_bytes": {"value": 256000, "says": "a row holds 256 KB"}
+ },
+ "limits": {
+  "acts": {"value": 40, "says": "acts"},
+  "fields": {"value": 24, "says": "fields in one act, collection or state"},
+  "collections": {"value": 12, "says": "collections"},
+  "files": {"value": 60, "says": "files"},
+  "file_bytes": {"value": 128000, "says": "bytes in one file"},
+  "folder_bytes": {"value": 1000000, "says": "bytes in the folder"},
+  "per_hour": {"value": 30, "says": "`speak.per_hour`"},
+  "fetch_text": {"value": 1000000, "says": "characters of text in one `fetch`"},
+  "fetch_blob": {"value": 25000000, "says": "bytes of a `blob` in one `fetch`"}
+ },
+ "longest": {"name": 32, "about": 200, "alias": 32, "hint": 120, "label": 48, "sentence": 300},
+ "claims": ["done", "not_done", "nothing"],
+ "doors": {
+  "rows": {"needs": "", "does": ""},
+  "fetch": {"needs": "net", "does": "wait"},
+  "connector": {"needs": "connector", "does": "wait"},
+  "widget": {"needs": "widget", "does": ""},
+  "emit": {"needs": "", "does": "intent"},
+  "say": {"needs": "speak", "does": "intent"},
+  "at": {"needs": "", "does": "intent"},
+  "cancel": {"needs": "", "does": "intent"},
+  "media": {"needs": "", "does": ""},
+  "job": {"needs": "", "does": "intent"},
+  "t": {"needs": "", "does": ""}
+ },
+ "values": ["now", "zone", "lang", "settings"],
+ "row_doors": {"read": ["get", "list"], "write": ["put", "patch", "delete"]},
+ "urgencies": ["now", "next"],
+ "errors": ["Refused", "Failed", "Conflict"],
+ "answers": {
+  "done": {
+   "keys": {
+    "ok": "true",
+    "facts": "what is true now",
+    "say": "its own sentence: a key of `i18n`",
+    "show": "what the screen must present, in the answer of any act: the host opens the widget and gives it to `view` as `q`"
+   },
+   "needs": "`ok`"
+  },
+  "refused": {"keys": {"ok": "false", "error": "one of the act's `errors`", "facts": "the blanks of its sentence"}, "needs": "`ok` and `error`"},
+  "ask": {"keys": {"ask": "the field that is missing", "options": "`[{value, label}]`, when they are few"}, "needs": "`ask`"},
+  "send": {"keys": {"send": "the parts, as the connector's op types them"}, "needs": "`send`, in a `send` act only"}
+ },
+ "step_answers": {
+  "next": "`{cursor, progress}`: call me again (`progress` from 0 to 1)",
+  "wait": "`{\"wait\": <event type>, \"cursor\"}`: call me when that happens",
+  "end": "`{ok, facts, say}` or `{ok: false, error, facts}`: it ended"
+ },
+ "python": {
+  "modules": ["collections", "datetime", "html", "itertools", "json", "math", "re", "unicodedata", "zoneinfo"],
+  "clocks": ["now", "today", "utcnow"],
+  "builtins": [
+   "True",
+   "False",
+   "None",
+   "abs",
+   "all",
+   "any",
+   "bool",
+   "dict",
+   "divmod",
+   "enumerate",
+   "filter",
+   "float",
+   "frozenset",
+   "int",
+   "isinstance",
+   "len",
+   "list",
+   "map",
+   "max",
+   "min",
+   "ord",
+   "chr",
+   "print",
+   "range",
+   "repr",
+   "reversed",
+   "round",
+   "set",
+   "sorted",
+   "str",
+   "sum",
+   "tuple",
+   "zip",
+   "Exception",
+   "KeyError",
+   "IndexError",
+   "TypeError",
+   "ValueError",
+   "ZeroDivisionError",
+   "OverflowError"
+  ]
+ },
+ "connectors": {
+  "email": {
+   "gives": "his mail accounts",
+   "reads": {
+    "folders": {},
+    "page": {"folder": "text:200", "before": "time?", "limit": "int:1..100?"},
+    "letter": {"ref": "text:200"},
+    "search": {"query": "text:200", "since": "date?", "until": "date?", "limit": "int:1..100?"}
+   },
+   "sets": {"messages": "the mail headers it keeps in step with the mailbox"},
+   "events": {"arrived": "a new letter", "changed": "read, moved or deleted elsewhere", "account": "connected or not"},
+   "sends": {
+    "send": {
+     "kind": "messaging.send_new@email",
+     "part": {
+      "to": "list:text:320:50",
+      "cc": "list:text:320:50?",
+      "subject": "text:300",
+      "body": "text:100000",
+      "files": "list:blob:20?",
+      "account": "text:320?"
+     }
+    },
+    "reply": {"kind": "messaging.send_new@email", "part": {"ref": "text:200", "all": "bool?", "body": "text:100000", "files": "list:blob:20?"}},
+    "forward": {"kind": "messaging.send_new@email", "part": {"ref": "text:200", "to": "list:text:320:50", "note": "text:20000?", "files": "bool?"}},
+    "archive": {"kind": "", "part": {"ref": "text:200"}},
+    "trash": {"kind": "", "part": {"ref": "text:200"}},
+    "mark_read": {"kind": "", "part": {"ref": "text:200", "read": "bool"}}
+   }
+  }
+ },
+ "parts": {"commit": "the send button: shows the final destination and takes his tap"},
+ "kit": {
+  "list": {"props": "", "draws": "its children, scrolling inside the widget"},
+  "row": {"props": "title, detail, picture, onOpen", "draws": "a line; its children are its buttons"},
+  "sheet": {"props": "title, onClose", "draws": "a panel over the widget"},
+  "chips": {"props": "options, value, onPick", "draws": "a few choices in a line; an option is `{value, label}`"},
+  "button": {"props": "label, icon, onPress, main", "draws": "one action"},
+  "field": {"props": "label, value, kind, onDone", "draws": "a `text`, `number` or `date` he types"},
+  "toolbar": {"props": "title", "draws": "the bar at the top; its children are its buttons"},
+  "skeleton": {"props": "rows", "draws": "what is seen while it loads"},
+  "empty": {"props": "text", "draws": "what is said when there is nothing"},
+  "picture": {"props": "blob, alt", "draws": "an image, from a `blob` or from what `ctx.media` gave"}
+ },
+ "host": {
+  "act": "`act(name, fields)`: asks for one of its acts; a promise of its answer",
+  "state": "`state(fields)`: reports the `per: screen` fields",
+  "t": "`t(key, facts)`: a sentence of `i18n`",
+  "lang": "his language",
+  "size": "`compact`, `medium` or `expanded`",
+  "part": "`part(name).do(command, args)`: drives a host part",
+  "pick": "`pick({kind})`: he chooses a file; a promise of a `blob`, or null",
+  "open": "`open(url)`: the host's page shows the address and takes his tap; no tap is asked for a host the widget already reaches by `net:`",
+  "close": "`close()`: takes the widget off the screen"
+ },
+ "view_text": ["textContent", "innerText", "title", "detail", "label", "text", "placeholder", "ariaLabel", "alt"],
+ "rules": {
+  "W101": "The folder holds what the contract names, and nothing else",
+  "W102": "A file is within the size limits",
+  "W103": "A JSON file can be read",
+  "W201": "Every key is one the contract has, with its kind of value",
+  "W202": "A required key is there",
+  "W203": "The contract version is one this host runs",
+  "W204": "A type is written in the grammar",
+  "W205": "A name is well formed and is not taken",
+  "W206": "An act is a fixed verb or `verb_object`, and short",
+  "W207": "The effect agrees with `done`, `to` and `hand`",
+  "W208": "What is named exists: a collection, a field, a connector, an op, a part, an event",
+  "W209": "`stop` and `pause` come with the state field `active`",
+  "W210": "A default is a value of its type",
+  "W301": "The logic is written in the subset of Python",
+  "W302": "There is one function per act and handler, with its arguments",
+  "W303": "A door of `ctx` exists and is declared in `uses`",
+  "W304": "A handler does only what its effect allows",
+  "W305": "An answer has one of the known shapes, and its codes are declared",
+  "W306": "What time brings has someone to hear it",
+  "W307": "A shape above 1 has its migrations",
+  "W401": "Every word a person reads is in `i18n`, and nothing is left over",
+  "W402": "The languages say the same things with the same blanks",
+  "W403": "A sentence is within its length",
+  "W501": "The view is modules the host can join, with one `render`",
+  "W503": "The view's words come from `host.t`",
+  "W504": "The view uses what `host` and the kit have",
+  "W601": "A phrase says what must be true at the end",
+  "W602": "One phrase at least looks like his and is not: nothing of the widget changes"
+ }
+}

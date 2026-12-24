@@ -1,0 +1,79 @@
+{
+  "name": "Email",
+  "about": "His mail: reads, writes and tidies it.",
+  "aliases": [
+    "mail",
+    "inbox"
+  ],
+  "acts": {
+    "open": {
+      "hint": "shows the inbox"
+    },
+    "back": {
+      "hint": "goes back to the list"
+    },
+    "open_message": {
+      "hint": "shows one letter"
+    },
+    "search": {
+      "hint": "finds letters by words or dates"
+    },
+    "read_message": {
+      "hint": "says what a letter says"
+    },
+    "send_email": {
+      "hint": "writes a new email to someone",
+      "fields": {
+        "to": "To",
+        "cc": "Copy",
+        "subject": "Subject",
+        "body": "Text",
+        "files": "Files"
+      }
+    },
+    "reply_message": {
+      "hint": "answers a letter",
+      "fields": {
+        "id": "In answer to",
+        "all": "To everyone",
+        "body": "Text"
+      }
+    },
+    "archive_messages": {
+      "hint": "takes letters out of the inbox",
+      "fields": {
+        "ids": "Letters"
+      }
+    },
+    "discard_draft": {
+      "hint": "throws a draft away"
+    }
+  },
+  "errors": {
+    "no_message": "That letter is no longer there."
+  },
+  "collections": {
+    "messages": {
+      "one": "letter",
+      "other": "letters"
+    },
+    "drafts": {
+      "one": "draft",
+      "other": "drafts"
+    },
+    "letters": {
+      "one": "letter",
+      "other": "letters"
+    }
+  },
+  "settings": {
+    "signature": "Signature"
+  },
+  "text": {
+    "unread": {
+      "one": "One unread",
+      "other": "{n} unread"
+    },
+    "send": "Send"
+  }
+}

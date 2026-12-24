@@ -1,0 +1,51 @@
+{
+  "name": "Temporizador",
+  "about": "Cuentas atrás que suenan al acabar.",
+  "aliases": [
+    "cuenta atrás",
+    "temporizador del horno"
+  ],
+  "acts": {
+    "open": {
+      "hint": "enseña los temporizadores"
+    },
+    "set_timer": {
+      "hint": "empieza una cuenta atrás nueva"
+    },
+    "add_time": {
+      "hint": "da más o menos tiempo a una cuenta atrás"
+    },
+    "pause": {
+      "hint": "detiene una cuenta atrás donde está"
+    },
+    "resume": {
+      "hint": "sigue con una cuenta atrás detenida"
+    },
+    "stop": {
+      "hint": "acaba una cuenta atrás antes de tiempo"
+    },
+    "time_left": {
+      "hint": "dice cuánto queda"
+    }
+  },
+  "errors": {
+    "no_timer": "No hay ningún temporizador.",
+    "not_running": "Ese temporizador ya está detenido.",
+    "nothing_held": "Ese temporizador ya está en marcha."
+  },
+  "collections": {
+    "timers": {
+      "one": "temporizador",
+      "other": "temporizadores"
+    }
+  },
+  "text": {
+    "name_of_one": "Temporizador",
+    "done": "Se acabó el tiempo.",
+    "done_named": "Se acabó el tiempo: {label}.",
+    "hold": "Pausa",
+    "go_on": "Seguir",
+    "end": "Acabar",
+    "none": "Ningún temporizador"
+  }
+}

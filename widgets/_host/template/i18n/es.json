@@ -1,0 +1,27 @@
+{
+  "name": "Compra",
+  "about": "Lo que falta por comprar y lo que ya está en la bolsa.",
+  "aliases": ["lista de la compra", "la compra"],
+  "acts": {
+    "open": {"hint": "enseña la lista de la compra"},
+    "add_item": {"hint": "apunta una cosa en la lista de la compra"},
+    "mark_bought": {"hint": "dice que una cosa está comprada, o que al final no"},
+    "remove_item": {"hint": "quita una cosa de la lista sin comprarla"},
+    "clear_bought": {"hint": "quita todo lo que ya está comprado"},
+    "count_pending": {"hint": "dice cuántas cosas faltan por comprar"}
+  },
+  "errors": {
+    "gone_already": "Eso ya no está en la lista.",
+    "nothing_bought": "Todavía no hay nada comprado."
+  },
+  "collections": {"items": {"one": "cosa", "other": "cosas"}},
+  "settings": {"hide_bought": "Esconder lo comprado"},
+  "text": {
+    "left_to_buy": {"one": "Falta una cosa", "other": "Faltan {n} cosas"},
+    "units": {"one": "Una", "other": "{n} unidades"},
+    "bought": "Comprado",
+    "remove": "Quitar",
+    "clear": "Quitar lo comprado",
+    "nothing_yet": "Nada que comprar"
+  }
+}

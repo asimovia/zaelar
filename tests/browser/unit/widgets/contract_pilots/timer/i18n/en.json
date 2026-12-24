@@ -1,0 +1,51 @@
+{
+  "name": "Timer",
+  "about": "Countdowns that ring when they end.",
+  "aliases": [
+    "countdown",
+    "oven timer"
+  ],
+  "acts": {
+    "open": {
+      "hint": "shows the timers"
+    },
+    "set_timer": {
+      "hint": "starts a new countdown of some length"
+    },
+    "add_time": {
+      "hint": "gives a countdown more or less time"
+    },
+    "pause": {
+      "hint": "holds a countdown where it is"
+    },
+    "resume": {
+      "hint": "goes on with a held countdown"
+    },
+    "stop": {
+      "hint": "ends a countdown before its time"
+    },
+    "time_left": {
+      "hint": "says how long is left"
+    }
+  },
+  "errors": {
+    "no_timer": "There is no timer.",
+    "not_running": "That timer is already held.",
+    "nothing_held": "That timer is already running."
+  },
+  "collections": {
+    "timers": {
+      "one": "timer",
+      "other": "timers"
+    }
+  },
+  "text": {
+    "name_of_one": "Timer",
+    "done": "Time is up.",
+    "done_named": "Time is up: {label}.",
+    "hold": "Hold",
+    "go_on": "Go on",
+    "end": "End",
+    "none": "No timer"
+  }
+}
