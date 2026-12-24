@@ -29,28 +29,35 @@ def data(monkeypatch, tmp_path):
     return d
 
 
-@pytest.mark.parametrize("spoken,expected", [
-    ("baja", "down"), ("hacia abajo", "down"), ("", "down"), ("down", "down"),
-    ("sube", "up"), ("hacia arriba", "up"), ("up", "up"),
-    ("al principio", "top"), ("al inicio", "top"), ("top", "top"),
-    ("al final", "bottom"), ("al fondo", "bottom"), ("bottom", "bottom"),
-])
-def test_the_spoken_direction_normalizes_to_four_values(data, spoken, expected):
-    r = data.apply_action("scroll", {"where": spoken})
-    assert r["ok"] and r["where"] == expected, (spoken, r)
+@pytest.mark.parametrize("where,expected", [("down", "down"), ("", "down"), ("up", "up"), ("top", "top"),
+                                            ("bottom", "bottom"), ("Bottom", "bottom")])
+def test_the_direction_is_one_of_four_declared_values(data, where, expected):
+    r = data.apply_action("scroll", {"where": where})
+    assert r["ok"] and r["where"] == expected, (where, r)
+
+
+@pytest.mark.parametrize("words", ["baja", "al final", "go to the end"])
+def test_words_are_the_models_to_map_and_the_sheet_refuses_them(data, words):
+    """The choice is a declared value set (`types.where`): the model maps his words in any language. A word table here
+    read Spanish only and sent «go to the end» down; the sheet now refuses and names the field, nothing moves."""
+    r = data.apply_action("scroll", {"where": words})
+    assert not r["ok"] and r["field"] == "where" and "scroll" not in data.view_data(), r
+    import json as _j
+    spec = _j.loads((ENGINE / "widgets/results/manifest.json").read_text())["actions"]["scroll"]
+    assert spec["types"]["where"] == ["down", "up", "top", "bottom"]
 
 
 def test_the_push_counter_advances_and_view_data_serves_it_fresh(data):
-    data.apply_action("scroll", {"where": "baja"})
+    data.apply_action("scroll", {"where": "down"})
     v1 = data.view_data()
     assert v1["scroll"]["where"] == "down" and v1["scroll"]["n"] == 1
-    data.apply_action("scroll", {"where": "baja"})
+    data.apply_action("scroll", {"where": "down"})
     v2 = data.view_data()
     assert v2["scroll"]["n"] == 2, "the counter is what lets the SAME order work twice (V2-540)"
 
 
 def test_a_stale_request_expires_instead_of_moving_a_reader(data, monkeypatch):
-    data.apply_action("scroll", {"where": "baja"})
+    data.apply_action("scroll", {"where": "down"})
     real = time.time
     monkeypatch.setattr(time, "time", lambda: real() + 300)
     assert "scroll" not in data.view_data(), \

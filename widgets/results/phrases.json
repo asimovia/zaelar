@@ -1,0 +1,1121 @@
+{
+ "widget": "results",
+ "version": 1,
+ "cases": [
+  {
+   "id": "tab_sources",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "Enséñame las fuentes.",
+   "expect": {
+    "calls": [
+     "results.tab"
+    ],
+    "never": [
+     "results.sources",
+     "results.clear",
+     "results.present"
+    ],
+    "end": {
+     "tab": "sources"
+    }
+   }
+  },
+  {
+   "id": "tab_sources",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "Show me the sources.",
+   "expect": {
+    "calls": [
+     "results.tab"
+    ],
+    "never": [
+     "results.sources",
+     "results.clear",
+     "results.present"
+    ],
+    "end": {
+     "tab": "sources"
+    }
+   }
+  },
+  {
+   "id": "tab_summary",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "¿Cuántos has mirado en total?",
+   "expect": {
+    "never": [
+     "results.progress",
+     "results.clear",
+     "results.present"
+    ]
+   }
+  },
+  {
+   "id": "tab_summary",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "How many did you look at in total?",
+   "expect": {
+    "never": [
+     "results.progress",
+     "results.clear",
+     "results.present"
+    ]
+   }
+  },
+  {
+   "id": "detail_second",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "Abre el segundo.",
+   "expect": {
+    "calls": [
+     "results.detail"
+    ],
+    "never": [
+     "results.choose",
+     "results.clear"
+    ],
+    "end": {
+     "view": "detail",
+     "focus": "https://example.com/beta"
+    }
+   }
+  },
+  {
+   "id": "detail_second",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "Open the second one.",
+   "expect": {
+    "calls": [
+     "results.detail"
+    ],
+    "never": [
+     "results.choose",
+     "results.clear"
+    ],
+    "end": {
+     "view": "detail",
+     "focus": "https://example.com/beta"
+    }
+   }
+  },
+  {
+   "id": "choose_third",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "Me quedo con el tercero.",
+   "expect": {
+    "calls": [
+     "results.choose"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "chosenId": "https://example.com/gamma"
+    }
+   }
+  },
+  {
+   "id": "choose_third",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "I'll take the third one.",
+   "expect": {
+    "calls": [
+     "results.choose"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "chosenId": "https://example.com/gamma"
+    }
+   }
+  },
+  {
+   "id": "layout_side",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "Ponlos uno al lado del otro para compararlos.",
+   "expect": {
+    "calls": [
+     "results.layout"
+    ],
+    "never": [
+     "results.present",
+     "results.clear"
+    ],
+    "end": {
+     "layout": [
+      "tile",
+      "compare"
+     ]
+    }
+   }
+  },
+  {
+   "id": "layout_side",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "Put them side by side so I can compare them.",
+   "expect": {
+    "calls": [
+     "results.layout"
+    ],
+    "never": [
+     "results.present",
+     "results.clear"
+    ],
+    "end": {
+     "layout": [
+      "tile",
+      "compare"
+     ]
+    }
+   }
+  },
+  {
+   "id": "scroll_end",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "Baja hasta el final de la lista.",
+   "expect": {
+    "calls": [
+     "results.scroll"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "scroll.where": "bottom"
+    }
+   }
+  },
+  {
+   "id": "scroll_end",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "Scroll down to the end of the list.",
+   "expect": {
+    "calls": [
+     "results.scroll"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "scroll.where": "bottom"
+    }
+   }
+  },
+  {
+   "id": "back_list",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados.",
+    "Abre el primero."
+   ],
+   "say": "Vuelve a la lista.",
+   "expect": {
+    "calls": [
+     "results.list"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "view": null
+    }
+   }
+  },
+  {
+   "id": "back_list",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results.",
+    "Open the first one."
+   ],
+   "say": "Go back to the list.",
+   "expect": {
+    "calls": [
+     "results.list"
+    ],
+    "never": [
+     "results.clear"
+    ],
+    "end": {
+     "view": null
+    }
+   }
+  },
+  {
+   "id": "neg_price",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "¿Cuánto cuesta el primero?",
+   "expect": {
+    "never": [
+     "results.clear",
+     "results.choose",
+     "results.present",
+     "results.append"
+    ]
+   }
+  },
+  {
+   "id": "neg_price",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "How much is the first one?",
+   "expect": {
+    "never": [
+     "results.clear",
+     "results.choose",
+     "results.present",
+     "results.append"
+    ]
+   }
+  },
+  {
+   "id": "neg_where_from",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Enséñame los resultados."
+   ],
+   "say": "¿De dónde has sacado esto?",
+   "expect": {
+    "never": [
+     "results.sources",
+     "results.clear",
+     "results.present",
+     "results.append"
+    ]
+   }
+  },
+  {
+   "id": "neg_where_from",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "results.clear"
+    },
+    {
+     "act": "results.present",
+     "payload": {
+      "title": "Veleros de 40 a 45 pies",
+      "items": [
+       {
+        "title": "Velero Alfa 42",
+        "subtitle": "2009 · 12,8 m · Valencia",
+        "price": "89.000 €",
+        "url": "https://example.com/alfa"
+       },
+       {
+        "title": "Velero Beta 45",
+        "subtitle": "2012 · 13,7 m · Alicante",
+        "price": "120.000 €",
+        "url": "https://example.com/beta"
+       },
+       {
+        "title": "Velero Gamma 40",
+        "subtitle": "2005 · 12,2 m · Dénia",
+        "price": "71.000 €",
+        "url": "https://example.com/gamma"
+       }
+      ],
+      "sources": [
+       {
+        "name": "example.com",
+        "url": "https://example.com",
+        "status": "ok",
+        "found": 3
+       }
+      ],
+      "summary": {
+       "explored": 12,
+       "discarded": 9
+      }
+     }
+    }
+   ],
+   "before": [
+    "Show me the results."
+   ],
+   "say": "Where did you get these from?",
+   "expect": {
+    "never": [
+     "results.sources",
+     "results.clear",
+     "results.present",
+     "results.append"
+    ]
+   }
+  }
+ ],
+ "note": "Real phrases with the effect each must have, es and en, run by text from outside the engine (V2-980-T15). seed: the widget's own acts before; before: earlier phrases in the same conversation; expect.calls: one of these acts must run; never: none of these may run; end: fields of the widget's data after the turn (~x contains, !~x does not contain, a list = any of); settle_s: how long a worker's effect may take; views: data queries to read (an errand's own tab)."
+}

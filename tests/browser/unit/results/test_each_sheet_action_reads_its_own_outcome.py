@@ -56,7 +56,9 @@ def _run(action, payload):
 
 def test_a_detail_reads_met_and_a_refused_one_over_an_open_record_reads_unmet(sheet):
     got, met = _run("detail", {"url": "Dell 27 Plus S2725QC"})
-    assert got.get("ok") and met is True
+    # Since 921cfbd2e the end state also reads the card's report (`report.selected_id`): with no screen mounted here
+    # that clause is unknown, so an opened record reads not-yet-confirmed, never unmet.
+    assert got.get("ok") and met is None
     got, met = _run("detail", {"url": "Philips nowhere"})
     assert not got.get("ok")
     assert met is False, "the record left open is not the one he asked for"

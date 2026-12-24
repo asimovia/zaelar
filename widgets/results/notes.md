@@ -65,3 +65,21 @@ Sin construir a propósito; cuando se haga, nodo de RENDERIZADO (el layout solo 
 - Tokens: the local scale maps onto palette.css (`--sp-*`, `--fs-*`, `--hb-r-*`); a card is `--hb-bg-soft` on the
   sheet's `--hb-bg`. Rendered contract: `tests/browser/e2e/widgets/test_a_result_card_fits_any_space.py` (node 4.274).
 - 2026-11-11 V2-877 #9 / V2-876 P-40: the sheet paints only fields addressed to HIM — no `summary.state` (process status), no `quality_bar` / `min_candidates` (the worker's checklist and budget), an engine-filed rejection shows `reason` (one line per filer, i18n), worker ticks stripped, a tab with nothing to read hidden. Phone (`.zm-scroll`): one result per row, title 16 / source 14, 44px actions; a missing photo is a neutral tile, never an initial.
+
+## 2026-12-24 · review for the next core (V2-980-T15)
+
+- Fixed: `scroll` reads a declared value set (`types.where`: down · up · top · bottom), never his words — the word
+  table read Spanish only and sent «go to the end» down; anything else is refused naming the field. `choose` says
+  what it does (any sheet; `choosable` only adds click-to-choose). `usage` named an `index` field that does not exist:
+  a place goes in `pos`. `layout` keeps its declared aliases (V2-754): the model once sent the whole declaration as the value; that stays open, the door refuses it. `list` has a hint.
+  `tab` and the worker's report acts (`sources`, `progress`, `rejected`) say which one SHOWS and which one files:
+  «show me the sources» ran `sources` (a write, worker's work) in 4 of 8 runs.
+- Open, the core's (INI-104): the change judge reads only act names (`nucleo/request/asked.py`), so «I'll take the
+  third one» is sometimes refused `not_requested` on `choose`; no act can be offered to workers alone, so the report
+  acts stay in the conversation's list. An opened record's end state reads the card's report: unknown until painted.
+- Seams (14 modules, 48 import sites): `widgets.{store,say,presentation,supervisor,enums,runtime}` and `i18n` (the
+  platform); `voice.observer.emit` (6 sites, events); `nucleo.dispatch` (the live process and browser of its errand),
+  `nucleo.circuit.{ledger,reopen}`, `nucleo.consequence`, `nucleo.errands.first_rows_notice` (the errand it belongs
+  to); `search.{candidacy,asked,excluded,row_fit,public_fetch}`, `scrape.extract`, `rules` (what is a candidate, its
+  pictures, what he ruled out); `observability.identity` (the summary's audit strip). None is new.
+- Proof that travels: `phrases.json` (es and en), run by text from outside the engine.
