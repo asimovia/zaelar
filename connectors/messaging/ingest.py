@@ -248,7 +248,7 @@ class _PlatformInbox:
         try:
             self._sub.close()
         except Exception:
-            order["mail"] = Whole(order["mail"])
+            pass
 
 
 NAP_STEP_S = 0.5

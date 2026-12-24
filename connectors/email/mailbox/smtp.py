@@ -100,8 +100,12 @@ def _hand_over(s, msg, kept: bytes | None) -> dict:
     """Gives the mail to the server: one that was kept, byte by byte. Who it did not take it for."""
     if kept is None:
         return s.send_message(msg)
-    who = [a for _, a in getaddresses([str(make_header(decode_header(h))) for h in msg.get_all("To", []) + msg.get_all("Cc", [])])]
-    return s.sendmail(msg["From"], who, kept)
+    return s.sendmail(msg["From"], _named(msg, "To", "Cc"), kept)
+
+
+def _named(msg, *headers: str) -> list[str]:
+    """The addresses a mail has in those headers."""
+    return [a for _, a in getaddresses([str(make_header(decode_header(h))) for name in headers for h in msg.get_all(name, [])])]
 
 
 # ── Building a message ──────────────────────────────────────────────────────────────────────────────────────────
@@ -216,9 +220,13 @@ class _SmtpMixin:
             self._message(to_addr, subject, body, attachments, cc)
         return (_written(msg), mid) if msg is not None else (None, mid)
 
-    def send_kept(self, mail: bytes) -> tuple[bool, str]:
-        """Sends what `compose` wrote. Nothing is added or changed: neither its date nor his signature."""
+    def send_kept(self, mail: bytes, to_addr: str, cc: list | None = None) -> tuple[bool, str]:
+        """Sends what `compose` wrote, to `to_addr` and `cc`, who are those of the order he was shown: a mail that names anybody
+        else, or fewer, or has a sender that is not this mailbox, does not leave. Nothing is added or changed: neither its date nor his signature."""
         msg = BytesHeaderParser().parsebytes(mail)
+        for named, shown in ((("From",), [self.address]), (("To",), [to_addr]), (("Cc", "Bcc"), cc or [])):
+            if sorted(a.casefold() for a in _named(msg, *named)) != sorted(a.casefold() for _, a in getaddresses(shown)):
+                return False, f"not_as_shown: {named[0]}"
         return self._deliver(msg, str(msg["Message-ID"]), mail)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,
