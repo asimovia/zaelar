@@ -83,9 +83,23 @@
   "actions": {
     "learn": {
       "direct": true, "effects": ["data.write"], "ref": {"key": "placeId", "optional": true},
-      "desc": "Save a named place on request. Provide a pin id, an address or exact coordinates. A saved id updates only that place.",
-      "payload": {"name": "Place name", "aliases": "Optional list of aliases", "placeId": "Pin or saved id", "address": "Address or map link", "point": "{lat, lon} from a device fix or exact coordinates"},
+      "hint": "save a place of his, or where he is now",
+      "desc": "Save a place of his («guarda X», «guarda dónde estoy», «save where I am»). Provide a pin id, an address, exact coordinates, or `here` for where he is now. A saved id updates only that place. Its receipt's `told_on_route` says whether a route passing it tells him (where he is: yes; any other: not until he asks, `tell_place`): say that too. When it refuses, say why and save no other point instead",
+      "payload": {"name": "Place name", "aliases": "Optional list of aliases", "placeId": "Pin or saved id", "address": "Address or map link", "point": "{lat, lon} from a device fix or exact coordinates",
+                  "here": "true: where he is now («guarda dónde estoy», «save where I am»), only on a trip; with no name of his it takes the road's, numbered"},
       "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+    },
+    "tell_place": {
+      "direct": true, "hint": "turn on the notice of a saved place of his, for later trips",
+      "desc": "Say this saved place of his when a route passes it («avísame de X», «avísame al pasar por X», «tell me about X when I pass it»). His setting on that one place, by its saved id or its saved name; it changes nothing else of it. A name he has not saved is refused and said",
+      "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
+      "done_when": {"widget": "map", "collection": "saved", "where": {"placeId": "{placeId?}", "name~": "{name?}", "tell": true}, "expect": "present"}
+    },
+    "quiet_place": {
+      "direct": true, "hint": "turn off the notice of a saved place of his",
+      "desc": "Stop saying this saved place of his when a route passes it («no me avises de X», «don't tell me about X»). It stays saved: only whether it is said changes, by its saved id or its saved name. A name he has not saved is refused and said",
+      "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
+      "done_when": {"widget": "map", "collection": "saved", "where": {"placeId": "{placeId?}", "name~": "{name?}", "tell": false}, "expect": "present"}
     },
     "forget": {
       "confirm": true, "effects": ["data.write"], "ref": {"key": "placeId"},
@@ -167,12 +181,12 @@
     "road_ahead": {
       "direct": true, "on": ["route"], "view": true,
       "hint": "what is on the road ahead: incidents and speed cameras",
-      "desc": "What is on the road ahead of the trip being guided («¿qué hay en la ruta?», «¿hay algo por delante?», «¿hay radares?», «what's ahead on the road?», «any accidents ahead?»): stopped vehicles, accidents, obstacles, congestion, closures, closed lanes, roadworks and fixed cameras on HIS road, from the public traffic sources, each with its distance, its way, its source and hour. Where no source covers the route, or one did not answer, it says so: never that the road is clear. With no trip under way it says so and starts none: a question never starts a trip.",
+      "desc": "What is on the road ahead of the trip being guided («¿qué hay en la ruta?», «¿hay algo por delante?», «¿hay radares?», «what's ahead on the road?», «any accidents ahead?»): stopped vehicles, accidents, obstacles, congestion, closures, closed lanes, roadworks and fixed cameras on HIS road, and his saved places he asked to be told of, from the public traffic sources, each with its distance, its way, its source and hour. Where no source covers the route, or one did not answer, it says so: never that the road is clear. With no trip under way it says so and starts none: a question never starts a trip.",
       "payload": {},
       "done_when": {"door": "answer", "reads": "its answer is the product: what is ahead with its source and hour, and where there is no data"}},
     "road_beat": {
       "internal": true, "desc": "The guiding screen's heartbeat: its position on the trip (kept with it until the trip ends, he arrives or his location goes off) and what lies ahead of it on the route",
-      "payload": {"trip": "Trip id", "route": "The route id the engine gave", "at": "{lat, lon}", "dev": "The screen guiding",
+      "payload": {"trip": "Trip id", "route": "The route id the engine gave", "at": "{lat, lon}", "dev": "The screen guiding", "stopped": "true when he stopped",
                   "ended": "true when he arrived: his position is not kept"}},
     "directions": {
       "internal": true,
@@ -183,7 +197,7 @@
       "internal": true,
       "desc": "Say the guiding screen's next turn aloud, once per step of the current trip, or an alert on the road",
       "payload": {"trip": "Trip id", "route": "The route id the engine gave that calculation", "step": "Step index", "dev": "The screen saying it", "text": "The turn as the screen words it", "kind": "guidance (default) or alert"},
-      "kinds": {"guidance": {"silenced_by": "muted"}, "alert": {}}
+      "kinds": {"guidance": {"silenced_by": "muted"}, "alert": {}, "place": {"silenced_by": "muted"}}
     },
     "show": {
       "direct": true,
@@ -295,6 +309,7 @@
       "lookup": {"class": "read", "by": "as", "to": {"place": "resolve_place", "providers": "check_providers", "turn": "repeat_turn", "road": "road_ahead"}},
       "travel": {"class": "set", "by": "as", "to": {"mode": "set_mode", "origin": "set_origin"}},
       "navigation": {"class": "control", "by": "as", "to": {"start": "navigate", "stop": "stop_navigation"}},
+      "place_voice": {"class": "set", "by": "as", "to": {"told": "tell_place", "quiet": "quiet_place"}},
       "guidance_voice": {"class": "set", "by": "as", "to": {"muted": "mute_guidance", "spoken": "unmute_guidance"}},
       "guidance_view": {"class": "set", "by": "as", "to": {"view": "set_view"}},
       "show": {

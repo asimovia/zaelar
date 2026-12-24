@@ -176,14 +176,19 @@ export function planner(el, data, ctx, t){
   for(const saved of data.saved || []){
     const card = node("article","mapsaved");
     const go = submit(node("form","mapfields"),which => act(which,{placeId:saved.placeId}),message);
-    go.append(button(text("go","Go"),"navigate","mapvisit"),button(text("set_origin","Set origin"),"set_origin"));
+    const told = saved.tell === true;            // his notice on the way: a toggle, its state said and pressed
+    const notice = button(told ? text("notice_on","Notice on the way: on") : text("notice_off","Notice on the way: off"),
+      told ? "quiet_place" : "tell_place", "mapnotice");
+    notice.setAttribute("aria-pressed", String(told));
+    go.append(button(text("go","Go"),"navigate","mapvisit"),button(text("set_origin","Set origin"),"set_origin"),notice);
     const edit = section("mapedit",text("edit","Edit name and aliases"));
     edit.append(editor(saved));
     const remove = section("mapremove",text("remove","Remove"));
     const confirm = submit(node("form","mapfields"),() => act("forget",{placeId:saved.placeId}),message);
     confirm.append(button(t("confirm_remove",{name:saved.name},"Remove {name} from saved places"),"remove"));
     remove.append(confirm);
-    card.append(node("strong","",saved.name),node("small","",[...(saved.aliases || []),saved.address].filter(Boolean).join(" · ")),
+    const where = saved.address || ("way" in saved ? text("saved_here","Saved where you were") : "");   // a `here` save
+    card.append(node("strong","",saved.name),node("small","",[...(saved.aliases || []),where].filter(Boolean).join(" · ")),
                 go,edit,remove);
     drawer.append(card);
   }

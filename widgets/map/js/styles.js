@@ -130,6 +130,7 @@ export function injectStyles(){
   .hb-map .maphazard:is(.is-closure,.is-lane_closed){fill:#8E1B1F}
   .hb-map .maphazard.is-congestion{fill:#F76B15}
   .hb-map .maphazard:is(.is-camera,.is-camera_section){fill:#6E56CF}
+  .hb-map .maphazard.is-place{fill:#30A46C}
   .hb-map .maphazard:is(.is-works,.is-weather,.is-other){fill:#B08A00}
   .hb-map .maptrack polyline{fill:none;stroke:var(--hb-c-blue,#4C9AFF);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
   .hb-map .maptrack .maphalo{stroke:var(--canvas,#16191E);stroke-width:10}

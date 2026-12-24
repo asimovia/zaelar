@@ -35,6 +35,8 @@ KINDS = {
     "works": {"drawn": None, "said": 0},
     "weather": {"drawn": None, "said": 0},
     "other": {"drawn": 24, "said": 0},
+    "place": {"drawn": None, "said": None, "reach": 3000},       # his saved place he asked to be told of (V2-980-T6):
+                                                                 # never a source, never avoided, said about 3 km ahead
 }
 _ACTIVE_SAID = ("closure", "lane_closed")        # said while active, up to STALE_DAYS since their last version
 
@@ -250,6 +252,7 @@ def prepare(steps):
                 pts.append((lat, lon))
                 owner.append(i)
     names = [{_norm(x) for x in str(s.get("ref") or "").replace("/", ";").split(";") if x.strip()} for s in steps]
+    refs = [str(s.get("ref") or "").replace("/", ";").split(";")[0].strip() for s in steps]
     left, grid = [0.0] * len(pts), {}
     for k in range(len(pts) - 2, -1, -1):
         left[k] = left[k + 1] + _metres(pts[k], pts[k + 1])
@@ -258,7 +261,7 @@ def prepare(steps):
         for x in range(int(min(a, c) // _CELL) - 1, int(max(a, c) // _CELL) + 2):
             for y in range(int(min(b, d) // _CELL) - 1, int(max(b, d) // _CELL) + 2):
                 grid.setdefault((x, y), []).append(k)
-    return {"pts": pts, "owner": owner, "names": names, "left": left, "grid": grid}
+    return {"pts": pts, "owner": owner, "names": names, "refs": refs, "left": left, "grid": grid}
 
 
 def _metres(p, q):
@@ -305,8 +308,7 @@ def ahead(route, at, sources, now=None):
     """The items on this route ahead of `at` ((lat, lon) or None for the whole route), nearest first, and the
     stretches where a kind of source is missing or unread: {"items", "gaps", "read"}."""
     now = now or time.time()
-    mine = _nearest(route, *at) if at else None
-    here = route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
+    here = position(route, at)
     found = []
     for source, got in sources:
         for it in got["items"]:
@@ -328,6 +330,11 @@ def ahead(route, at, sources, now=None):
     items.sort(key=lambda x: x["ahead"])
     return {"items": items, "gaps": gaps(route, sources, here), "read": [
         {"source": s["name"], "gives": s["gives"], "at": g["at"], "ok": g["ok"]} for s, g in sources]}
+
+
+def position(route, at):   # his metres left to the route's end, from where he is (the route's start with no position)
+    mine = _nearest(route, *at) if at else None
+    return route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
 
 
 def _on_route(route, it):
