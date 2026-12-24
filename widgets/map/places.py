@@ -118,7 +118,7 @@ def _learn(db, p, current, locate):
             raise Refusal("name_taken")
     if old:
         entry["placeId"] = old["placeId"]
-        old.pop("way", None)                            # a new point has the way it brings, or none
+        if "point" in p or p.get("address") or p.get("here") is True: old.pop("way", None)   # a new point: its own way
         old.update(entry)
         for pin in db["places"]:
             if pin.get("savedId") == entry["placeId"]:

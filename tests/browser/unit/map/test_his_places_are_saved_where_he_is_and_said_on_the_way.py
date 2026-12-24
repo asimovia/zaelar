@@ -350,3 +350,18 @@ def test_in_the_saved_list_a_place_saved_where_he_was_says_so(his_store, card_pa
     mount(card_page, "map", data.view_data(), DEV)
     rows = card_page.eval_on_selector_all("article.mapsaved", "a => a.map(x => [x.querySelector('strong').textContent, x.querySelector('small').textContent])")
     assert rows == [["Área Norte", ""], ["Ana's house", "Saved where you were"]], rows
+
+
+@pytest.mark.parametrize("way", [90, None])
+def test_renaming_a_place_saved_where_he_was_keeps_its_way_and_a_new_point_drops_it(trip, way):
+    """A rename or new aliases keep the place's point and so its way («Parada en la A-2» → «Área Norte»); a new
+    address is another point: its way goes with the old one."""
+    db, _, _, learn = trip
+    db["saved"] = [{"placeId": "plc_here0001", "name": "Stop on the A-2", "aliases": [], "address": "", "lat": 40.1,
+                    "lon": EAST, "tell": True, "way": way}]
+    row = db["saved"][0]
+    learn({"placeId": row["placeId"], "name": "Área Norte"})
+    learn({"placeId": row["placeId"], "name": "Área Norte", "aliases": ["la del norte"]})
+    assert "way" in row and row["way"] == way and row["name"] == "Área Norte", row
+    learn({"placeId": row["placeId"], "name": "Área Norte", "address": "Calle Mayor 1"})
+    assert "way" not in row, "a new point has no way of his"
