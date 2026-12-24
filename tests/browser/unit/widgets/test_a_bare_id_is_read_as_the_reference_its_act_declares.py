@@ -117,3 +117,18 @@ def test_the_dry_door_reads_the_call_as_the_live_door_will(wid, act, call):
         assert dry == live, (dry, live)
     else:          # past the contract: whether that row exists is the widget's own reading (no store here)
         assert dry not in (contract.SELECTOR_MISSING, contract.FIELD_UNKNOWN), dry
+
+
+@pytest.mark.parametrize("wid,act", [("agenda", "cancel_meeting"), ("agenda", "drop"), ("mensajeria", "reply")])
+def test_every_act_a_bare_id_is_renamed_into_declares_its_ref(wid, act):
+    from widgets import refs
+    assert refs.ref_spec(wid, act)["key"], f"{wid}.{act}: the rename reads the declared `ref`, and it declares none"
+
+
+@pytest.mark.parametrize("wid,act", [("mensajeria", "mail_sort"), ("contactos", "link_contact"),
+                                     ("mensajeria", "mail_open"), ("contactos", "set_agent")])
+def test_an_act_that_declares_no_ref_keeps_the_id_as_it_came(wid, act):
+    """No key is guessed by its suffix (`mail_sort` would land in `said`, `link_contact` take the first of two)."""
+    from widgets import refs
+    assert not refs.ref_spec(wid, act)["key"]
+    assert contract.action_payload(wid, act, {"id": "r1"}) == {"id": "r1"}
