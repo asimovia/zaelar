@@ -27,10 +27,11 @@ _READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*["'](\w+)["']|\[\s*["'](\w
 #: today's count (2026-12-07; a collection's declared `id` is a declared key: the engine fills it on a group act);
 #: lower it when a manifest declares what its code reads, never raise it
 # 2026-12-17 V2-976-T16: the map declares its saved places and trip fields.
+# 2026-12-24 V2-980-T14: mensajeria 7 → 6: `playbook` is an engine key of the contract (`contract._ENGINE_KEYS`).
 # 2026-12-24 V2-980-T8: map 5 → 2 (rows it walks are named as rows, not `p`); mensajeria 6 → 7 (4f96165d3): the archive
 # reads `accountId` the engine passes from the row he picked, so a reply keeps its account; the model never sends it
 CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 13, "documento": 3, "map": 2,
-            "markets": 2, "mensajeria": 7, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
+            "markets": 2, "mensajeria": 6, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
 
 
 def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
