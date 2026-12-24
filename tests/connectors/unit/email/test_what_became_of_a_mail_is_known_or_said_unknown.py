@@ -1,0 +1,106 @@
+"""V2-981-T4: a mail that may have left is neither a failure nor a success, and what goes to the bin can come back.
+
+Against a mailbox on this machine (`a_mailbox`), with the connector's own IMAP and SMTP code.
+"""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from connectors.email.mailbox.smtp import Uncertain
+from connectors.email.service import orders
+from connectors.messaging import ingest
+from tests.connectors.unit.email.a_mailbox import FOLDERS, ME, ABox, only_here
+
+MAIL = b"From: ana@example.invalid\r\nMessage-ID: %s\r\nSubject: hello\r\n\r\nhi\r\n"
+
+
+@pytest.fixture()
+def box(monkeypatch):
+    only_here(monkeypatch)
+    boxes = []
+
+    def make(**kw):
+        boxes.append(ABox(**kw))
+        return boxes[-1]
+    yield make
+    for b in boxes:
+        b.close()
+
+
+def _send(b, mid):
+    return b.mailbox().send_message("ana@example.invalid", "hello", "hi", mid=mid)
+
+
+def test_a_mail_carries_the_id_that_was_written_down_before_it_left(box):
+    b = box()
+    mid = b.mailbox().new_message_id()
+    assert _send(b, mid) == (True, mid)
+    assert b.ids("Sent") == [mid] and b.mailbox().was_sent(mid) is True
+    assert b.mailbox().send_reply("ana@example.invalid", "hello", "hi", mid=(two := b.mailbox().new_message_id())) == (True, two) != (True, mid)
+    assert b.mailbox().send_message("ana@example.invalid", "", "hi")[1] not in ("", mid, two), "nobody gave one: it makes its own"
+
+
+@pytest.mark.parametrize("cut, unknown", [("before the text", False), ("refuses who", False), ("refuses the text", False),
+                                          ("after the text", True), ("loses the text", True)])
+def test_only_a_silence_after_the_text_is_unknown(box, cut, unknown):
+    b = box()
+    b.cut = cut
+    ok, why = _send(b, mid := b.mailbox().new_message_id())
+    assert ok is False and why and isinstance(why, Uncertain) is unknown
+    assert b.mailbox().was_sent(mid) is (cut == "after the text"), "what is looked for says which of the two it was"
+    assert len(b.left) == (cut == "after the text")
+
+
+def test_not_in_sent_is_not_the_same_as_not_read(box):
+    b = box()
+    b.keeps_sent = False
+    assert _send(b, mid := b.mailbox().new_message_id())[0] and b.mailbox().was_sent(mid) is False
+    assert box(folders={"INBOX": ""}).mailbox().was_sent(mid) is None, "it has no Sent folder"
+    assert b.mailbox().was_sent('x" OR ALL') is None
+    b.close()
+    assert b.mailbox().was_sent(mid) is None
+
+
+@pytest.mark.parametrize("can, copy_stays", [(("MOVE", "UIDPLUS"), False), (("UIDPLUS",), False), ((), True)])
+def test_a_mail_comes_back_from_the_bin_and_nothing_else_in_it_is_touched(box, can, copy_stays):
+    b = box(can=can)
+    b.put("Trash", MAIL % b"<one@x>")
+    marked = b.put("Trash", MAIL % b"<two@x>")
+    b.folders["Trash"][marked][1].add("\\Deleted")               # another client marked it, and it is still there
+    assert b.mailbox().restore("<one@x>") == (True, "INBOX")
+    assert b.ids("INBOX") == ["<one@x>"]
+    assert b.ids("Trash") == (["<one@x>"] if copy_stays else []) + ["<two@x>"]
+
+
+def test_what_cannot_come_back_says_so(box):
+    b = box()
+    assert b.mailbox().restore("<one@x>") == (False, "not in the bin")
+    b.put("Trash", MAIL % b"<one@x>"), b.put("Trash", MAIL % b"<one@x>")
+    assert b.mailbox().restore("<one@x>") == (False, "several in the bin") and not b.ids("INBOX")
+    assert box(folders={k: v for k, v in FOLDERS.items() if k != "Trash"}).mailbox().restore("<one@x>") == (False, "no bin")
+
+
+def test_what_he_puts_in_the_bin_comes_back_the_same(box):
+    b = box()
+    b.put("INBOX", MAIL % b"<one@x>")
+    key = {"msgid": "<one@x>", "messageId": "1", "accountId": ingest.account_ref("email", ME)}
+    assert b.mailbox().trash([key])[0] and (b.ids("INBOX"), b.ids("Trash")) == ([], ["<one@x>"])
+    assert b.mailbox().restore("<one@x>")[0] and (b.ids("INBOX"), b.ids("Trash")) == (["<one@x>"], [])
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_an_order_that_brought_its_id_is_told_that_the_end_is_unknown(box, monkeypatch, known):
+    b, failed, voice = box(), [], []
+    b.cut = "after the text"
+    mb = b.mailbox()
+    order = {"platform": "email", "to": "ana@example.invalid", "text": "hi", "ref": "r1", **({"mid": mb.new_message_id()} if known else {})}
+    monkeypatch.setattr(orders._svc, "_send_inbox", type("Inbox", (), {"drain": staticmethod(lambda: [order])}))
+    monkeypatch.setattr(orders.config, "signature_lines", lambda: [])
+    monkeypatch.setattr(orders, "_tell_the_voice", voice.append)
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, code="": failed.append((o["ref"], code)))
+    asyncio.run(orders._drain_sends(mb))
+    assert failed == [("r1", "uncertain" if known else "")] and bool(voice) is not known
+    assert len(b.left) == 1, "and it is not tried again"

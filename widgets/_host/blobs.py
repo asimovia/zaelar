@@ -9,7 +9,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from widgets._host import schema as S
+from widgets._host import outbox, schema as S
 from widgets._host.ctx import Refused
 
 CAME = ("pick", "fetch", "connector")           # the only roads in
@@ -67,7 +67,8 @@ class Blobs:
         with self.store.lock:
             db = self.store.db
             db.execute("UPDATE blob SET named=? WHERE inst=? AND (EXISTS (SELECT 1 FROM row WHERE row.inst=blob.inst AND instr(row.body, blob.id))"
-                       " OR EXISTS (SELECT 1 FROM outgoing WHERE outgoing.inst=blob.inst AND instr(outgoing.body, blob.id)))", (now, inst))
+                       " OR EXISTS (SELECT 1 FROM outgoing WHERE outgoing.inst=blob.inst AND instr(outgoing.body, blob.id))"
+                       f" OR EXISTS (SELECT 1 FROM part WHERE part.inst=blob.inst AND part.state IN ({outbox.OPEN}) AND instr(part.body, blob.id)))", (now, inst))
             gone = [id for id, in db.execute("SELECT id FROM blob WHERE inst=? AND named<=?", (inst, now - keep_s))]
             db.executemany("DELETE FROM blob WHERE id=?", [(id,) for id in gone])
         for id in gone:

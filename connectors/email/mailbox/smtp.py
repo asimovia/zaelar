@@ -57,11 +57,27 @@ class _SMTPSv4(_IPv4Only, smtplib.SMTP_SSL):
     pass
 
 
+class Uncertain(str):
+    """Why nobody knows whether a mail left: the connection went once its text had been handed over, and no answer came.
+    Trying it again could make two of it."""
+
+
 def _close_quietly(s) -> None:
     try:
         s.quit()
     except Exception:
         s.close()
+
+
+def _tell_the_text(s, handed: list) -> None:
+    """`handed` gets an item when the connection starts to give the text of a mail: before that, nothing can have left."""
+    give = getattr(s, "data", None)
+
+    def data(msg):
+        handed.append(True)
+        return give(msg)
+    if give is not None:
+        s.data = data
 
 
 # ── Building a message ──────────────────────────────────────────────────────────────────────────────────────────
@@ -121,8 +137,13 @@ class _SmtpMixin:
         except OSError:
             return self._open_smtp(_SMTPv4, _SMTPSv4, ctx)
 
-    def _stamp(self, msg, to_addr: str, subject: str, cc: list | None = None) -> str:
-        """Address and date `msg` from this mailbox; returns its new Message-ID."""
+    def new_message_id(self) -> str:
+        """The Message-ID a mail will carry. Whoever has to find it later writes it down before the mail leaves."""
+        domain = self.address.rsplit("@", 1)[-1] if "@" in self.address else "zaelar.local"
+        return make_msgid(idstring="zaelar", domain=domain)
+
+    def _stamp(self, msg, to_addr: str, subject: str, cc: list | None = None, mid: str = "") -> str:
+        """Address and date `msg` from this mailbox; returns its Message-ID: `mid`, or a new one."""
         msg["From"] = self.address
         msg["To"] = to_addr
         cc_list = _cc_header(cc, to_addr)
@@ -130,23 +151,24 @@ class _SmtpMixin:
             msg["Cc"] = ", ".join(cc_list)
         msg["Subject"] = subject
         msg["Date"] = formatdate(localtime=True)
-        domain = self.address.rsplit("@", 1)[-1] if "@" in self.address else "zaelar.local"
-        msg["Message-ID"] = mid = make_msgid(idstring="zaelar", domain=domain)
+        msg["Message-ID"] = mid = mid or self.new_message_id()
         return mid
 
     def _deliver(self, msg, mid: str) -> tuple[bool, str]:
-        """One connection per send: connect, log in, send, close. Returns (ok, message_id|error). The one SMTP seam,
+        """One connection per send: connect, log in, send, close. Returns (ok, message_id|error), the error `Uncertain` when
+        the mail may have left: an answer of the server is a refusal, a silence after the text is not. The one SMTP seam,
         so the connector call is recorded here (`connectors/messaging/calls.sent`): reply or send, ok, ms, cause."""
         import time as _t
         from connectors.messaging import calls as _calls, ingest
         account = ingest.account_ref("email", getattr(self, "address", ""))
         t0 = _t.monotonic()
         op = "reply" if msg.get("In-Reply-To") else "send"
-        error = None
+        error, handed = None, []
         try:
             s = self._connect_smtp()
             try:
                 self._smtp_login(s)
+                _tell_the_text(s, handed)
                 s.send_message(msg)
             finally:
                 _close_quietly(s)
@@ -157,10 +179,11 @@ class _SmtpMixin:
             _calls.sent("email", op, ok=True, ms=ms, to=msg.get("To"), mid=mid, account=account)
             return True, mid
         _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=error, mid=mid, account=account)
-        return False, str(error)
+        unknown = handed and not isinstance(error, smtplib.SMTPResponseException)
+        return False, (Uncertain if unknown else str)(str(error) or type(error).__name__)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,
-                        method: str = "REQUEST", cc: list | None = None) -> tuple[bool, str]:
+                        method: str = "REQUEST", cc: list | None = None, *, mid: str = "") -> tuple[bool, str]:
         """Send a meeting invitation the recipient's CALENDAR can accept, not a link in a paragraph (V2-718).
 
         The second rung of the ladder in `connectors/calendar/ics.py`: no calendar account holds this meeting, so
@@ -189,10 +212,11 @@ class _SmtpMixin:
         msg = MIMEMultipart("mixed")
         for part in (alt, att):
             msg.attach(part)
-        mid = self._stamp(msg, to_addr, subject or "Invitación", cc)
+        mid = self._stamp(msg, to_addr, subject or "Invitación", cc, mid)
         return self._deliver(msg, mid)
 
-    def send_message(self, to_addr: str, subject: str, body: str, attachments: list | None = None) -> tuple[bool, str]:
+    def send_message(self, to_addr: str, subject: str, body: str, attachments: list | None = None, *,
+                     mid: str = "") -> tuple[bool, str]:
         """A NEW message (no «Re:», no thread) carrying files — what forwarding an invoice to somebody is.
 
         `attachments` are local paths, each with its own filename and a type guessed from it. A path that cannot be
@@ -206,11 +230,11 @@ class _SmtpMixin:
         err = _att.attach(msg, attachments)
         if err:
             return False, err
-        mid = self._stamp(msg, to_addr, subject or "")
+        mid = self._stamp(msg, to_addr, subject or "", mid=mid)
         return self._deliver(msg, mid)
 
     def send_reply(self, to_addr: str, subject: str, body: str, in_reply_to: str = "",
-                   cc: list | None = None, attachments: list | None = None, *, references=()) -> tuple[bool, str]:
+                   cc: list | None = None, attachments: list | None = None, *, references=(), mid: str = "") -> tuple[bool, str]:
         """A reply in the original's thread: «Re:» subject, In-Reply-To/References. Returns (ok, message_id|error).
 
         `cc` (V2-680) makes it a reply-ALL: the original's other recipients, already stripped of the sender and of
@@ -225,7 +249,7 @@ class _SmtpMixin:
         msg, err = _with_text(body, attachments)
         if err:
             return False, err
-        mid = self._stamp(msg, to_addr, subj, cc)
+        mid = self._stamp(msg, to_addr, subj, cc, mid)
         if in_reply_to:
             msg["In-Reply-To"] = in_reply_to
             msg["References"] = " ".join(dict.fromkeys([*references, in_reply_to]))

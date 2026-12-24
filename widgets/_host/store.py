@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from widgets._host import blobs
+from widgets._host import blobs, outbox
 
 _TABLES = """
 CREATE TABLE IF NOT EXISTS row (seq INTEGER PRIMARY KEY AUTOINCREMENT, inst TEXT NOT NULL, coll TEXT NOT NULL, id TEXT NOT NULL,
@@ -41,8 +41,9 @@ class Store:
         self.mint, self.lock = mint, threading.RLock()
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.executescript(_TABLES + blobs.TABLE)
+        self.db.executescript(_TABLES + blobs.TABLE + outbox.TABLE)
         self.blobs = blobs.Blobs(self, Path(path).with_name("blobs"))
+        self.outbox = outbox.Outbox(self)
 
     @_alone
     def rows(self, inst: str, coll: str) -> dict[str, dict]:
