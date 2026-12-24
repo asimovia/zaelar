@@ -399,12 +399,26 @@ the sync stored its sixteen instances as loose rows.
 - **Which days an order touches is ONE answer per row** (`reach`). Every order that changes days asks it: cancel
   (one row or several), clear a window, move, edit, and an invitation to one day. A row is `single` (a stretch too:
   one event), `series` (our rule; a day is a skip on our master) or `fold` (Google's; a day is its instance, the whole
-  is its master). `reach.scope` reads the order as whole, one day, from a day on, or a question. When several rows
-  are named, ONE true series with no scope stops the whole call before anything is touched.
+  is its master). `reach.scope` reads the order as whole, one day, from a day on, or a question; our own series
+  are read by it too. When several rows are named, ONE row the order does not settle stops the whole call before
+  anything is touched: a true series with no scope, or one day of a run of days (a trip) with no `whole`. A run is
+  one event in either shape — a row with its end, or a Google series folded into days one after another — and a day
+  of it does not say whether he means the trip or that day, so both shapes give the SAME one question
+  (`stretch_is_one`): the whole is `whole: true`; that day alone is `whole: false` on the fold, and on the row a
+  shorter one (`update_meeting` with `endDate`), since that day would split it. Any day of the run names it (`series.on` reads
+  every day of a stretch, not only its first), so `whole: true` with the day it was asked about takes all of it. The
+  manifest says the three readings of `whole` once; the door never fills an absent `whole` (`field_types.coerce`),
+  so a day of a trip is never taken in silence. A sweep BY DAY («notices for all of Thursday») counts
+  the rows that begin that day or that their rule lands on (`series.starts_on`), never a trip under way: its notice
+  would go to a start already gone. A stretch is said as ONE event («un solo evento, del … al …», `agenda.recur.stretch`),
+  never as «every day», which read as a series. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
+  a day it does not have); a fold that fails after the others went is said as a failure of that one, never «nothing
+  changed». `whole` and `all` have ONE reader, `reach.whole` (`reach.yes`: «false» is no) (V2-980-T10).
   - **Clear a window:** each row loses the days inside it. A fold loses those instances in Google, or goes with ONE
     delete of its master when the window holds all its days; our series skips them; a stretch the window holds whole
     goes as one event, and part of one is said (`partly`), never cut in silence. The window is ONE trash entry
-    (`parts`) that brings all of it back.
+    (`parts`) that brings all of it back; each part leaves the entry as it comes back, so an undo that fails half
+    way keeps only what is still gone and a second one never creates in Google what the first put back.
   - **Move:** one day of a fold moves its instance in Google and becomes a row of its own (`fromSeriesId`, the
     instance id, so the next read keeps it one). Every day to a new hour patches the master
     (`service.set_series_time`). A new day for the whole Google series, or a new rule (`update_meeting`), is

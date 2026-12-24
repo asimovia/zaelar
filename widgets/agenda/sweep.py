@@ -310,15 +310,11 @@ def dedupe_meetings(db: dict, payload: dict) -> tuple[dict, list[dict]]:
     return res, stuck
 
 
-def _flag(payload: dict, key: str) -> bool:
-    return str(payload.get(key) or "").strip().lower() in ("true", "1", "yes", "y", "si", "sí")
-
-
 def every(payload: dict, hits: list[dict]) -> bool:
     """EVERY match: `all: true`, or `whole: true` over SEPARATE appointments (no series) — «whole» is the whole of what the
     title names; the model reached for it in both languages (live 2026-10-28, «quítalas todas» / «kill all entries like this»)."""
     from . import reach
-    return _flag(payload, "all") or (_flag(payload, "whole") and not any(reach.by_rule(m) for m in hits))
+    return reach.yes(payload.get("all")) or (reach.yes(payload.get("whole")) and not any(reach.by_rule(m) for m in hits))
 
 
 def cancel_every(db: dict, hits: list[dict], *, plural: bool = False) -> tuple[dict, list[dict]]:
@@ -360,34 +356,36 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                 "detail": "cancel_meeting needs `meetingId` (or `meetingIds`) — an empty selector never means «every meeting»"}, []
     rows, unknown = named(db, payload)
     hits = with_copies(db, _matches(db, payload))
+    _gday = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
+    # WHICH days of each named row go is `reach`'s answer, row by row (V2-980-T1): one row whose days the order does not
+    # settle (a true series with no day, one day inside a stretch) stops the whole call, before anything is touched.
+    if not unknown and (_ask := reach.needs_scope(rows, payload, _gday)) is not None:
+        return _ask, []
     if unknown or not set(map(id, rows)) <= set(map(id, hits)):
         off = [label(m) for m in rows if id(m) not in set(map(id, hits))]
         return {"ok": False, "error": "not_found", "unknown": unknown,     # `actions` asks him which (V2-950 T3)
                 "detail": ("nothing was cancelled: " + (f"no appointment has the id {', '.join(unknown)}" if unknown
                            else f"{'; '.join(off)} is not on that day"))}, []
-    _gday = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
-    # WHICH days of each named row go is `reach`'s answer, row by row (V2-980-T1): one true series named with no day
-    # stops the whole call, before anything is touched.
-    if (_ask := reach.needs_scope(rows, payload, _gday)) is not None:
-        return _ask, []
     if (_folds := [m for m in rows if reach.kind(m) == reach.FOLD]):
         return _with_folds(db, payload, rows, _folds, _gday)
     if every(payload, hits):                               # the plural: the whole set it names, no question
         return cancel_every(db, hits, plural=True)
-    _sers = [m for m in hits if isinstance(m.get("repeat"), dict)]
-    if _sers and (payload.get("whole") or any(str(payload.get(k) or "").strip() for k in ("from", "fromDate", "since"))):
+    # Our own series by the same reading (`reach.scope`): its whole, a day of it, or from a day on.
+    _scope = {id(m): reach.scope(m, payload, _gday)[0] for m in hits if reach.kind(m) == reach.SERIES}
+    _sers = [m for m in hits if id(m) in _scope]
+    if _sers and any(_scope[id(m)] in (reach.WHOLE, reach.FROM) for m in _sers):
         if uncertain := series_days.uncertain(db["meetings"], _sers):
             return {"ok": False, "error": "ambiguous", "options": [label(m) for m in _sers + uncertain]}, []
         hits += [m for m in db.get("meetings", []) if m not in hits and series_days.series_of(m, _sers) is not None]
     # V2-769 — WITH a date, one day of a series is cancelled and the rest of the series stays («este jueves no
     # hay flauta»). Without one — or with `whole` — the series goes entirely, like any appointment.
-    _day = _data._resolve_date(str(payload.get("date") or "")) if str(payload.get("date") or "").strip() else ""
+    _day = _gday
     # V2-770 — «a partir de enero ya no hay piano»: the series ENDS the day before; nothing earlier is touched.
     _ser = [m for m in hits if isinstance(m.get("repeat"), dict)]   # every cancellation can be put back (restore_meeting)
     _prev = {id(m): str((m.get("repeat") or {}).get("until") or "") for m in _ser}
     # A `from` beside `whole` is the cut, never the whole series: of two readings of one call, the one that touches less
     # (measured: «delete her birthday from 2029 on» came as {whole, from} and every year of it went).
-    if _ser and all(edit.cut_from(m, payload) for m in _ser):
+    if _ser and all(_scope.get(id(m)) == reach.FROM for m in _ser) and all(edit.cut_from(m, payload) for m in _ser):
         for m in _ser:
             gcal.patch_google(m)
             meeting_trash.put(db, "cut", [m], until_before=_prev.get(id(m), ""))
@@ -401,8 +399,8 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                 "until": _ser[0]["repeat"]["until"], "series_kept": True}, []
     # A SERIES named with no day and no `whole` is a QUESTION, never the whole series (V2-769): `reach.needs_scope`
     # above, for every named row, before anything was touched.
-    if _day and not payload.get("whole"):
-        once = [m for m in hits if isinstance(m.get("repeat"), dict)]
+    if _day and not reach.whole(payload):
+        once = [m for m in hits if _scope.get(id(m)) == reach.DAY]
         if once and all(recur.skip(m, _day) for m in once):
             meeting_trash.put(db, "skip", once, day=_day)
             for m in once:
@@ -412,7 +410,7 @@ def cancel_meeting(db: dict, payload: dict) -> tuple[dict, list[dict]]:
                 return {"ok": True, "removed": 1, "title": str(once[0].get("title") or ""), "date": _day,
                         "series_kept": True}, []
     res, stuck = cancel_every(db, hits)
-    if payload.get("whole") and _ser and (_left := series_days.left_behind(db, _ser)):
+    if reach.whole(payload) and _ser and (_left := series_days.left_behind(db, _ser)):
         res["left"] = [f"{m.get('title')} {m.get('date')}" for m in _left][:6]   # said as a failure upstream
     return res, stuck
 
@@ -421,6 +419,10 @@ def _with_folds(db: dict, payload: dict, rows: list[dict], folds: list[dict], da
     """Several named rows, some of them series born in Google: each fold as `reach.scope` reads it (`gseries`), the
     others through the agenda's own path, in one answer."""
     from . import gseries, reach
+    plan = [(m, *reach.scope(m, payload, day)) for m in folds]
+    for m, what, val in plan:                          # every fold checked before ANY row is touched (V2-980-T10)
+        if (refusal := gseries.check(m, what, val)) is not None:
+            return refusal, []
     res: dict = {"ok": True, "removed": 0, "cancelled": [], "title": str(rows[0].get("title") or "")}
     stuck: list[dict] = []
     rest = [m for m in rows if reach.kind(m) != reach.FOLD]
@@ -432,11 +434,14 @@ def _with_folds(db: dict, payload: dict, rows: list[dict], folds: list[dict], da
         res["cancelled"] += list(r.get("cancelled") or [label(m) for m in rest])
         res["failed"] = list(r.get("failed") or [])
         stuck += st
-    for m in folds:
-        what, val = reach.scope(m, payload, day)
+    for m, what, val in plan:
         r, st = gseries.cancel_one(db, m, what, val)
         if not r.get("ok"):
-            return r, stuck
+            if not res["removed"] and not res["cancelled"] and not stuck:
+                return r, stuck                        # nothing was touched: its refusal is the answer
+            res.setdefault("failed", []).append(m.get("title"))
+            stuck.append(m)                            # the others went: said as a failure of this one, never «nothing»
+            continue
         res["removed"] += int(r.get("removed") or 0)
         res["cancelled"].append(label(m))
         res.setdefault("failed", []).extend(r.get("failed") or [])

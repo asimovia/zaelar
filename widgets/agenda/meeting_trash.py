@@ -93,9 +93,16 @@ def restore(db: dict, payload: dict) -> dict:
     entry = bin_[idx]
     kind, rows = entry.get("kind"), entry.get("rows") or []
     if kind == "parts":
-        for part in reversed(entry.get("parts") or []):
-            if not (back := _undo(db, part)).get("ok"):
-                return back
+        # Each part LEAVES the entry as it comes back (V2-980-T10): an undo that fails half way keeps only what is still
+        # gone, so a second undo never puts back again what the first one did (in Google, a second copy).
+        parts = entry.setdefault("parts", [])
+        done = 0
+        while parts:
+            if not (back := _undo(db, parts[-1])).get("ok"):
+                entry["rows"] = [r for p in parts for r in p["rows"]]
+                return {**back, "restored_parts": done} if done else back
+            parts.pop()
+            done += 1
         bin_.pop(idx)
         return {"ok": True, "restored": len(rows), "what": "parts", "title": entry.get("label") or ""}
     if not (back := _undo(db, entry)).get("ok"):
