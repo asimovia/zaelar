@@ -124,18 +124,58 @@ def test_sending_again_counts_once_only_if_it_may_have_left(store, end, free):
     if end == O.CANCELLED:
         assert store.outbox.cancel(new, 6)
     else:
-        assert _leaves(store, new, "<other@x>") and store.outbox.settle(new, end, 7)
+        assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, end, 7)
     assert store.outbox.again(id, "o2", 8) == new, "the same order, told twice"
     assert bool(store.outbox.again(id, "o3", 8)) is free
 
 
-def test_what_is_sent_again_is_found_by_its_own_mark(store):
-    id = _recorded(store)
+def _twice(store):
+    """One that ended unknown, and the one that sends it again."""
+    id = _recorded(store, of="d1")
     store.outbox.settle(id, O.UNCERTAIN, 4)
-    new = store.outbox.again(id, "o2", 5)
+    return id, store.outbox.again(id, "o2", 5)
+
+
+def test_what_is_sent_again_is_the_same_mail_with_the_same_mark(store):
+    id, new = _twice(store)
+    assert store.outbox.read(new)["digest"] == store.outbox.read(id)["digest"]
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
     with pytest.raises(ValueError):
-        _leaves(store, new, "<o1@x>")
-    assert store.outbox.read(new)["state"] == O.RESERVED and store.outbox.record(new, "<other@x>", 6)
+        store.outbox.record(new, "<other@x>", 6)
+    assert store.outbox.record(new, "<o1@x>", 6)
+
+
+def test_another_text_never_leaves_with_that_mark(store):
+    _twice(store)
+    [changed] = _one(store, "o3", "d2", {**BODY, "body": "something else"})
+    store.outbox.reserve(changed, store.outbox.read(changed)["digest"], 6)
+    with pytest.raises(ValueError):
+        store.outbox.record(changed, "<o1@x>", 6)
+    assert store.outbox.read(changed)["state"] == O.RESERVED and store.outbox.record(changed, "<o3@x>", 7)
+
+
+def test_finding_it_accepts_the_two_that_carry_its_mark(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.UNCERTAIN, 6)
+    other = _recorded(store, "o3")
+    store.outbox.settle(other, O.UNCERTAIN, 6)
+    assert store.outbox.looked(new, True, 7)
+    assert [store.outbox.read(i)["state"] for i in (id, new, other)] == [O.ACCEPTED, O.ACCEPTED, O.UNCERTAIN]
+
+
+def test_one_that_is_on_its_way_waits_for_its_own_answer(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.looked(id, True, 6) and not store.outbox.looked(new, True, 6)
+    assert store.outbox.read(new)["state"] == O.RECORDED and store.outbox.settle(new, O.REJECTED, 7)
+
+
+@pytest.mark.parametrize("yes", [False, True])
+def test_one_that_was_found_is_not_sent_again_after_all(store, yes):
+    id, new = _twice(store)
+    if yes:
+        store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    assert store.outbox.looked(id, True, 7) and store.outbox.read(new)["state"] == O.CANCELLED
+    assert not store.outbox.record(new, "<o1@x>", 8)
 
 
 def test_an_order_that_has_parts_may_also_send_one_again(store):

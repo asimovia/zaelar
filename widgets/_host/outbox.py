@@ -79,11 +79,14 @@ class Outbox:
         return self._move(id, CANCELLED, now)
 
     def record(self, id: str, mark: str, now: int) -> bool:
-        """The last thing before the network. `mark`: what it can be found by afterwards, its own: with that of another part, what is
-        found would not say which of the two arrived. False: it does not leave."""
+        """The last thing before the network. `mark`: what it can be found by afterwards, its own. One that is sent again keeps the mark
+        of the first, so that who receives both may see they are the same; and nothing else may have it, since only that one says
+        the same. False: it does not leave."""
         with self.store.lock:
-            if not mark or self.store.db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone():
-                raise ValueError("a part that leaves says what it, and no other, can be found by")
+            db = self.store.db
+            first = db.execute("SELECT o.mark FROM part JOIN part AS o ON o.id=part.again WHERE part.id=?", (id,)).fetchone()
+            if not mark or (first != (mark,) if first else db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone()):
+                raise ValueError("a part that leaves has a mark of its own, or that of the one it sends again")
             return self._move(id, RECORDED, now, mark=mark)
 
     def settle(self, id: str, state: str, now: int, error: str = "", refused: list[str] = ()) -> bool:
@@ -99,9 +102,17 @@ class Outbox:
             return self.store.db.execute("UPDATE part SET state=?, error='interrupted', at=? WHERE state=?", (UNCERTAIN, now, RECORDED)).rowcount
 
     def looked(self, id: str, found: bool | None, now: int) -> bool:
-        """An uncertain part was looked for by its mark. Found, it is accepted. Not found (False, and when), or not readable (None), it stays."""
+        """An uncertain part was looked for by its mark. Found, it is accepted, and so is every uncertain one with that mark: it does not
+        say which of them left. One that was to send it again and has not left is cancelled: there is no doubt any more.
+        Not found (False, and when), or not readable (None), it stays."""
         if found:
-            return self._move(id, ACCEPTED, now, error="")
+            with self.store.lock:
+                db = self.store.db
+                same = [i for i, in db.execute("SELECT id FROM part WHERE mark=(SELECT mark FROM part WHERE id=?)", (id,))]
+                done = [i for i in same if self._move(i, ACCEPTED, now, f" AND state='{UNCERTAIN}'", error="")]
+                for i, in db.execute(f"SELECT id FROM part WHERE again IN ({', '.join('?' * len(done))})", done).fetchall():
+                    self._move(i, CANCELLED, now)
+            return id in done
         if found is False:
             with self.store.lock:
                 self.store.db.execute("UPDATE part SET looked=? WHERE id=? AND state=?", (now, id, UNCERTAIN))
