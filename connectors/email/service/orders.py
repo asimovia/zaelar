@@ -9,9 +9,6 @@ from connectors.email.mailbox.smtp import Uncertain
 from connectors.messaging import ingest, store
 from connectors.messaging.store.media import sending
 
-#: the `code` of a send nobody knows the end of (`msg.send_failed`): neither sent nor refused
-UNCERTAIN = "uncertain"
-
 
 def _tell_the_voice(text: str) -> None:
     """A mail order that failed, said once out of turn (V2-851 F4: a matter of his order, of kind `email`)."""
@@ -35,7 +32,7 @@ def _not_known(r: dict, info) -> bool:
     if not (r.get("mid") and isinstance(info, Uncertain)):
         return False
     logger.warning("Email: a mail left without its answer; whoever ordered it looks for it")
-    ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), code=UNCERTAIN)
+    ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), code=ingest.UNCERTAIN)
     return True
 
 
@@ -189,8 +186,9 @@ async def _drain_sends(mb) -> None:
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")
             ingest.publish_send_failed(r, str(info))
-            _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
-                            f"Avísale al operador; no lo he reintentado.")
+            if not r.get("mail"):                        # whoever kept it says how it ended, this too
+                _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
+                                f"Avísale al operador; no lo he reintentado.")
 
 
 async def _drain_disposals(mb) -> None:

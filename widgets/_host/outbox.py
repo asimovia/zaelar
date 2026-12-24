@@ -3,6 +3,7 @@
     prepared → reserved → recorded → accepted → verified
         ↘ cancelled ↙         ↘ rejected
                               ↘ uncertain → accepted, when what was looked for is found
+                                         ↘ ended, by his word: nobody ever knew
 
 `recorded` is written before the network is touched, with the id the mail will carry. So a part that was recorded and never
 answered may have left: it is `uncertain`, never `rejected`, and nothing here sends it again. Only his express order does, once.
@@ -13,18 +14,20 @@ import hashlib
 import json
 
 PREPARED, RESERVED, RECORDED, ACCEPTED, VERIFIED = "prepared", "reserved", "recorded", "accepted", "verified"
-CANCELLED, REJECTED, UNCERTAIN = "cancelled", "rejected", "uncertain"
+CANCELLED, REJECTED, UNCERTAIN, ENDED = "cancelled", "rejected", "uncertain", "ended"
 #: state → the states it may come from. What is not here does not happen: a late receipt never takes back an acceptance
-FROM = {RESERVED: (PREPARED,), RECORDED: (RESERVED,), CANCELLED: (PREPARED, RESERVED), ACCEPTED: (RECORDED, UNCERTAIN),
-        REJECTED: (RECORDED,), UNCERTAIN: (RECORDED,), VERIFIED: (ACCEPTED,)}
+FROM = {RESERVED: (PREPARED,), RECORDED: (RESERVED,), CANCELLED: (PREPARED, RESERVED), ACCEPTED: (RECORDED, UNCERTAIN, ENDED),
+        REJECTED: (RECORDED, UNCERTAIN), UNCERTAIN: (RECORDED,), VERIFIED: (ACCEPTED,), ENDED: (UNCERTAIN,)}
 #: what is still to be settled, as SQL says it
 OPEN = ", ".join(f"'{s}'" for s in (PREPARED, RESERVED, RECORDED, UNCERTAIN))
 TABLE = """
 CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,
   op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,
-  error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, UNIQUE (inst, ord, n));
+  error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, told TEXT NOT NULL DEFAULT '',
+  looks INTEGER NOT NULL DEFAULT 0, UNIQUE (inst, ord, n));
 """
-_READ = ("id", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at")
+_READ = ("id", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at", "told", "looks")
+NOT_NEEDED = "not_needed"               # why a second try that waited was cancelled: the first had left
 _NOTHING_LEFT = f"('{CANCELLED}', '{REJECTED}')"
 
 
@@ -48,7 +51,7 @@ class Outbox:
                 ids = [id for id, in db.execute("SELECT id FROM part WHERE inst=? AND ord=? ORDER BY n", (inst, order))]
                 if of and not ids:
                     db.execute("UPDATE part SET state=?, at=? WHERE inst=? AND of=? AND state=?", (CANCELLED, now, inst, of, PREPARED))
-                busy = of and db.execute(f"SELECT 1 FROM part WHERE inst=? AND of=? AND state NOT IN {_NOTHING_LEFT}", (inst, of)).fetchone()
+                busy = of and db.execute(f"SELECT 1 FROM part WHERE inst=? AND of=? AND state NOT IN {_NOTHING_LEFT} AND state!='{ENDED}'", (inst, of)).fetchone()
                 if not ids and not busy:
                     ids = [self._new(inst, order, n, act, op, of, body, now) for n, (op, body) in enumerate(parts)]
                 db.execute("COMMIT")
@@ -59,7 +62,7 @@ class Outbox:
 
     def _new(self, inst, order, n, act, op, of, body, now, again=None) -> str:
         id = self.store.mint()
-        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?, NULL)",
+        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?, NULL, '', 0)",
                               (id, inst, order, n, act, op, of, json.dumps(body, ensure_ascii=False), digest(op, body), PREPARED, again, now))
         return id
 
@@ -74,9 +77,18 @@ class Outbox:
         """His yes, for exactly what he was shown: `shown` is its digest."""
         return (self.read(id) or {}).get("digest") == shown and self._move(id, RESERVED, now)
 
-    def cancel(self, id: str, now: int) -> bool:
+    def cancel(self, id: str, now: int, error: str = "") -> bool:
         """False when it is too late: it left, or it may have."""
-        return self._move(id, CANCELLED, now)
+        with self.store.lock:
+            done = self._move(id, CANCELLED, now, error=error)
+            if done:
+                self._let_go(id, CANCELLED)
+            return done
+
+    def _spare(self, firsts: list[str], now: int, error: str) -> None:
+        """The second tries of these that still wait do not leave."""
+        for i, in self.store.db.execute(f"SELECT id FROM part WHERE again IN ({', '.join('?' * len(firsts))})", firsts).fetchall():
+            self._move(i, CANCELLED, now, error=error)
 
     def leaving(self, id: str) -> tuple[str, bytes] | None:
         """What one that sends another again has to leave with: the mark and the mail of the first. None: it is not one of those."""
@@ -99,20 +111,40 @@ class Outbox:
             return self._move(id, RECORDED, now, mark=mark, mail=None if first else mail)
 
     def settle(self, id: str, state: str, now: int, error: str = "", refused: list[str] = ()) -> bool:
-        """What came back: accepted, rejected before any effect, or uncertain; or verified, when what it did was seen.
+        """What came back: accepted, rejected before any effect, or uncertain; or verified, when what it did was seen. An answer that
+        comes late ends the doubt too, but a refusal does not when the second try may have left. Accepted, one that waited to repeat it is cancelled.
         `refused`: of a part that was accepted, those it was not accepted for."""
         if state not in (ACCEPTED, REJECTED, UNCERTAIN, VERIFIED):
             raise ValueError(f"nothing comes back `{state}`")
         with self.store.lock:
+            if state == REJECTED and self.store.db.execute("SELECT 1 FROM part WHERE again=? AND state IN (?, ?, ?, ?)",
+                                                           (id, RECORDED, ACCEPTED, VERIFIED, UNCERTAIN)).fetchone():
+                return False
             moved = self._move(id, state, now, error=error, **({"refused": json.dumps(list(refused))} if state == ACCEPTED else {}))
             if moved and state != UNCERTAIN:
                 self._let_go(id, state)
+                if state == ACCEPTED:
+                    self._spare([id], now, NOT_NEEDED)
             return moved
 
     def _let_go(self, id: str, state: str) -> None:
-        """A mail whose end is known is not kept: refused, its own; accepted, that of the first too, which is the same."""
-        same = "mark=(SELECT mark FROM part WHERE id=?)" if state == ACCEPTED else "id=?"
-        self.store.db.execute(f"UPDATE part SET mail=NULL WHERE mail IS NOT NULL AND {same}", (id,))
+        """A mail is not kept when it is known to have left, when he ended it, or when neither it nor its second try is still to end."""
+        db, same = self.store.db, "COALESCE(again, id)=(SELECT COALESCE(again, id) FROM part WHERE id=?)"
+        if state in (ACCEPTED, ENDED) or not db.execute(f"SELECT 1 FROM part WHERE {same} AND state IN ({OPEN})", (id,)).fetchone():
+            db.execute(f"UPDATE part SET mail=NULL WHERE mail IS NOT NULL AND {same}", (id,))
+
+    def untold(self, inst: str) -> list[dict]:
+        """Those that ended, or became uncertain, and whoever has to know has not been told."""
+        return [p for p in self.of(inst) if p["state"] not in (PREPARED, RESERVED, RECORDED, p["told"])]
+
+    def tell(self, id: str, state: str) -> None:
+        with self.store.lock:
+            self.store.db.execute("UPDATE part SET told=? WHERE id=?", (state, id))
+
+    def look(self, id: str) -> None:
+        """One more time it was looked for."""
+        with self.store.lock:
+            self.store.db.execute("UPDATE part SET looks=looks+1 WHERE id=?", (id,))
 
     def woke(self, now: int) -> int:
         """At the start: what was recorded by a process that is no longer there may have left."""
@@ -130,13 +162,27 @@ class Outbox:
                 done = [i for i in same if self._move(i, ACCEPTED, now, f" AND state='{UNCERTAIN}'", error="")]
                 if done:
                     self._let_go(id, ACCEPTED)
-                for i, in db.execute(f"SELECT id FROM part WHERE again IN ({', '.join('?' * len(done))})", done).fetchall():
-                    self._move(i, CANCELLED, now)
+                self._spare(done, now, NOT_NEEDED)
             return id in done
         if found is False:
             with self.store.lock:
                 self.store.db.execute("UPDATE part SET looked=? WHERE id=? AND state=?", (now, id, UNCERTAIN))
         return False
+
+    def end(self, id: str, counted: bool, now: int) -> bool:
+        """His word on one nobody knows about: he counts it as sent, or drops it. What was kept to send it and its draft are let go, a
+        second try that waits is cancelled, and it is still not said that it arrived or did not. A late receipt is taken."""
+        with self.store.lock:
+            db = self.store.db
+            same = [i for i, in db.execute("SELECT id FROM part WHERE state=? AND mark=(SELECT mark FROM part WHERE id=? AND state=?)", (UNCERTAIN, id, UNCERTAIN))]
+            on_its_way = db.execute(f"SELECT 1 FROM part WHERE state=? AND again IN ({', '.join('?' * len(same))})", (RECORDED, *same)).fetchone()
+            if not same or on_its_way:
+                return False
+            for i in same:
+                self._move(i, ENDED, now, error="counted" if counted else "dropped")
+                self._let_go(i, ENDED)
+            self._spare(same, now, "")
+            return True
 
     def again(self, id: str, order: str, now: int) -> str:
         """His express order to send an uncertain one again, knowing it may arrive twice: a new part, once, and never of one

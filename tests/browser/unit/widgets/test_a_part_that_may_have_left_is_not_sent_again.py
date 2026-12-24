@@ -68,10 +68,24 @@ def test_an_uncertain_part_is_settled_by_what_is_found_and_never_by_what_is_not(
     assert store.outbox.settle(id, O.UNCERTAIN, 4, "silence")
     assert not store.outbox.looked(id, None, 5) and store.outbox.read(id)["looked"] is None
     assert not store.outbox.looked(id, False, 6) and (store.outbox.read(id)["state"], store.outbox.read(id)["looked"]) == (O.UNCERTAIN, 6)
-    assert not store.outbox.settle(id, O.REJECTED, 7), "not found proves nothing"
     assert store.outbox.looked(id, True, 8) and store.outbox.read(id)["state"] == O.ACCEPTED
     assert not store.outbox.settle(id, O.UNCERTAIN, 9) and not store.outbox.settle(id, O.REJECTED, 9), "a late word does not take it back"
     assert store.outbox.settle(id, O.VERIFIED, 10)
+
+
+def test_a_refusal_that_comes_late_ends_the_doubt_and_nothing_is_kept(store):
+    id = _recorded(store)
+    store.outbox.settle(id, O.UNCERTAIN, 4)
+    assert store.outbox.settle(id, O.REJECTED, 5, "refused") and store.outbox.read(id)["state"] == O.REJECTED and not store.outbox.again(id, "o2", 6)
+
+
+@pytest.mark.parametrize("waits", [True, False])
+def test_the_mail_of_a_refused_one_is_kept_only_while_its_second_try_waits(store, waits):
+    id, new = _unknown(store)
+    if not waits:
+        store.outbox.cancel(new, 6)
+    assert store.outbox.settle(id, O.REJECTED, 7) and _kept(store) == [MAIL if waits else None, None]
+    assert not waits or store.outbox.cancel(new, 8) and _kept(store) == [None, None]
 
 
 def test_a_refusal_is_not_an_unknown_end(store):
@@ -276,15 +290,16 @@ def test_a_store_made_before_the_table_changed_is_brought_up_to_date(tmp_path):
     assert len(made) == 1, "the second time what waits in it is still there"
 
 
-def test_a_store_with_parts_in_it_keeps_them_when_the_table_grows(tmp_path):
-    """From the shape before `mail`, with one part whose end is not known: it is still there, and can be sent again."""
+@pytest.mark.parametrize("had, lacks", [(1, ("mail", "told", "looks")), (2, ("told", "looks"))])
+def test_a_store_with_parts_in_it_keeps_them_when_the_table_grows(tmp_path, had, lacks):
+    """From each shape it had before, with one part whose end is not known: it is still there, and can be sent again."""
     ids = itertools.count(1)
     path = str(tmp_path / "w.db")
     s = Store(path, lambda: f"p{next(ids)}")
     id = _recorded(s)
     s.outbox.settle(id, O.UNCERTAIN, 4)
     before = s.outbox.read(id)
-    s.db.executescript("ALTER TABLE part DROP COLUMN mail; PRAGMA user_version=1;")
+    s.db.executescript("".join(f"ALTER TABLE part DROP COLUMN {c};" for c in lacks) + f" PRAGMA user_version={had};")
     s.close()
     s = Store(path, lambda: f"p{next(ids)}")
     assert s.outbox.read(id) == before and s.outbox.again(id, "o2", 5)

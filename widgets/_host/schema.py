@@ -129,6 +129,11 @@ class Type:
     item: "Type | None" = None          # list
 
 
+def type_of(field: object) -> Type:
+    """The type of a field as a manifest writes it: alone, or beside what else is said of the field."""
+    return parse_type(field["type"] if isinstance(field, dict) else field)
+
+
 def parse_type(text: object) -> Type:
     """`"text:40?"` → `Type`. Raises `BadType` with what was expected."""
     if not isinstance(text, str) or not text:

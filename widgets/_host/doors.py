@@ -65,6 +65,9 @@ class Doors:
             family, _, name = str(spec.get("source", "own")).removeprefix("connector:").partition(".")
             if name:
                 self.entry(f"connector:{family}")
+            if coll == "_outbox":
+                self.seen[coll] = {p["id"]: {k: p[k] for k in S.HOST_COLLECTIONS[coll][1]} for p in self.w.store.outbox.of(self.w.inst)}
+                return self.seen[coll]
             self.seen[coll] = self.w.world.connector_rows(family, name) if name else self.w.store.rows(self.w.inst, coll)
         now = {**self.seen[coll], **{id: row for (c, id), row in self.changes.items() if c == coll}}
         return {id: row for id, row in now.items() if row is not None}
