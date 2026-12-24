@@ -307,9 +307,9 @@ from .consent_hooks import (  # noqa: E402,F401
 def facts(order: dict, report: dict, store: dict) -> dict:
     """What the card shows as its ORDER and its store say it (plan estado-UI N1), for the state line with no screen
     to confirm it: the conversation open (its name, as the header reads it, with its channel), the face, the platform
-    tab, the mail folder as he names it (its role, else its name) and a group's tab. A letter is said by its face only."""
+    tab, the mail list as the `folder` target names it (`mailbox.shown_as`) and a group's tab. A letter is said by its face only."""
     plat, chat = str(order.get("platform") or ""), order.get("chat") if isinstance(order.get("chat"), dict) else {}
-    out = {"platform": plat or "all", "tab": "", "folder": (_mailbox.role_of({"mailbox": dict((store or {}).get("mailbox") or {})}, f := str(order.get("folder") or "INBOX")) or f)[:40] if plat == "email" else ""}
+    out = {"platform": plat or "all", "tab": "", "folder": _mailbox.shown_as({"mailbox": dict((store or {}).get("mailbox") or {})}, str(order.get("folder") or "INBOX"), order.get("category"))[:40] if plat == "email" else ""}
     if chat.get("chatId"):
         th = ((store or {}).get("threads") or {}).get(f"{chat.get('platform')}|{chat.get('chatId')}") or {}
         from widgets.chat_names import name_of      # the header's resolver: contact first, then the thread's name

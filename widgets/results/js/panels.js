@@ -270,7 +270,7 @@ export function paintBrowser(panel, data, ctx){
   }
   if(br.question){
     const q = elem("div","hr-navq","❓ " + br.question);
-    q.appendChild(elem("small","",tt("answer_in_page", null, "Contéstala en la página, en la ventana de Chrome.")));
+    q.appendChild(elem("small","",tt("answer_in_page", null, "La tarea espera tu respuesta.")));
     nav.appendChild(q);
   }
   wrap.appendChild(nav);

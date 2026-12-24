@@ -9,6 +9,7 @@ that does not file the preview → the card shows nothing; `go_up` that ignores 
 from __future__ import annotations
 
 import importlib
+import time
 
 import pytest
 
@@ -81,3 +82,81 @@ def test_go_up_closes_the_file_and_stays_in_its_folder_and_the_close_button_is_t
     assert not viewer and clause.endswith(': folder="Documentos"'), (clause, viewer)
     data.apply_action("go_up", {})                                     # nothing open: up is the folder above
     assert _repaint(card_page, data)[0].endswith(": at rest")
+
+
+def _open(page, data):
+    data.apply_action("open_file", {"fileId": "documents/plano.pdf"})
+    mount(page, "archivos", {**data.view_data(), "needs_refresh": False, "providers_stale": False,
+                             "_rev": state.stamp("archivos")}, DEV, act=True)
+    settle(page, "archivos")
+    assert _repaint(page, data)[1], "the file did not open"
+
+
+def test_the_viewer_lives_as_long_as_its_card_a_close_or_a_new_run_ends_it(lib, card_page, monkeypatch):
+    """Review P1: the store's preview outlived the card — «open my files» after closing it, or tomorrow after a restart,
+    showed yesterday's file. A repaint keeps it; his close (`canvas_closes`, every close's one door) and an engine run
+    newer than it (`runtime_ids.boot_wall`) end it. Disarms: `_still_open` blind to the close, or to the run → red."""
+    from nucleo import canvas_closes, runtime_ids
+    data = lib
+    canvas_closes._reset_for_tests()
+    _open(card_page, data)
+    assert _repaint(card_page, data)[1], "a repaint while the card stays open closed the viewer"
+    canvas_closes.note({"id": "archivos", "src": "user"})                       # he closes the card
+    assert data.view_data()["preview"] is None and store.load("archivos", {}).get("preview") is None
+    clause, viewer = _repaint(card_page, data)
+    assert not viewer and clause.endswith(': folder="Documentos"'), (clause, viewer)
+    _open(card_page, data)                                                      # opened again after that close: it shows
+    monkeypatch.setattr(runtime_ids, "boot_wall", lambda: time.time() + 1)      # the engine starts again
+    assert data.view_data()["preview"] is None, "a new run reopened the last run's file"
+    canvas_closes._reset_for_tests()
+
+
+def test_a_viewer_on_a_file_gone_or_behind_another_section_closes(lib, card_page, monkeypatch):
+    """Review P2: `refresh` kept the preview of a file deleted outside (a viewer on nothing), and a torrent search or
+    download moved the section without closing it — so the next re-read of the library brought the old file back.
+    Disarms: refresh that does not look the file up → the viewer stays; `_torrent` closing it only on `show_section` →
+    the file comes back after a torrent search."""
+    from widgets.archivos import torrents as tor
+    data = lib
+    _open(card_page, data)
+    from library import paths
+    (paths.dir_for("document") / "plano.pdf").unlink()                          # deleted outside the card
+    assert data.apply_action("refresh", {})["ok"]
+    clause, viewer = _repaint(card_page, data)
+    assert not viewer and data.view_data()["preview"] is None, "a re-read kept a viewer on a file that is gone"
+    (paths.dir_for("document") / "plano.pdf").write_bytes(b"%PDF-1.4\n")
+    _open(card_page, data)
+
+    class _Net:
+        def catalog(self, q): return {"ok": True, "releases": []}
+        def add_magnet(self, m, keep=False): return {"ok": True, "id": "rid1"}
+        def active(self): return []
+        def available(self): return True
+        def unavailable_reason(self): return ""
+    monkeypatch.setattr(tor, "_svc", lambda: _Net())
+    for act, pay in (("torrent_search", {"query": "night"}), ("torrent_download", {"magnet": "magnet:?xt=urn:btih:A"})):
+        assert data.apply_action(act, pay)["ok"], act
+        assert data.view_data()["preview"] is None, f"{act} left the section with the viewer open"
+        data.apply_action("refresh", {})                                       # back to the library: no old file
+        assert not _repaint(card_page, data)[1], f"the file came back after {act}"
+        _open(card_page, data)
+
+
+def test_go_ups_end_state_is_one_the_report_reads(lib, card_page):
+    """Review P3: `go_up` promised `report.open changed`, which never holds — `changed` reads nothing that goes back to
+    the empty rest. Its end state is that no file is open (`absent`), read off the card's report through the real
+    verifier: met after closing the file, and the clause the action declares is the one the screen step declares.
+    Disarm: back to `changed` → the close reads not met."""
+    import json
+    import pathlib
+    from nucleo.circuit import reported, verify
+    data = lib
+    man = json.loads((pathlib.Path(data.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+    act_dw = man["actions"]["go_up"]["done_when"]
+    assert act_dw == man["protocol"]["targets"]["up"]["done_when"], "the act and its screen step promise two things"
+    _open(card_page, data)
+    born = [{**c, "dev": DEV, **({"baseline": reported.baseline(c)} if c.get("expect") == "changed" else {})}
+            for c in act_dw["any"]]
+    data.apply_action("go_up", {})
+    _repaint(card_page, data)
+    assert verify.check({"any": born}) is True, [verify.check_clause(c) for c in born]

@@ -88,3 +88,22 @@ def test_the_group_tab_on_screen_is_reported_and_confirms_the_group_tab_target(m
         assert _met("group_tab", tab=tab) is True, f"the group_tab target's done_when not read true for {tab!r}"
         other = "files" if tab != "files" else "members"
         assert _met("group_tab", tab=other) is False, f"{other!r} read as shown while {tab!r} is"
+
+
+def test_an_inbox_category_is_not_reported_as_the_inbox(msg, card_page):
+    """Promotions open: «open the inbox» is NOT met (it read as done before acting, and when the act failed); the
+    Inbox as it opens (the provider's first category) is. Disarm (seen red): `shown_as` back to the role alone."""
+    data = msg
+    db = data.load_db()
+    db["mailbox"]["categories"] = [{"key": "primary", "unread": 0}, {"key": "promotions", "unread": 0}]
+    store.save("mensajeria", db)
+    mount(card_page, "mensajeria", {**data.view_data(), "_rev": state.stamp("mensajeria")}, DEV)
+    deliver("mensajeria", posts(card_page))
+    data.apply_action("mail_folder", {"folder": "promotions"})
+    rep = _shown(card_page, data)
+    assert (rep["screen"], rep["folder"]) == ("mail", "promotions"), rep
+    assert _met("folder", folder="inbox") is False, "Promotions on screen read as the inbox"
+    data.apply_action("mail_folder", {"folder": "inbox"})
+    rep = _shown(card_page, data)
+    assert rep["folder"] == "inbox", rep
+    assert _met("folder", folder="inbox") is True, "the Inbox on screen not read as the inbox"

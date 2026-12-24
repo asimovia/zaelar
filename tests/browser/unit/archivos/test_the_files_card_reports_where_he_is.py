@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import time
 
 import pytest
 
@@ -82,7 +83,7 @@ def test_the_rendered_card_says_its_folder_and_the_file_he_opened(files, card_pa
                                                                 "search": "", "storage": "local", "tab": "none",
                                                                 "layout": "list"}
     deliver("archivos", sent)
-    db = data._load(); db["preview"] = {"name": "plano.pdf", "kind": "document", "url": ""}; store.save("archivos", db)
+    db = data._load(); db["preview"] = {"name": "plano.pdf", "kind": "document", "url": "", "at": time.time()}; store.save("archivos", db)
     push(card_page, {**data.view_data(), "needs_refresh": False, "providers_stale": False,
                      "_rev": state.stamp("archivos")})                               # his double-click's repaint
     sent = posts(card_page)

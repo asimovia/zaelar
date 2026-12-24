@@ -57,6 +57,11 @@ def role_of(db: dict, name: str) -> str:
     return next((str(f.get("role") or "") for f in _idx(db).get("folders") or [] if f.get("name") == name), "")
 
 
+def shown_as(db: dict, name: str, cat: str | None = None) -> str:
+    """A list as the `folder` target names it: an Inbox category other than its first by its key, else role, name."""
+    return str(cat) if cat and str(name).upper() == "INBOX" and cat != default_category(db) else (role_of(db, name) or str(name))
+
+
 def list_key(folder: str, category: str | None = None) -> str:
     return f"{folder}#{category}" if category else str(folder)
 
@@ -288,7 +293,7 @@ def view(db: dict) -> dict:
     if draft and draft not in (db.get("drafts") or {}):
         draft = None                       # sent or discarded meanwhile: the screen goes back to its folder
     return {"folders": list(idx.get("folders") or []), "folder": folder, "role": role_of(db, folder),
-            "category": cat, "categories": categories(db), "counts": dict(idx.get("counts") or {}),
+            "shown_as": shown_as(db, folder, cat), "category": cat, "categories": categories(db), "counts": dict(idx.get("counts") or {}),
             "rules": _listing(),
             "unread": unread(db, folder, cat),
             "rows": rows, "loading": _fresh(lst.get("asked_at")), "asked": bool(lst.get("answered_at")

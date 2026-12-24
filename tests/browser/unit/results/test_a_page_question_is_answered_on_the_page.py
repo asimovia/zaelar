@@ -1,12 +1,14 @@
-"""A question the page puts to him is answered on the page — the card never promises a voice answer.
+"""A question the browser task puts to him is painted without naming a channel nothing guarantees.
 
-The sheet's browser strip painted a page's question with «Responde por voz» / «Answer out loud.», but no voice turn
-collects that answer: the field comes from the browser task (`nucleo.sheets.browser_for` → `question`) and nothing
-reads a spoken reply against it. The class: a card names a channel no piece listens to. Collecting it would be core,
-so the card says where the answer goes instead — the page, in the visible Chrome window — through the i18n pack, in
-both languages.
+The sheet's browser strip painted the task's question with «Responde por voz», then with «in the Chrome window», but
+neither channel is a fact the card holds: no voice turn collects that answer (the field comes from the browser task,
+`nucleo.sheets.browser_for` → `question`), and where the page lives differs — a window on his screen with a local
+engine, a browser away from him in the cloud (`widgets/navegador/owner_login/relay_link.py`, INI-061 F3). The class:
+a card names a channel no piece guarantees. So the line says only what is true in both — the task waits for his
+answer — through the i18n pack, in both languages.
 
-Disarm: paint `tt("answer_voice", null, "Responde por voz.")` again in `js/panels.js::paintBrowser` → red.
+Disarm: put «Contéstala en la página, en la ventana de Chrome.» back as the `es` value (or «… in the Chrome window.»
+as the `en` one) → red.
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ pytest.importorskip("playwright.sync_api")
 
 _ENGINE = pathlib.Path(__file__).resolve().parents[4]
 _KEY = "widgets.results.answer_in_page"
+#: Words that name a channel or a place the card cannot vouch for, in either language.
+_CHANNELS = ("chrome", "ventana", "window", "voz", "voice", "out loud", "página", "page")
 
 
 def _pack(lang: str) -> dict:
@@ -68,6 +72,8 @@ def test_a_page_question_says_it_is_answered_on_the_page(page, lang):
     pack = _pack(lang)
     assert pack.get(_KEY), f"the {lang} pack carries the line the card paints under a page's question"
     assert "widgets.results.answer_voice" not in pack, "the pack still carries a voice promise nobody collects"
+    named = [w for w in _CHANNELS if w in pack[_KEY].lower()]
+    assert not named, f"the {lang} line names {named}: a channel the card cannot vouch for in every deployment"
     view = {"title": "Boats", "items": [{"title": "Boat A", "url": "https://example.com/a"}],
             "browser": {"task_id": "t3", "question": "Which account?"}}
     assert page.evaluate("([v, p]) => window.__render(v, p)", [view, pack]) == pack[_KEY]

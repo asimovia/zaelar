@@ -1570,7 +1570,7 @@
  "widgets.results.rej_unsourced": "Sin enlace ni fuente con que comprobarlo",
  "widgets.results.rej_off_category": "No es lo que pediste",
  "widgets.results.rej_your_rule": "Descartado por una de tus reglas",
- "widgets.results.answer_in_page": "Contéstala en la página, en la ventana de Chrome.",
+ "widgets.results.answer_in_page": "La tarea espera tu respuesta.",
  "widgets.results.back_list": "← Volver a la lista",
  "widgets.results.field_address": "Dirección",
  "widgets.results.field_brand": "Marca",

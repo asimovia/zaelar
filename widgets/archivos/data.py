@@ -77,7 +77,20 @@ def _migrate(db: dict, from_v: int) -> dict:
 
 
 def _load() -> dict:
-    return store.load(WIDGET_ID, _seed(), version=DB_VERSION, migrate=_migrate)
+    db = store.load(WIDGET_ID, _seed(), version=DB_VERSION, migrate=_migrate)
+    if (shown := db.get("preview")) and not _still_open(shown):
+        db["preview"] = None             # the card it opened in is gone: the next open is the folder, never that file
+        store.save(WIDGET_ID, db)
+    return db
+
+
+def _still_open(shown) -> bool:
+    """The viewer lives as long as the card it opened in: a repaint keeps it; the operator closing the card after it
+    opened (`nucleo/canvas_closes`, fed by every close) or an engine run newer than it (`runtime_ids.boot_wall`)
+    ends it — «open my files» tomorrow is the folder, never yesterday's file."""
+    from nucleo import canvas_closes, runtime_ids
+    at = float(shown.get("at") or 0) if isinstance(shown, dict) else 0.0
+    return at >= runtime_ids.boot_wall() and not canvas_closes.closed_after(WIDGET_ID, at)
 
 
 def _save(db: dict) -> dict:

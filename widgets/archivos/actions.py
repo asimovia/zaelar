@@ -27,10 +27,12 @@ def _begin(act: str) -> dict:
 def _torrent(act: str, payload: dict) -> dict:
     # V2-764 — the Torrents section (and the section switch itself) live in `torrents.py`.
     db = _d._load()
-    db["preview"] = None if act == "show_section" else db.get("preview")   # another section closes the viewer
+    was = db.get("section")
     res = _tor.handle(db, act, payload)
     if res is None:
         return _d._unknown(act)
+    if act == "show_section" or db.get("section") != was:    # another section (a torrent search too) closes the viewer
+        db["preview"] = None
     _d._save(db)
     return res
 
