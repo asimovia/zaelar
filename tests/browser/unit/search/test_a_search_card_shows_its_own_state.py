@@ -200,3 +200,16 @@ def test_a_web_lookup_preserves_the_place_separately_from_the_caption(monkeypatc
     url, = calls
     assert parse_qs(urlsplit(url).query) == {"q": [f"nice hotels {place}"]}
     assert out["query"] == "nice hotels"
+
+
+@pytest.mark.parametrize("code", ["en", "fr"])
+def test_the_place_is_looked_up_in_his_language(monkeypatch, code):
+    """Both weather sources ask in the UI language; the geocoder asked in Spanish for every speaker (V2-980-T15).
+    Disarm: put `language=es` back in `_src_open_meteo` → red for both codes."""
+    from urllib.parse import parse_qs, urlsplit
+    from i18n import runtime as rt
+    d, calls = _no_network(monkeypatch)
+    monkeypatch.setattr(rt, "active_code", lambda: code)
+    d.view_data(json.dumps({"kind": "weather", "query": "Weather", "place": "Lyon"}))
+    lookup = next(urlsplit(u) for u in calls if "geocoding" in u)
+    assert parse_qs(lookup.query)["language"] == [code]
