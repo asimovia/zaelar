@@ -518,7 +518,7 @@
    "yearly_many": "cada {n} años",
    "until": "hasta el {date}",
    "no_end": "(sin fecha de fin)",
-   "except": "salvo {days} (anulados)", "stretch": "todos los días, del {first} al {last}", "dated": "{n} días, del {first} al {last}"
+   "except": "salvo {days} (anulados)", "stretch": "un solo evento, del {first} al {last}", "dated": "{n} días, del {first} al {last}"
   },
   "remind_prompt": "Recuérdale al operador: «{title}» el {date}.",
   "remind_prompt_at": "Recuérdale al operador: «{title}» el {date} a las {time}.",

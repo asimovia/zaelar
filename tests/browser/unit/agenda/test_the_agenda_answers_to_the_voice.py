@@ -135,6 +135,21 @@ def test_set_reminder_with_date_and_no_title_reaches_every_meeting_of_that_day(f
             assert m.get("reminder_id")
 
 
+def test_notices_for_every_meeting_of_a_day_count_the_day_a_trip_starts_never_one_under_way(fake_sched):
+    """V2-980-T10: a trip that started earlier is ON that day (it names it), but «notices for all of Thursday» is a
+    sweep by day: its notice would go to a start already gone. A trip that starts that day does go."""
+    day = _in_days(4)
+    agenda.apply_action("add_meeting", {"title": "Dentista", "date": day, "startTime": "10:00"})
+    agenda.apply_action("add_meeting", {"title": "Viaje", "date": _in_days(2), "endDate": _in_days(6), "allDay": True})
+    agenda.apply_action("add_meeting", {"title": "Congreso", "date": day, "endDate": _in_days(5), "allDay": True})
+    for m in agenda.load_db()["meetings"]:
+        assert m["title"] != "Viaje" or m.get("endDate") == _in_days(6), m        # stored as ONE row with its end
+    marks = {m["title"]: m.get("remindAsked") for m in agenda.load_db()["meetings"]}
+    said("set_reminder", {"date": day})
+    asked = {m["title"] for m in agenda.load_db()["meetings"] if m.get("remindAsked") and not marks.get(m["title"])}
+    assert asked == {"Dentista", "Congreso"}, asked
+
+
 def test_set_reminder_single_meeting_still_needs_the_hour(fake_sched):
     agenda.apply_action("add_meeting", {"title": "Dentista", "date": _tomorrow(), "startTime": "17:00"})
     r = said("set_reminder", {"title": "dentista"})

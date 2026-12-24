@@ -408,7 +408,10 @@ the sync stored its sixteen instances as loose rows.
   shorter one (`update_meeting` with `endDate`), since that day would split it. Any day of the run names it (`series.on` reads
   every day of a stretch, not only its first), so `whole: true` with the day it was asked about takes all of it. The
   manifest says the three readings of `whole` once; the door never fills an absent `whole` (`field_types.coerce`),
-  so a day of a trip is never taken in silence. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
+  so a day of a trip is never taken in silence. A sweep BY DAY («notices for all of Thursday») counts
+  the rows that begin that day or that their rule lands on (`series.starts_on`), never a trip under way: its notice
+  would go to a start already gone. A stretch is said as ONE event («un solo evento, del … al …», `agenda.recur.stretch`),
+  never as «every day», which read as a series. Every fold is checked first (`gseries.check`: a cut Google would leave half done,
   a day it does not have); a fold that fails after the others went is said as a failure of that one, never «nothing
   changed». `whole` and `all` have ONE reader, `reach.whole` (`reach.yes`: «false» is no) (V2-980-T10).
   - **Clear a window:** each row loses the days inside it. A fold loses those instances in Google, or goes with ONE

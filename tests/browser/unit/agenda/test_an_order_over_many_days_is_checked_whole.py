@@ -131,3 +131,15 @@ def test_the_door_never_fills_an_absent_whole_so_a_day_of_a_trip_is_never_taken_
         assert "whole" not in got and not reach.only_the_day(got), (sent, got)
     got = field_types.coerce("agenda", "cancel_meeting", {"meetingId": "trip", "date": DAYS[2], "whole": "false"})
     assert got["whole"] is False and reach.only_the_day(got)
+
+
+@pytest.mark.parametrize("shape", ["row", "fold"])
+def test_a_trip_is_said_as_one_event_never_as_every_day(ag, shape):
+    """A stretch read by the model as «every day, from … to …» sounded like a series: it asked «the whole series, or
+    only the 28th?» about one appointment. It is said as ONE event, in both languages and both shapes."""
+    from widgets.agenda import recur
+    _trip(ag, shape)
+    (m,) = _rows(ag)
+    es, en = recur.said(m, "es"), recur.said(m, "en")
+    assert "un solo evento" in es and "todos los días" not in es and DAYS[0] in es and DAYS[4] in es, es
+    assert "one single event" in en and "every day" not in en, en

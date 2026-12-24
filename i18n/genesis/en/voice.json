@@ -513,7 +513,7 @@
    "yearly_many": "every {n} years",
    "until": "until {date}",
    "no_end": "(no end date)",
-   "except": "except {days}", "stretch": "every day, from {first} to {last}", "dated": "{n} days, from {first} to {last}"
+   "except": "except {days}", "stretch": "one single event, from {first} to {last}", "dated": "{n} days, from {first} to {last}"
   },
   "remind_prompt": "Remind the operator: «{title}» on {date}.",
   "remind_prompt_at": "Remind the operator: «{title}» on {date} at {time}.",

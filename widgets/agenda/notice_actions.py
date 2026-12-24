@@ -13,7 +13,7 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
     named = bool(_d.sweep.ids_of(payload))                 # the appointment it names by id (V2-965)
     raw_date = payload.get("date", "")
     date = _d._resolve_date(raw_date) if raw_date else ""
-    _hits = _d.sweep._matches(db, payload) if named else [m for m in db.get("meetings", []) if _d.series.on(m, date)]
+    _hits = _d.sweep._matches(db, payload) if named else [m for m in db.get("meetings", []) if _d.series.starts_on(m, date)]
     if named and date and not _hits and not payload.get("at"):
         # V2-781 T513 — the `date` was the NOTICE's day («avísame el miércoles» of Thursday's item, measured
         # live): the id alone names the item, so the day goes to `at` instead of filtering the item out.
