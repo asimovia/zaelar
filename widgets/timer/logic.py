@@ -70,7 +70,8 @@ def time_left(ctx, id):
     if not rows or rows[0] is None:
         return {"ok": False, "error": "no_timer"}
     left = {t["label"] or t["id"]: t["left"] if t["ends_at"] is None else max(0, t["ends_at"] - ctx.now) for t in rows}
-    return {"ok": True, "facts": {"left": left}}
+    held = [t["label"] or t["id"] for t in rows if t["ends_at"] is None]
+    return {"ok": True, "facts": {"left": left, **({"held": held} if held else {})}}
 
 
 def on(ctx, event):

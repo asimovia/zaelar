@@ -124,9 +124,12 @@ def test_what_it_says_is_told_once_and_waits_for_someone_to_tell_it_to(monkeypat
 
 
 def test_what_is_said_done_says_what_was_done(heard):
-    assert do("set_timer", seconds=60)["did"] == bridge.live("timer").hint("set_timer")
-    assert do("pause")["ok"] and do("pause")["error"] == "not_running" and not clocks()
+    assert do("set_timer", seconds=60, label="pan")["did"] == "added «pan»"
+    assert do("add_time", seconds=60)["did"] == "changed «pan»" and "held" not in do("time_left")
+    assert do("pause")["did"] == "changed «pan»" and do("time_left")["held"] == ["pan"] and do("pause")["error"] == "not_running" and not clocks()
     assert do("resume")["ok"] and len(clocks()) == 1
+    do("set_timer", seconds=60, label="té")
+    assert do("remove_timer", label="té")["did"] == "removed «té»" and do("pause")["did"] == "changed «pan»"
 
 
 @pytest.mark.parametrize("action", ["pause", "resume", "remove_timer", "add_time", "undo"])
@@ -194,6 +197,8 @@ def test_the_generated_manifest_is_one_the_present_engine_takes():
     from widgets import validator_protocol
     man = runtime.get("timer")
     assert not validator_protocol.problem(man)
+    acts = man["protocol"]["acts"]
+    assert [acts[a]["class"] for a in ("set_timer", "add_time", "stop")] == ["add", "edit", "control"]
     assert man["actions"]["remove_timer"]["ref"]["key"] == "label", "he says its name, not its id"
     assert man["actions"]["stop"]["internal"] and not man["actions"]["remove_timer"].get("internal")
     assert man["actions"]["set_timer"]["effects"] == ["present.mount"] and "effects" not in man["actions"]["pause"]

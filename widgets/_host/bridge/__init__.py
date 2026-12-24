@@ -37,8 +37,8 @@ def live(inner: str):
 
 def hook(inner: str, name: str):
     """The hook `name` of a contract widget, for `widgets.hooks`; None when it has none by that name."""
-    from widgets._host.bridge.installed import HOOKS
-    return getattr(live(inner), name) if name in HOOKS else None
+    from widgets._host.bridge.installed import Live
+    return getattr(live(inner), name) if getattr(getattr(Live, name, None), "answers", False) else None
 
 
 def forget(inner: str) -> None:

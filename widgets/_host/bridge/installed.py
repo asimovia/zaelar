@@ -1,4 +1,4 @@
-"""One installed widget, answering the questions the present core asks a card by name (`HOOKS`)."""
+"""One installed widget, answering the questions the present core asks a card by name (`@answers`)."""
 from __future__ import annotations
 
 import json
@@ -15,13 +15,18 @@ from widgets._host.host import Widget
 from widgets._host.runner import Broken
 from widgets._host.store import Store
 
-HOOKS = ("view_data", "apply_action", "ref_index", "facts", "surface_acts", "spec_call", "would_refuse", "blank")
 NO_ROW = "none"                         # an id nobody has: the widget says in its own words that there is none
 _COPIED = ("id", "rev")
 
 
 def _stamp(folder: str) -> tuple:
     return tuple(sorted((p, os.path.getmtime(os.path.join(d, p))) for d, _, names in os.walk(folder) for p in names if "__pycache__" not in d))
+
+
+def answers(fn):
+    """The present core asks for it by its name."""
+    fn.answers = True
+    return fn
 
 
 class Live:
@@ -214,9 +219,11 @@ class Live:
 
     # ── the questions by name ────────────────────────────────────────────────────────────────────────────────────
 
+    @answers
     def view_data(self, q: str = "") -> dict:
         return self.widget.view(self.now(), {})
 
+    @answers
     def apply_action(self, action: str, payload: dict) -> dict:
         action = self.said_as.get(action, action)
         with self.lock:
@@ -227,13 +234,13 @@ class Live:
                 calls, refused = self.calls(action, payload)
                 if refused:
                     return refused
-                group = self.rows.mint()
+                group, before = self.rows.mint(), self.marked()
                 done = [self.widget.act(action, f, now, f"{group}/{n}") for n, f in enumerate(calls)]
                 got = self.said(next((d for d in done if not d.get("ok")), done[0]))
                 if len(done) > 1 and got["ok"]:
                     got = {"ok": True, "n": len(done)}
                 if got["ok"] and self.man["acts"][action]["effect"] == "write":
-                    got = {"ok": True, "did": self.hint(action), **got}      # «done» alone was told as a countdown that had ended
+                    got = {"ok": True, **self.did(before), **got}
             self.settle()
             return got
 
@@ -248,12 +255,27 @@ class Live:
         there = {"there_again": [n for i, n in after.items() if i not in before], "gone": [n for i, n in before.items() if i not in after]}
         return {"ok": True, "undone": self.hint(act), "n": sum(back), **{k: v for k, v in there.items() if v}}
 
+    def marked(self) -> dict[str, tuple[str, int]]:
+        """Every row by id: the name it is shown with, and its revision."""
+        revs = {i: r["rev"] for c in self.colls for i, r in self.rows.rows(self.inner, c).items()}
+        return {i: (name, revs[i]) for i, name in self.named().items()}
+
+    def did(self, before: dict[str, tuple[str, int]]) -> dict:
+        """What an order changed, by the rows and never by what its act is said to do: «done» alone was told as a countdown that
+        had ended, and the words of the act as something it could not do."""
+        after = self.marked()
+        parts = {"added": [n for i, (n, _) in after.items() if i not in before], "removed": [n for i, (n, _) in before.items() if i not in after],
+                 "changed": [n for i, (n, rev) in after.items() if i in before and before[i][1] != rev]}
+        said = "; ".join(f"{how} {', '.join(f'«{n}»' for n in names[:5])}" for how, names in parts.items() if names)
+        return {"did": said} if said else {}
+
     def named(self) -> dict[str, str]:
         return {r["id"]: r["label"] for r in self.ref_index()}
 
     def hint(self, act: str) -> str:
         return part(self.widget.packs["en"], "acts", act).get("hint", act)
 
+    @answers
     def would_refuse(self, action: str, payload: dict) -> dict | None:
         action = self.said_as.get(action, action)
         act = self.man["acts"].get(action)
@@ -266,6 +288,7 @@ class Live:
             got = next((g for f in calls if not (g := self.widget.trial(action, f, self.now())[0]).get("ok")), None)
             return got and self.said(got)
 
+    @answers
     def spec_call(self, action: str, payload: dict):
         """The same call, with the row it is about and the revision it will leave: what is read afterwards to know it was done."""
         action = self.said_as.get(action, action)
@@ -281,6 +304,7 @@ class Live:
                 out.append({**payload, **{k: v for k, v in fields.items() if v is not None}, **({"rev": row["rev"]} if row else {})})
         return action, out[0] if len(out) == 1 else out or payload
 
+    @answers
     def ref_index(self) -> list[dict]:
         return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))]
 
@@ -295,12 +319,15 @@ class Live:
                  "hint": ", ".join(f"{f} {_short(kinds[f], r[f])}" for f in spec if f != says and r.get(f) is not None)}
                 for n, r in enumerate(rows, 1)]
 
+    @answers
     def facts(self, order: dict, known: dict, data: dict) -> dict:
         return dict(data.get("_state") or {})
 
+    @answers
     def surface_acts(self, data: dict) -> bool:
         return False                                    # its state is the host's: a screen only paints it
 
+    @answers
     def blank(self) -> dict:
         """His reset: every row goes, but those of a collection that is his."""
         with self.lock:

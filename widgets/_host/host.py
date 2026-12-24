@@ -7,7 +7,7 @@ from pathlib import Path
 
 from widgets._host import schema as S
 from widgets._host.check import check
-from widgets._host.ctx import ANSWERS
+from widgets._host.ctx import ANSWERS, HELPERS
 from widgets._host.doors import ASKS, CHANGES, PAINT, Doors, Nowhere, fitted
 from widgets._host.folder import LOGIC, MANIFEST, Folder, part
 from widgets._host.rules import Report
@@ -15,7 +15,6 @@ from widgets._host.runner import Broken, Runner
 from widgets._host.store import Store
 
 FAILURES, WITHIN_S = 3, 600                     # so many in so long, and it is suspended
-NOT_ITS_FAULT = ("Refused", "Failed", "Conflict")       # the world said no: the widget did not break
 STEP_TRIES = 3          # a step that breaks is tried again; what it had asked for never happened
 
 
@@ -166,7 +165,7 @@ class Widget:
 
     def broke(self, kind: str, now: int) -> None:
         """One failure of its own more. The third in ten minutes stops it alone, and he is told."""
-        if kind in NOT_ITS_FAULT:
+        if kind in HELPERS:                 # the world said no: the widget did not break
             return
         self.failures = [t for t in self.failures if t > now - WITHIN_S] + [now]
         if len(self.failures) >= FAILURES and not self.suspended:

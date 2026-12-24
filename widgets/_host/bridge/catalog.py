@@ -7,10 +7,11 @@ import json
 import re
 from pathlib import Path
 
+from conversation.ports import ADD, EDIT, REMOVE
 from widgets._host import schema as S
 from widgets._host.folder import MANIFEST, part
 
-ID_CLASS = {"added": "add", "changed": "edit", "removed": "remove"}
+ID_CLASS = dict(zip(S.DATA["done"]["rows.<collection>"]["values"], (ADD, EDIT, REMOVE)))      # what a row went through, in the core's classes
 MOUNTS = ("play", "resume")             # these verbs set something going again: he sees it
 UNDO = "undo"                           # the host's own act, in every widget that changes something
 PAIR_MAX = 31                           # `<inner id>.<act>`: the longest the present judge of his words answers whole
