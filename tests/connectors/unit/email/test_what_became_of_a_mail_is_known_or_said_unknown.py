@@ -226,9 +226,9 @@ def test_an_order_whose_mail_is_for_somebody_else_is_told_as_not_sent(box, monke
     monkeypatch.setattr(orders._svc, "_send_inbox", type("Inbox", (), {"drain": staticmethod(lambda: [order])}))
     monkeypatch.setattr(orders, "_tell_the_voice", said.append)
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
-    monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, **_: failed.append((o["ref"], why)))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, code="": failed.append((o["ref"], why, code)))
     asyncio.run(orders._drain_sends(mb))
-    assert failed == [("r1", "not_as_shown: Cc")] and said == [] and b.left == [], "whoever kept the mail says how it ended"
+    assert failed == [("r1", "not_as_shown: Cc", "not_written")] and said == [] and b.left == [], "whoever kept the mail says how it ended"
 
 
 @pytest.mark.parametrize("to", ["añá@example.invalid", "ana@exámple.invalid"])

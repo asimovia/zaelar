@@ -66,6 +66,26 @@ class Uncertain(str):
     Trying it again could make two of it."""
 
 
+class NotSent(str):
+    """Why a mail did not leave, in the server's words. `code`: what it means (`ingest`), '' when it does not say."""
+    code = ""
+
+
+def _not_sent(error: Exception, at: str) -> NotSent:
+    """`at`: how far it got, `connecting`, `entering` or `sending`. An address is named only when the server refused it for good."""
+    from connectors.messaging import ingest
+    why, gone = NotSent(str(error) or type(error).__name__), not isinstance(error, smtplib.SMTPException)   # smtplib's own are `OSError` too
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        why.code = ingest.NO_ACCESS
+    elif at == "connecting" or gone and isinstance(error, OSError) or isinstance(error, smtplib.SMTPServerDisconnected):
+        why.code = ingest.NO_CONNECTION
+    elif isinstance(error, smtplib.SMTPRecipientsRefused):
+        why.code = ingest.NOT_TO_THEM if all(code >= 500 for code, _ in error.recipients.values()) else ingest.REFUSED
+    elif isinstance(error, smtplib.SMTPResponseException):
+        why.code = ingest.TOO_BIG if any(mark in str(error.smtp_error) for mark in ("5.3.4", "5.2.3")) else ingest.REFUSED
+    return why
+
+
 class Taken(str):
     """The Message-ID of a mail the server took. `refused`: the recipients it did not take it for."""
     refused: tuple = ()
@@ -191,11 +211,13 @@ class _SmtpMixin:
         account = ingest.account_ref("email", getattr(self, "address", ""))
         t0 = _t.monotonic()
         op = "reply" if msg.get("In-Reply-To") else "send"
-        error, handed, refused = None, [], {}
+        error, handed, refused, at = None, [], {}, "connecting"
         try:
             s = self._connect_smtp()
             try:
+                at = "entering"
                 self._smtp_login(s)
+                at = "sending"
                 _tell_the_text(s, handed)
                 refused = _hand_over(s, msg, kept) or {}
             finally:
@@ -210,7 +232,7 @@ class _SmtpMixin:
             return True, taken
         _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=error, mid=mid, account=account)
         unknown = handed and not isinstance(error, smtplib.SMTPResponseException)
-        return False, (Uncertain if unknown else str)(str(error) or type(error).__name__)
+        return False, Uncertain(str(error) or type(error).__name__) if unknown else _not_sent(error, at)
 
     def compose(self, to_addr: str, subject: str, body: str, in_reply_to: str = "", cc: list | None = None,
                 attachments: list | None = None, *, references=()) -> tuple[bytes | None, str]:
@@ -226,7 +248,9 @@ class _SmtpMixin:
         msg = BytesHeaderParser().parsebytes(mail)
         for named, shown in ((("From",), [self.address]), (("To",), [to_addr]), (("Cc", "Bcc"), cc or [])):
             if sorted(a.casefold() for a in _named(msg, *named)) != sorted(a.casefold() for _, a in getaddresses(shown)):
-                return False, f"not_as_shown: {named[0]}"
+                why = NotSent(f"not_as_shown: {named[0]}")
+                why.code = "not_written"
+                return False, why
         return self._deliver(msg, str(msg["Message-ID"]), mail)
 
     def send_invitation(self, to_addr: str, subject: str, body: str, ics_text: str,

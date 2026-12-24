@@ -120,7 +120,7 @@ def bus_calls(monkeypatch):
     calls = {"out": [], "failed": []}
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest, "publish_msg_out", lambda platform, m: calls["out"].append((platform, m)))
-    monkeypatch.setattr(ingest, "publish_send_failed", lambda r, why: calls["failed"].append((r, why)))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda r, why, code="": calls["failed"].append((r, why)))
     return calls
 
 

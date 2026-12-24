@@ -79,7 +79,7 @@ async def _drain_replies(mb) -> None:
     for r in _svc._reply_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed")
+            ingest.publish_send_failed(r, "account_changed", ingest.OTHER_ACCOUNT)
             continue
         to = (r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
@@ -128,7 +128,7 @@ async def _drain_replies(mb) -> None:
                 await asyncio.to_thread(mb.mark_seen, [uid])
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al enviar a {to}: {info}")
-            ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info))   # V2-819: and the card hears why
+            ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), getattr(info, "code", ""))   # V2-819: and the card hears why
             _tell_the_voice(f"[SISTEMA] No se pudo enviar el email a {to} ({info}). Avísale al operador.")
 
 
@@ -144,7 +144,7 @@ async def _drain_sends(mb) -> None:
     for r in _svc._send_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed")
+            ingest.publish_send_failed(r, "account_changed", ingest.OTHER_ACCOUNT)
             continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
@@ -181,7 +181,7 @@ async def _drain_sends(mb) -> None:
                 "chatName": r.get("name") or to})
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")
-            ingest.publish_send_failed(r, str(info))
+            ingest.publish_send_failed(r, str(info), getattr(info, "code", ""))
             if not r.get("mail"):                        # whoever kept it says how it ended, this too
                 _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
                                 f"Avísale al operador; no lo he reintentado.")

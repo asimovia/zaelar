@@ -23,10 +23,10 @@ ROADS = {("email", "send")}             # `(family, op)` that leave by here
 LATE_S = 180                            # recorded this long ago and not a word: nobody knows
 SHORT = 60                              # of a subject, or of a name, in what he hears
 LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in Sent, counted from when it was unknown
+LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until he is asked, this long after
+_missed: dict[str, tuple[int, int]] = {}    # part → when it may be tried again, and how many could not be made
 #: why one did not leave, as the widget reads it and as he hears it (`widgets.host.why_…`)
-WHY = ("refused", "no_account", "other_account", "no_file", "not_written")
-#: what the connector and the door answer with a code of theirs; anything else is the server's own words
-_CODES = {"account_changed": "other_account", "not_as_shown": "not_written", "held": "not_written"}
+WHY = ("no_connection", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "unknown")
 _heard: dict[str, object] = {}
 
 
@@ -65,13 +65,13 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
 def leave(live, id: str, lane: str) -> str:
     """A part he said yes to leaves, once. '' when it was handed to the connector; else why it did not, and it is cancelled."""
     from connectors import exit as door
-    from connectors.email import config
+    from connectors.email import config, service
     from connectors.messaging import ingest
     box, now = live.rows.outbox, live.now()
     it, mb = box.read(id), config.mailbox()
     if not it or it["state"] != O.RESERVED:
         return "not_waiting"
-    why = "" if mb is not None else "no_account"
+    why = "no_account" if mb is None else "" if service.takes_orders() else "no_connection"
     mark, mail = box.leaving(id) or ("", None)
     if not why and mail is None:
         mail, mark = _written(live, mb, it["part"])
@@ -130,14 +130,18 @@ def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
     from connectors.messaging import ingest
     did = 0
     for topic, got in came_back:
-        live = next((x for x in lives if got.get("ref") and x.rows.outbox.read(got["ref"])), None)
-        if live is None:
-            continue                                    # an order of somebody else
-        if topic == ingest.TOPIC_MSG_OUT:
-            came(live, got["ref"], O.ACCEPTED, refused=got.get("refused") or ())
-        else:
-            unknown = got.get("code") == ingest.UNCERTAIN
-            came(live, got["ref"], O.UNCERTAIN if unknown else O.REJECTED, reason=str(got.get("reason") or ""))
+        try:
+            live = next((x for x in lives if got.get("ref") and x.rows.outbox.read(got["ref"])), None)
+            if live is None:
+                continue                                # an order of somebody else
+            if topic == ingest.TOPIC_MSG_OUT:
+                came(live, got["ref"], O.ACCEPTED, refused=got.get("refused") or ())
+            else:
+                unknown = got.get("code") == ingest.UNCERTAIN
+                came(live, got["ref"], O.UNCERTAIN if unknown else O.REJECTED, reason=str(got.get("reason") or ""),
+                     code=str(got.get("code") or ""))
+        except Exception as e:  # noqa: BLE001 — they are out of the queue: one that fails never takes the others with it
+            logger.warning(f"widgets: an answer to a part could not be taken ({type(e).__name__}: {e})")
     for live in lives:
         try:
             for it in live.rows.outbox.of(live.inner, O.RECORDED):
@@ -151,25 +155,32 @@ def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
     return did
 
 
-def came(live, id: str, state: str, reason: str = "", refused=()) -> bool:
-    """One answer, taken once: a late or a repeated one that changes nothing says nothing."""
+def came(live, id: str, state: str, reason: str = "", refused=(), code: str = "") -> bool:
+    """`code`: why it did not leave, by whoever tried. One answer, taken once: a late or a repeated one that changes nothing says nothing."""
     if reason:
         logger.warning(f"widgets: a part of {live.inner} ({state}): {reason[:300]}")
-    why = _CODES.get(reason.partition(":")[0], "refused") if state == O.REJECTED else ""
+    why = "" if state != O.REJECTED else code if code in WHY else "unknown"
     return live.rows.outbox.settle(id, state, live.now(), error=why, refused=refused)
 
 
 def _sought(live, it: dict) -> bool:
-    """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for."""
+    """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for. With no mailbox
+    there is no look; one where Sent could not be read is made again after the next wait."""
     from connectors.email import config
     box, n, now = live.rows.outbox, it["looks"], live.now()
-    if it["again"] or n >= len(LOOKS) or now - it["at"] < LOOKS[n] or _repeated(live, it, O.RECORDED, O.ACCEPTED):
+    when, missed = _missed.get(it["id"], (0, 0))
+    if it["again"] or n >= len(LOOKS) or now < max(when, it["at"] + LOOKS[n]) or _repeated(live, it, O.RECORDED, O.ACCEPTED):
         return False
-    box.look(it["id"])
     mb = config.mailbox()
     if mb is None or it["part"]["account"] and it["part"]["account"].casefold() != mb.address.casefold():
         return False
-    return box.looked(it["id"], mb.was_sent(it["mark"]), now)
+    found = mb.was_sent(it["mark"])
+    if found is None:
+        _missed[it["id"]] = (now + LOOKS[min(n + missed + 1, len(LOOKS) - 1)], missed + 1)
+        return False
+    _missed.pop(it["id"], None)
+    box.look(it["id"], n + 1)
+    return box.looked(it["id"], found, now)
 
 
 def _repeated(live, it: dict, *states: str) -> list[dict]:
@@ -215,16 +226,19 @@ def _tell(live) -> int:
 
 
 def _ask(live) -> int:
-    """Those that were looked for the last time and not found: he is asked once, for all of them, what to do."""
+    """Those that were looked for the last time and not found, or could not be looked for in all that time: he is asked once, for all of
+    them, what to do. Of a mail that was sent again he is asked once, by the first."""
     box = live.rows.outbox
-    those = [it for it in box.of(live.inner, O.UNCERTAIN) if it["looks"] == len(LOOKS)
+    unknown = {it["id"]: it for it in box.of(live.inner, O.UNCERTAIN)}
+    those = [it for it in unknown.values() if it["again"] not in unknown
+             and (it["looks"] == len(LOOKS) or it["looks"] < len(LOOKS) and live.now() - it["at"] > LOOK_FOR_S)
              and not _repeated(live, it, O.RECORDED, O.ACCEPTED)]
     if not those:
         return 0
     once_more = not any(_repeated(live, it, O.PREPARED, O.RESERVED, O.UNCERTAIN, O.ENDED) for it in those)
     text = live.in_words("sent_not_found" if all(it["looked"] for it in those) else "sent_still_unknown", mails=_mails(live, those))
     ask = live.in_words(("ask_each" if len(those) > 1 else "ask_one") + ("" if once_more else "_ended"))
-    _say(live, those, "asked", [f"{text} {ask}"], lambda: [box.look(it["id"]) for it in those])
+    _say(live, those, "asked", [f"{text} {ask}"], lambda: [box.look(it["id"], len(LOOKS) + 1) for it in those])
     live.settle()
     return len(those)
 
