@@ -37,10 +37,10 @@ export function render(root, data, ctx) {
   const act = async (name, payload) => {
     try { return ctx && ctx.action ? await ctx.action(name, payload || {}) : null; } catch (_) { return null; }
   };
-  // Local view state (rename-in-progress, delete confirm, the lightbox, the expanded breadcrumb) survives
-  // across pushed re-renders on the SAME dom node — it is not server state, and losing it on every SSE
-  // repaint would close the lightbox the instant a sibling action (e.g. a background download) touched the store.
-  const ui = root._arxUi || (root._arxUi = { renameId: "", renameVal: "", confirmId: "", preview: null, crumbsExpanded: false });
+  // Local view state (rename-in-progress, delete confirm, the expanded breadcrumb) survives across pushed
+  // re-renders on the SAME dom node. The viewer is NOT here: it is `d.preview`, the store's, so `open_file` shows a
+  // file whichever door asked (his double-click or his voice) and `go_up` closes it.
+  const ui = root._arxUi || (root._arxUi = { renameId: "", renameVal: "", confirmId: "", crumbsExpanded: false });
 
   // The passed-in element IS the root — no wrapper div. A wrapped root sizes to its own CONTENT instead of
   // the card it was handed (`el.className` set here is what `desktop.js`'s fluid `.hb-win`/`.hb-scroll`
@@ -63,7 +63,7 @@ export function render(root, data, ctx) {
   }
   layout.appendChild(main);
   root.appendChild(layout);
-  if (ui.preview && !onTorrents) root.appendChild(lightbox(ui, act));
+  if (d.preview && !onTorrents) root.appendChild(lightbox(d.preview, act));
 
   // V2-764 — keep the live lists moving while anything is still filling (the retired widget's own rule:
   // one timer per card, cleared and re-armed on every render, stopped once nothing is downloading).
@@ -84,17 +84,17 @@ export function render(root, data, ctx) {
     act("sync_providers", {});
   }
   if (!d.providers_stale) root._arxProvAsked = false;
-  reportShown(ctx, d, ui, onTorrents);
+  reportShown(ctx, d, onTorrents);
 }
 
 // V2-884 — what the card SHOWS, said through the host's one door after every paint with the revision it applied: the
 // section, the storage whose chip is lit, the folder it stands in ("" = the top), the search it lists ("" = none) and
-// the file open in its viewer by his double-click ("" = none), the torrents tab and the list/grid layout.
-function reportShown(ctx, d, ui, onTorrents) {
+// the file open in its viewer ("" = none), the torrents tab and the list/grid layout.
+function reportShown(ctx, d, onTorrents) {
   if (!ctx || typeof ctx.state !== "function") return;
   const trail = Array.isArray(d.trail) ? d.trail : [], last = trail[trail.length - 1] || {};
   const shown = { section: onTorrents ? "torrents" : "biblioteca", folder: onTorrents ? "" : String(last.name || "").slice(0, 40),
-                  open: ui.preview && !onTorrents ? String(ui.preview.name || "").slice(0, 40) : "",
+                  open: d.preview && !onTorrents ? String(d.preview.name || "").slice(0, 40) : "",
                   search: onTorrents ? "" : String(d.query || "").slice(0, 40),         // a flat search listing, not a folder
                   storage: /^[A-Za-z0-9_.:-]{1,40}$/.test(String(d.provider || "")) ? d.provider : "local",   // the chip lit
                   tab: onTorrents ? String((d.torrents || {}).tab || "catalogo") : "none",   // the torrents tab open

@@ -3,6 +3,8 @@ Shared helpers are read back through the `data` module.
 """
 from __future__ import annotations
 
+import time
+
 from . import data as _d
 
 # ── local library ──────────────────────────────────────────────────────────────────────────────────────────
@@ -126,13 +128,16 @@ def _open_local(rel: str) -> dict:
 
 
 def _handle_local_nav(db: dict, act: str, payload: dict) -> dict:
-    from library import paths as _paths
+    from library import index as _idx, paths as _paths
 
     if act == "open_file":
         fid = _d._text(payload.get("fileId") or payload.get("id"), 400)
         if not fid:
             return _d._err("dime QUÉ archivo abro")
-        return _open_local(fid)
+        if (res := _open_local(fid)).get("ok"):          # an image/document shows here; a player hand-off, none
+            shown = res.get("preview")                   # filed with WHICH file and WHEN: a re-read and a close read them
+            _d._save({**db, "preview": {**shown, "id": fid, "at": time.time()} if shown else None})
+        return res
 
     if act == "search_files":
         q = _d._text(payload.get("query") or payload.get("q"), 200)
@@ -161,6 +166,8 @@ def _handle_local_nav(db: dict, act: str, payload: dict) -> dict:
     elif act == "go_up":
         target = ""                                       # one level deep by design — see the module docstring
     else:                                                  # refresh
+        if (shown := db.get("preview")) and not _idx.entry_for(str(shown.get("id") or "")):
+            db["preview"] = None                           # its file is gone (deleted outside): no viewer on nothing
         if db.get("query"):
             matches = _local_search(db["query"])
             db["entries"] = matches

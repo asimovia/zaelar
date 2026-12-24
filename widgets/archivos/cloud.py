@@ -62,7 +62,7 @@ def _handle_cloud_nav(db: dict, svc, act: str, payload: dict) -> dict:
         if error := _failure(db, res):
             return _d._err(error)
         entry = res.get("entry") or {}
-        db["selected"] = entry
+        db.update(selected=entry, preview=None)       # a cloud file opens on its web, not in this card's viewer
         _d._save(db)
         return {"ok": True, "file": {k: entry.get(k) for k in
                                      ("id", "name", "kind", "mime", "size", "modified", "web_url")}}

@@ -13,14 +13,14 @@ export function header(d, act, ui) {
   const onTor = d.section === "torrents";
   const local = el("button", "arx-pchip" + (isLocal && !onTor ? " on" : ""), "💻");
   local.title = tt("device_lib", null, "Este dispositivo — tu biblioteca");
-  local.onclick = () => { ui.preview = null; act("set_provider", { provider: "local" }); };
+  local.onclick = () => act("set_provider", { provider: "local" });
   chips.appendChild(local);
   // V2-764 — the Torrents section's own door, beside the library's («debería haber un icono ahí para poder
   // acceder al apartado de torrent»).
   const torChip = el("button", "arx-pchip tor" + (onTor ? " on" : ""), "🧲");
   torChip.title = tt("tor_section_tip", null, "Torrents — catálogo, descargas y semillas");
   torChip.dataset.section = "torrents";
-  torChip.onclick = () => { ui.preview = null; act("show_section", { section: "torrents" }); };
+  torChip.onclick = () => act("show_section", { section: "torrents" });
   // V2-778 F0-6 — no door to a client that is not there (a hosted account has it off); kept while its section
   // is open so the reason stays reachable.
   const torOk = !!(d.torrents && d.torrents.available);
@@ -35,7 +35,6 @@ export function header(d, act, ui) {
       : p.connected ? tt("chip_connected", {p:_pl}, `${_pl} — conectado, pulsa para entrar`)
       : tt("chip_off", {p:_pl}, `${_pl} — sin conectar, pulsa para conectarlo`);
     chip.onclick = () => {
-      ui.preview = null;
       if (p.connected) act("set_provider", { provider: p.id });
       else S.openCx(p.id);
     };
