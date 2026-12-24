@@ -30,13 +30,23 @@ from tests.browser.unit.widgets.test_a_draft_becomes_a_widget_only_through_the_i
 
 
 @pytest.fixture
-def store(monkeypatch):
-    """The rows' artefacts: one dict, so what `asker.keep` files is what the door reads."""
-    kept: dict = {}
-    fake = types.SimpleNamespace(artifact_put=lambda uid, slot, v: kept.__setitem__((uid, slot), v),
-                                 artifact_get=lambda uid, slot: kept.get((uid, slot)))
-    monkeypatch.setattr("nucleo.circuit.ledger.store", lambda: fake)
-    return kept
+def store(tmp_path, monkeypatch):
+    """The rows in a real store, so a question is asked and answered the way a worker's is (`_register_ask`, then
+    his answer through `worker_api_answer`): only an answer to a question the row really asked is filed. Returns
+    the ask_id of each question by its label."""
+    import time
+
+    from memory import db as memdb, tasks_store as ts
+    from nucleo.circuit import asked_last
+    monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
+    memdb.reset_db()
+    memdb.get_db()
+    monkeypatch.setattr(asked_last, "last", lambda ask_id, **_: True)   # the question is the last one asked
+    for uid in ("u1", "u-other"):
+        ts.task_put({"id": uid, "title": "a route widget", "goal": "a route widget", "state": "running",
+                     "created_at": int(time.time())})
+    yield {}
+    memdb.reset_db()
 
 
 def _asked(folder: str, *reqs: dict) -> None:
@@ -44,11 +54,20 @@ def _asked(folder: str, *reqs: dict) -> None:
         json.dump({"requirements": list(reqs)}, fh)
 
 
-def _answer(uid: str, ask_id: str, answer: str = "") -> None:
-    """A question of row `uid` that decides the live-traffic requirement (F1), kept as asker.ask keeps it; answered
-    when `answer`."""
-    asker.keep(uid, {"ask_id": ask_id, "question": "the substitute instead?", "state": "answered" if answer else "pending",
-                     "answer": answer, "decides": "live-traffic"})
+def _answer(ids: dict, uid: str, label: str, answer: str = "", decides: str = "live-traffic") -> str:
+    """Row `uid` asks a question that decides `decides` (F1), filed under `label`; he answers it when `answer`."""
+    import asyncio
+
+    from nucleo.cli import worker_api_answer, worker_api_asks
+    from nucleo.request import consent_ask
+    from nucleo.workers.session import SessionRecord
+    rec = SessionRecord(task_id=f"t-{uid}", goal="x", kind="code", uid=uid)
+    opts = consent_ask.yes_no() if decides else None
+    ids[label] = worker_api_asks._register_ask(rec, f"{label}: the substitute instead?", options=opts, decides=decides)
+    if answer:                                       # «yes»: the question's own yes, in the language it was asked in
+        said = opts[0] if opts and answer == "yes" else answer
+        assert asyncio.run(worker_api_answer.answer(ids[label], said, resume=False, addressed=True)), label   # to the row, as the screen or task_say say it
+    return ids[label]
 
 
 _LIVE = {"id": "live-traffic", "what": "live traffic on the route", "fit": "impossible", "central": True,
@@ -72,19 +91,19 @@ def test_a_draft_that_says_nothing_of_what_it_was_asked_is_refused(task, store):
 
 @pytest.mark.parametrize("decided", ["", "a-the-worker-wrote", "a-other-row", "a-asked-not-answered"])
 def test_a_central_impossible_requirement_without_his_answer_on_this_row_is_refused(task, store, decided):
-    _answer("u-other", "a-other-row", "yes, the substitute")
-    _answer(task.uid, "a-asked-not-answered")
+    _answer(store, "u-other", "a-other-row", "yes")
+    _answer(store, task.uid, "a-asked-not-answered")
     folder = _draft(task)
-    _asked(folder, {**_LIVE, "decided": decided})
+    _asked(folder, {**_LIVE, "decided": store.get(decided, decided)})
     res = _do(task, verb="install", folder=folder)
     assert res["ok"] is False and "central and impossible" in res["error"] and paths.dir_for(WID) is None, res
 
 
 def test_his_answer_on_this_row_installs_it_and_survives_a_later_question(task, store):
-    _answer(task.uid, "a-substitute", "yes, the timetable will do")
-    asker.keep(task.uid, {"ask_id": "a-later", "question": "which colour?", "state": "pending"})   # the slot moves on
+    _answer(store, task.uid, "a-substitute", "yes")
+    _answer(store, task.uid, "a-later", decides="")                     # the row's question moves on: «which colour?»
     folder = _draft(task)
-    _asked(folder, {**_LIVE, "decided": "a-substitute"}, {"id": "map", "what": "a map", "fit": "degraded", "by": "deduced"},
+    _asked(folder, {**_LIVE, "decided": store["a-substitute"]}, {"id": "map", "what": "a map", "fit": "degraded", "by": "deduced"},
            {"id": "share", "what": "share it", "fit": "impossible", "by": "deduced"})                          # not central
     res = _do(task, verb="install", folder=folder)
     assert res["ok"] is True, res

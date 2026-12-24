@@ -70,11 +70,11 @@ def _geocode(query: str, deadline: float | None = None) -> dict | None:
     return None
 
 
-def place_id(p: dict) -> str:
+def place_id(pin: dict) -> str:
     """A saved pin follows its source through edits. Temporary pins retain their original identity."""
-    if p.get("savedId"):
-        return "pl-" + p["savedId"]
-    key = f"{p.get('name') or ''}|{p.get('address') or ''}".strip().lower()
+    if pin.get("savedId"):
+        return "pl-" + pin["savedId"]
+    key = f"{pin.get('name') or ''}|{pin.get('address') or ''}".strip().lower()
     return "pl-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
 
 

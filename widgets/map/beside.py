@@ -23,16 +23,16 @@ def places(route, here, saved, ends):
     (the way he was going when he saved one, against the route's there): never one beside the route's start, its end
     or his destination (`ends`). Not a source: they count in no gap and T7 never avoids one."""
     out = []
-    for p in saved:
-        pt = (p["lat"], p["lon"])
-        if not p.get("tell") or any(roads._metres(pt, e) < ENDS_M for e in (route["pts"][0], route["pts"][-1], *ends)):
+    for place in saved:
+        pt = (place["lat"], place["lon"])
+        if not place.get("tell") or any(roads._metres(pt, e) < ENDS_M for e in (route["pts"][0], route["pts"][-1], *ends)):
             continue
         if not (hit := on_line(route, *pt, PLACE_M)) or hit[3] >= here:
             continue                                         # off his route, or behind him
-        way = roads._way({"way": p.get("way")}, route, hit[0])
+        way = roads._way({"way": place.get("way")}, route, hit[0])
         if way != "against":
-            out.append({"id": "place:" + p["placeId"], "kind": "place", "name": p["name"], "road": "", "way": way,
-                        "lat": p["lat"], "lon": p["lon"], "left": round(hit[3]), "end": round(hit[3]), "inside": False,
+            out.append({"id": "place:" + place["placeId"], "kind": "place", "name": place["name"], "road": "", "way": way,
+                        "lat": place["lat"], "lon": place["lon"], "left": round(hit[3]), "end": round(hit[3]), "inside": False,
                         "ahead": round(here - hit[3]), "since": None, "source": "", "said": True,
                         "reach": roads.KINDS["place"]["reach"]})
     return out

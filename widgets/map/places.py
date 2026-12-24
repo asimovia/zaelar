@@ -222,12 +222,12 @@ def _source_links(source, places):
     if not base:
         return None
     out = []
-    for i, pl in enumerate(places):
-        if "lat" in pl and "lon" in pl:
-            q = f"{pl['lat']},{pl['lon']}"
+    for i, stop in enumerate(places):
+        if "lat" in stop and "lon" in stop:
+            q = f"{stop['lat']},{stop['lon']}"
         else:
-            q = ", ".join(x for x in (pl.get("name"), pl.get("address")) if x)
-        out.append(f"{i + 1}. {pl.get('name', '')}: {base}{urllib.parse.quote(q, safe=',')}")
+            q = ", ".join(x for x in (stop.get("name"), stop.get("address")) if x)
+        out.append(f"{i + 1}. {stop.get('name', '')}: {base}{urllib.parse.quote(q, safe=',')}")
     return out
 
 

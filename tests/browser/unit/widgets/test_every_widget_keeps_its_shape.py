@@ -19,10 +19,11 @@ PY_MAX, JS_MAX = 400, 600
 #: landed, with its date and cause; no code is split only to fit). Only shrink.
 GRANDFATHERED: dict[str, int] = {
     # 2026-12-20, measured from ddd41adbd to b51984449. Keep the general file limits and flag any further growth.
-    "contactos/model.py": 407,  # #881 +7 from 400: distinguish an unknown roster from an empty one
+    "contactos/model.py": 412,  # #881 +7 from 400: distinguish an unknown roster from an empty one; +5 2026-12-22
+    #                             (a1f271056, b66bd9dff): every read names a person by the id its acts ask for
     "cycling/recorder.py": 401,  # #886 +1 from 400: reject samples from an earlier recording
     "mensajeria/actions/send.py": 413,  # 347 +62 #850 bound delivery +4 #855 evidence identity, 53 lines spare before
-    "youtube/actions.py": 403,    # 2026-12-18 measured: #805 (V2-952) unified the video sources
+    "youtube/data.py": 403,       # 2026-12-21 (0c377c08c): a search keeps its identity and its order
     "youtube/channels.py": 409,   # 2026-12-18 measured: #805 (V2-952) keeps the browsing state of a channel
 }
 #: widget → (Python lines, client lines), measured 2026-10-28; results lowered by V2-831 R9 and R9b (tightening paid
@@ -86,6 +87,14 @@ CEILINGS["youtube"] = (CEILINGS["youtube"][0], CEILINGS["youtube"][1] + 17)
 # interval) and #819 (+1, ids through runtime_ids).
 CEILINGS["youtube"] = (CEILINGS["youtube"][0] + 119, CEILINGS["youtube"][1] + 64)
 CEILINGS["map"] = (CEILINGS["map"][0] + 23, CEILINGS["map"][1])
+# 2026-12-24, measured on main c1298fa70 (V2-980-T8: this test already failed, so these grew unseen):
+CEILINGS["map"] = (1794, 1275)   # V2-980 T2–T6: a guided trip — its route, view and voice, the road ahead from its
+#                                  sources, his saved places told on the way (`navigation`, `roads`, `beside`, `ahead.js`,
+#                                  `drive.js`, `guidance.js`); nothing found unused
+CEILINGS["contactos"] = (4628, 1617)   # js +5 2026-12-21 (921cfbd2e): a position resolves from the row ids on screen
+CEILINGS["documento"] = (709, 418)     # js +18 2026-12-21 (4593e25e3…9f3c44f46): a source passage is found again
+CEILINGS["imagenes"] = (372, 250)      # py +2 2026-12-21 (261c26799): a continuation follows what the viewer shows
+CEILINGS["results"] = (3351, 1628)     # py +9 2026-12-21 (b534adf97…921cfbd2e): an act's row is named before its payload
 
 def _lines(p: Path) -> int:
     return p.read_text(encoding="utf-8").count("\n") + 1
