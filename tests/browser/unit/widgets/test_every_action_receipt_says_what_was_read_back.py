@@ -99,8 +99,10 @@ def _value(spec_, c: dict | None, *, before: bool):
     """A value of the field's declared type: what the clause asks for (`before=False`), or one that differs from it."""
     kind, arg = state_decl.type_of(spec_)
     want = None if c is None else c.get("is", c.get("has"))
-    if c is not None and str(c.get("expect") or "").lower() == "absent" and kind == "text":
+    if c is not None and want is None and str(c.get("expect") or "").lower() == "absent" and kind == "text":
         return SAMPLE if before else ""           # «nothing open»: before the act something is
+    # A clause with `is` AND `expect: absent` is the form `{x?}` writes (`agenda.show_day`: the day it shows, or no
+    # day at all on the list): `is` is read first, as `nucleo/circuit/verify._scalar` reads it — one clause, one reading.
     if kind == "bool":
         v = str(want).lower() != "false" if want is not None else True
         return (not v) if before else v
