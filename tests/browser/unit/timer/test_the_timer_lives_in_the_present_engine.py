@@ -167,7 +167,8 @@ def test_an_order_that_names_no_row_does_nothing_when_there_are_two(heard, actio
 
 
 @pytest.mark.parametrize("words,named", [
-    ("espera, para un segundo el temporizador del TE", True), ("hold the pasta, please", True), ("páralo", False), ("para el temporizador", False),
+    ("espera, para un segundo el temporizador del TÉ", True), ("para el del té", True), ("para el del te\u0301", True),
+    ("para, que te llaman", False), ("para el del te", False), ("hold the pasta, please", True), ("páralo", False), ("para el temporizador", False),
     ("para el de las pastas", False), ("", False),
     ("stop the timer", False), ("para el de la masa", False), ("para el de la masa madre", True)])
 def test_a_call_that_left_out_the_one_he_said_can_be_put_right(heard, words, named):
