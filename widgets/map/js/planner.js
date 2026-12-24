@@ -187,7 +187,8 @@ export function planner(el, data, ctx, t){
     const confirm = submit(node("form","mapfields"),() => act("forget",{placeId:saved.placeId}),message);
     confirm.append(button(t("confirm_remove",{name:saved.name},"Remove {name} from saved places"),"remove"));
     remove.append(confirm);
-    card.append(node("strong","",saved.name),node("small","",[...(saved.aliases || []),saved.address].filter(Boolean).join(" · ")),
+    const where = saved.address || ("way" in saved ? text("saved_here","Saved where you were") : "");   // a `here` save
+    card.append(node("strong","",saved.name),node("small","",[...(saved.aliases || []),where].filter(Boolean).join(" · ")),
                 go,edit,remove);
     drawer.append(card);
   }

@@ -1984,6 +1984,7 @@
  "widgets.map.here_unknown": "I don't have your exact position right now, so I haven't saved anything.",
  "widgets.map.notice_on": "Notice on the way: on",
  "widgets.map.notice_off": "Notice on the way: off",
+ "widgets.map.saved_here": "Saved where you were",
  "widgets.map.place_not_saved": "I have no saved place by that name.",
  "widgets.map.stop_on": "Stop on the {road}",
  "widgets.map.stop": "Stop",

@@ -1984,6 +1984,7 @@
  "widgets.map.here_unknown": "No tengo tu posición exacta de ahora mismo, así que no he guardado nada.",
  "widgets.map.notice_on": "Aviso al pasar: activado",
  "widgets.map.notice_off": "Aviso al pasar: desactivado",
+ "widgets.map.saved_here": "Guardado donde estabas",
  "widgets.map.place_not_saved": "No tengo guardado ningún sitio con ese nombre.",
  "widgets.map.stop_on": "Parada en la {road}",
  "widgets.map.stop": "Parada",

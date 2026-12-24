@@ -240,6 +240,7 @@ def test_on_the_card_each_saved_place_has_its_notice_toggle(his_store, card_page
     button = "article.mapsaved button.mapnotice"
     pg.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
     assert pg.get_attribute(button, "aria-pressed") == "false" and pg.inner_text(button) == "Notice on the way: off"
+    assert pg.inner_text("article.mapsaved small") == "", "saved before, by no `here`: nothing said of where"
     pg.click(button)
     pg.wait_for_timeout(300)
     assert data._load()["saved"][0]["tell"] is True, "the place itself changed"
@@ -336,3 +337,16 @@ def test_a_beat_the_engine_refuses_is_tried_again_every_5_s_never_on_every_fix(c
     stops = pg.evaluate("() => window.beats").__getitem__(slice(start, None))
     assert stops[0] == first and first[1] is True, stops
     assert 5 <= len(stops) <= 7, f"{len(stops)} beats in 30 s"
+
+
+def test_in_the_saved_list_a_place_saved_where_he_was_says_so(his_store, card_page):
+    """A `here` save has no address: its row says «Saved where you were», so a wrong one is seen and fixed there."""
+    data = his_store
+    db = data._load()
+    db["saved"].append({"placeId": "plc_here0001", "name": "Ana's house", "aliases": [], "address": "", "lat": 40.2,
+                        "lon": EAST, "tell": True, "way": None})
+    from widgets import store
+    store.save("map", db)
+    mount(card_page, "map", data.view_data(), DEV)
+    rows = card_page.eval_on_selector_all("article.mapsaved", "a => a.map(x => [x.querySelector('strong').textContent, x.querySelector('small').textContent])")
+    assert rows == [["Área Norte", ""], ["Ana's house", "Saved where you were"]], rows

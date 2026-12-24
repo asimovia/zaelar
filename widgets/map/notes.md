@@ -225,5 +225,13 @@
   most 60 s old (`STOP_S`): a locked screen, and he drove off, is refused and said. A state beat that fails (a
   tunnel, or refused) is sent again: the first at once, then at most every 5 s, one at a time. The 30 s beats read no source before its period (a good
   read holds 180 s; a failed one is tried again after 30 s, as before).
+- A place saved with `here` keeps its `way` (null off the line) and no address: its row in the saved list says «Guardado
+  donde estabas» / «Saved where you were», so a wrong one is seen and removed or edited there. The road is not on the
+  row (only in an auto name, «Parada en la A-9»).
+- Limits by voice, measured by text with the real model: what was saved is not always heard (a success receipt
+  carries no fixed line — the core keeps `say` for refusals — and about 8 of 35 answers to a `here` save said it is
+  where he is); «guarda la casa de Ana» with no address, on a trip, saved his position under that name 2 of 16 times
+  in English (0 of 8 in Spanish, one more try refused for a stale beat). The engine-wide fix (a success's own line)
+  is written as a requirement of the new engine.
 - Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
   today); written as a limit.

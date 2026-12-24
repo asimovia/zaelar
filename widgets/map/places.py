@@ -111,8 +111,8 @@ def _learn(db, p, current, locate):
              "lat": point["lat"], "lon": point["lon"],
              # said on the way: where he was (a stop of his trip) always; any other, as it was, else not until he asks
              "tell": "auto" in point or (old or {}).get("tell") is True}
-    if point.get("way") is not None:                    # the way he was going there: the other side is not his
-        entry["way"] = point["way"]
+    if "auto" in point:                                 # saved where he was: the way he was going (the other side is not
+        entry["way"] = point["way"]                     # his), null off the line; the card shows it was here
     for other in saved:
         if other is not old and _names(other) & _names(entry):
             raise Refusal("name_taken")
