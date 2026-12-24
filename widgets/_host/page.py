@@ -138,6 +138,8 @@ A function answers one of these:
 **The Python.** It has {subset.SYNTAX}. It does not have {subset.NOT_SYNTAX}. Modules: {', '.join(f'`{m}`' for m in subset.MODULES)}. Built-in names:
 {', '.join(f'`{b}`' for b in subset.BUILTINS)}. `print` writes to the widget's log.
 
+Call a door where you name it: `ctx.rows("x").list()`, never `r = ctx.rows("x")`. Hand `ctx` on only to a function of your package whose parameter is `ctx`.
+
 The process runs in UTC. His zone is `ctx.zone`: «tomorrow at nine» is `datetime(…, tzinfo=ZoneInfo(ctx.zone)).timestamp()`.
 
 ## `view.js`

@@ -3276,3 +3276,4 @@ _raise("widgets", 1853)  # V2-981-T2: `widgets/_host`, the widget contract as ta
 _raise("widgets", 28)  # V2-981-T3: the fields of each act printed beside its name in the index of every turn (`takes`, checked by `brief._takes`)
 _raise("widgets", 1035)  # V2-981-T3: the host of contract widgets — its rows, its doors with intents, the process its logic runs in, the wall around it and the document of its frame
 _raise("widgets", 928)  # V2-981-T3: the bridge (`widgets/_host/bridge`), a contract widget answering the doors of the present engine — its generated manifest, its clocks on the one scheduler, what it says by the one door of notices, its card, a row named with its accents; a declared new mechanism that goes away when the core reads `widget.json`; the old timer left with it (−146)
+_raise("widgets", 30)  # V2-981-T4: the gate of contract widgets follows a door: one kept in a name or handed on is refused before the widget runs (`subset.kept_doors`)
