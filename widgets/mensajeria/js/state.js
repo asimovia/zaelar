@@ -81,8 +81,8 @@ export const _expanded = new Set();   // message keys with the body expanded
 // 2026-09-09). A rule every caller has to remember is not a rule — it is a bug waiting for the next caller.
 export function selectPlatform(pl){
   S.platFilter = (pl && PLAT[pl]) ? pl : null;   // unknown/absent = the unified main list
-  S.openMail = null;           // a mail detail is a screen too: a lens change lands on that lens's LIST
-  S.newMail = null;            // and so is a message being written: leaving the section leaves it
+  S.openMail = S.newMail = null;   // a mail detail and a message being written are screens: a lens change lands on its LIST
+  S.settingsOpen = false;          // and so is Settings (card-only): a lens moved by his tap or by an act leaves it
 }
 
 // Single message row: borderless vertical timeline, used inside an open thread in simple profile.

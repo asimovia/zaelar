@@ -4,12 +4,13 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind", "platform": "view.platform", "folder": "mailbox.folder"},
+    "order": {"chat": "active_chat", "mail": "mailbox.open", "view": "view.n", "kind": "view.kind", "platform": "view.platform", "folder": "mailbox.folder", "category": "mailbox.category"},
     "report": {"thread_open": {"type": "text:60", "follows": ["chat", "mail"], "rest": ""},
                "screen": {"type": "enum:list|connect|thread|group|mail|letter|compose|settings", "follows": ["view", "chat", "mail"], "rest": "list"},
                "kind": {"type": "enum:all|for_you|unread|person|group|channel", "follows": "kind", "rest": "all"},
                "platform": {"type": "enum:all|whatsapp|telegram|email", "follows": "platform", "rest": "all"},
-               "folder": {"type": "text:40", "follows": ["platform", "folder"], "rest": ""}}
+               "folder": {"type": "text:40", "follows": ["platform", "folder", "category"], "rest": ""},
+               "tab": {"type": "text:10", "follows": "chat", "rest": ""}}
   },
   "claims_text": true,
   "size": {
@@ -637,7 +638,7 @@
       },
       "safe": true
     },
-    "mail_folder": {"done_when_unreadable": "the card reports that a mail list is shown, not which folder (the state's filter cell, level 1)",
+    "mail_folder": {"done_when_unreadable": "the card reports its folder as the `folder` target's values name it (a role, else the folder's name); this act also takes a folder's label or an Inbox category, which that value does not compare with",
       "direct": true,
       "desc": "Abre una CARPETA del correo como un cliente de correo: «enséñame los enviados», «abre la papelera», «enséñame promociones».",
       "payload": {
@@ -863,10 +864,12 @@
                                       {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},
       "group_tab": {"kind": "section", "values": ["chat", "members", "files"], "under": "group", "via": "open", "args": {"value": "tab"},
                     "lands_on": ["group"],
-                    "done_when_unreadable": "the card reports the group screen, not which of its tabs it shows"},
+                    "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "group"},
+                                          {"widget": "mensajeria", "field": "report.tab", "is": "{tab}"}]}},
       "folder": {"kind": "section", "values": ["inbox", "flagged", "drafts", "sent", "archive", "all", "junk", "trash"], "his_own": true,
                  "via": "mail_folder", "args": {"value": "folder"}, "under": "tab", "lands_on": ["mail"],
-                 "done_when_unreadable": "the card reports that a mail list is shown, not which folder"},
+                 "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "mail"},
+                                       {"widget": "mensajeria", "field": "report.folder", "is": "{folder}"}]}},
       "mail": {"kind": "item", "collection": "mail", "resolver": "actions/open:resolve_ref", "under": "folder", "via": "open", "args": {"number": "n", "sender": "name"},
                "done_when": {"all": [{"widget": "mensajeria", "field": "report.screen", "is": "letter"},
                                      {"widget": "mensajeria", "field": "report.thread_open", "has": "{name?}"}]}},

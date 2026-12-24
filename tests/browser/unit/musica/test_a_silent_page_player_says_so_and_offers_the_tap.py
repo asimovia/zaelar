@@ -68,7 +68,7 @@ def test_the_brain_reads_where_it_sounds_and_that_it_is_silent(store_tmp, monkey
     d = md.prompt_digest()
     assert "Dai Dai" in d and "page player" in d and "phone" in d
     assert "volume 70%" not in d and "playing" not in d, "the ORDER is never painted as what the page player does"
-    page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=True, volume=70, screen="library",
+    page_player(monkeypatch)(playing=True, playing_id="VID00000001", muted=True, volume=70, screen="home",
                              title="Dai Dai")
     got = widget_read.read("musica")
     assert ('musica@phone(front): playing (stop: pause), playing_id=VID00000001, muted, volume=70, title="Dai Dai" · facts: '

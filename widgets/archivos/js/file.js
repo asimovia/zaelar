@@ -47,20 +47,13 @@ export function deleteConfirm(e, act, ui) {
 // Downloads folder is how the operator ended up with two copies of the same film); a cloud file returns its
 // web link.
 export async function openEntry(e, act, anyNodeInCard) {
-  // `.arx` IS the widget's mount node (no wrapper) — where `render()` keeps `_arxUi` across repaints.
-  const hostEl = anyNodeInCard ? anyNodeInCard.closest(".arx") : null;
-  const ui = hostEl ? hostEl._arxUi : null;
   if (e.provider === "local" && !e.playable) {
     if (e.same_machine) await revealLocal(e, act, anyNodeInCard);
     return;                                                 // cloud engine: the row's own ⬇ button is the way
   }
   const r = await act("open_file", { fileId: e.id });
   if (!r) return;
-  if (r.ok && r.preview && ui) {
-    ui.preview = r.preview;
-    act("refresh", {});                                   // cheapest way to force a repaint with `ui` intact
-    return;
-  }
+  if (r.ok && r.preview) return;                         // filed in the store: its push paints the viewer
   if (r.ok && r.file && r.file.web_url) {
     window.open(r.file.web_url, "_blank", "noopener,noreferrer");
   }
@@ -96,14 +89,13 @@ export function pathHintNote(ui, act) {
   return note;
 }
 
-export function lightbox(ui, act) {
-  const p = ui.preview;
+export function lightbox(p, act) {
   const box = el("div", "arx-lb");
   const top = el("div", "arx-lb-top");
   top.dataset.strip = "";   // title + close manage their own width (ellipsis) — the phone never wraps them
   top.appendChild(el("b", null, p.name || ""));
   const close = el("button", "arx-lb-close", "✕");
-  close.onclick = () => { ui.preview = null; act("refresh", {}); };
+  close.onclick = () => act("go_up", {});         // the same act his voice uses to close it
   top.appendChild(close);
   box.appendChild(top);
 

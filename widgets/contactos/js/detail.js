@@ -27,18 +27,18 @@ function detailHead(box, el, data, ctx, c, redraw, act){
   // HIDE, not delete (V2-714's rule, reachable at last): a row that came from a platform and is deleted
   // here comes straight back on the next import, so «quítalo de la lista» has to be the hiding one — and
   // the same button brings it back from the rail's «Ocultos».
+  // Hide and delete close the card BEFORE the answer is painted: the answer still holds a hidden row (`hidden_rows`).
+  const leave=async(name,payload)=>{ const nd=await ctx.action(name,payload); el._ctDetail=null; redraw(nd); };
   const hid=!!c.hidden;
   const hb=el2("button","ctdel", hid ? "◌ "+tt("unhide", null, "Devolver al directorio")
                                      : "◌ "+tt("hide", null, "Ocultar"));
   hb.title = hid ? tt("unhide_hint", null, "Vuelve a salir en el directorio")
                  : tt("hide_hint", null, "Lo quita de la lista sin borrarlo, y la siguiente importación no lo vuelve a traer");
-  hb.onclick=()=>act("hide_contact",{contactId:c.id,hidden:!hid}).then(()=>{ el._ctDetail=null; });
-  hb.style.marginLeft="auto";
-  bar.appendChild(hb);
+  hb.onclick=()=>leave("hide_contact",{contactId:c.id,hidden:!hid});
+  hb.style.marginLeft="auto"; bar.appendChild(hb);
   const del=el2("button","ctdel",tt("delete", null, "Borrar"));
   del.style.marginLeft="0";
-  del.onclick=()=>act("remove_contact",{contactId:c.id}).then(()=>{ el._ctDetail=null; });
-  bar.appendChild(del);
+  del.onclick=()=>leave("remove_contact",{contactId:c.id}); bar.appendChild(del);
   box.appendChild(bar);
 
   // Hero — face, name, kind, favourite.

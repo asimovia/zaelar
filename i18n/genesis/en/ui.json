@@ -1574,7 +1574,7 @@
  "widgets.results.rej_unsourced": "No link or source to check it against",
  "widgets.results.rej_off_category": "Not the kind of thing you asked for",
  "widgets.results.rej_your_rule": "Ruled out by one of your rules",
- "widgets.results.answer_voice": "Answer out loud.",
+ "widgets.results.answer_in_page": "The task is waiting for your answer.",
  "widgets.results.back_list": "← Back to the list",
  "widgets.results.field_address": "Address",
  "widgets.results.field_brand": "Brand",
