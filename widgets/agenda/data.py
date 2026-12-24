@@ -295,6 +295,10 @@ def _apply_action(action: str, payload: dict | None = None) -> dict:
         return answer(tasklists.read_back(action, res, load_db()))   # done only when the saved store shows it
 
     handler = ACTIONS.get(action) if isinstance(action, str) else None
+    if handler is None and action != "replan":         # an act it does not know is refused, never «done» (V2-980-T11)
+        return {"ok": False, "error": "unknown_action", "action": action,
+                "detail": f"la agenda no tiene la acción «{action}»: no he hecho nada",
+                "actions": sorted([*ACTIONS, *tasklists.ACTIONS, "replan"])}
     if handler is not None:
         _r = handler(action, payload, db, _extra)
         if not isinstance(_r, _Continue):
