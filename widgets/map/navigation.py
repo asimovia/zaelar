@@ -9,7 +9,7 @@ from math import asin, ceil, cos, radians, sin, sqrt
 from urllib.parse import parse_qs, unquote_plus, urlsplit
 
 from .. import access
-from . import roads
+from . import beside, roads
 
 logger = logging.getLogger(__name__)
 
@@ -295,7 +295,7 @@ def _road_ahead(db, p, fetch, save):
     if (route := _prepared(here["route"])) is None:            # a route this process never gave: the screen asks anew
         return {"ok": False, "error": "route_unknown"}
     got = roads.ahead(route, (at["lat"], at["lon"]), roads.for_route(route, fetch))
-    mine = roads.places(route, roads.position(route, (at["lat"], at["lon"])), db.get("saved") or [], [(g["lat"], g["lon"])])
+    mine = beside.places(route, roads.position(route, (at["lat"], at["lon"])), db.get("saved") or [], [(g["lat"], g["lon"])])
     got["items"] = sorted(got["items"] + mine, key=lambda x: x["ahead"])
     here["ahead"] = {"items": got["items"][:20], "gaps": got["gaps"], "read": got["read"], "t": at["t"]}
     return {"ok": True, **got} if heard else _told(here["ahead"])
@@ -318,7 +318,7 @@ def where_he_is(db):
     here, now = _HERE.get(g["trip"]) or {}, time.time()
     if not (at := here.get("at")) or at["t"] < now - POSITION_S or not (at["stopped"] or at["t"] >= now - FRESH_S):
         return None, "here_unknown"
-    on = (route := _prepared(here.get("route"))) and roads.on_line(route, at["lat"], at["lon"], roads.PLACE_M)
+    on = (route := _prepared(here.get("route"))) and beside.on_line(route, at["lat"], at["lon"], beside.PLACE_M)
     return {"lat": at["lat"], "lon": at["lon"], "way": on[1] if on else None, "road": on[2] if on else ""}, ""
 
 

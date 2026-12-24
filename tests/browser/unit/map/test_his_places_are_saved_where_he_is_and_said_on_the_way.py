@@ -16,8 +16,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from widgets.map import navigation, places, roads
-from tests.browser.unit.widgets.state_card import card_page, mount  # noqa: F401
+from widgets.map import beside, navigation, places, roads
+from tests.browser.unit.widgets.state_card import card_page, mount, push  # noqa: F401
 
 NOW = datetime(2026, 12, 24, 12, 0, tzinfo=timezone(timedelta(hours=1))).timestamp()
 LINE = [[-3.0, round(40.0 + i * 0.001, 3)] for i in range(301)]          # the A-9 north, 40.000 → 40.300
@@ -108,7 +108,7 @@ def test_ahead_his_places_on_his_side_never_at_the_ends_or_behind():
              _place("home", 40.0005), _place("work", 40.2995), _place("mum", 40.25), _place("passed", 40.05),
              _place("by address", 40.18, way=None)]
     here = roads.position(route, (40.1, -3.0))
-    got = {x["name"]: x for x in roads.places(route, here, saved, [(40.25, -3.0)])}
+    got = {x["name"]: x for x in beside.places(route, here, saved, [(40.25, -3.0)])}
     assert set(got) == {"area", "by address"}, sorted(got)
     assert got["area"]["way"] == "yours" and 5500 <= got["area"]["ahead"] <= 5600 and got["area"]["reach"] == 3000
     assert got["by address"]["way"] == "unconfirmed", "saved by address: no way of his, still on his route"
@@ -129,7 +129,7 @@ def test_on_the_card_his_place_is_said_once_about_3_km_ahead_alone(card_page):
     # at 216 km/h an alert's minute (3.6 km) reaches 200 m past his place before the place's own 3 km: still apart
     pg = card_page
     route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
-    place = roads.places(roads.prepare(STEPS), roads.position(roads.prepare(STEPS), None), [_place("Área Norte", 40.15)],
+    place = beside.places(roads.prepare(STEPS), roads.position(roads.prepare(STEPS), None), [_place("Área Norte", 40.15)],
                          [])[0]
     alert = {"id": "dgt:a", "kind": "accident", "road": "A-9", "way": "yours", "lat": 40.152, "lon": -3.0,
              "left": place["left"] - 200, "end": place["left"] - 200, "inside": False, "ahead": 0, "since": None,
@@ -218,3 +218,34 @@ def test_a_browser_that_never_gives_speed_is_not_stopped_while_he_drives(card_pa
         fix(50)
     beats = pg.evaluate("() => window.beats")
     assert beats.count(True) == 1 and beats[-1] is False, beats
+
+
+@pytest.fixture
+def his_store(tmp_path, monkeypatch):
+    from widgets import state, store
+    from widgets.map import data
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    state._reset_for_tests()
+    old = {"placeId": "plc_old00001", "name": "Área Norte", "aliases": [], "address": "", "lat": 40.1, "lon": EAST}
+    store.save("map", {**data._load(), "saved": [old]})        # saved before this change: it has no `tell`
+    yield data
+    state._reset_for_tests()
+
+
+def test_on_the_card_each_saved_place_has_its_notice_toggle(his_store, card_page):
+    """Voice does not reach «no me avises de X» today: the card's own button does, on every saved place."""
+    data = his_store
+    pg = card_page
+    mount(pg, "map", data.view_data(), DEV, act=True)
+    button = "article.mapsaved button.mapnotice"
+    pg.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+    assert pg.get_attribute(button, "aria-pressed") == "false" and pg.inner_text(button) == "Notice on the way: off"
+    pg.click(button)
+    pg.wait_for_timeout(300)
+    assert data._load()["saved"][0]["tell"] is True, "the place itself changed"
+    push(pg, data.view_data())
+    pg.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
+    assert pg.get_attribute(button, "aria-pressed") == "true" and pg.inner_text(button) == "Notice on the way: on"
+    pg.click(button)
+    pg.wait_for_timeout(300)
+    assert data._load()["saved"][0]["tell"] is False and len(data._load()["saved"]) == 1, "quiet: it stays saved"

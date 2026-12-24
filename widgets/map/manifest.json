@@ -93,13 +93,13 @@
       "direct": true, "hint": "turn on the notice of a saved place of his, for later trips",
       "desc": "Say this saved place of his when a route passes it («avísame de X», «avísame al pasar por X», «tell me about X when I pass it»). His setting on that one place, by its saved id or its saved name; it changes nothing else of it. A name he has not saved is refused and said",
       "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
-      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+      "done_when": {"widget": "map", "collection": "saved", "where": {"placeId": "{placeId?}", "name~": "{name?}", "tell": true}, "expect": "present"}
     },
     "quiet_place": {
       "direct": true, "hint": "turn off the notice of a saved place of his",
       "desc": "Stop saying this saved place of his when a route passes it («no me avises de X», «don't tell me about X»). It stays saved: only whether it is said changes, by its saved id or its saved name. A name he has not saved is refused and said",
       "payload": {"placeId": "Its saved id", "name": "Or its saved name"},
-      "done_when": {"widget": "map", "field": "saved", "expect": "changed"}
+      "done_when": {"widget": "map", "collection": "saved", "where": {"placeId": "{placeId?}", "name~": "{name?}", "tell": false}, "expect": "present"}
     },
     "forget": {
       "confirm": true, "effects": ["data.write"], "ref": {"key": "placeId"},

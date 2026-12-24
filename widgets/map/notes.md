@@ -205,11 +205,19 @@
   área de servicio» reaches `learn` 0–1 of 8 (it goes to `archivos.save_document`); `save_place` / `forget_place` /
   `clear_shown` take it 8 of 8 with every negative still none. The rename goes in its own change, with the agenda's
   kept-names migration made one piece of `widgets/` for both — never a copy.
-- Ahead (`roads.places`): a place with `tell` within 400 m of the line (`PLACE_M`; service areas lie 100–400 m off),
+- Ahead (`beside.places`): a place with `tell` within 400 m of the line (`PLACE_M`; service areas lie 100–400 m off),
   ahead of him and not against his way is its own item (`kind: place`, its row in `KINDS` with its reach, 3 km);
   never within 500 m (`ENDS_M`) of the route's start, its end or his destination. Not a row of `SOURCES`: no gap, and
   T7 never avoids one. His question lists it as «his saved place «X»».
 - The screen says it once, alone, about 3 km ahead, through `announce` kind `place` (`silenced_by: muted`): his mute
   keeps it quiet, never grouped with an alert.
+- On the card each saved place has its notice toggle (`mapnotice`, `aria-pressed`, «Aviso al pasar: activado /
+  desactivado»), which calls `tell_place` / `quiet_place` with its `placeId`: the way that always reaches. The two
+  acts' `done_when` read the place's row (`tell` as asked), so quieting a quiet place is done, as `guidance_voice` is.
+- Limits by voice, measured by text with the real model, both in the core's choice of act, not in the map: in
+  Spanish «no me avises de la gasolinera» reaches no map act (0 of 4: it writes a rule, `set_rule`) and «avísame al
+  pasar por casa de Ana» neither (0 of 4: `start_task`, or it asks where); in English «don't tell me about the petrol
+  station» calls nothing (0 of 10), and «tell me when I pass Ana's house» calls `tell_place` 8 of 10 but answers
+  «you've just passed Ana's house» in 7 of those 8, the receipt saying it is a setting for later trips.
 - Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
   today); written as a limit.
