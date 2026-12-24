@@ -228,7 +228,9 @@ def test_undo_brings_back_the_row_and_its_clock_and_says_which(heard):
     at = clocks()[0]["next_run"]
     do("remove_timer")
     assert not clocks()
-    assert do("undo")["there_again"] == ["el té"] and names() == ["el té"]
+    back = do("undo")
+    assert back["there_again"] == 1 and "gone" not in back and names() == ["el té"]
+    assert "té" not in str(back), "a name a model reads in an answer can give it orders"
     assert abs(clocks()[0]["next_run"] - at) <= 1 and len(clocks()) == 1
     assert not do("undo")["ok"] and names() == ["el té"], "said twice, it took away what it had just brought back"
 

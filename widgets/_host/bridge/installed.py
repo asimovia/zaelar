@@ -252,12 +252,12 @@ class Live:
     def undo(self, now: int) -> dict:
         """The last order that changed something here, all of it."""
         act, calls = self.rows.last(self.inner)
-        before = self.named()
+        before = self.marked()
         back = [self.widget.undo(c, now) for c in calls]
         if not any(back):
             return {"ok": False, "error": "nothing_to_undo"}
-        after = self.named()                            # what it left, by name: «undone» alone was taken for the act itself, done again
-        there = {"there_again": [n for i, n in after.items() if i not in before], "gone": [n for i, n in before.items() if i not in after]}
+        after = self.marked()                           # what it left: «undone» alone was taken for the act itself, done again
+        there = {"there_again": len(after.keys() - before.keys()), "gone": len(before.keys() - after.keys())}
         return {"ok": True, "undone": self.hint(act), "n": sum(back), **{k: v for k, v in there.items() if v}}
 
     def marked(self) -> dict[str, int]:
@@ -272,9 +272,6 @@ class Live:
                   "changed": sum(before[i] != after[i] for i in after.keys() & before.keys())}
         said = ", ".join(f"{n} {how}" for how, n in counts.items() if n)
         return {"did": said} if said else {}
-
-    def named(self) -> dict[str, str]:
-        return {r["id"]: r["label"] for r in self.ref_index()}
 
     def hint(self, act: str) -> str:
         return part(self.widget.packs["en"], "acts", act).get("hint", act)
