@@ -12,7 +12,7 @@ def _offered(wid: str) -> list[str]:
 
 
 def test_the_save_door_says_it_stops_sharing():
-    assert any(n.startswith("torrent_unshare") and "kept" in n for n in _offered("archivos")), _offered("archivos")
+    assert any(n.startswith("torrent_unshare") and "library" in n for n in _offered("archivos")), _offered("archivos")
 
 
 def test_removing_still_asks_first():

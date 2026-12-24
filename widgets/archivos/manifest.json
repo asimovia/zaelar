@@ -245,7 +245,7 @@
     "torrent_unshare": {"done_when": {"widget": "archivos", "collection": "transfers", "where": {"id": "{id}"}, "expect": "absent"},
       "direct": true,
       "desc": "GUARDA una descarga de torrent TERMINADA en la biblioteca (para un formato no reproducible, o para quedársela) y deja de compartirla: es «deja de compartir ese torrent» sin perder el fichero",
-      "hint": "a finished one: kept in the library",
+      "hint": "moves a finished one to the library; stops sharing it",
       "payload": {
         "id": "el id de la descarga"
       },
