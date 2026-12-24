@@ -17,7 +17,7 @@
   "uses": ["connector:contactos"],
   "title": "Contactos",
   "description": "El directorio único del operador: personas, sitios y empresas (amigos, restaurantes, fontaneros, cafeterías…) con grupos, ciudad, favoritos y conexiones entre ellos.",
-  "whenToUse": "His contacts, companies and favourites: find, add, change or remove. His directory and the places, companies or professionals saved in it, his favourites («my favourite restaurant in Barcelona»), those of ONE platform («my Telegram contacts»), or connecting one.",
+  "whenToUse": "When the user asks about his contacts or directory, his saved places, companies or professionals, his favourites («my favourite restaurant in Barcelona»), those of ONE platform («my Telegram contacts»), or wants to add, change, connect or remove one.",
   "keywords": [
     "contactos",
     "contacto",
