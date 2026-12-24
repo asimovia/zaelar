@@ -1,36 +1,27 @@
 """What a widget says without being asked, by the one door of notices. It is kept until the door has it, and told once."""
 from __future__ import annotations
 
-import asyncio
+import time
 
-from loguru import logger
+AGAIN_S = 60                            # handed over and not written there: it is tried again after this long
+_handed: dict[str, float] = {}
 
 
 def tell(title: str, inner: str, number: int, body: dict, now: int, done) -> None:
-    """`done()` when it needs no more: told, already told, or too late to be of use."""
-    if body["until"] < now:
+    """`done()` when it needs no more: the door has written it down, or it is too late to be of use. Until then it is asked at each look."""
+    from nucleo.pulse import notices, say_soon
+    key = f"wh:{inner}:{number}:{body['until']}"
+    if body["until"] < now or notices.by_key(key) is not None:
+        _handed.pop(key, None)
         done()
         return
-    from nucleo import dispatch
-    loop = getattr(dispatch, "_LOOP", None)
-    if loop is None or not loop.is_running():       # nobody to tell it to yet: it stays, and the start tells it
+    if time.monotonic() - _handed.get(key, -AGAIN_S) < AGAIN_S:
         return
-    asyncio.run_coroutine_threadsafe(_tell(title, inner, number, body, done), loop)
-
-
-async def _tell(title: str, inner: str, number: int, body: dict, done) -> None:
-    from nucleo.pulse import notices
-    key = f"wh:{inner}:{number}:{body['until']}"
-    try:
-        fresh = notices.by_key(key) is None
-        if body["ring"] and fresh:
+    detail = {"origin": inner, **({"interrupts": "rule"} if body["urgency"] == "now" else {})}
+    if say_soon.notify_soon(body["text"], key=key, title=title, kind="reminder", detail=detail):
+        if body["ring"] and key not in _handed:
             _ring(inner)
-        got = await notices.notify(title, body["text"], key=key, kind="reminder",
-                                   detail={"origin": inner, **({"interrupts": "rule"} if body["urgency"] == "now" else {})})
-        if got.get("id") or got.get("channel"):
-            done()
-    except Exception as e:  # noqa: BLE001 — it stays written, and is tried again
-        logger.warning(f"widgets: {inner} could not be heard ({type(e).__name__}: {e})")
+        _handed[key] = time.monotonic()         # with nobody to tell it to yet, it stays and the next look tells it
 
 
 def _ring(inner: str) -> None:

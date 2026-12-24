@@ -1,6 +1,7 @@
 """One installed widget, answering the questions the present core asks a card by name (`HOOKS`)."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import time
@@ -11,6 +12,7 @@ from widgets._host import schema as S
 from widgets._host.bridge import alarms, before, catalog, told
 from widgets._host.folder import MANIFEST, part
 from widgets._host.host import Widget
+from widgets._host.runner import Broken
 from widgets._host.store import Store
 
 HOOKS = ("view_data", "apply_action", "ref_index", "facts", "surface_acts", "spec_call", "would_refuse", "blank")
@@ -31,7 +33,10 @@ class Live:
         path = os.path.join(place, "rows.db")
         self.new = not os.path.exists(path)
         self.rows = Store(path, lambda: new_id(inner[:3]))
-        self.widget = Widget(folder, self.rows, inner)
+        with open(os.path.join(folder, MANIFEST), encoding="utf-8") as fh:
+            uses = set(part(json.load(fh), "uses"))
+        # `paths.contract_dir` gives only a folder that ships with the engine: it is ours, and granted what it asks for
+        self.widget = Widget(folder, self.rows, inner, author=S.AUTHOR_OURS, granted=uses)
         self.man = self.widget.manifest
         self.colls = list(part(self.man, "data", "collections"))
         self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
@@ -46,7 +51,7 @@ class Live:
 
     def close(self) -> None:
         self.widget.close()
-        self.rows.db.close()
+        self.rows.close()
 
     def _bring(self) -> None:
         """What he had in the card this one takes the place of, once; the old file stays beside, as it was."""
@@ -86,17 +91,32 @@ class Live:
         pending = self.rows.rows(self.inner, "_alarms").values()
         return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.colls},
                 "_alarms": [{"id": a["id"], "at": a["at"], "label": a["label"] or self.name(a), "job": jobs.get(a["id"])} for a in pending],
-                "_state": self.widget.state(now) if part(self.man, "state") else {}}
+                "_state": self.state(now)}
+
+    def state(self, now: int) -> dict:
+        """What it says of itself; nothing while it cannot say it."""
+        try:
+            return self.widget.state(now) if part(self.man, "state") else {}
+        except (Broken, ValueError) as e:
+            logger.warning(f"widgets: {self.inner} does not say its state ({e})")
+            return {}
 
     def tell(self, now: int) -> None:
         for number, _, kind, body in self.rows.waiting():
-            if kind == "say":
+            if kind == "suspended":
+                body = {**body, "text": self.in_words("suspended"), "urgency": "next", "ring": False}
+            if kind in ("say", "suspended"):
                 told.tell(self.name(), self.inner, number, body, now, lambda n=number: self.rows.delivered(n))
             else:                                       # an event for other widgets, or the end of a job: nobody listens yet
                 self.rows.delivered(number)
 
     def name(self, _alarm: dict | None = None) -> str:
-        return (self.widget.packs.get(self.widget.lang) or self.widget.packs["en"])["name"]
+        return self.widget.name()
+
+    def in_words(self, what: str) -> str:
+        """What the host says of a widget, in his language: the widget has no word for it."""
+        from i18n import runtime
+        return runtime.text(f"widgets.host.{what}").replace("{name}", self.name())
 
     def alarm(self, id: str) -> dict | None:
         return self.rows.rows(self.inner, "_alarms").get(id)
@@ -133,22 +153,39 @@ class Live:
         if key and payload.get(key) is None:            # his words come under the name the generated manifest gave it
             payload[key] = payload.get(catalog.ref_key(self.man, coll)[0])
         fields = {n: _read(S.parse_type(t), payload.get(n)) for n, t in act.get("in", {}).items()}
-        if not key or S.parse_type(act["in"][key]).optional and fields[key] is None:
+        if not key:
             return [fields], None
         rows = self.rows.rows(self.inner, coll)
+        meant = list(rows)
         if fields[key] is not None:
-            named = str(fields[key]).casefold()
-            same = [i for i, r in rows.items() if i == fields[key]] or [
-                i for i, r in rows.items() if named == str(r.get(self.label(coll)) or "").casefold()]
-            return [{**fields, key: i} for i in same[:1]] or [fields], None
-        tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in rows}
+            meant = self.called(coll, str(fields[key]), rows)
+            if len(meant) == 1 or not meant and str(fields[key]).casefold() not in self.any_one(coll):
+                return [{**fields, key: meant[0]} if meant else fields], None
+            if not meant:                               # «the timer», and each has a name of its own: it names none
+                fields[key], meant = None, list(rows)
+        if fields[key] is None and S.parse_type(act["in"][key]).optional:
+            return [fields], None
+        tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in meant}
         can = [i for i, got in tried.items() if got.get("ok") or got.get("error") == "bad_fields"]
-        if len(can) == 1 or can and action == catalog.stop_act(self.man):
+        if len(can) == 1 or can and fields[key] is None and action == catalog.stop_act(self.man):
             return [{**fields, key: i} for i in can], None
         if can:
             return [], self.which(coll, [rows[i] for i in can])
         first = next(iter(tried.values()), None) or self.widget.trial(action, {**fields, key: NO_ROW}, self.now())[0]
         return [], self.said(first)
+
+    def called(self, coll: str, said: str, rows: dict[str, dict]) -> list[str]:
+        """The rows he calls so: by the id, by the name each is shown with, or by the option of a question, which tells two alike apart."""
+        if said in rows:
+            return [said]
+        self.now()                                      # they are shown in his language of this moment
+        shown, said = self.index(coll, list(rows.values())), said.casefold()
+        exact = [r["id"] for r in shown if said == _option(r).casefold()]
+        return exact[:1] or [r["id"] for r in shown if said == r["label"].casefold()]
+
+    def any_one(self, coll: str) -> set[str]:
+        """The words for any row of a collection."""
+        return {part(p, "collections", coll).get("one", coll).casefold() for p in self.widget.packs.values()}
 
     def label(self, coll: str) -> str:
         return catalog.label_field(part(self.man, "data", "collections", coll))
@@ -158,15 +195,17 @@ class Live:
         rows = self.index(coll, rows)
         said = [r["label"] for r in rows]
         if len(set(said)) < len(said):                  # two alike are told apart by what they hold
-            said = [f"{r['label']} ({r['hint']})" for r in rows]
+            said = [_option(r) for r in rows]
         return {"ok": False, "error": contract.SELECTOR_MISSING, **contract.ASKS_WHICH, "message": contract._spoken("; ".join(said[:5])),
-                "options": [f"{r['label']} ({r['hint']})" for r in rows]}
+                "options": [_option(r) for r in rows]}
 
     def said(self, got: dict) -> dict:
         """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""
         facts = got.get("facts") or {}
         if got.get("ok"):
             return {"ok": True, **facts}
+        if got["error"] == "suspended":
+            return {"ok": False, "error": "suspended", "message": self.in_words("suspended")}
         packs = self.widget.packs
         words = part(packs.get(self.widget.lang) or {}, "errors").get(got["error"]) or part(packs["en"], "errors").get(got["error"])
         if not words:
@@ -272,6 +311,10 @@ class Live:
                 self.rows.commit(self.inner, self.rows.mint(), gone, [], {"ok": True})
             self.settle()
             return self.copy(self.now(), {})
+
+
+def _option(row: dict) -> str:
+    return f"{row['label']} ({row['hint']})"
 
 
 def _read(t: S.Type, value):

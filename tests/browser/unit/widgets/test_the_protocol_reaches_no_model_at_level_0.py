@@ -20,7 +20,7 @@ import pytest
 ENGINE = Path(__file__).resolve().parents[4]
 
 #: The product files that may name the `protocol` block: its validator, and the worker's copy that leaves it out.
-_READERS = {"widgets/validator_protocol.py", "nucleo/cli/worker_api_exec.py"}
+_READERS = {"widgets/validator_protocol.py", "widgets/_host/bridge/catalog.py", "nucleo/cli/worker_api_exec.py"}
 
 
 def _declared():

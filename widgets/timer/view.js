@@ -10,8 +10,8 @@ export function render(root, data, host) {
       button({ label: host.t("minutes", { n: s / 60 }), onPress: () => host.act("set_timer", { seconds: s }) })))))
     return
   }
-  const began = Date.now() / 1000
-  const now = () => data.now + Date.now() / 1000 - began
+  const began = Date.now()
+  const now = () => data.now + (Date.now() - began) / 1000
   const faces = data.timers.map((t) => face(t, host, data.timers.length === 1))
   const tick = () => faces.forEach((f) => { f.clock.textContent = written(left(f.timer, now())) })
   root.replaceChildren(faces.length === 1 ? faces[0].whole : list({}, ...faces.map((f) => f.whole)))

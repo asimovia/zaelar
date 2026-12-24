@@ -15,6 +15,7 @@ from nucleo.pulse import scheduler
 from widgets import contract, hooks, paths, runtime, state_render, store
 from widgets._host import bridge
 from widgets._host.bridge import alarms, catalog, told
+from widgets._host.runner import Broken
 
 
 @pytest.fixture
@@ -65,6 +66,61 @@ def test_two_by_name_and_each_order_reaches_its_own(heard):
     assert asked["error"] == contract.SELECTOR_MISSING and "la pasta" in asked["message"] and "el té" in asked["message"]
     assert do("remove_timer", label="el té")["ok"] and names() == ["la pasta"] and len(clocks()) == 1
     assert do("add_time", seconds=300)["left"] > 800, "with one left there is nothing to ask"
+
+
+def test_two_of_the_same_name_are_asked_which_and_the_option_finds_its_own(heard):
+    do("set_timer", seconds=600, label="pasta"), do("set_timer", seconds=60, label="pasta"), do("set_timer", seconds=90, label="té")
+    asked = do("remove_timer", label="pasta")
+    assert asked["error"] == contract.SELECTOR_MISSING and len(asked["options"]) == 2 and all("pasta (" in o for o in asked["options"])
+    assert do("pause", label="pasta")["error"] == contract.SELECTOR_MISSING, "a stop that names one is not a stop of everything"
+    assert do("remove_timer", label=next(o for o in asked["options"] if "10:00" in o))["ok"]
+    assert [t["seconds"] for t in bridge.live("timer").view_data()["timers"] if t["label"] == "pasta"] == [60]
+
+
+def test_one_with_no_name_is_found_by_the_name_it_is_shown_with(heard):
+    do("set_timer", seconds=600, label="pasta"), do("set_timer", seconds=60)
+    [shown] = [r["label"] for r in bridge.live("timer").ref_index() if r["label"] != "pasta"]
+    assert do("remove_timer", label=shown)["ok"] and names() == ["pasta"]
+    assert do("remove_timer", label="paella")["error"] == "no_timer" and names() == ["pasta"]
+    do("set_timer", seconds=90, label="té")
+    assert do("remove_timer", label=shown)["error"] == contract.SELECTOR_MISSING, "each has a name: the word for any of them names none"
+
+
+def test_a_widget_he_grants_nothing_reaches_nothing_and_ours_what_it_asks_for(heard):
+    assert bridge.live("timer").widget.granted == {"speak"}
+
+
+def test_one_that_breaks_three_times_is_stopped_and_said_in_his_language(heard, monkeypatch):
+    live = bridge.live("timer")
+    for n in range(3):
+        do("set_timer", seconds=600 + n, label=f"n{n}")
+    monkeypatch.setattr(live.widget, "run", lambda *_: (_ for _ in ()).throw(Broken("Overtime", "x")))
+    for job in sorted(clocks(), key=lambda j: j["next_run"]):
+        assert ring(job)
+    assert heard[-1].startswith(("He parado «", "I stopped “")) or any(h.startswith(("He parado «", "I stopped “")) for h in heard)
+    assert {"n0", "n1", "n2"} <= set(heard) and not clocks()
+    assert do("set_timer", seconds=60)["error"] == "suspended" and do("set_timer", seconds=60)["message"]
+
+
+def test_what_it_says_is_told_once_and_waits_for_someone_to_tell_it_to(monkeypatch):
+    from nucleo.pulse import notices, say_soon
+    written, sent, rung, done = set(), [], [], []
+    monkeypatch.setattr(notices, "by_key", lambda key: key in written or None)
+    monkeypatch.setattr(told, "_ring", rung.append)
+    body = {"text": "x", "urgency": "now", "ring": True, "until": 100}
+    tell = lambda now=1: told.tell("T", "timer", 7, body, now, lambda: done.append(1))  # noqa: E731
+    monkeypatch.setattr(say_soon, "notify_soon", lambda *_, **__: False)
+    tell()
+    assert not rung and not done
+    monkeypatch.setattr(say_soon, "notify_soon", lambda text, *, key, **__: sent.append(key) or True)
+    tell(), tell()
+    assert len(sent) == len(rung) == 1 and not done, "handed over, and not written down yet"
+    written.add(sent[0])
+    tell()
+    assert done == [1] and len(sent) == 1
+    monkeypatch.setattr(notices, "by_key", lambda key: None)
+    tell(now=101)
+    assert done == [1, 1] and len(sent) == 1, "too late to be of use"
 
 
 def test_what_is_said_done_says_what_was_done(heard):
@@ -121,7 +177,7 @@ def test_undo_brings_back_the_row_and_its_clock_and_says_which(heard):
     do("remove_timer")
     assert not clocks()
     assert do("undo")["there_again"] == ["el té"] and names() == ["el té"]
-    assert [j["next_run"] for j in clocks()] == [at]
+    assert abs(clocks()[0]["next_run"] - at) <= 1 and len(clocks()) == 1
     assert not do("undo")["ok"] and names() == ["el té"], "said twice, it took away what it had just brought back"
 
 

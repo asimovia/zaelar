@@ -1705,6 +1705,7 @@
  "widgets.search.web_analyzing": "analyzing the web…",
  "widgets.search.web_nothing_line": "no clear results",
  "widgets.search.web_nothing": "I found nothing clear about «{q}».",
+ "widgets.host.suspended": "I stopped “{name}”: it failed several times in a row. It does nothing until I start again; what it had to warn you about I will tell you by its name.",
  "widgets.timer.name": "Timer",
  "widgets.youtube.add": "＋ Add",
  "widgets.youtube.add_ph": "Paste a YouTube link or type a title…",

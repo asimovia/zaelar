@@ -160,13 +160,14 @@ def of(wid: str, action: str) -> frozenset:
 def _fills_the_card(wid: str, done_when) -> bool:
     """Does this `done_when` say the card ITSELF ends up holding content it did not have (`expect: present` on
     one of its own fields)? A `changed` field (a different video, a moved appointment) is not that: the card
-    already held something. `all: [...]` is read clause by clause."""
+    already held something; nor is a row found at a new REVISION: it was there. `all: [...]` is read clause by clause."""
     if isinstance(done_when, dict) and isinstance(done_when.get("all"), list):
         return any(_fills_the_card(wid, c) for c in done_when["all"])
     if not isinstance(done_when, dict):
         return False
     return (str(done_when.get("widget") or "").strip().lower() == wid
-            and str(done_when.get("expect") or "").strip().lower() == "present")
+            and str(done_when.get("expect") or "").strip().lower() == "present"
+            and "rev" not in (done_when.get("where") or {}))
 
 
 def is_bare_control(wid: str, action: str) -> bool:

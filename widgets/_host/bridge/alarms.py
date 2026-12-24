@@ -5,11 +5,12 @@ that moving one is another job, and an old one is nobody's.
 """
 from __future__ import annotations
 
+import math
+import time
+
 from loguru import logger
 
 MARK = "wh:"
-#: the scheduler reads a relative time or one to the minute; the instant is written on the job itself, to the second
-_SOME_TIME = "en 1m"
 OURS = "gone:"
 LATE_S = 30                             # past its time by this much, and with no job waiting, nobody is bringing it
 
@@ -55,13 +56,11 @@ def follow(inner: str, alarms: dict[str, dict], name_of) -> tuple[dict[str, int]
         if key in closed and not closed[key]["fire_count"]:
             cancelled.append(a)
         elif key not in closed:
-            got = s.once("", _SOME_TIME, name=a["label"] or name_of(a), key=key, origin=inner)
+            left = max(1, math.ceil(a["at"] - time.time()))         # the scheduler reads a time to come, to the second
+            got = s.once("", f"+{left}s", name=a["label"] or name_of(a), key=key, origin=inner)
             if not got.get("ok"):
                 logger.error(f"widgets: the alarm {key} could not be written: {got.get('error')}")
                 continue
-            plan = s.pending_schedule(got["id"], key)
-            s.annotate(got["id"], schedule={**plan, "next_run": a["at"], "display": str(a["at"])})
-            s._board(got["id"])             # the instant moved: who wakes the machine is told
             jobs[a["id"]] = got["id"]
     return jobs, cancelled
 

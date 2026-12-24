@@ -1705,6 +1705,7 @@
  "widgets.search.web_analyzing": "analizando la web…",
  "widgets.search.web_nothing_line": "sin resultados claros",
  "widgets.search.web_nothing": "No encontré nada claro sobre «{q}».",
+ "widgets.host.suspended": "He parado «{name}»: ha fallado varias veces seguidas. No hará nada hasta que yo vuelva a arrancar; de lo que tenía que avisarte te avisaré por su nombre.",
  "widgets.timer.name": "Temporizador",
  "widgets.youtube.add": "＋ Añadir",
  "widgets.youtube.add_ph": "Pega un enlace de YouTube o escribe un título…",
