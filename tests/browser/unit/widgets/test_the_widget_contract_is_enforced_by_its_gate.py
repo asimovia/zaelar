@@ -98,6 +98,9 @@ NEGATIVES = [
     ("W304", "timer", _swap(L, '    n = len(running(ctx))\n', '    arm(ctx, "x", 1, "")\n    n = len(running(ctx))\n')),      # through a helper
     ("W304", "email", _swap(L, 'ctx.rows("drafts").delete(id)', 'ctx.rows("messages").delete(id)')),
     ("W304", "email", _swap(L, 'def view(ctx, q):\n', 'def view(ctx, q):\n    ctx.connector("email", "folders")\n')),
+    ("W304", "email", _swap(L, 'def send_email(ctx, to, cc, subject, body, files):\n',       # a send only prepares: no row…
+                            'def send_email(ctx, to, cc, subject, body, files):\n    ctx.rows("drafts").put({"to": to})\n')),
+    ("W304", "email", _swap(L, 'def archive_messages(ctx, ids):\n', 'def archive_messages(ctx, ids):\n    ctx.emit("arrived", {"message": "x"})\n')),   # …no intent
     ("W305", "timer", _swap(L, '"error": "not_running"', '"error": "asleep"')),
     ("W305", "timer", _swap(L, 'return {"ok": True}', 'return {"done": True}')),
     ("W306", "timer", _swap(L, "def on(ctx, event):", "def heard(ctx, event):")),

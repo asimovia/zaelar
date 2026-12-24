@@ -167,8 +167,9 @@ class Logic:
         if rows and attr not in ROW_READS + ROW_WRITES:
             self.bad("W303", file, node, f"rows have no `{attr}`", f"they have {', '.join(ROW_READS + ROW_WRITES)}")
         changes = (ctx_door and attr in INTENTS) or (rows and attr in ROW_WRITES)
-        if changes and effect in ("view", "read", "paint"):
-            self.bad("W304", file, node, f"`{name}` changes something with `{attr}`", "a `write` act does that" if effect != "paint" else "a paint only reads")
+        if changes and effect in ("view", "read", "send", "paint"):
+            self.bad("W304", file, node, f"`{name}` changes something with `{attr}`",
+                     {"paint": "a paint only reads", "send": "a `send` only prepares: the host keeps what left"}.get(effect, "a `write` act does that"))
         if ctx_door and attr in WAITS and effect == "paint":
             self.bad("W304", file, node, f"`{name}` waits for the world with `{attr}`", "keep the answer in a row, and paint the row")
         coll = _text(_arg(on, 0, "collection")) if rows else None

@@ -1,6 +1,7 @@
 """One installed widget: its folder passed by the gate, its rows, its process, and each call as one transaction."""
 from __future__ import annotations
 
+import ast
 import threading
 from pathlib import Path
 
@@ -12,6 +13,9 @@ from widgets._host.folder import LOGIC, MANIFEST, Folder, part
 from widgets._host.rules import Report
 from widgets._host.runner import Broken, Runner
 from widgets._host.store import Store
+
+STEP_TRIES = 3          # a step that breaks is tried again; what it had asked for never happened
+
 
 def _body(row: dict | None) -> dict | None:
     """The row without its revision: writing the same again changes nothing."""
@@ -42,6 +46,7 @@ class Widget:
         ours = self.manifest["id"].startswith(S.AUTHOR_OURS + ".")
         self.runner = Runner({n[:-3].replace("/", "."): t for n, t in folder.text.items() if n == LOGIC or n.startswith("logic/")},
                              must_seal=not ours)
+        self.hears = any(isinstance(n, ast.FunctionDef) and n.name == "on" for n in folder.python[LOGIC].body)
         self.turn = threading.Lock()            # one call at a time: each sees what the one before left
 
     # ── what the host asks of it ─────────────────────────────────────────────────────────────────────────────────
@@ -55,11 +60,57 @@ class Widget:
             args = fitted(spec.get("in", {}), fields, True, f"the act `{name}`")
         except ValueError as e:
             return {"ok": False, "error": "bad_fields", "facts": {"why": str(e)}}
-        return self.once(call, name, args, CHANGES if spec["effect"] in ("write", "send") else ASKS, now, "act_s", spec)
+        return self.once(call, name, args, CHANGES if spec["effect"] == "write" else ASKS, now, "act_s", spec)
 
-    def deliver(self, event: dict, now: int, call: str) -> dict:
-        """An event for `on`. `call` is the identity of the event."""
-        return self.once(call, "on", [event], CHANGES, now, "event_s", {})
+    def undo(self, call: str, now: int) -> bool:
+        """Takes back what an act changed, its alarms with it, and tells the widget. False when it is too late."""
+        with self.turn:
+            back = self.store.undo(self.inst, call)
+        if back:
+            self.deliver({"type": "undone", "act": back[0], "rows": back[1]}, now, f"undone:{call}")
+        return back is not None
+
+    def deliver(self, event: dict, now: int, call: str, spent: tuple[str, str] | None = None) -> dict:
+        """An event for `on`, and for the jobs that wait for one of its type. `call` is the identity of the event;
+        `spent`, the row of the host that goes with it."""
+        got = {"ok": True}
+        if self.hears:
+            got = self.once(call, "on", [event], CHANGES, now, "event_s", {}, {spent: None} if spent else {})
+        elif spent:
+            self.store.commit(self.inst, call, {spent: None}, [], got)
+        waiting = {("_jobs", id): {**job, "state": "running", "waits": "", "rev": job["rev"] + 1}
+                   for id, job in self.store.rows(self.inst, "_jobs").items() if job["waits"] == event["type"]}
+        if waiting and self.store.answered(self.inst, f"wakes:{call}") is None:
+            self.store.commit(self.inst, f"wakes:{call}", waiting, [], {"ok": True})
+        return got
+
+    def beat(self, now: int) -> None:
+        """What time brings: each alarm that is due, the oldest first, and one step of each job that goes on."""
+        due = sorted((a for a in self.store.rows(self.inst, "_alarms").values() if a["at"] <= now), key=lambda a: a["at"])
+        for a in due:
+            event = {"type": "time.due", "key": a["id"], "at": a["at"], "facts": a["facts"], "late": now - a["at"]}
+            self.deliver(event, now, f"due:{a['id']}:{a['at']}:{a['rev']}", ("_alarms", a["id"]))
+        for id, job in self.store.rows(self.inst, "_jobs").items():
+            if job["state"] == "running":
+                self.step(id, job, now)
+
+    def step(self, id: str, job: dict, now: int) -> None:
+        """One step: what it wrote and its cursor commit together, so that a restart goes on from the last."""
+        def after(got: dict) -> tuple[dict, list]:
+            if "cursor" in got:
+                row = {**job, "cursor": got["cursor"], "progress": got.get("progress", job["progress"]), "tries": 0,
+                       "waits": got.get("wait", ""), "state": "waiting" if "wait" in got else "running"}
+                return row, []
+            row = {**job, "state": "done" if got["ok"] else "failed", "progress": 1 if got["ok"] else job["progress"]}
+            return row, [("job", {"id": id, "name": job["name"], **got})]
+
+        call = f"step:{id}:{job['rev']}"
+        given = {k: job[k] for k in ("id", "name", "cursor", "progress")}
+        got = self.once(call, "step", [given], CHANGES, now, "event_s", {}, after=after, of=("_jobs", id, job["rev"]))
+        if got.get("error") == "broken":        # nothing of the step is left; the third time it is the end
+            last = job["tries"] >= STEP_TRIES - 1
+            row = {**job, "tries": job["tries"] + 1, "state": "failed" if last else "running", "rev": job["rev"] + 1}
+            self.store.commit(self.inst, call, {("_jobs", id): row}, [("job", {"id": id, "name": job["name"], **got})] if last else [], got)
 
     def view(self, now: int, q: dict | None = None) -> dict:
         return self.paint("view", [q or {}], now)
@@ -82,13 +133,16 @@ class Widget:
         return self.runner.call({"fn": fn, "args": args, "now": doors.now, "zone": self.zone, "lang": self.lang, "settings": settings},
                                 doors, budget_s)
 
-    def once(self, call: str, fn: str, args, reach: str, now: int, budget: str, spec: dict) -> dict:
-        """Runs it and commits what it asked for together with its answer, or commits nothing."""
+    def once(self, call: str, fn: str, args, reach: str, now: int, budget: str, spec: dict, first: dict | None = None,
+             after=None, of: tuple | None = None) -> dict:
+        """Runs it and commits what it asked for together with its answer, or commits nothing. `first`: rows of the host that change
+        before it runs. `after(answer)`: the row of the host that changes with its answer, `of` that place, and what is told."""
         call = call or self.store.mint()
         with self.turn:
             if (before := self.store.answered(self.inst, call)) is not None:
                 return before
             doors = Doors(self, reach, now)
+            doors.changes.update(first or {})
             try:
                 got = self.run(fn, args, doors, S.FLOORS[budget][0])
             except Broken as e:
@@ -96,8 +150,13 @@ class Widget:
             answer = self.read(got, spec, fn)
             if answer.get("ok") and not self.proved(spec, doors):
                 return {"ok": False, "error": "not_done"}
-            if answer.get("ok") and reach == CHANGES:
-                self.store.commit(self.inst, call, doors.changes, doors.outgoing, answer)
+            if after and answer.get("error") != "broken":
+                row, told = after(answer)
+                doors.changes = doors.changes if answer.get("ok", True) else {}         # a step that refuses leaves nothing of its own
+                doors.changes[of[0], of[1]] = {**row, "rev": of[2] + 1}
+                self.store.commit(self.inst, call, doors.changes, doors.outgoing + told if answer.get("ok", True) else told, answer)
+            elif answer.get("ok") and reach == CHANGES:
+                self.store.commit(self.inst, call, doors.changes, doors.outgoing, answer, fn if spec else "")
             return answer
 
     @staticmethod
@@ -108,6 +167,10 @@ class Widget:
         bad = {"ok": False, "error": "broken", "facts": {"why": f"`{fn}` answered none of the known shapes"}}
         if not isinstance(got, dict):
             return bad
+        if fn == "step" and "cursor" in got:
+            return got if set(got) <= {"cursor", "progress", "wait"} and got.get("wait", "time") in S.EVENTS else bad
+        if fn == "step":
+            spec = {"errors": [got.get("error")]}               # it is told to the job, not to him: any code will do
         kind = "ask" if "ask" in got else "send" if "send" in got else "done" if got.get("ok") is True else "refused"
         if not set(got) <= set(ANSWERS[kind][0]) or kind == "send" and spec.get("effect") != "send":
             return bad

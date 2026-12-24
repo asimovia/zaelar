@@ -111,7 +111,7 @@
   "view": "changes what is shown, nothing kept",
   "read": "answers a question; changes nothing",
   "write": "changes its rows, sets or cancels an alarm, emits an event, starts a job",
-  "send": "prepares what leaves the house; the host asks, sends and keeps the receipt"
+  "send": "prepares what leaves the house and changes nothing of its own; the host asks, sends and keeps the receipt"
  },
  "later": {"output": "sound and picture arrive with the first player"},
  "done": {

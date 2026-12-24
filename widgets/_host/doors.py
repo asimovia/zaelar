@@ -143,7 +143,7 @@ class Doors:
     def door_job(self, name: str, cursor=None) -> str:
         id = self.w.store.mint()
         self.jobs.append(name)
-        self.keep("_jobs", id, {"name": name, "state": "running", "progress": 0, "cursor": cursor}, 1)
+        self.keep("_jobs", id, {"name": name, "state": "running", "progress": 0, "cursor": cursor, "waits": "", "tries": 0}, 1)
         return id
 
     # ── the rest ─────────────────────────────────────────────────────────────────────────────────────────────────

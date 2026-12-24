@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from widgets._host.ctx import Failed
 from widgets._host.doors import Nowhere
 from widgets._host.host import NotAWidget, Widget
 from widgets._host.runner import Broken, Runner
@@ -134,11 +135,116 @@ def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
     assert got["send"] == [{"ref": "r1", "all": None, "body": "yes"}]
 
 
+def test_a_send_that_got_past_the_gate_keeps_nothing(store):
+    w = Widget(PILOTS / "email", store, "email", world=Mailbox())
+    text = w.runner.sources["logic"]
+    w.runner.sources["logic"] = text.replace("def reply_message(ctx, id, all, body):\n", "def reply_message(ctx, id, all, body):\n    ctx.rows('drafts').put({'body': body})\n")
+    got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
+    assert got["error"] == "broken" and "read only" in got["facts"]["why"] and not store.rows("email", "drafts")
+    assert w.act("save_draft", {"to": ["ana@example.com"], "subject": "s", "body": "yes"}, NOW)["ok"] and len(store.rows("email", "drafts")) == 1
+    w.close()
+
+
 def test_an_entry_he_did_not_grant_is_closed(store):
     w = Widget(PILOTS / "email", store, "email", world=Mailbox(), granted={"connector:email"})
     with pytest.raises(Broken, match="zaelar.contacts/rows/people"):
         w.view(NOW)
     w.close()
+
+
+# ── time, long work and undo ─────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_an_alarm_that_is_due_rings_once_and_is_gone(timer, store):
+    timer.act("set_timer", {"seconds": 90, "label": "pasta"}, NOW)
+    timer.beat(NOW + 89)
+    assert not store.waiting()
+    timer.beat(NOW + 95)
+    timer.beat(NOW + 96)
+    assert [kind for _, _, kind, _ in store.waiting()] == ["say"]
+    assert not store.rows("timer", "_alarms") and timer.state(NOW + 96) == {"active": False, "running": 0}
+
+
+def test_an_alarm_waits_for_a_widget_that_breaks(tmp_path, store):
+    w = Widget(_changed(tmp_path, '    if event["type"] == "time.due":\n', '    if event["type"] == "time.due":\n        ctx.now / 0\n'), store, "timer")
+    w.act("set_timer", {"seconds": 5}, NOW)
+    w.beat(NOW + 9)
+    w.close()
+    assert len(store.rows("timer", "_alarms")) == 1 and not store.waiting()
+
+
+def test_undo_puts_back_the_timer_and_its_alarm_together(timer, store):
+    timer.act("set_timer", {"seconds": 90, "label": "pasta"}, NOW, "set")
+    timer.act("set_timer", {"seconds": 30, "label": "te"}, NOW, "other")
+    before, alarms = timer.view(NOW)["timers"], store.rows("timer", "_alarms")
+    id = next(t["id"] for t in before if t["label"] == "pasta")
+    timer.act("stop", {"id": id}, NOW + 1, "stop")
+    assert id not in store.rows("timer", "_alarms")
+    assert timer.undo("stop", NOW + 2) and not timer.undo("stop", NOW + 2)
+    assert store.rows("timer", "_alarms")[id]["at"] == alarms[id]["at"]
+    assert [{**t, "rev": 0} for t in store.rows("timer", "timers").values()] == [{**t, "rev": 0} for t in sorted(before, key=lambda t: t["label"])]
+    assert store.rows("timer", "timers")[id]["rev"] > before[0]["rev"]
+
+
+def test_undo_does_not_step_on_what_came_after(timer, store):
+    timer.act("set_timer", {"seconds": 90}, NOW, "set")
+    id = _only(timer)["id"]
+    timer.act("add_time", {"id": id, "seconds": 60}, NOW, "more")
+    assert not timer.undo("set", NOW) and _only(timer)["ends_at"] == NOW + 150
+    assert timer.undo("more", NOW) and _only(timer)["ends_at"] == NOW + 90
+    timer.beat(NOW + 95)
+    assert not timer.undo("more", NOW + 96) and not timer.view(NOW)["timers"]
+
+
+class Pages(Mailbox):
+    """A mailbox of three pages, that goes away once."""
+
+    def __init__(self):
+        self.asked, self.down = [], True
+
+    def connector(self, family, op, args):
+        if len(self.asked) == 1 and self.down:
+            self.down = False
+            raise Failed("no mailbox")
+        self.asked.append(args["before"])
+        left = 3 - len(self.asked)
+        return {"rows": [{"at": left}] if left >= 0 else [], "part": len(self.asked) / 3}
+
+
+def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
+    pages = Pages()
+    w = Widget(PILOTS / "email", store, "email", world=pages)
+    assert w.act("import_mailbox", {}, NOW)["ok"]
+
+    def job():
+        return next(iter(store.rows("email", "_jobs").values()))
+    w.beat(NOW)
+    assert job()["cursor"] == {"before": 2} and job()["state"] == "running"
+    w.beat(NOW)
+    assert (job()["state"], job()["waits"], job()["cursor"]) == ("waiting", "connector", {"before": 2})
+    w.beat(NOW)
+    assert len(pages.asked) == 1
+    w.close()
+    w = Widget(PILOTS / "email", store, "email", world=pages)              # the host was started again
+    w.deliver({"type": "connector", "family": "email", "event": "account", "facts": {}}, NOW, "c1")
+    for _ in range(4):
+        w.beat(NOW)
+    w.close()
+    assert pages.asked == [None, 2, 1, 0] and job()["state"] == "done"
+    assert [(kind, body["ok"]) for _, _, kind, body in store.waiting()] == [("job", True)]
+
+
+def test_a_step_that_always_breaks_ends_as_failed(store):
+    class Nonsense(Mailbox):
+        def connector(self, family, op, args):
+            return {}
+    w = Widget(PILOTS / "email", store, "email", world=Nonsense())
+    w.act("import_mailbox", {}, NOW)
+    for _ in range(5):
+        w.beat(NOW)
+    w.close()
+    assert [j["state"] for j in store.rows("email", "_jobs").values()] == ["failed"]
+    assert [body["error"] for _, _, _, body in store.waiting()] == ["broken"]
 
 
 # ── the wall ─────────────────────────────────────────────────────────────────────────────────────────────────────
