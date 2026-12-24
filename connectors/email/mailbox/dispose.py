@@ -186,8 +186,9 @@ class _DisposeMixin:
             _logout(im)
 
     def can_come_back(self, keys: list[dict]) -> list[bool]:
-        """Before anything is moved: which of these mails `restore` could bring back from the bin. That takes a bin, and a Message-ID
-        that one mail of INBOX has and none in the bin does. What could not be read is a no: whoever asks then asks him."""
+        """Before anything is moved: which of these mails `restore` could bring back from the bin. That takes a bin and
+        two things checked here: INBOX has one mail with its Message-ID, not two (`_uid_in_inbox`), and the bin has none, since `restore`
+        finds it there by that alone. What could not be read is a no: whoever asks then asks him."""
         im = None
         try:
             im = self._imap()
