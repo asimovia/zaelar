@@ -105,7 +105,7 @@ def manifest(folder: str | Path) -> dict:
         "name": en["name"], "names": {lang: p["name"] for lang, p in words.items()},
         "title": en["name"], "aliases": list(dict.fromkeys(names)), "description": en["about"], "whenToUse": en["about"],
         "size": {"w": max(_WIDTH, small[0]), "h": max(_HEIGHT, small[1])}, "min": {"w": small[0], "h": small[1]},
-        "state": _state(man, said), "actions": out, "protocol": _protocol(acts, colls, said, bool(stop_act(man))),
+        "state": _state(man, said), "actions": out, "protocol": _protocol(acts, part(man, "data", "collections"), said, bool(stop_act(man))),
         "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
         "collections": {**colls, "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
@@ -173,13 +173,16 @@ def _state(man: dict, said: dict) -> dict:
 
 
 def _protocol(acts: dict, colls: dict, said: dict, stops: bool) -> dict:
-    """What each act does, by class: the present core reads his words against it."""
+    """What each act does, by class: the present core reads his words against it. Putting to run, or changing, a row of a collection
+    that `pause` or `stop` handles is work in course, as they are. What is `his` is never that: there each act is what it does."""
+    running = {c for n, a in acts.items() if n in S.ENDS_WORK and (c := changed_in(a)[0]) and not colls[c].get("his")}
     out = {}
     for name, act in acts.items():
         coll, change = changed_in(act)
         if act["effect"] == "read":
             out[name] = {"class": "read", "to": name}
-        elif coll and (name not in S.VERBS or change == "removed" and name not in S.ENDS_WORK):
+        elif coll and not (coll in running and change != "removed") and (
+                name not in S.VERBS or change == "removed" and (name not in S.ENDS_WORK or colls[coll].get("his"))):
             out[name] = {"class": ID_CLASS[change], "collection": coll, "to": name}
         else:                               # a verb of the host (`pause`, `resume`, `stop`): it handles work in course
             out[name] = {"class": "control", "to": name}

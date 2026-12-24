@@ -275,10 +275,27 @@ def test_the_generated_manifest_is_one_the_present_engine_takes():
     man = runtime.get("timer")
     assert not validator_protocol.problem(man)
     acts = man["protocol"]["acts"]
-    assert [acts[a]["class"] for a in ("set_timer", "add_time", "stop")] == ["add", "edit", "control"]
+    assert [acts[a]["class"] for a in ("set_timer", "add_time", "pause", "stop")] == ["control"] * 4
     assert man["actions"]["remove_timer"]["ref"]["key"] == "label", "he says its name, not its id"
     assert man["actions"]["stop"]["internal"] and not man["actions"]["remove_timer"].get("internal")
     assert man["actions"]["set_timer"]["effects"] == ["present.mount"] and "effects" not in man["actions"]["pause"]
+
+
+def test_only_what_runs_and_is_not_his_is_handled_as_work_in_course():
+    """Every other act that adds, changes or removes a row is read against his words."""
+    rows = lambda how, coll: {"in": {"id": f"id:{coll}"}, "effect": "write", "done": {f"rows.{coll}": how}}  # noqa: E731
+    acts = {"add_race": rows("added", "races"), "edit_race": rows("changed", "races"), "drop_race": rows("removed", "races"),
+            "pause": rows("changed", "races"), "add_note": rows("added", "notes"), "edit_note": rows("changed", "notes")}
+
+    def classes(acts, **his):
+        got = catalog._protocol(acts, {c: {"his": his.get(c, False)} for c in ("races", "notes")}, {}, True)["acts"]
+        return {n: got[n]["class"] for n in acts}
+    others = {"drop_race": "remove", "add_note": "add", "edit_note": "edit", "pause": "control"}
+    assert classes(acts) == {"add_race": "control", "edit_race": "control", **others}
+    assert classes(acts, races=True) == {"add_race": "add", "edit_race": "edit", **others}
+    assert classes({n: a for n, a in acts.items() if n != "pause"})["add_race"] == "add", "nothing there runs"
+    ends = {"stop": rows("removed", "races")}
+    assert classes(ends) == {"stop": "control"} and classes(ends, races=True) == {"stop": "remove"}
 
 
 def test_a_pair_the_present_judge_would_cut_is_refused_whole(tmp_path):
