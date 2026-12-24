@@ -84,7 +84,7 @@
     "learn": {
       "direct": true, "effects": ["data.write"], "ref": {"key": "placeId", "optional": true},
       "hint": "save a place or where he is; tell it on the way or not",
-      "desc": "Save a place of his («guarda X», «guarda dónde estoy», «save where I am») and whether it is said when a route passes it («avísame de X», «no me avises de X», «don't tell me about X»). Provide a pin id, an address, exact coordinates, or `here` for where he is now. A saved id updates only that place. When it refuses, say why and save no other point instead",
+      "desc": "Save a place of his («guarda X», «guarda dónde estoy», «save where I am») and whether it is said when a route passes it («avísame de X», «no me avises de X», «don't tell me about X»). Provide a pin id, an address, exact coordinates, or `here` for where he is now. A saved id updates only that place. Its receipt's `told_on_route` says whether a route passing it tells him: say that too. When it refuses, say why and save no other point instead",
       "payload": {"name": "Place name", "aliases": "Optional list of aliases", "placeId": "Pin or saved id", "address": "Address or map link", "point": "{lat, lon} from a device fix or exact coordinates",
                   "here": "true: where he is now («guarda dónde estoy», «save where I am»), only on a trip; with no name of his it takes the road's, numbered",
                   "tell": "true or false (a boolean): said when a route passes it — «avísame de X» true, «no me avises de X» / «don't tell me about X» false; with its saved placeId or its saved name (and no `here`) it changes only that one"},

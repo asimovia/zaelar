@@ -186,7 +186,7 @@
 ## 2026-12-24 V2-980-T6 · his places, saved from where he is and said on the way
 
 - `learn` gains `here` and `tell`; no new act. `here` takes the trip's last beat (`navigation.where_he_is`) only when
-  he is stopped (the screen beats when he stops, under 1 m/s, at most every 15 s, and always when he moves again,
+  he is stopped (the screen beats when he stops, under 1 m/s — read off his metres along the route over 5 s when the browser gives no speed, and unknown is never stopped —, at most every 15 s, and always when he moves again,
   over 2 m/s) or it is at most 20 s
   old (`FRESH_S`); moving otherwise, refused and said «when you stop»; with no trip, refused and said (the engine's
   own `here` is rounded to ~1 km: no point to save). The place he asked for goes to disk; the trip's position stays

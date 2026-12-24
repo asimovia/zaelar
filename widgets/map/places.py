@@ -128,7 +128,7 @@ def _learn(db, p, current, locate):
     else:
         entry["placeId"] = runtime_ids.new_id("plc", {r.get("placeId") for r in saved})   # stored ones stay opaque
         saved.append(entry)
-    return {"place": entry}
+    return {"place": entry, "told_on_route": entry["tell"] is True}   # said to him with the receipt: told or not
 
 
 def _route(db, target, screen=""):

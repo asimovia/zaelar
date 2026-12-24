@@ -80,7 +80,8 @@ def test_dont_tell_me_about_one_changes_only_that_one(trip):
     learn({"here": True})
     learn({"here": True})
     one, two = db["saved"]
-    assert learn({"placeId": two["placeId"], "tell": False})["place"]["tell"] is False
+    quiet = learn({"placeId": two["placeId"], "tell": False})
+    assert quiet["place"]["tell"] is False and quiet["told_on_route"] is False, "his receipt says it will not be told"
     assert one["tell"] is True and two["tell"] is False and two["way"] == 0, "the other kept, its way kept"
     assert places.named(db["saved"], "stop on the a-9 2") is two
     assert learn({"name": "Stop on the A-9", "tell": False, "here": True})["place"]["placeId"] == one["placeId"]
@@ -175,3 +176,36 @@ def test_the_screen_beats_when_he_stops_and_when_he_moves_again(card_page):
         fix(15)
     beats = pg.evaluate("() => window.beats")
     assert beats[0] is False and beats.count(True) == 1 and beats[-1] is False and len(beats) == 3, beats
+
+
+def test_a_browser_that_never_gives_speed_is_not_stopped_while_he_drives(card_page):
+    """`speed: null` on every fix: unknown is never «stopped»; his speed is read off his metres along the route."""
+    pg = card_page
+    route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""(route) => {
+      window.beats = []; let now = 1_000_000; Date.now = () => now; window.tick = ms => { now += ms; };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => name === 'directions' ? route
+        : name === 'road_beat' ? (window.beats.push(p.stopped), {ok: true, items: []}) : {ok: true};
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
+        trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
+    }""", route)
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    lat = 40.02
+    def fix(step_m, ms=2000):
+        nonlocal lat
+        lat += step_m / 111_195
+        pg.evaluate("([ms, f]) => { window.tick(ms); window.fix(f); }", [ms, {"lat": lat, "lon": -3.0, "accuracy": 5,
+                                                                          "speed": None, "heading": None}])
+        pg.wait_for_timeout(30)
+    for _ in range(15):                                      # 30 s at 25 m/s, no speed given
+        fix(50)
+    assert True not in pg.evaluate("() => window.beats"), "driving with no speed given never reads as stopped"
+    for _ in range(12):                                      # 24 s standing still
+        fix(0)
+    for _ in range(6):                                       # off again
+        fix(50)
+    beats = pg.evaluate("() => window.beats")
+    assert beats.count(True) == 1 and beats[-1] is False, beats
