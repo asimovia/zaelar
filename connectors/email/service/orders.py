@@ -162,7 +162,7 @@ async def _drain_sends(mb) -> None:
         # person's client can accept. Anything without `ics` takes the byte-identical path it always took.
         ics = str(r.get("ics") or "")
         if r.get("mail"):                                # written before, and kept by whoever ordered it: it leaves as it is
-            ok, info = await asyncio.to_thread(mb.send_kept, r["mail"])
+            ok, info = await asyncio.to_thread(mb.send_kept, r["mail"], to, r.get("cc"))
         elif ics.strip():
             ok, info = await asyncio.to_thread(mb.send_invitation, to, subject, text, ics,
                                                str(r.get("ics_method") or "REQUEST"), None, **_known_id(r))

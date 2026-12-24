@@ -125,9 +125,29 @@ def test_a_mail_that_was_kept_leaves_twice_with_the_same_bytes(box, monkeypatch,
     b = box()
     mail, mid = b.mailbox().compose("Ána <ana@example.invalid>", "héllo", "hi\n.\nthere", reply, ["bo@example.invalid"])
     monkeypatch.setattr("connectors.email.mailbox.smtp.formatdate", lambda **_: "another day")
-    assert b.mailbox().send_kept(mail) == b.mailbox().send_kept(mail) == (True, mid)
+    shown = "ana@example.invalid", ["Bo <BO@example.invalid>"]
+    assert b.mailbox().send_kept(mail, *shown) == b.mailbox().send_kept(mail, *shown) == (True, mid)
     assert len(b.left) == 2 and _bytes(b)[0] == _bytes(b)[1] and [to for to, _ in b.left] == [["ana@example.invalid", "bo@example.invalid"]] * 2
     assert _bytes(b)[0].replace(b"\r\n..\r\n", b"\r\n.\r\n") == mail and (b"In-Reply-To: <one@x>" in mail) is bool(reply)
+
+
+CY = "cy@example.invalid"
+
+
+@pytest.mark.parametrize("to, cc, why", [(CY, ["bo@example.invalid"], "To"), ("ana@example.invalid", [CY], "Cc"), ("ana@example.invalid", None, "Cc"),
+                                         ("ana@example.invalid", ["bo@example.invalid", CY], "Cc"), ("bo@example.invalid", ["ana@example.invalid"], "To")])
+def test_a_mail_for_others_than_those_he_was_shown_does_not_leave(box, to, cc, why):
+    b = box()
+    mail, _ = b.mailbox().compose("ana@example.invalid", "hello", "hi", cc=["bo@example.invalid"])
+    assert b.mailbox().send_kept(mail, to, cc) == (False, f"not_as_shown: {why}") and b.left == []
+
+
+@pytest.mark.parametrize("was, now, why", [(b"From: ", b"From: cy@example.invalid, ", "From"), (b"From: ", b"Bcc: cy@example.invalid\r\nFrom: ", "Cc"),
+                                           (b"To: ", b"To: cy@example.invalid\r\nTo: ", "To")])
+def test_a_mail_of_another_sender_or_with_somebody_hidden_does_not_leave(box, was, now, why):
+    b = box()
+    mail, _ = b.mailbox().compose("ana@example.invalid", "hello", "hi")
+    assert was in mail and b.mailbox().send_kept(mail.replace(was, now, 1), "ana@example.invalid") == (False, f"not_as_shown: {why}") and b.left == []
 
 
 def test_a_mail_that_cannot_be_written_says_why_and_nothing_leaves(box):
@@ -196,6 +216,25 @@ def test_with_no_bin_or_nothing_read_no_mail_can_come_back(box, monkeypatch):
     assert b.mailbox().can_come_back([_key("<one@x>", 1)]) == [False]
     b.close()
     assert b.mailbox().can_come_back([_key("<one@x>", 1)] * 2) == [False, False]
+
+
+def test_an_order_whose_mail_is_for_somebody_else_is_told_as_not_sent(box, monkeypatch):
+    b, failed, said = box(), [], []
+    mb = b.mailbox()
+    mail, _ = mb.compose("ana@example.invalid", "hello", "hi", cc=[CY])
+    order = {"platform": "email", "to": "ana@example.invalid", "text": "hi", "ref": "r1", "mail": mail}
+    monkeypatch.setattr(orders._svc, "_send_inbox", type("Inbox", (), {"drain": staticmethod(lambda: [order])}))
+    monkeypatch.setattr(orders, "_tell_the_voice", said.append)
+    monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, **_: failed.append((o["ref"], why)))
+    asyncio.run(orders._drain_sends(mb))
+    assert failed == [("r1", "not_as_shown: Cc")] and len(said) == 1 and b.left == []
+
+
+def test_closing_a_queue_that_does_not_close_is_silent():
+    inbox = ingest.SendInbox("email")
+    inbox._sub = None
+    inbox.close()
 
 
 def test_the_mail_of_an_order_is_not_written_in_the_log_of_events(monkeypatch):
