@@ -196,3 +196,13 @@ def test_with_no_bin_or_nothing_read_no_mail_can_come_back(box, monkeypatch):
     assert b.mailbox().can_come_back([_key("<one@x>", 1)]) == [False]
     b.close()
     assert b.mailbox().can_come_back([_key("<one@x>", 1)] * 2) == [False, False]
+
+
+def test_the_mail_of_an_order_is_not_written_in_the_log_of_events(monkeypatch):
+    from bus import log
+    seen = []
+    monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, m: seen.append({"topic": topic, "payload": m}))
+    ingest.publish_send({"platform": "email", "ref": "r1", "to": "ana@example.invalid", "mail": MAIL})
+    [order] = [r for r in seen if r["topic"] == ingest.TOPIC_SEND]
+    assert order["payload"]["mail"] == MAIL, "the connector gets it whole"
+    assert "Subject" not in log._row(order)[2] and f"{len(MAIL)} bytes" in log._row(order)[2]
