@@ -45,7 +45,9 @@ def _batch(*names: str) -> dict:
 
 def _leave(payload: dict):
     from types import SimpleNamespace
-    rec = SimpleNamespace(task_id="t9", uid="u9", playbook_chosen="message", started=0, depth=0, trace_id="",
+    from nucleo.circuit import ledger
+    # a worker's task has its ledger row: the door reads its decisions there before it asks (2817ea917)
+    rec = SimpleNamespace(task_id="t9", uid=ledger.born("t9", "send three mails"), playbook_chosen="message", started=0, depth=0, trace_id="",
                           surface="", sheet="", mandate={}, reading=None, heard=[], own_words=True)
     return exit_gate.leave(rec, "widget_data", {"widget_id": "mensajeria", "action": "send_to", "payload": payload})
 

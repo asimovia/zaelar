@@ -123,7 +123,9 @@ def test_disarm_a_second_name_read_as_decoration_is_seen(two, monkeypatch):
 
 def _leave(envelope: dict):
     from types import SimpleNamespace
-    rec = SimpleNamespace(task_id="t9", uid="u9", playbook_chosen="message", started=0, depth=0, trace_id="",
+    from nucleo.circuit import ledger
+    # a worker's task has its ledger row: the door reads its decisions there before it asks (2817ea917)
+    rec = SimpleNamespace(task_id="t9", uid=ledger.born("t9", "send a message later"), playbook_chosen="message", started=0, depth=0, trace_id="",
                           surface="", sheet="", mandate={}, reading=None, heard=[], own_words=True)
     return exit_gate.leave(rec, "widget_data", {"widget_id": "mensajeria", "action": "send_to",
                                                 "payload": {"contact": "Quinn Ferrer Soler", "text": "w_on my way"},
@@ -136,5 +138,6 @@ def test_the_exit_door_asks_with_the_calls_time_and_his_yes_keeps_it(card):
     call his yes runs still carries it — so his yes parks it (`later.parks`), never sends it now."""
     ex = _leave({later.RUN_AT: _tomorrow_at()})
     assert ex.question and WHEN[card] in ex.question, ex
+    assert "Quinn Ferrer Soler" in ex.question and "on my way" in ex.question, "the question names who and what"
     assert (ex.on_yes or ex.payload).get(later.RUN_AT) == _tomorrow_at()
     assert WHEN[card] not in (_leave({}).question or ""), "a send now names no time"

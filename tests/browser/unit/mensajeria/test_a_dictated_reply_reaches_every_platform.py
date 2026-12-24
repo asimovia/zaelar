@@ -36,14 +36,16 @@ def test_whatsapp_sends_through_the_bridge(monkeypatch):
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(service, "_reply_inbox",
                         _Inbox([{"chatId": "34600@s.whatsapp.net", "to": "Marta",
-                                 "messageId": "ABC1", "text": "el sábado me va genial"}]))
-    async def fake_send(chat_id, text, reply_to=None):
-        sent.append({"chat_id": chat_id, "text": text, "reply_to": reply_to})
+                                 "messageId": "ABC1", "text": "el sábado me va genial",
+                                 "accountId": "acc-wa"}]))   # a quoted reply names its account (c86f64ac2)
+    async def fake_send(chat_id, text, reply_to=None, account=""):
+        sent.append({"chat_id": chat_id, "text": text, "reply_to": reply_to, "account": account})
         return {"success": True}
     monkeypatch.setattr(client, "send_message", fake_send)
     monkeypatch.setattr(service, "_note", notes.append)
     asyncio.run(service._drain_replies())
-    assert sent == [{"chat_id": "34600@s.whatsapp.net", "text": "el sábado me va genial", "reply_to": "ABC1"}]
+    assert sent == [{"chat_id": "34600@s.whatsapp.net", "text": "el sábado me va genial", "reply_to": "ABC1",
+                     "account": "acc-wa"}], "it leaves from the account the quoted message came in on"
     assert notes == [], "V2-847: no note tells the model a send happened — the echo settles it, the mouth says it"
 
 
@@ -53,9 +55,9 @@ def test_a_failed_send_is_told_not_swallowed_and_not_looped(monkeypatch):
     notes, republished = [], []
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest, "publish_reply", republished.append, raising=False)
-    inbox = _Inbox([{"chatId": "x@s.whatsapp.net", "to": "Ana", "text": "hola"}])
+    inbox = _Inbox([{"chatId": "x@s.whatsapp.net", "to": "Ana", "text": "hola", "accountId": "acc-wa"}])
     monkeypatch.setattr(service, "_reply_inbox", inbox)
-    async def boom(chat_id, text, reply_to=None):
+    async def boom(chat_id, text, reply_to=None, account=""):
         raise client.BridgeError("POST /send → 503", status=503, error="Not connected to WhatsApp")
     monkeypatch.setattr(client, "send_message", boom)
     monkeypatch.setattr(service, "_note", notes.append)
