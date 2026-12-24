@@ -127,6 +127,7 @@ def view_data(q: str = ""):
         "next": db.get("next") or "",
         "query": db.get("query") or "",
         "selected": db.get("selected"),
+        "preview": db.get("preview") or None,       # the file open in the card's viewer — set by `open_file`, any door
         "mode": db.get("mode") if db.get("mode") in _MODES else "list",
         "error": db.get("error") or "",
         "reason": db.get("reason") or "",

@@ -3,11 +3,11 @@
   "icon": "icon.svg",
   "screens": "shared",
   "state": {
-    "order": {"section": "section", "folder": "folder_id", "provider": "provider", "query": "query", "tab": "torrents.tab", "mode": "mode"},
+    "order": {"section": "section", "folder": "folder_id", "provider": "provider", "query": "query", "tab": "torrents.tab", "mode": "mode", "open": "preview.name"},
     "report": {
       "section": {"type": "enum:biblioteca|torrents", "follows": "section", "rest": "biblioteca"},
       "folder": {"type": "text:40", "follows": ["folder", "provider", "section"], "rest": ""},
-      "open": {"type": "text:40", "rest": ""},
+      "open": {"type": "text:40", "follows": ["open", "section"], "rest": ""},
       "search": {"type": "text:40", "follows": "query", "rest": ""},
       "storage": {"type": "id", "follows": "provider", "rest": "local"},
       "tab": {"type": "enum:none|catalogo|descargas|semillas", "follows": ["tab", "section"], "rest": "none"},
@@ -83,9 +83,9 @@
       "view": true,
       "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}
     },
-    "go_up": {"done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"},
+    "go_up": {"done_when": {"any": [{"widget": "archivos", "field": "report.folder", "expect": "changed"}, {"widget": "archivos", "field": "report.open", "expect": "changed"}]},
       "direct": true,
-      "desc": "sube a la carpeta de arriba",
+      "desc": "sube un nivel: con un archivo abierto en el visor, lo CIERRA y vuelve a su carpeta; si no, sube a la carpeta de arriba",
       "payload": {},
       "view": true
     },
@@ -319,7 +319,7 @@
       "folder": {"kind": "item", "collection": "files", "named_by": ["name", "id"], "resolver": "refs", "via": "open_folder",
                  "args": {"name": "folderId", "id": "folderId"},
                  "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
-      "up": {"kind": "step", "via": "go_up", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
+      "up": {"kind": "step", "via": "go_up", "done_when": {"any": [{"widget": "archivos", "field": "report.folder", "expect": "changed"}, {"widget": "archivos", "field": "report.open", "expect": "changed"}]}},
       "home": {"kind": "step", "via": "go_home", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
       "file_folder": {"kind": "item", "collection": "files", "named_by": ["name", "id", "path"], "resolver": "refs", "via": "reveal_local_file",
                       "args": {"name": "fileId", "id": "fileId", "path": "fileId"},

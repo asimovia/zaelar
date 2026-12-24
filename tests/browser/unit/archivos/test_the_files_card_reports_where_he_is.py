@@ -1,7 +1,7 @@
 """The files card says the section, the folder and the file open on each screen (V2-884 C8 step 5).
 
 Shared: the computer can stand in one folder while the phone stands in another, and the viewer a double-click opens
-is the card's own (`ui.preview`), never in the store — «what's in this one?» was unanswerable. The card says
+was the card's own (`ui.preview`), never in the store — «what's in this one?» was unanswerable; it is the store's `preview` now. The card says
 `section`, `folder` (the trail's last step, "" = the top) and `open` (the file in its viewer) after every paint; a
 folder or section change is `?ordered` on each screen until it acks. Two screen pairs; the rendered card through the
 real reporter into the real door. Invented files. Disarms (named in the test): the card that never reports → `state
@@ -82,10 +82,11 @@ def test_the_rendered_card_says_its_folder_and_the_file_he_opened(files, card_pa
                                                                 "search": "", "storage": "local", "tab": "none",
                                                                 "layout": "list"}
     deliver("archivos", sent)
-    card_page.evaluate("() => { document.getElementById('w')._arxUi.preview = {name: 'plano.pdf', kind: 'pdf', url: ''}; }")
-    push(card_page, shown)                                                            # his double-click's repaint
+    db = data._load(); db["preview"] = {"name": "plano.pdf", "kind": "document", "url": ""}; store.save("archivos", db)
+    push(card_page, {**data.view_data(), "needs_refresh": False, "providers_stale": False,
+                     "_rev": state.stamp("archivos")})                               # his double-click's repaint
     sent = posts(card_page)
-    assert sent and sent[-1]["patch"] == {"open": "plano.pdf"}, sent
+    assert sent and sent[-1]["patch"]["open"] == "plano.pdf", sent                # a new revision: a full report
     deliver("archivos", sent)
     assert state_render.clause("archivos", dev=a).endswith(': folder="Lisboa 2024", open="plano.pdf"')
     after = state_render.clause("archivos", dev=a)                       # the dust settles (step-5 audit P1-1)

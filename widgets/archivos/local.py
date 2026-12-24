@@ -132,7 +132,9 @@ def _handle_local_nav(db: dict, act: str, payload: dict) -> dict:
         fid = _d._text(payload.get("fileId") or payload.get("id"), 400)
         if not fid:
             return _d._err("dime QUÉ archivo abro")
-        return _open_local(fid)
+        if (res := _open_local(fid)).get("ok"):          # an image/document shows here; a player hand-off, none
+            _d._save({**db, "preview": res.get("preview")})
+        return res
 
     if act == "search_files":
         q = _d._text(payload.get("query") or payload.get("q"), 200)

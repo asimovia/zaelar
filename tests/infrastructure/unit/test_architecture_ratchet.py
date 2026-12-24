@@ -3269,3 +3269,4 @@ _raise("widgets", 105)  # V2-980-T6: his places — `learn here` from the trip's
 _raise("widgets", 19)  # V2-980-T8: a row selector said as text resolves to the whole-number key the rows hold («1» → 1) unless a row holds that text; `where`, `ids`, exclusions and `select` read it once.
 _raise("widgets", 26)  # V2-980-T13: `contract._bare_id`, a bare `id` read as the reference the act declares, the same one twice said once (one identity, two names: the read says `id`, the act its own key); +4 the dry door folds as the live one (`would_refuse`)
 _raise("widgets", 13)  # V2-980 (agenda reds): the Google series' six refusals read through the pack (`say`), `recur.on_date` (no caller) gone
+_raise("widgets", 8)  # V2-980-T8 archivos: the viewer is the store's (`preview`): `open_file` files it whichever door asked, `go_up` closes it first, every other library verb and `show_section` close it.

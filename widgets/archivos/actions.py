@@ -19,13 +19,15 @@ def _begin(act: str) -> dict:
     # Any library verb brings the Biblioteca back in front: «abre la carpeta de vídeo» while looking at the
     # torrents means the library.
     if act in _d._LIBRARY_VERBS:
-        db["section"] = "biblioteca"
+        db["section"] = "biblioteca"   # and the viewer closes, except to open a file, re-read, or go up (which closes it)
+        db["preview"] = db.get("preview") if act in ("open_file", "refresh", "go_up") else None
     return db
 
 
 def _torrent(act: str, payload: dict) -> dict:
     # V2-764 — the Torrents section (and the section switch itself) live in `torrents.py`.
     db = _d._load()
+    db["preview"] = None if act == "show_section" else db.get("preview")   # another section closes the viewer
     res = _tor.handle(db, act, payload)
     if res is None:
         return _d._unknown(act)
@@ -97,6 +99,9 @@ def _a_save_document(act: str, payload: dict) -> dict:
 
 def _nav(act: str, payload: dict) -> dict:
     db = _begin(act)          # a row is named by its id: «the third» or its name is `ref_index`'s alias (V2-965)
+    if act == "go_up" and (shown := db.get("preview")):           # up from a file is its folder: the viewer closes
+        _d._save({**db, "preview": None})
+        return {"ok": True, "closed": str(shown.get("name") or "")}
     mine = db.get("preferred_provider") or db.get("provider") or "local"   # his choice, even while it is unreachable
     # V2-880 — a call may NAME its place («búscalo en Drive»): served there this once, and his choice stays his.
     visible = db.get("provider") or "local"
