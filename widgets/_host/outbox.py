@@ -84,8 +84,8 @@ class Outbox:
         the same. False: it does not leave."""
         with self.store.lock:
             db = self.store.db
-            first = db.execute("SELECT o.mark FROM part JOIN part AS o ON o.id=part.again WHERE part.id=?", (id,)).fetchone()
-            if not mark or (first != (mark,) if first else db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone()):
+            first = db.execute("SELECT o.mark, o.op=part.op AND o.body=part.body FROM part JOIN part AS o ON o.id=part.again WHERE part.id=?", (id,)).fetchone()
+            if not mark or (first != (mark, 1) if first else db.execute("SELECT 1 FROM part WHERE mark=?", (mark,)).fetchone()):
                 raise ValueError("a part that leaves has a mark of its own, or that of the one it sends again")
             return self._move(id, RECORDED, now, mark=mark)
 

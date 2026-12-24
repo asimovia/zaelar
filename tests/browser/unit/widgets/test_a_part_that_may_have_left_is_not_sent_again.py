@@ -154,6 +154,23 @@ def test_another_text_never_leaves_with_that_mark(store):
     assert store.outbox.read(changed)["state"] == O.RESERVED and store.outbox.record(changed, "<o3@x>", 7)
 
 
+def test_one_that_no_longer_says_the_same_is_not_sent_again(store):
+    id, new = _twice(store)
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    store.db.execute("UPDATE part SET body=? WHERE id=?", ('{"to": ["ana@example.invalid"], "subject": "hello", "body": "other"}', new))
+    with pytest.raises(ValueError):
+        store.outbox.record(new, "<o1@x>", 6)
+
+
+def test_after_one_refused_the_next_carries_the_same_mark(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.REJECTED, 6)
+    third = store.outbox.again(id, "o3", 7)
+    assert _leaves(store, third, "<o1@x>") and store.outbox.settle(third, O.UNCERTAIN, 8)
+    assert store.outbox.looked(id, True, 9)
+    assert [store.outbox.read(i)["state"] for i in (id, new, third)] == [O.ACCEPTED, O.REJECTED, O.ACCEPTED]
+
+
 def test_finding_it_accepts_the_two_that_carry_its_mark(store):
     id, new = _twice(store)
     assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.UNCERTAIN, 6)
@@ -189,3 +206,28 @@ def test_an_accepted_part_says_who_it_was_refused_for(store):
     id = _recorded(store)
     assert store.outbox.settle(id, O.ACCEPTED, 4, refused=["bo@example.invalid"])
     assert store.outbox.read(id)["refused"] == ["bo@example.invalid"] and store.outbox.read(_recorded(store, "o2"))["refused"] == []
+
+
+#: the table as the first engine that had one made it
+FIRST = """
+CREATE TABLE part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,
+  op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,
+  error TEXT NOT NULL, looked INTEGER, again TEXT UNIQUE, at INTEGER NOT NULL, UNIQUE (inst, ord, n));
+"""
+
+
+def test_a_store_made_before_the_table_changed_is_brought_up_to_date(tmp_path):
+    ids = itertools.count(1)
+    path = str(tmp_path / "w.db")
+    s = Store(path, lambda: f"p{next(ids)}")
+    s.commit("w", "c1", {("notes", "n1"): {"id": "n1", "rev": 1, "text": "mine"}}, [], {"ok": True})
+    s.db.executescript(f"DROP TABLE part; {FIRST} PRAGMA user_version=0;")
+    s.close()
+    made = set()
+    for _ in range(2):
+        s = Store(path, lambda: f"p{next(ids)}")
+        [id] = _one(s)
+        made.add(id)
+        assert s.outbox.read(id)["refused"] == [] and s.rows("w", "notes")["n1"]["text"] == "mine"
+        s.close()
+    assert len(made) == 1, "the second time what waits in it is still there"
