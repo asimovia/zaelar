@@ -2,6 +2,8 @@
 // (INI-103-T7). Another screen showing the same trip guides only on a tap there. Only the fix used to ask for a
 // route leaves the screen, and the engine refuses it while his location switch is off.
 import {glyph, routeLinks} from "./planner.js";
+import {course} from "./drive.js";
+import {roadAhead} from "./ahead.js";
 
 const metres = 111320;
 function segment([x,y], [u,v], reference) {
@@ -43,7 +45,7 @@ function position(route, fix) {
     const score = distance + backward + (prior ? Math.abs(left-prior.left)*0.001 : 0);
     if(score >= nearest) continue;
     nearest = score;
-    at = {distance, left, turn:left-s.end, next:s.next, step:s.step};
+    at = {distance, left, turn:left-s.end, next:s.next, step:s.step, bearing:(Math.atan2(s.dx, s.dy)*180/Math.PI+360)%360};
   }
   return at;
 }
@@ -91,7 +93,7 @@ function metric(parent,tag,label){
   return value;
 }
 
-export function follow(view, target, ctx, t, paint, report, stopped, covered){
+export function follow(view, target, ctx, t, paint, report, stopped, covered, mark){
   const panel = document.createElement("section"), line = document.createElement("strong");
   panel.className = "mapguide";
   line.setAttribute("role","status");
@@ -115,6 +117,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   };
   let closed = false, release, watcher, route, pending = false, latest, lastRequest = 0, generation = 0, retried;
   const told = new Set(); let revision = "", screen = "";   // the steps said on THIS route (the engine's id): a reroute starts anew
+  const ahead = roadAhead(ctx, target, t, mark, () => { route = null; lastRequest = 0; });
   const live = () => !closed && view.isConnected && !document.hidden && view.clientWidth > 0;
   const halt = () => {
     generation++;
@@ -208,9 +211,10 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     }
     // Anchor the noise allowance to the furthest fix. Small backwards steps must not accumulate.
     if(!route.progress || at.left < route.progress.left) route.progress = at;
-    paint(fix, route.path);
+    paint({...fix, road:at.bearing, toTurn:at.turn}, route.path);   // the road's way and the turn ahead set the camera
     if(at.left < 20 && at.distance < 20){
       halt();
+      ahead.end(screen);                       // arrived: his last position leaves the trip
       if(route.gap > 20){
         return show("road_end",t("road_end",null,"End of car route"),
           t("gap",{distance:distance(route.gap,ctx.lang)},"Destination {distance} away"));
@@ -235,6 +239,7 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
     remaining.textContent = trip.remaining_time;
     length.textContent = trip.remaining_distance;
     show("guiding",maneuver,"",maneuver,trip);
+    ahead.tick(fix, at.left, revision, screen);
     // Each turn is said once, as he nears it (or as guidance starts), through the engine's out-of-turn mouth.
     if(!told.has(at.step) && (at.turn <= 250 || !told.size)){
       told.add(at.step);
@@ -310,25 +315,46 @@ export function follow(view, target, ctx, t, paint, report, stopped, covered){
   return dispose;
 }
 
-export function overlay(view, fix, path, pixel){
-  if(!fix) return;
+// The route, drawn once per whole drawing into the layer a glide slides, with what lies on it ahead.
+export function overlay(layer, path, pixel, marks = []){
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns,"svg"), line = document.createElementNS(ns,"polyline");
   svg.setAttribute("class","maptrack");
   line.setAttribute("points", path.map(([lon,lat]) => pixel(lat,lon).join(",")).join(" "));
-  const dot = document.createElementNS(ns,"circle"), [x,y] = pixel(fix.lat, fix.lon);
-  dot.setAttribute("cx",x); dot.setAttribute("cy",y); dot.setAttribute("r",8);
   const halo = line.cloneNode(false);
   halo.setAttribute("class","maphalo");
-  const zone = dot.cloneNode(false);
-  zone.setAttribute("class","mapzone");
-  zone.setAttribute("r",22);
-  svg.append(halo,line,zone,dot);
-  if(Number.isFinite(fix.heading)){
-    const arrow = document.createElementNS(ns,"path");
-    arrow.setAttribute("d","M0 -23L-6 -13L0 -15L6 -13Z");
-    arrow.setAttribute("transform","translate("+x+" "+y+") rotate("+fix.heading+")");
-    svg.append(arrow);
+  svg.append(halo,line);
+  for(const m of marks){
+    const [x, y] = pixel(m.lat, m.lon), dot = document.createElementNS(ns,"circle"), tip = document.createElementNS(ns,"title");
+    dot.setAttribute("class", "maphazard is-" + m.kind);
+    dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", 8);
+    tip.textContent = m.label || m.road;
+    dot.append(tip);
+    svg.append(dot);
   }
+  layer.append(svg);
+}
+
+// His mark: made once, moved each frame. A filled, edged arrow on his course while moving, else on the road's
+// (never the compass); with no course yet, a dot. `move(null)` hides it.
+export function marker(view){
+  const ns = "http://www.w3.org/2000/svg", el = (tag, attrs) => {
+    const n = document.createElementNS(ns, tag);
+    for(const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const svg = el("svg", {class: "maptrack mapmark"}), zone = el("circle", {class: "mapzone", r: 22});
+  const dot = el("circle", {r: 8}), arrow = el("path", {class: "maparrow", d: "M0 -17L13 14L0 7L-13 14Z"});
+  svg.append(zone, dot, arrow);
   view.append(svg);
+  return (x, y, up) => {
+    svg.style.display = x === null ? "none" : "";
+    if(x === null) return;
+    zone.setAttribute("cx", x); zone.setAttribute("cy", y);
+    const heading = up !== null && up !== undefined;
+    dot.setAttribute("display", heading ? "none" : "inline");
+    arrow.setAttribute("display", heading ? "inline" : "none");
+    if(heading) arrow.setAttribute("transform", `translate(${x} ${y}) rotate(${up})`);
+    else{ dot.setAttribute("cx", x); dot.setAttribute("cy", y); }
+  };
 }
