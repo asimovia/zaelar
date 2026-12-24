@@ -89,10 +89,7 @@ async def _drain_replies(mb) -> None:
         # to talk to the SERVER, not to Gmail's own interface. The widget that queued `r` never saw the
         # signature and never will (V2-557: widget.js touches no network, and a data-op is not where account
         # content belongs) — it is connector state, read fresh so an edit applies to the very next send.
-        lines = config.signature_lines()
-        if lines:
-            text = text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines)   # RFC 3676 delimiter: clients that
-                                                                          # trim signatures on reply look for it
+        text = config.signed(text)
         subject = r.get("subject") or ""
         in_reply_to = r.get("msgid") or ""
         unthreaded = ""
@@ -153,9 +150,8 @@ async def _drain_sends(mb) -> None:
         text = r.get("text") or ""
         if not to or not (text.strip() or r.get("mail")):
             continue
-        lines = config.signature_lines()
-        if lines and not r.get("mail"):
-            text = text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines)
+        if not r.get("mail"):
+            text = config.signed(text)
         subject = str(r.get("subject") or "").strip() or "Hola"
         # V2-718 — the same queue carries an INVITATION when the order brings one: the difference is not the
         # recipient or the words, it is that the message has a calendar object inside it that the other

@@ -66,9 +66,6 @@
       "other": "cartas"
     }
   },
-  "settings": {
-    "signature": "Firma"
-  },
   "text": {
     "unread": {
       "one": "Una sin leer",
