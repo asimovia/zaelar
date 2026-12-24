@@ -6,7 +6,6 @@
 import json
 from pathlib import Path
 import time as _tm
-import unicodedata as _ud
 
 from .. import store
 from i18n import langs as _langs, runtime as _i18n_rt  # noqa: F401 — V2-778 F3-30: hints are read back aloud, in the agent's language

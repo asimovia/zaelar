@@ -75,3 +75,24 @@ manager sees leaves it out: his words (`runtime.identify`), the manager's index 
 rows, `widget_action` and `read_widget`. The workers' index (`brief.index(workers=True)`, the workers' «widgets»
 family) and their own bridge (`naming.resolve`, the nav CLI) still offer it. So «el navegador» names the map's GPS
 and nothing else. Guarded in `tests/browser/unit/map/test_take_me_there_guides_on_the_screen_that_asked.py`.
+
+## 2026-12-24 · its seams with the engine, classified (V2-980-T15, for the next core)
+
+Measured by AST on main ec974a8e3: 105 import sites, 45 distinct (module, names), 25 engine modules. One read was
+redundant and is gone: the launch language came through the `voice.engine.core.langs` shim while the owner read
+`i18n.langs` for the same fact; both read `i18n.langs` now (one fewer reach of the voice motor, ratchet lowered).
+The rest is needed by what the widget is today — a browser the engine's workers drive — and is listed by purpose:
+
+| Group | Modules | Why |
+|---|---|---|
+| widget platform | `widgets.store`, `widgets.say`, `i18n.langs`, `voice.observer.emit`, `voice.trace`, `nucleo.errors.brief` | its store, its sentences in his language, its events and their trace, error text |
+| the browser itself | `nucleo.remote_browser`, `nucleo.browser_window`, `nucleo.daemon_egress.link`, `nucleo.workspace`, `nucleo.energy.account`, `config.settings` | where Chromium runs (here, his daemon, a relay), its egress, who pays, its profile |
+| the errand it serves | `nucleo.dispatch` (14 sites), `nucleo.workers.{progress,taint,exit_risk,room}`, `nucleo.circuit.{ask_trace,ledger}`, `nucleo.events.{task_event,vocabulary}`, `nucleo.request.{sign_in_wait,consent_ask,title}`, `nucleo.{consent,jev,matching,process_view,errand_card,surfaces,canvas_focus,runtime_ids}`, `nucleo.acts.canvas`, `nucleo.pulse.notices`, `nucleo.routes.site_catalog`, `genome`, `memory.api` | task registry, the click gate that asks before a commit, sign-in waits, walls, the card raised for him |
+| page reading | `scrape.walls`, `search.result` | what a wall is, where a row came from |
+| another widget | `widgets.results.{data,intake,door_verdict,sheet_names}` | findings land on the errand's sheet |
+
+For INI-104 (not fixed here, the core goes away): the dependency runs both ways — 23 core files import
+`widgets.navegador` (its task registry, owner, sign-in), and `live_lines.any_live_task_rows` composes a reply for the
+conversation. The browser is engine infrastructure living in a widget folder; the widget part is its card
+(`widget.js`, `data.py`, `manifest.json`). Two widgets also call each other directly (`navegador` → `results`),
+which the house rule forbids. The launch time zone is still guessed from the language (`es` → Europe/Madrid).

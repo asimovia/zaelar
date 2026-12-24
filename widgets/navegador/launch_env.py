@@ -96,7 +96,7 @@ def _browser_locale() -> tuple:
     if env_loc:
         return env_loc, (env_tz or ("Europe/Madrid" if env_loc.startswith("es") else "America/New_York"))
     try:
-        from voice.engine.core import langs as _langs
+        from i18n import langs as _langs     # the language table's home (V2-676), not the voice shim
         code = (_langs.current_code() or "en").lower()
     except Exception:  # noqa: BLE001 — the browser must never die because the language is unreadable
         code = "en"

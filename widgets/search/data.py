@@ -62,7 +62,7 @@ def _src_wttr(loc: str) -> dict:
 
 
 def _src_open_meteo(loc: str) -> dict:
-    g = json.loads(_get(f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(loc)}&count=1&language=es"))
+    g = json.loads(_get(f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(loc)}&count=1&language={urllib.parse.quote(_rt.active_code() or 'en')}"))
     if not g.get("results"):
         raise RuntimeError("place not found")
     r0 = g["results"][0]

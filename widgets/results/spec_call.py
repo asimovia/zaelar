@@ -11,6 +11,13 @@ def layout_named(given: str) -> str:
     return _enums.resolve(str(spec or ""), str(given or "")) or str(given or "")
 
 
+def declared_values(action: str, key: str) -> list[str]:
+    """The value set the manifest declares for `action`'s `key` (`types`), read where it is written once."""
+    acts = (_rt.get("results") or {}).get("actions") or {}
+    vals = (((acts.get(action) or {}).get("types") or {}).get(key))
+    return [str(v) for v in vals] if isinstance(vals, list) else []
+
+
 def spec_call(action: str, payload: dict) -> tuple[str, dict]:
     p = dict(payload or {})
     if action == "layout" and isinstance(p.get("layout"), str):

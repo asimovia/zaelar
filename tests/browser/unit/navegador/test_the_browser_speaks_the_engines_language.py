@@ -20,7 +20,7 @@ def _clean(monkeypatch):
 
 def test_the_us_engine_gets_a_us_browser(monkeypatch):
     _clean(monkeypatch)
-    from voice.engine.core import langs
+    from i18n import langs
     monkeypatch.setattr(langs, "current_code", lambda: "en")
     loc, tz = owner._browser_locale()
     assert loc == "en-US" and tz == "America/New_York"
@@ -28,7 +28,7 @@ def test_the_us_engine_gets_a_us_browser(monkeypatch):
 
 def test_the_spanish_engine_keeps_the_behaviour_of_always(monkeypatch):
     _clean(monkeypatch)
-    from voice.engine.core import langs
+    from i18n import langs
     monkeypatch.setattr(langs, "current_code", lambda: "es")
     assert owner._browser_locale() == ("es-ES", "Europe/Madrid")
 
@@ -36,7 +36,7 @@ def test_the_spanish_engine_keeps_the_behaviour_of_always(monkeypatch):
 def test_an_unreadable_language_falls_back_to_english(monkeypatch):
     """The product default is English: an unreadable language never silently becomes Spanish."""
     _clean(monkeypatch)
-    from voice.engine.core import langs
+    from i18n import langs
     monkeypatch.setattr(langs, "current_code", lambda: (_ for _ in ()).throw(RuntimeError()))
     assert owner._browser_locale() == ("en-US", "America/New_York")
 
@@ -56,7 +56,7 @@ def test_the_profile_travels_with_the_locale(monkeypatch, tmp_path):
     _clean(monkeypatch)
     from widgets.navegador import owner as O
     monkeypatch.setattr(O.store, "data_dir", lambda wid: str(tmp_path))
-    from voice.engine.core import langs
+    from i18n import langs
     monkeypatch.setattr(langs, "current_code", lambda: "es")
     assert O._profile_dir().endswith("/profile"), "Spanish keeps the profile of always"
     monkeypatch.setattr(langs, "current_code", lambda: "en")
