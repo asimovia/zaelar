@@ -26,6 +26,10 @@ walled = pytest.mark.skipif(sys.platform != "darwin" and not (sys.platform == "l
                             reason="no wall on this system without root")
 
 
+def _ours(root, store, inst, **how):
+    return Widget(root, store, inst, author="zaelar", **how)
+
+
 @pytest.fixture
 def store(tmp_path):
     return Store(str(tmp_path / "w.db"), lambda: uuid.uuid4().hex)
@@ -33,7 +37,7 @@ def store(tmp_path):
 
 @pytest.fixture
 def timer(store):
-    w = Widget(PILOTS / "timer", store, "timer", lang="es")
+    w = _ours(PILOTS / "timer", store, "timer", lang="es")
     yield w
     w.close()
 
@@ -88,7 +92,7 @@ def _changed(tmp_path, old, new):
 
 
 def test_a_call_that_breaks_halfway_leaves_nothing(tmp_path, store):
-    w = Widget(_changed(tmp_path, "    arm(ctx, id, ends_at, label)\n    return", "    arm(ctx, id, ends_at, label)\n    ctx.now / 0\n    return"),
+    w = _ours(_changed(tmp_path, "    arm(ctx, id, ends_at, label)\n    return", "    arm(ctx, id, ends_at, label)\n    ctx.now / 0\n    return"),
                store, "timer")
     got = w.act("set_timer", {"seconds": 60}, NOW)
     w.close()
@@ -97,7 +101,7 @@ def test_a_call_that_breaks_halfway_leaves_nothing(tmp_path, store):
 
 
 def test_a_widget_that_hangs_is_ended_alone_and_the_next_call_answers(tmp_path, store):
-    w = Widget(_changed(tmp_path, "def time_left(ctx, id):\n", "def time_left(ctx, id):\n    while id is None:\n        pass\n"), store, "timer")
+    w = _ours(_changed(tmp_path, "def time_left(ctx, id):\n", "def time_left(ctx, id):\n    while id is None:\n        pass\n"), store, "timer")
     w.act("set_timer", {"seconds": 60}, NOW)
     w.runner.call, real = (lambda m, a, b: real(m, a, 0.5)), w.runner.call
     assert "Overtime" in w.act("time_left", {}, NOW)["facts"]["why"]
@@ -107,11 +111,23 @@ def test_a_widget_that_hangs_is_ended_alone_and_the_next_call_answers(tmp_path, 
 
 def test_a_folder_the_gate_refuses_is_not_a_widget(tmp_path, store):
     with pytest.raises(NotAWidget, match="W302"):
-        Widget(_changed(tmp_path, "def pause(ctx, id):", "def hold(ctx, id):"), store, "timer")
+        _ours(_changed(tmp_path, "def pause(ctx, id):", "def hold(ctx, id):"), store, "timer")
+
+
+def test_who_made_it_is_what_the_installation_says_and_not_the_folder(tmp_path, store):
+    with pytest.raises(NotAWidget, match="installed as `ana`"):
+        Widget(PILOTS / "timer", store, "timer", author="ana")
+    root = tmp_path / "hers"
+    shutil.copytree(PILOTS / "timer", root)
+    (root / "widget.json").write_text((root / "widget.json").read_text().replace('"zaelar.timer"', '"ana.timer"'))
+    with pytest.raises(NotAWidget):
+        Widget(root, store, "timer", author="zaelar")
+    hers, ours = Widget(root, store, "timer", author="ana"), _ours(PILOTS / "timer", store, "timer")
+    assert hers.runner.must_seal and not ours.runner.must_seal
 
 
 def test_two_installations_share_no_row(store):
-    one, two = (Widget(PILOTS / "timer", store, inst) for inst in ("timer", "timer2"))
+    one, two = (_ours(PILOTS / "timer", store, inst) for inst in ("timer", "timer2"))
     one.act("set_timer", {"seconds": 60}, NOW)
     assert two.view(NOW)["timers"] == [] and len(one.view(NOW)["timers"]) == 1
     one.close(), two.close()
@@ -128,7 +144,7 @@ class Mailbox(Nowhere):
 
 
 def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox())
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox())
     assert [m["id"] for m in w.view(NOW)["messages"]] == ["m1"] and w.state(NOW) == {"unread": 1}
     got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
     w.close()
@@ -136,7 +152,7 @@ def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
 
 
 def test_a_send_that_got_past_the_gate_keeps_nothing(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox())
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox())
     text = w.runner.sources["logic"]
     w.runner.sources["logic"] = text.replace("def reply_message(ctx, id, all, body):\n", "def reply_message(ctx, id, all, body):\n    ctx.rows('drafts').put({'body': body})\n")
     got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
@@ -146,7 +162,7 @@ def test_a_send_that_got_past_the_gate_keeps_nothing(store):
 
 
 def test_an_entry_he_did_not_grant_is_closed(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox(), granted={"connector:email"})
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox(), granted={"connector:email"})
     with pytest.raises(Broken, match="zaelar.contacts/rows/people"):
         w.view(NOW)
     w.close()
@@ -166,7 +182,7 @@ def test_an_alarm_that_is_due_rings_once_and_is_gone(timer, store):
 
 
 def test_an_alarm_waits_for_a_widget_that_breaks(tmp_path, store):
-    w = Widget(_changed(tmp_path, '    if event["type"] == "time.due":\n', '    if event["type"] == "time.due":\n        ctx.now / 0\n'), store, "timer")
+    w = _ours(_changed(tmp_path, '    if event["type"] == "time.due":\n', '    if event["type"] == "time.due":\n        ctx.now / 0\n'), store, "timer")
     w.act("set_timer", {"seconds": 5}, NOW)
     w.beat(NOW + 9)
     w.close()
@@ -213,7 +229,7 @@ class Pages(Mailbox):
 
 def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     pages = Pages()
-    w = Widget(PILOTS / "email", store, "email", world=pages)
+    w = _ours(PILOTS / "email", store, "email", world=pages)
     assert w.act("import_mailbox", {}, NOW)["ok"]
 
     def job():
@@ -225,7 +241,7 @@ def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     w.beat(NOW)
     assert len(pages.asked) == 1
     w.close()
-    w = Widget(PILOTS / "email", store, "email", world=pages)              # the host was started again
+    w = _ours(PILOTS / "email", store, "email", world=pages)              # the host was started again
     w.deliver({"type": "connector", "family": "email", "event": "account", "facts": {}}, NOW, "c1")
     for _ in range(4):
         w.beat(NOW)
@@ -238,7 +254,7 @@ def test_a_step_that_always_breaks_ends_as_failed(store):
     class Nonsense(Mailbox):
         def connector(self, family, op, args):
             return {}
-    w = Widget(PILOTS / "email", store, "email", world=Nonsense())
+    w = _ours(PILOTS / "email", store, "email", world=Nonsense())
     w.act("import_mailbox", {}, NOW)
     for _ in range(5):
         w.beat(NOW)
@@ -313,6 +329,42 @@ def test_with_no_wall_a_users_widget_does_not_run_and_ours_does(monkeypatch):
     ours = Runner(source, must_seal=False)
     assert ours.call(call, None, 5) == 7 and not ours.sealed
     ours.end()
+
+
+@pytest.fixture
+def linux(monkeypatch, tmp_path):
+    """The child of Linux in this process, with every step of its wall done by hand: a network and a witness out of reach already."""
+    import ctypes
+    import resource
+    import types
+    from widgets._host import child
+
+    def closed(*_, **__):
+        raise OSError("closed")
+    for name in ("unshare", "chroot", "setgroups", "setresgid", "setresuid"):
+        monkeypatch.setattr(os, name, lambda *_: None, raising=False)
+    for name in ("CLONE_NEWNET", "CLONE_NEWNS", "CLONE_NEWIPC"):
+        monkeypatch.setattr(os, name, 0, raising=False)
+    monkeypatch.setattr(os, "chdir", lambda _: None)
+    monkeypatch.setattr(ctypes, "CDLL", lambda *_, **__: types.SimpleNamespace(mount=lambda *_: 0, prctl=lambda *_: 0))
+    monkeypatch.setattr(resource, "setrlimit", lambda *_: None)
+    monkeypatch.setattr(child.socket, "create_connection", closed)
+    monkeypatch.setattr(os, "setuid", closed)
+    monkeypatch.setattr(os, "listdir", lambda _: ["usr"])
+    return types.SimpleNamespace(closed=closed, stands=lambda: child.stands(str(tmp_path / "gone"), ["/usr/none-of-this"], 1 << 30))
+
+
+def test_a_wall_half_built_counts_as_none(linux, monkeypatch):
+    assert linux.stands()
+    with monkeypatch.context() as m:                    # its own /tmp, and no root of its own
+        m.setattr(os, "chroot", linux.closed)
+        assert not linux.stands()
+    with monkeypatch.context() as m:
+        m.setattr(os, "setuid", lambda _: None)         # still root, or able to be
+        assert not linux.stands()
+    with monkeypatch.context() as m:
+        m.setattr(os, "listdir", lambda _: ["etc", "usr"])      # the machine's tree
+        assert not linux.stands()
 
 
 def _bare(wall):
