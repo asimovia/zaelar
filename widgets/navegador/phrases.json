@@ -1,0 +1,117 @@
+{
+ "widget": "navegador",
+ "version": 1,
+ "cases": [
+  {
+   "id": "open_site",
+   "lang": "es",
+   "say": "Abre la web example.com.",
+   "expect": {
+    "end": {
+     "url": "~example.com"
+    }
+   },
+   "settle_s": 180,
+   "views": [
+    "",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8"
+   ]
+  },
+  {
+   "id": "open_site",
+   "lang": "en",
+   "say": "Open the example.com website.",
+   "expect": {
+    "end": {
+     "url": "~example.com"
+    }
+   },
+   "settle_s": 180,
+   "views": [
+    "",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8"
+   ]
+  },
+  {
+   "id": "search_web",
+   "lang": "es",
+   "say": "Busca en internet la receta de gazpacho y enséñamela en el navegador.",
+   "expect": {
+    "end": {
+     "url": "~gazpacho"
+    }
+   },
+   "settle_s": 180,
+   "views": [
+    "",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8"
+   ]
+  },
+  {
+   "id": "search_web",
+   "lang": "en",
+   "say": "Search the web for a gazpacho recipe and show it to me in the browser.",
+   "expect": {
+    "end": {
+     "url": "~gazpacho"
+    }
+   },
+   "settle_s": 180,
+   "views": [
+    "",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8"
+   ]
+  },
+  {
+   "id": "neg_browser_word",
+   "lang": "es",
+   "say": "Abre el navegador.",
+   "expect": {
+    "never": [
+     "navegador.open",
+     "navegador.search"
+    ]
+   }
+  },
+  {
+   "id": "neg_browser_word",
+   "lang": "en",
+   "say": "Open the browser.",
+   "expect": {
+    "never": [
+     "navegador.open",
+     "navegador.search"
+    ]
+   }
+  }
+ ],
+ "note": "Real phrases with the effect each must have, es and en, run by text from outside the engine (V2-980-T15). seed: the widget's own acts before; before: earlier phrases in the same conversation; expect.calls: one of these acts must run; never: none of these may run; end: fields of the widget's data after the turn (~x contains, !~x does not contain, a list = any of); settle_s: how long a worker's effect may take; views: data queries to read (an errand's own tab)."
+}
