@@ -160,7 +160,19 @@ def test_an_order_that_names_no_row_does_nothing_when_there_are_two(heard, actio
     before = bridge.live("timer").view_data()["timers"]
     asked = do(action, **said)
     assert asked["error"] == contract.SELECTOR_MISSING and len(asked["options"]) == 2
+    from nucleo.conversation_host.acts_widget import receipt
+    if catalog.changed_in(bridge.live("timer").man["acts"][bridge.live("timer").of(action)])[1] == "removed":
+        assert asked["asks"] == "which", "what removes waits for him"
+    else:
+        assert "asks" not in asked, "held until he answers, the call that puts it right was refused"
+        assert "again with it in `label`" in receipt("timer", asked, False)["detail"], "the model reads how to say the one he named"
+    assert "again" not in asked["message"], "and he does not hear it"
     assert bridge.live("timer").view_data()["timers"] == before
+
+
+def test_two_he_calls_the_same_wait_for_him(heard):
+    do("set_timer", seconds=60, label="té"), do("set_timer", seconds=90, label="té")
+    assert do("pause", label="té")["asks"] == "which" and "asks" not in do("pause")
 
 
 def test_a_place_in_the_list_names_no_row(heard):
