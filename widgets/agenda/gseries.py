@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from connectors.calendar import series_fold as _fold
 
+from widgets.say import say
+
 from . import gcal
 from . import reminders as _rem
 
@@ -63,10 +65,15 @@ def move(db: dict, m: dict, payload: dict, day: str, rawnew: str, rawtime: str) 
     if day and not reach.whole(payload):
         d = next((x for x in m["googleDays"] if str(x.get("date") or "") == day), None)
         if d is None:
-            return {"ok": False, "error": f"«{title}» no cae el {day} — dime qué día es"}
+            return {"ok": False, "error": say(
+                "agenda", "fold_not_on_day",
+                "«{title}» doesn't fall on {day} — tell me which day it is", title=title, day=day)}
         new_date = _d._resolve_date(rawnew, at=_d._resolve_time(rawtime) if rawtime else "") if rawnew else day
         if m.get("allDay") and rawtime:
-            return {"ok": False, "error": f"«{title}» es de días enteros: no le pongo hora a un día suyo. No he cambiado nada."}
+            return {"ok": False, "error": say(
+                "agenda", "fold_all_day_no_hour_on_a_day",
+                "«{title}» takes whole days: I don't put an hour on one of its "
+                "days. I haven't changed anything.", title=title)}
         start = "" if m.get("allDay") else (_d._resolve_time(rawtime) if rawtime else str(m.get("startTime") or ""))
         end = "" if m.get("allDay") else edit.end_of(m, payload, start)
         if (new_date, start, end) == (day, str(m.get("startTime") or "") if start else "", str(m.get("endTime") or "") if end else ""):
@@ -78,7 +85,10 @@ def move(db: dict, m: dict, payload: dict, day: str, rawnew: str, rawtime: str) 
         if not m.get("allDay"):
             one.update(startTime=start, endTime=end)
         if not gcal.patch_google(one) or one.get("patchPending"):
-            return {"ok": False, "error": f"Google no ha aceptado mover ese día de «{title}». No he cambiado nada."}
+            return {"ok": False, "error": say(
+                "agenda", "fold_google_refused_the_day",
+                "Google didn't accept moving that day of «{title}». I haven't "
+                "changed anything.", title=title)}
         if str(m.get("remindFor") or "") == day:
             _cancel_notice(db, m)
             for k in ("reminder_id", "remindAt", "remindAsked", "remindFor"):
@@ -92,10 +102,16 @@ def move(db: dict, m: dict, payload: dict, day: str, rawnew: str, rawtime: str) 
         db.setdefault("meetings", []).append(one)
         return {"ok": True, "row": one}
     if rawnew:
-        return {"ok": False, "error": f"«{title}» se repite en Google: aquí muevo UN día suyo (con `date`) o la hora de "
-                                      f"todos; cambiarle los días a la serie se hace en Google. No he cambiado nada."}
+        return {"ok": False, "error": say(
+            "agenda", "fold_days_are_googles",
+            "«{title}» repeats in Google: here I move ONE of its days (with "
+            "`date`) or the hour of all of them; changing the series' days is"
+            " done in Google. I haven't changed anything.", title=title)}
     if m.get("allDay"):
-        return {"ok": False, "error": f"«{title}» es de días enteros: no tiene hora que mover. No he cambiado nada."}
+        return {"ok": False, "error": say(
+            "agenda", "fold_all_day_no_hour",
+            "«{title}» takes whole days: it has no hour to move. I haven't "
+            "changed anything.", title=title)}
     start = _d._resolve_time(rawtime) if rawtime else str(m.get("startTime") or "")
     end = edit.end_of(m, payload, start)
     if (_same := edit.unchanged(m, str(m.get("date") or ""), start, end)):

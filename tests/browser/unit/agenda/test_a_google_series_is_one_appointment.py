@@ -381,7 +381,9 @@ def test_what_google_has_to_change_is_refused_and_changes_nothing(ag, google, pa
     before = _rows(ag)
     r = ag.apply_action("move_meeting" if "newDate" in payload else "update_meeting",
                         {"meetingId": s["meetingId"], **payload})
-    assert r.get("ok") is False and "No he cambiado nada" in str(r), r
+    from widgets.say import say
+    key = "fold_days_are_googles" if "newDate" in payload else "fold_rule_is_googles"
+    assert r.get("ok") is False and r.get("error") == say("agenda", key, "", title=s["title"]), r   # his language
     assert google.calls == [] and _rows(ag) == before
 
 
