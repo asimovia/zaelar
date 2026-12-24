@@ -30,7 +30,7 @@ _NO_PASS = {"clock", "search"}
 
 #: How many actions each card offers the model today (`brief.offered_by_screen`, every screen). Only goes DOWN: the
 #: protocol's levels replace verbs by targets and variants, never add one beside them.
-_OFFERED = {"stories": 11, "activity": 2, "cycling": 26, "agenda": 34, "archivos": 22, "clock": 0, "contactos": 24, "documento": 6, "fotos": 6,
+_OFFERED = {"stories": 11, "activity": 2, "cycling": 26, "agenda": 34, "archivos": 21, "clock": 0, "contactos": 24, "documento": 6, "fotos": 6,
             "imagenes": 11, "map": 19, "markets": 3, "mensajeria": 40, "musica": 33, "navegador": 12, "results": 14,
             "search": 0, "timer": 4, "youtube": 54}
 # 2026-12-24 map 17 → 19: V2-980-T6 tell_place and quiet_place, his notice on one saved place turned on and off (a
