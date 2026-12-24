@@ -343,16 +343,19 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
 
 def _bare_id(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
     """A bare `id` (a read's name for a row's identity), no id of the act filled: the act's declared reference
-    (V2-980-T13). An exact identity only, never a title; an act that declares `id` is left as it came."""
+    (V2-980-T13); the same value as that reference, filled: one identity, said once. A different one is refused at
+    the door; an exact identity only, never a title; an act that declares `id` is left as it came."""
     bare = pl.get("id")
     if "id" in declared or bare is None or not str(bare).strip() or isinstance(bare, (dict, list)):
         return {}
-    if any(str(k).lower().endswith(("id", "ids")) and str(pl.get(k) if pl.get(k) is not None else "").strip()
-           for k in declared):
-        return {}
     from . import refs
     key = str(refs.id_field_for_action(widget_id, action) or "")
-    if not key or key == "id" or key not in declared or str(pl.get(key) if pl.get(key) is not None else "").strip():
+    if not key or key == "id" or key not in declared:
+        return {}
+    if str(pl.get(key) if pl.get(key) is not None else "").strip():      # the same identity twice: one stays
+        return {key: pl[key]} if str(pl[key]).strip() == str(bare).strip() else {}
+    if any(str(k).lower().endswith(("id", "ids")) and str(pl.get(k) if pl.get(k) is not None else "").strip()
+           for k in declared):
         return {}
     return {key: bare}
 

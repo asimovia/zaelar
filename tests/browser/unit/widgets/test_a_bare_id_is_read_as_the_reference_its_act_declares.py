@@ -73,6 +73,20 @@ def test_the_trip_by_its_id_is_not_asked_which_one():
     assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") != contract.SELECTOR_MISSING
 
 
+def test_the_same_identity_said_twice_is_said_once():
+    call = {"meetingId": "830077ae5e3c", "id": "830077ae5e3c"}
+    got = contract.action_payload("agenda", "cancel_meeting", call)
+    assert got.get("meetingId") == "830077ae5e3c" and "id" not in got
+    assert contract.guard("agenda", "cancel_meeting", got) is None
+
+
+def test_two_different_identities_in_a_removal_are_refused():
+    call = {"meetingId": "830077ae5e3c", "id": "f1c14acc53ae"}
+    got = contract.action_payload("agenda", "cancel_meeting", call)
+    assert got == call
+    assert (contract.guard("agenda", "cancel_meeting", got) or {}).get("error") == contract.FIELD_UNKNOWN
+
+
 @pytest.mark.parametrize("wid,act,call", [
     ("agenda", "cancel_meeting", {"id": "a", "meetingId": "b"}),          # its own key wins
     ("mensajeria", "trash", {"id": "42", "messageIds": ["7"]}),           # another id of its own is filled
