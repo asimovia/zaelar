@@ -1,0 +1,347 @@
+{
+ "widget": "documento",
+ "version": 1,
+ "cases": [
+  {
+   "id": "goto_part",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "Ve a la parte de la preparación.",
+   "expect": {
+    "calls": [
+     "documento.goto"
+    ],
+    "never": [
+     "documento.show",
+     "documento.clear"
+    ],
+    "end": {
+     "focus.text": [
+      "~Prepar",
+      "~Pela"
+     ]
+    }
+   }
+  },
+  {
+   "id": "goto_part",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "Go to the method part.",
+   "expect": {
+    "calls": [
+     "documento.goto"
+    ],
+    "never": [
+     "documento.show",
+     "documento.clear"
+    ],
+    "end": {
+     "focus.text": [
+      "~Method",
+      "~Peel"
+     ]
+    }
+   }
+  },
+  {
+   "id": "save",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "Guárdala en mis archivos.",
+   "expect": {
+    "calls": [
+     "documento.save_to_library"
+    ],
+    "never": [
+     "documento.clear"
+    ]
+   }
+  },
+  {
+   "id": "save",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "Save it to my files.",
+   "expect": {
+    "calls": [
+     "documento.save_to_library"
+    ],
+    "never": [
+     "documento.clear"
+    ]
+   }
+  },
+  {
+   "id": "append",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "Añade al final: servir templada.",
+   "expect": {
+    "calls": [
+     "documento.append",
+     "documento.show"
+    ],
+    "never": [
+     "documento.clear"
+    ],
+    "end": {
+     "body": "~templada"
+    }
+   }
+  },
+  {
+   "id": "append",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "Add at the end: serve it warm.",
+   "expect": {
+    "calls": [
+     "documento.append",
+     "documento.show"
+    ],
+    "never": [
+     "documento.clear"
+    ],
+    "end": {
+     "body": "~warm"
+    }
+   }
+  },
+  {
+   "id": "remove_part",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "Quita la sección de consejos.",
+   "expect": {
+    "calls": [
+     "documento.show"
+    ],
+    "never": [
+     "documento.clear"
+    ],
+    "end": {
+     "body": "!~Consejos"
+    }
+   }
+  },
+  {
+   "id": "remove_part",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "Remove the tips section.",
+   "expect": {
+    "calls": [
+     "documento.show"
+    ],
+    "never": [
+     "documento.clear"
+    ],
+    "end": {
+     "body": "!~Tips"
+    }
+   }
+  },
+  {
+   "id": "clear",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "Deja la hoja en blanco.",
+   "expect": {
+    "calls": [
+     "documento.clear"
+    ],
+    "end": {
+     "empty": true
+    }
+   }
+  },
+  {
+   "id": "clear",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "Leave the sheet blank.",
+   "expect": {
+    "calls": [
+     "documento.clear"
+    ],
+    "end": {
+     "empty": true
+    }
+   }
+  },
+  {
+   "id": "neg_question",
+   "lang": "es",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Tortilla de patatas",
+      "body": "# Tortilla de patatas\n\n## Ingredientes\n\n- 4 huevos\n- 3 patatas\n- 1 cebolla\n- aceite y sal\n\n## Preparación\n\nPela y corta las patatas. Fríelas a fuego lento con la cebolla. Bate los huevos, mézclalo todo y cuaja la tortilla por los dos lados.\n\n## Consejos\n\nDéjala reposar cinco minutos antes de cortarla."
+     }
+    }
+   ],
+   "before": [
+    "Enséñame la receta."
+   ],
+   "say": "¿Cuántos huevos lleva?",
+   "expect": {
+    "never": [
+     "documento.show",
+     "documento.clear",
+     "documento.append",
+     "documento.read"
+    ]
+   }
+  },
+  {
+   "id": "neg_question",
+   "lang": "en",
+   "seed": [
+    {
+     "act": "documento.show",
+     "payload": {
+      "kind": "markdown",
+      "title": "Spanish omelette",
+      "body": "# Spanish omelette\n\n## Ingredients\n\n- 4 eggs\n- 3 potatoes\n- 1 onion\n- oil and salt\n\n## Method\n\nPeel and slice the potatoes. Fry them slowly with the onion. Beat the eggs, mix everything and set the omelette on both sides.\n\n## Tips\n\nLet it rest five minutes before cutting it."
+     }
+    }
+   ],
+   "before": [
+    "Show me the recipe."
+   ],
+   "say": "How many eggs does it take?",
+   "expect": {
+    "never": [
+     "documento.show",
+     "documento.clear",
+     "documento.append",
+     "documento.read"
+    ]
+   }
+  }
+ ],
+ "note": "Real phrases with the effect each must have, es and en, run by text from outside the engine (V2-980-T15). seed: the widget's own acts before; before: earlier phrases in the same conversation; expect.calls: one of these acts must run; never: none of these may run; end: fields of the widget's data after the turn (~x contains, !~x does not contain, a list = any of); settle_s: how long a worker's effect may take; views: data queries to read (an errand's own tab)."
+}
