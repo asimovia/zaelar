@@ -32,6 +32,7 @@ STEPS = (
     " op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,"
     " error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, UNIQUE (inst, ord, n));"
     " ALTER TABLE part ADD COLUMN mail BLOB;",
+    "ALTER TABLE part ADD COLUMN told TEXT NOT NULL DEFAULT ''; ALTER TABLE part ADD COLUMN looks INTEGER NOT NULL DEFAULT 0;",
 )
 
 

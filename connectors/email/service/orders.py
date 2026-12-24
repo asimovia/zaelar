@@ -186,8 +186,9 @@ async def _drain_sends(mb) -> None:
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")
             ingest.publish_send_failed(r, str(info))
-            _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
-                            f"Avísale al operador; no lo he reintentado.")
+            if not r.get("mail"):                        # whoever kept it says how it ended, this too
+                _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
+                                f"Avísale al operador; no lo he reintentado.")
 
 
 async def _drain_disposals(mb) -> None:

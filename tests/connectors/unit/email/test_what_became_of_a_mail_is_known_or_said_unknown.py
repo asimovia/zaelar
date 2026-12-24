@@ -228,11 +228,11 @@ def test_an_order_whose_mail_is_for_somebody_else_is_told_as_not_sent(box, monke
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, **_: failed.append((o["ref"], why)))
     asyncio.run(orders._drain_sends(mb))
-    assert failed == [("r1", "not_as_shown: Cc")] and len(said) == 1 and b.left == []
+    assert failed == [("r1", "not_as_shown: Cc")] and said == [] and b.left == [], "whoever kept the mail says how it ended"
 
 
 @pytest.mark.parametrize("to", ["añá@example.invalid", "ana@exámple.invalid"])
-def test_an_address_outside_ascii_ends_refused_and_he_is_told(box, monkeypatch, to):
+def test_an_address_outside_ascii_ends_refused(box, monkeypatch, to):
     b, failed, said = box(), [], []
     mb = b.mailbox()
     mail, _ = mb.compose(to, "hello", "hi")
@@ -242,7 +242,7 @@ def test_an_address_outside_ascii_ends_refused_and_he_is_told(box, monkeypatch, 
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest, "publish_send_failed", lambda o, why, code="", **_: failed.append((o["ref"], code)))
     asyncio.run(orders._drain_sends(mb))
-    assert failed == [("r1", "")] and len(said) == 1 and b.left == [], "refused, never unknown"
+    assert failed == [("r1", "")] and said == [] and b.left == [], "refused, never unknown"
 
 
 def test_closing_a_queue_that_does_not_close_is_silent():

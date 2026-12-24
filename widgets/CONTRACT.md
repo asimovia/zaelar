@@ -115,7 +115,7 @@ A field of `in` may add `from` (`"composed"`: content written for him), `was` (f
 | `was` |  | former names |
 
 Each setting: `type` (the type), `default` (its value until he changes it), `was` (former names). Every row also has `id` and `rev`, given by the host. The host keeps three more
-collections you can read: `_jobs`, its long work (id, name, state, progress); `_outbox`, its send parts (id, act, state, part, error); `_alarms`, its pending alarms; the id is the key (id, at, facts).
+collections you can read: `_jobs`, its long work (id, name, state, progress); `_outbox`, its send parts (id, act, state, part, error, refused); `_alarms`, its pending alarms; the id is the key (id, at, facts).
 
 **`state`.** A field, or `{"type", "per", "private"}`: `per`, `"screen"`: reported by the view; `private`, never shown to the model.
 
