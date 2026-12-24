@@ -53,6 +53,12 @@ def test_a_name_from_before_a_rename_is_refused_at_the_door(ran):
     assert not [c for c in ran if c[1] == "apply_action"]
 
 
+@pytest.mark.parametrize("wid,act", [("agenda", "replan"), ("map", "tell_place"), ("map", "quiet_place")])
+def test_a_declared_act_is_not_refused_as_unknown(wid, act):
+    assert act in _declared(wid)
+    assert contract.unknown_act(wid, act) is None
+
+
 def test_a_declared_act_still_reaches_the_widget(ran):
     assert "replan" in _declared("agenda")
     asyncio.run(server_api._dispatch("agenda", "replan", {}))
