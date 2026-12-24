@@ -81,7 +81,7 @@ class Ctx(Protocol):
         """Takes that alarm away. One that does not exist is not an error."""
 
     def media(self, blob: str) -> dict:
-        """The handle of a blob one of its rows holds: `{"blob", "type", "name", "bytes", "width", "height"}`. The kit's
+        """The handle of a blob that came in for this widget: `{"blob", "type", "name", "bytes", "width", "height"}`. The kit's
         `picture` paints it. No address is taken: a picture from outside comes by `fetch`."""
 
     def job(self, name: str, cursor: JSON = None) -> str:

@@ -23,9 +23,20 @@ def _header_id(im, uid):
     return ids[0].decode("utf-8") if st == "OK" and len(ids) == 1 else ""
 
 
+def _found(im, msgid: str) -> list[str]:
+    """The UIDs, in the selected folder, of the mails whose Message-ID is exactly that one. Raises when it cannot be read."""
+    if not re.fullmatch(r'<[^<>"\\\s]+>', msgid):
+        raise ValueError("invalid Message-ID")
+    st, data = im.uid("SEARCH", None, "HEADER", "Message-ID", f'"{msgid}"')
+    if st != "OK" or not data or not isinstance(data[0], bytes):
+        raise OSError("the search failed")
+    return [uid for uid in data[0].decode("ascii").split() if _header_id(im, uid) == msgid]
+
+
 class _DisposeMixin:
     _FALLBACK_ARCHIVE = ("Archive", "Archivo")
     _FALLBACK_TRASH = ("Trash", "[Gmail]/Trash", "Deleted Messages", "Deleted Items", "Papelera")
+    _FALLBACK_SENT = ("Sent", "[Gmail]/Sent Mail", "Sent Messages", "Sent Items", "Enviados")
 
     @staticmethod
     def _folders(im, *, delimiter: bool = False) -> list[tuple]:
@@ -148,6 +159,56 @@ class _DisposeMixin:
         except Exception as e:  # noqa: BLE001 — unread: the reply leaves unthreaded, as before
             logger.debug(f"Email: Message-ID unread ({type(e).__name__})")
             return ""
+        finally:
+            _logout(im)
+
+    def _folder_for(self, im, kind: str) -> str:
+        """The mailbox's own bin or Sent folder, as it declares it, else by its usual name; '' when it has none."""
+        folders = self._folders(im)
+        names = {name for _, name in folders}
+        usual = self._FALLBACK_SENT if kind == "sent" else self._FALLBACK_TRASH
+        return next((name for attrs, name in folders if "\\" + kind in attrs), None) or next((n for n in usual if n in names), "")
+
+    def was_sent(self, msgid: str) -> bool | None:
+        """Is that mail in the Sent folder? None when it could not be looked for. False proves nothing: not every provider
+        keeps a copy there of what leaves by SMTP."""
+        im = None
+        try:
+            im = self._imap()
+            folder = self._folder_for(im, "sent")
+            if not folder or im.select(f'"{folder}"', readonly=True)[0] != "OK":
+                return None
+            return bool(_found(im, msgid))
+        except Exception as e:  # noqa: BLE001 — not read is not «it is not there»
+            logger.warning(f"Email: the Sent folder could not be read ({type(e).__name__})")
+            return None
+        finally:
+            _logout(im)
+
+    def restore(self, msgid: str) -> tuple[bool, str]:
+        """The way back of `trash`: that mail, from the bin to INBOX. Returns (ok, "INBOX"|reason).
+
+        Nothing else in the bin is touched: a plain EXPUNGE would delete for good whatever another client had marked there,
+        so with neither MOVE nor UIDPLUS the bin keeps its copy."""
+        im = None
+        try:
+            im = self._imap()
+            folder = self._folder_for(im, "trash")
+            if not folder:
+                return False, "no bin"
+            if im.select(f'"{folder}"')[0] != "OK":
+                return False, "the bin could not be opened"
+            uids = _found(im, msgid)
+            if len(uids) != 1:
+                return False, "several in the bin" if uids else "not in the bin"
+            can = {c.decode() if isinstance(c, bytes) else c for c in getattr(im, "capabilities", ())}
+            if im.uid("MOVE" if "MOVE" in can else "COPY", uids[0], '"INBOX"')[0] != "OK":
+                return False, "the mailbox refused it"
+            if "MOVE" not in can and "UIDPLUS" in can and im.uid("STORE", uids[0], "+FLAGS", "(\\Deleted)")[0] == "OK":
+                im.uid("EXPUNGE", uids[0])
+            return True, "INBOX"
+        except Exception as e:  # noqa: BLE001
+            return False, str(e) or type(e).__name__
         finally:
             _logout(im)
 

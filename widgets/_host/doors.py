@@ -24,7 +24,6 @@ class World(Protocol):
     def connector(self, family: str, op: str, args: dict) -> object: ...
     def connector_rows(self, family: str, name: str) -> dict[str, dict]: ...
     def widget_rows(self, widget: str, collection: str) -> dict[str, dict]: ...
-    def media(self, inst: str, blob: str) -> dict: ...
 
 
 class Doors:
@@ -167,10 +166,7 @@ class Doors:
         return self.w.world.connector(family, op, args or {})
 
     def door_media(self, blob: str) -> dict:
-        if not any(blob == v or isinstance(v, list) and blob in v for c in part(self.m, "data", "collections")
-                   for row in self.rows(c).values() for v in row.values()):
-            raise Refused("no row of its own holds that blob")
-        return self.w.world.media(self.w.inst, blob)
+        return self.w.store.blobs.handle(self.w.inst, blob)
 
 
 def _list(rows: dict, where: dict | None = None, sort: str = "", limit: int = 200) -> list[dict]:

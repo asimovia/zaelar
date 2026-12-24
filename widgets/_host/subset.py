@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ast
 
-from widgets._host.ctx import HELPERS
+from widgets._host.ctx import HELPERS, NEEDS
 from widgets._host.schema import DATA
 
 #: standard modules, whole, but for the names of `CLOCKS`
@@ -101,3 +101,30 @@ def problems(tree: ast.Module, own: set[str] = frozenset()):
                 yield line, f"the attribute `{node.attr}`", "names with `__` are the interpreter's"
             elif node.attr in CLOCKS and not (isinstance(node.value, ast.Name) and node.value.id == "ctx"):
                 yield line, f"the clock `.{node.attr}`", "the instant is `ctx.now`"
+
+
+def kept_doors(tree: ast.Module, takes: dict[str, list[str]]):
+    """`(line, what, fix)` for each use of `ctx` the gate could not follow: a door is called where it is named, never kept in
+    a name or handed on, and `ctx` goes whole to a function of the package that calls it `ctx`. `takes`: function → its
+    parameters. The host refuses at run time all the same; this says it before the widget runs."""
+    plain = set()       # the nodes found in a place where they may be
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        f = n.func
+        if isinstance(f, ast.Attribute):
+            plain |= {id(f), id(f.value)} if isinstance(f.value, (ast.Name, ast.Call)) else {id(f)}
+        elif isinstance(f, ast.Name):
+            named = [*zip(n.args, takes.get(f.id, [])), *((k.value, k.arg) for k in n.keywords if f.id in takes)]
+            plain |= {id(a) for a, name in named if name == "ctx"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ctx":
+            plain.add(id(n.value))
+            if n.attr in NEEDS and id(n) not in plain:
+                yield n.lineno, f"the door `ctx.{n.attr}` kept in a name", f"call it where you name it: `ctx.{n.attr}(…)`"
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) \
+                and n.func.value.id == "ctx" and n.func.attr in ("rows", "widget") and id(n) not in plain:
+            yield n.lineno, f"`ctx.{n.func.attr}(…)` kept in a name", f"say what you do with them there: `ctx.{n.func.attr}(…).list()`"
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and n.id == "ctx" and isinstance(n.ctx, ast.Load) and id(n) not in plain:
+            yield n.lineno, "`ctx` kept in another name", "pass it to a function of your package whose parameter is `ctx`"
