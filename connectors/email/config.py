@@ -130,8 +130,7 @@ def signature_lines() -> list[str]:
 
 def signed(text: str) -> str:
     """A mail with his signature under it, as it leaves, after the delimiter of RFC 3676: who answers it may trim it by that."""
-    lines = signature_lines()
-    return text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines) if lines else text
+    return text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines) if (lines := signature_lines()) else text
 
 
 def mailbox():
