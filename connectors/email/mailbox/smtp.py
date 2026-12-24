@@ -62,6 +62,11 @@ class Uncertain(str):
     Trying it again could make two of it."""
 
 
+class Taken(str):
+    """The Message-ID of a mail the server took. `refused`: the recipients it did not take it for."""
+    refused: tuple = ()
+
+
 def _close_quietly(s) -> None:
     try:
         s.quit()
@@ -163,13 +168,13 @@ class _SmtpMixin:
         account = ingest.account_ref("email", getattr(self, "address", ""))
         t0 = _t.monotonic()
         op = "reply" if msg.get("In-Reply-To") else "send"
-        error, handed = None, []
+        error, handed, refused = None, [], {}
         try:
             s = self._connect_smtp()
             try:
                 self._smtp_login(s)
                 _tell_the_text(s, handed)
-                s.send_message(msg)
+                refused = s.send_message(msg) or {}
             finally:
                 _close_quietly(s)
         except Exception as e:
@@ -177,7 +182,9 @@ class _SmtpMixin:
         ms = int((_t.monotonic() - t0) * 1000)
         if error is None:
             _calls.sent("email", op, ok=True, ms=ms, to=msg.get("To"), mid=mid, account=account)
-            return True, mid
+            taken = Taken(mid)
+            taken.refused = tuple(refused) if isinstance(refused, dict) else ()
+            return True, taken
         _calls.sent("email", op, ok=False, ms=ms, to=msg.get("To"), error=error, mid=mid, account=account)
         unknown = handed and not isinstance(error, smtplib.SMTPResponseException)
         return False, (Uncertain if unknown else str)(str(error) or type(error).__name__)

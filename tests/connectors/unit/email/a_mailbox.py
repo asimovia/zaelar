@@ -41,8 +41,8 @@ class _Smtp(socketserver.StreamRequestHandler):
                     return
                 self.say("250 ok")
             elif word == "RCPT":
-                to.append(re.search("<(.*)>", line)[1])
-                self.say("550 nobody" if box.cut == "refuses who" else "250 ok")
+                to.append(re.search("<(.*)>", line, re.I)[1])
+                self.say("550 nobody" if box.cut == "refuses who" or to[-1] in box.unknown else "250 ok")
             elif word == "DATA":
                 self.say("354 go on")
                 text = b""
@@ -121,6 +121,7 @@ class ABox:
     def __init__(self, folders=FOLDERS, can=("MOVE", "UIDPLUS")):
         self.special, self.can, self.cut, self.keeps_sent = dict(folders), can, "", True
         self.folders = {name: {} for name in folders}
+        self.unknown = ()                           # who the server takes no mail for
         self.left, self._uid, self._servers = [], 0, []
         self.ports = [self._serve(kind) for kind in (_Imap, _Smtp)]
 

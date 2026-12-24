@@ -23,9 +23,13 @@ def _one(store, order="o1", of="", body=BODY):
     return store.outbox.prepare("w", order, "send_email", [("send", body)], 1, of)
 
 
+def _leaves(store, id, mark):
+    return store.outbox.reserve(id, store.outbox.read(id)["digest"], 2) and store.outbox.record(id, mark, 3)
+
+
 def _recorded(store, order="o1", of=""):
     [id] = _one(store, order, of)
-    assert store.outbox.reserve(id, store.outbox.read(id)["digest"], 2) and store.outbox.record(id, "<m@x>", 3)
+    assert _leaves(store, id, f"<{order}@x>")
     return id
 
 
@@ -56,7 +60,7 @@ def test_a_process_that_died_after_writing_it_down_leaves_it_uncertain(store):
     id, [waits] = _recorded(store), _one(store, "o2")
     assert store.outbox.woke(9) == 1
     assert [store.outbox.read(i)["state"] for i in (id, waits)] == [O.UNCERTAIN, O.PREPARED]
-    assert store.outbox.read(id)["mark"] == "<m@x>", "it can still be looked for"
+    assert store.outbox.read(id)["mark"] == "<o1@x>", "it can still be looked for"
 
 
 def test_an_uncertain_part_is_settled_by_what_is_found_and_never_by_what_is_not(store):
@@ -101,3 +105,129 @@ def test_a_file_waits_with_its_part(store):
     assert store.blobs.tidy("w", 100, 10) == 0
     store.outbox.cancel(id, 100)
     assert store.blobs.tidy("w", 105, 10) == 0 and store.blobs.tidy("w", 110, 10) == 1
+
+
+def test_a_draft_he_did_not_answer_about_gives_way_to_what_it_says_now(store):
+    [old] = _one(store, "o1", "d1")
+    [new] = _one(store, "o2", "d1", {**BODY, "body": "hi again"})
+    assert [store.outbox.read(i)["state"] for i in (old, new)] == [O.CANCELLED, O.PREPARED]
+    assert _one(store, "o2", "d1") == [new] and store.outbox.read(new)["state"] == O.PREPARED, "the same order takes nothing back"
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 3)
+    assert not _one(store, "o3", "d1") and store.outbox.read(new)["state"] == O.RESERVED, "he said yes to that one"
+
+
+@pytest.mark.parametrize("end, free", [(O.CANCELLED, True), (O.REJECTED, True), (O.UNCERTAIN, False), (O.ACCEPTED, False)])
+def test_sending_again_counts_once_only_if_it_may_have_left(store, end, free):
+    id = _recorded(store)
+    store.outbox.settle(id, O.UNCERTAIN, 4)
+    new = store.outbox.again(id, "o2", 5)
+    if end == O.CANCELLED:
+        assert store.outbox.cancel(new, 6)
+    else:
+        assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, end, 7)
+    assert store.outbox.again(id, "o2", 8) == new, "the same order, told twice"
+    assert bool(store.outbox.again(id, "o3", 8)) is free
+
+
+def _twice(store):
+    """One that ended unknown, and the one that sends it again."""
+    id = _recorded(store, of="d1")
+    store.outbox.settle(id, O.UNCERTAIN, 4)
+    return id, store.outbox.again(id, "o2", 5)
+
+
+def test_what_is_sent_again_is_the_same_mail_with_the_same_mark(store):
+    id, new = _twice(store)
+    assert store.outbox.read(new)["digest"] == store.outbox.read(id)["digest"]
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    with pytest.raises(ValueError):
+        store.outbox.record(new, "<other@x>", 6)
+    assert store.outbox.record(new, "<o1@x>", 6)
+
+
+def test_another_text_never_leaves_with_that_mark(store):
+    _twice(store)
+    [changed] = _one(store, "o3", "d2", {**BODY, "body": "something else"})
+    store.outbox.reserve(changed, store.outbox.read(changed)["digest"], 6)
+    with pytest.raises(ValueError):
+        store.outbox.record(changed, "<o1@x>", 6)
+    assert store.outbox.read(changed)["state"] == O.RESERVED and store.outbox.record(changed, "<o3@x>", 7)
+
+
+def test_one_that_no_longer_says_the_same_is_not_sent_again(store):
+    id, new = _twice(store)
+    store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    store.db.execute("UPDATE part SET body=? WHERE id=?", ('{"to": ["ana@example.invalid"], "subject": "hello", "body": "other"}', new))
+    with pytest.raises(ValueError):
+        store.outbox.record(new, "<o1@x>", 6)
+
+
+def test_after_one_refused_the_next_carries_the_same_mark(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.REJECTED, 6)
+    third = store.outbox.again(id, "o3", 7)
+    assert _leaves(store, third, "<o1@x>") and store.outbox.settle(third, O.UNCERTAIN, 8)
+    assert store.outbox.looked(id, True, 9)
+    assert [store.outbox.read(i)["state"] for i in (id, new, third)] == [O.ACCEPTED, O.REJECTED, O.ACCEPTED]
+
+
+def test_finding_it_accepts_the_two_that_carry_its_mark(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.settle(new, O.UNCERTAIN, 6)
+    other = _recorded(store, "o3")
+    store.outbox.settle(other, O.UNCERTAIN, 6)
+    assert store.outbox.looked(new, True, 7)
+    assert [store.outbox.read(i)["state"] for i in (id, new, other)] == [O.ACCEPTED, O.ACCEPTED, O.UNCERTAIN]
+
+
+def test_one_that_is_on_its_way_waits_for_its_own_answer(store):
+    id, new = _twice(store)
+    assert _leaves(store, new, "<o1@x>") and store.outbox.looked(id, True, 6) and not store.outbox.looked(new, True, 6)
+    assert store.outbox.read(new)["state"] == O.RECORDED and store.outbox.settle(new, O.REJECTED, 7)
+
+
+@pytest.mark.parametrize("yes", [False, True])
+def test_one_that_was_found_is_not_sent_again_after_all(store, yes):
+    id, new = _twice(store)
+    if yes:
+        store.outbox.reserve(new, store.outbox.read(new)["digest"], 6)
+    assert store.outbox.looked(id, True, 7) and store.outbox.read(new)["state"] == O.CANCELLED
+    assert not store.outbox.record(new, "<o1@x>", 8)
+
+
+def test_an_order_that_has_parts_may_also_send_one_again(store):
+    id = _recorded(store)
+    store.outbox.settle(id, O.UNCERTAIN, 4)
+    [other] = _one(store, "o2")
+    assert store.outbox.again(id, "o2", 5) not in ("", other)
+
+
+def test_an_accepted_part_says_who_it_was_refused_for(store):
+    id = _recorded(store)
+    assert store.outbox.settle(id, O.ACCEPTED, 4, refused=["bo@example.invalid"])
+    assert store.outbox.read(id)["refused"] == ["bo@example.invalid"] and store.outbox.read(_recorded(store, "o2"))["refused"] == []
+
+
+#: the table as the first engine that had one made it
+FIRST = """
+CREATE TABLE part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,
+  op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,
+  error TEXT NOT NULL, looked INTEGER, again TEXT UNIQUE, at INTEGER NOT NULL, UNIQUE (inst, ord, n));
+"""
+
+
+def test_a_store_made_before_the_table_changed_is_brought_up_to_date(tmp_path):
+    ids = itertools.count(1)
+    path = str(tmp_path / "w.db")
+    s = Store(path, lambda: f"p{next(ids)}")
+    s.commit("w", "c1", {("notes", "n1"): {"id": "n1", "rev": 1, "text": "mine"}}, [], {"ok": True})
+    s.db.executescript(f"DROP TABLE part; {FIRST} PRAGMA user_version=0;")
+    s.close()
+    made = set()
+    for _ in range(2):
+        s = Store(path, lambda: f"p{next(ids)}")
+        [id] = _one(s)
+        made.add(id)
+        assert s.outbox.read(id)["refused"] == [] and s.rows("w", "notes")["n1"]["text"] == "mine"
+        s.close()
+    assert len(made) == 1, "the second time what waits in it is still there"

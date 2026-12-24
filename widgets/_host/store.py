@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS undo (inst TEXT NOT NULL, call TEXT NOT NULL, act TEX
 CREATE TABLE IF NOT EXISTS done (inst TEXT NOT NULL, call TEXT NOT NULL, answer TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (inst, call));
 CREATE TABLE IF NOT EXISTS spoken (inst TEXT NOT NULL, at INTEGER NOT NULL);
 """
+#: What takes a store that exists to the tables as they are written now, in order; its `user_version` says how many it has had. A table
+#: that changes its shape adds its step here, in the same change. One that is already here is never edited.
+STEPS = ("DROP TABLE IF EXISTS part;",)          # nothing had written in it: `refused` came, and `again` stopped being unique
 
 
 def _alone(does):
@@ -41,7 +44,9 @@ class Store:
         self.mint, self.lock = mint, threading.RLock()
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.executescript(_TABLES + blobs.TABLE + outbox.TABLE)
+        [had] = self.db.execute("PRAGMA user_version").fetchone()
+        self.db.executescript(f"BEGIN IMMEDIATE; {''.join(STEPS[had:])} {_TABLES + blobs.TABLE + outbox.TABLE}"
+                              f" PRAGMA user_version={max(had, len(STEPS))}; COMMIT;")
         self.blobs = blobs.Blobs(self, Path(path).with_name("blobs"))
         self.outbox = outbox.Outbox(self)
 
