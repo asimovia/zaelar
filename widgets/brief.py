@@ -3,6 +3,8 @@
 # offers), read by the conversation's prefix and the worker's widgets family — and the offered-action helpers both
 # read a card by (`offered_by_screen`, `_payload_keys`).
 #
+import re
+
 from . import runtime
 
 
@@ -62,6 +64,17 @@ def _payload_keys(acts: dict) -> str:
 #: the longest an action's `hint` may be: a few words of what it does, read beside its name (CRIT-K7)
 HINT_MAX = 60
 
+#: the longest an action's `takes` may be: the fields it is called with, in the line every turn carries
+TAKES_MAX = 60
+
+
+def _takes(spec: dict) -> str:
+    """What the manifest says the action is called with, if it is that and nothing else: names of its own payload, «?» on what may be
+    left out, «…» when there are more. A manifest may be written by a model: any other text never reaches the prompt."""
+    said, pay = spec.get("takes"), spec.get("payload")
+    names = said.removesuffix(", …").split(", ") if isinstance(said, str) and len(said) <= TAKES_MAX and isinstance(pay, dict) else []
+    return said if names and all(re.fullmatch(r"[A-Za-z]\w*\??", n, re.ASCII) and n.removesuffix("?") in pay for n in names) else ""
+
 
 #: the mark of an action that is WORK (its manifest does not declare it `direct`): the manager names it, its fields are
 #: never offered, and `start_task` takes it with his words (C16)
@@ -108,7 +121,7 @@ def _offered_action_names(acts: dict, *, hints: bool = False, takes: bool = Fals
         mode = wactions.classify(spec, name)
         mark = WORK if not wactions.direct(spec, name, acts) else "(confirmar)" if mode == wactions.CONFIRM else ""
         hint = str(spec.get("hint") or "").strip()[:HINT_MAX] if hints else ""
-        fields = str(spec.get("takes") or "") if takes and mark != WORK else ""      # a task is not called with them
+        fields = _takes(spec) if takes and mark != WORK else ""      # a task is not called with them
         (work if mark == WORK else names).append(f"{name}{mark}" + (f"({fields})" if fields else "") + (f" ({hint})" if hint else ""))
     return names + work
 

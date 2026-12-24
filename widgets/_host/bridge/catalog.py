@@ -10,13 +10,13 @@ from pathlib import Path
 from conversation.ports import ADD, EDIT, REMOVE
 from widgets._host import schema as S
 from widgets._host.folder import MANIFEST, part
+from widgets.brief import TAKES_MAX
 
 ID_CLASS = dict(zip(S.DATA["done"]["rows.<collection>"]["values"], (ADD, EDIT, REMOVE)))      # what a row went through, in the core's classes
 MOUNTS = ("play", "resume")             # these verbs set something going again: he sees it
 STOP = "_stop"                          # the bridge's own act, for his «stop» of everything; no widget can declare the name
 UNDO = "undo"                           # the host's own act, in every widget that changes something
 PAIR_MAX = 31                           # `<inner id>.<act>`: the longest the present judge of his words answers whole
-TAKES_MAX = 60                          # the fields of one act, in the line every turn carries
 _WIDTH, _HEIGHT = 380, 300              # the size a card opens at, unless its smallest is bigger
 _AROUND_W, _AROUND_H = 32, 76           # what the card draws around the frame: its margins and its bar
 
