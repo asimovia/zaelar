@@ -46,6 +46,7 @@ def declared(*, at: str, dev: str = "", tab: str = "", ui: str = "", b: str = ""
         from voice.observer import emit
         state = "unknown" if row["behind"] is None else ("behind" if row["behind"] else "current")
         emit("client", f"ui {row['at']} · {state}", role="system", extra={"cat": "update", **row})
-    except Exception:  # noqa: BLE001 — a record that cannot be written never costs the client its page
-        pass
+    except Exception as e:  # noqa: BLE001 — a record that cannot be written never costs the client its page
+        from loguru import logger
+        logger.debug(f"update: the client's record was not written ({type(e).__name__})")
     return row

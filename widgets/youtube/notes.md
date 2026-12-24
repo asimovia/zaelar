@@ -50,13 +50,8 @@
   de código. No se tocó `data.py`/`widget.js`/`manifest.json`: no había un vídeo/id concreto en el ticket que
   exigiera lógica nueva, y el flujo de carga+autoplay+verificación (canal/fecha en pantalla) es genérico para
   cualquier búsqueda, incluida "Opel Frontera".
-- 2026-07-23 (activar sonido, Ricardo): petición de "activa el sonido y confirma que se refleja en el widget"
-  sobre el vídeo del Opel Frontera ya cargado. Verificado en `widgets/_data/youtube/state.json`: `muted=false`,
-  `volume=70`, `last_cmd="unmute"`, `cmd_seq=9` — el `unmute` ya se aplicó (vía `apply_action("unmute")`, el
-  mismo flujo de siempre) y `widget.js` ya lo refleja con el estado actual: botón "🔊 Sonido", overlay
-  "toca para activar el sonido" oculto (`E.unmuteHint.style.display` solo se muestra con `data.muted`) y
-  `vol 70` en vez de "silencio". No hizo falta ningún cambio de código: `data.py`/`widget.js`/`manifest.json`
-  sin tocar — el mecanismo de unmute+reflejo de estado ya cubre este caso.
+- 2026-07-23 (unmute): `unmute` sets `muted=false` and the card shows it — the sound button, the «tap to
+  unmute» hint hidden (shown only with `data.muted`), the volume instead of «muted».
 - 2026-07-23 (nueva acción "close"): pedido explícito de cerrar el vídeo cargado, asegurando que se detenga DE
   VERDAD en el navegador (no solo cambiar datos locales/el "espejo"). No existía ninguna data-op para descargar
   el vídeo ya cargado (solo play/pause/mute/…/restart). Añadida `apply_action("close")` en `data.py` (vacía

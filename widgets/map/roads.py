@@ -8,11 +8,13 @@ road lay at 5-16 m (median), 61 m at most; service roads and crossings at 5-53 m
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from pathlib import Path
 from math import atan2, cos, degrees, hypot, radians
 
 logger = logging.getLogger(__name__)
@@ -21,23 +23,10 @@ NEAR_M = 100                       # the route line to an item on the same road 
 STALE_DAYS = 30                    # a closure or a closed lane this long without a new version: drawn only
 
 # Kind → {drawn: hours it is drawn (None: while the source says active), said: hours it is said (0: never; None: while
-# active), loose: said with its direction unconfirmed}. Age is counted from the source's last version of the item.
-KINDS = {
-    "stopped": {"drawn": 6, "said": 2},          # median age 0.5 h: one of 5 h has almost surely moved on
-    "accident": {"drawn": 24, "said": 6},        # one of 15 h said aloud discredits the rest
-    "obstacle": {"drawn": 24, "said": 6},
-    "congestion": {"drawn": 6, "said": 1},
-    "closure": {"drawn": None, "said": None, "loose": True},   # a closed road matters whichever way it is said
-    "lane_closed": {"drawn": None, "said": None},
-    "camera": {"drawn": None, "said": None, "loose": True},    # a fixed camera watches the road: «on this road»
-    "camera_section": {"drawn": None, "said": None, "whole": True},   # its way is its from → to; his only with both its
-                                                                     # ends on the route: one off it never measures him
-    "works": {"drawn": None, "said": 0},
-    "weather": {"drawn": None, "said": 0},
-    "other": {"drawn": 24, "said": 0},
-    "place": {"drawn": None, "said": None, "reach": 3000},       # his saved place he asked to be told of (V2-980-T6):
-                                                                 # never a source, never avoided, said about 3 km ahead
-}
+# active), loose: said with its direction unconfirmed, what: how it is named to whoever reads what lies ahead, why:
+# the reason for its hours}, declared in `roads.json`. Age is counted from the source's last version of the item.
+_DATA = json.loads((Path(__file__).with_name("roads.json")).read_text(encoding="utf-8"))   # declared, not code
+KINDS = _DATA["kinds"]
 _ACTIVE_SAID = ("closure", "lane_closed")        # said while active, up to STALE_DAYS since their last version
 
 # Coarse outlines (lat, lon), ±10 km: what decides which source covers a stretch, and where no source does.
@@ -73,6 +62,7 @@ def _stamp(text):
         try:
             return datetime.strptime(str(text).strip(), "%a, %d %b %Y %H:%M:%S %Z").timestamp()
         except ValueError:
+            logger.debug("roads: a source's time %r reads as no time", text)   # the item stays, its age unknown
             return None
 
 
@@ -124,12 +114,7 @@ def _run(f):
     return _bearing(pts[0], pts[1]) if len(pts) == 2 and pts[0] != pts[1] and f.get("@ends") else None
 
 
-_DGT_KIND = {"vehicleStuck": "stopped", "brokenDownVehicle": "stopped", "vehicleOnFire": "accident",
-             "accident": "accident", "roadClosed": "closure", "carriagewayClosures": "closure",
-             "laneClosures": "lane_closed", "singleAlternateLineTraffic": "lane_closed", "narrowLanes": "lane_closed",
-             "doNotUseSpecifiedLanesOrCarriageways": "lane_closed", "lanesDeviated": "lane_closed",
-             "slowTraffic": "congestion", "queuingTraffic": "congestion", "stationaryTraffic": "congestion",
-             "heavyTraffic": "congestion", "roadworks": "works", "snowploughsInUse": "works", "poorEnvironment": "weather"}
+_DGT_KIND = _DATA["dgt"]          # the national feed's own event codes → the kind (`roads.json`)
 _DGT_FAMILY = (("Accident", "accident"), ("VehicleObstruction", "stopped"), ("AbnormalTraffic", "congestion"),
                ("Obstruction", "obstacle"), ("Maintenance", "works"), ("Roadworks", "works"),
                ("Environment", "weather"), ("Winter", "weather"), ("Weather", "weather"))
@@ -174,7 +159,7 @@ def read_cameras(text):
                "detail": "average speed" if section else "fixed"}
 
 
-_SCT_KIND = {"Retenció": "congestion", "Accident": "accident", "Obstacle": "obstacle"}
+_SCT_KIND = _DATA["sct"]          # the Catalan feed's own event codes → the kind (`roads.json`)
 
 
 def read_sct(text):
