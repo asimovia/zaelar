@@ -3,6 +3,7 @@
     prepared → reserved → recorded → accepted → verified
         ↘ cancelled ↙         ↘ rejected
                               ↘ uncertain → accepted, when what was looked for is found
+                                         ↘ ended, by his word: nobody ever knew
 
 `recorded` is written before the network is touched, with the id the mail will carry. So a part that was recorded and never
 answered may have left: it is `uncertain`, never `rejected`, and nothing here sends it again. Only his express order does, once.
@@ -13,10 +14,10 @@ import hashlib
 import json
 
 PREPARED, RESERVED, RECORDED, ACCEPTED, VERIFIED = "prepared", "reserved", "recorded", "accepted", "verified"
-CANCELLED, REJECTED, UNCERTAIN = "cancelled", "rejected", "uncertain"
+CANCELLED, REJECTED, UNCERTAIN, ENDED = "cancelled", "rejected", "uncertain", "ended"
 #: state → the states it may come from. What is not here does not happen: a late receipt never takes back an acceptance
-FROM = {RESERVED: (PREPARED,), RECORDED: (RESERVED,), CANCELLED: (PREPARED, RESERVED), ACCEPTED: (RECORDED, UNCERTAIN),
-        REJECTED: (RECORDED,), UNCERTAIN: (RECORDED,), VERIFIED: (ACCEPTED,)}
+FROM = {RESERVED: (PREPARED,), RECORDED: (RESERVED,), CANCELLED: (PREPARED, RESERVED), ACCEPTED: (RECORDED, UNCERTAIN, ENDED),
+        REJECTED: (RECORDED,), UNCERTAIN: (RECORDED,), VERIFIED: (ACCEPTED,), ENDED: (UNCERTAIN,)}
 #: what is still to be settled, as SQL says it
 OPEN = ", ".join(f"'{s}'" for s in (PREPARED, RESERVED, RECORDED, UNCERTAIN))
 TABLE = """
@@ -48,7 +49,7 @@ class Outbox:
                 ids = [id for id, in db.execute("SELECT id FROM part WHERE inst=? AND ord=? ORDER BY n", (inst, order))]
                 if of and not ids:
                     db.execute("UPDATE part SET state=?, at=? WHERE inst=? AND of=? AND state=?", (CANCELLED, now, inst, of, PREPARED))
-                busy = of and db.execute(f"SELECT 1 FROM part WHERE inst=? AND of=? AND state NOT IN {_NOTHING_LEFT}", (inst, of)).fetchone()
+                busy = of and db.execute(f"SELECT 1 FROM part WHERE inst=? AND of=? AND state NOT IN {_NOTHING_LEFT} AND state!='{ENDED}'", (inst, of)).fetchone()
                 if not ids and not busy:
                     ids = [self._new(inst, order, n, act, op, of, body, now) for n, (op, body) in enumerate(parts)]
                 db.execute("COMMIT")
@@ -137,6 +138,22 @@ class Outbox:
             with self.store.lock:
                 self.store.db.execute("UPDATE part SET looked=? WHERE id=? AND state=?", (now, id, UNCERTAIN))
         return False
+
+    def end(self, id: str, counted: bool, now: int) -> bool:
+        """His word on one nobody knows about: he counts it as sent, or drops it. What was kept to send it and its draft are let go, a
+        second try that waits is cancelled, and it is still not said that it arrived or did not. A late receipt is taken."""
+        with self.store.lock:
+            db = self.store.db
+            same = [i for i, in db.execute("SELECT id FROM part WHERE state=? AND mark=(SELECT mark FROM part WHERE id=? AND state=?)", (UNCERTAIN, id, UNCERTAIN))]
+            on_its_way = db.execute(f"SELECT 1 FROM part WHERE state=? AND again IN ({', '.join('?' * len(same))})", (RECORDED, *same)).fetchone()
+            if not same or on_its_way:
+                return False
+            for i in same:
+                self._move(i, ENDED, now, error="counted" if counted else "dropped")
+                self._let_go(i, ENDED)
+                for other, in db.execute("SELECT id FROM part WHERE again=?", (i,)).fetchall():
+                    self._move(other, CANCELLED, now)
+            return True
 
     def again(self, id: str, order: str, now: int) -> str:
         """His express order to send an uncertain one again, knowing it may arrive twice: a new part, once, and never of one

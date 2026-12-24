@@ -161,6 +161,44 @@ def test_a_second_try_that_was_not_needed_does_not_leave_and_he_hears_it(world, 
     assert (new, O.CANCELLED) in world.events
 
 
+@pytest.mark.parametrize("counted, word", [(True, "counted"), (False, "dropped")])
+def test_his_word_ends_one_nobody_knows_about(world, counted, word):
+    id = world.unknown("loses the text")
+    new = world.again(id)
+    assert sends.end(world.live, id, counted)
+    box = world.live.rows.outbox
+    assert (world.state(id), box.read(id)["error"], world.state(new)) == (O.ENDED, word, O.CANCELLED)
+    assert box.leaving(new)[1] is None and world.again(id, "o3") == "", "nothing is kept to send it with"
+    said = len(world.heard)
+    assert world.beat(sends.LOOKS[-1]) == 0 and len(world.heard) == said and world.box.left == [], "nor looked for, nor said again"
+    assert not sends.end(world.live, id, counted) and {(id, O.ENDED), (new, O.CANCELLED)} <= set(world.events)
+    assert sends.came(world.live, id, O.ACCEPTED) and world.state(id) == O.ACCEPTED, "a late receipt is taken"
+
+
+def test_only_one_nobody_knows_about_is_ended_by_his_word(world):
+    waits = world.ask()
+    assert not sends.end(world.live, waits, False) and world.state(waits) == O.PREPARED
+    world.yes(waits)
+    assert not sends.end(world.live, waits, False) and world.beat() and not sends.end(world.live, waits, True)
+    assert world.state(waits) == O.ACCEPTED
+
+
+def test_one_is_not_ended_while_its_second_try_is_on_its_way(world):
+    id = world.unknown("loses the text")
+    new = world.again(id)
+    assert world.yes(new) == "" and not sends.end(world.live, id, False) and world.beat()
+    assert world.state(new) == O.ACCEPTED and len(world.box.left) == 1
+
+
+def test_a_draft_goes_free_when_he_ends_what_it_sent(world):
+    box = world.live.rows.outbox
+    make = lambda order: box.prepare("email", order, "send_email", [("send", {**MAIL, "account": None})], world.clock, of="draft-1")
+    [id] = make("o1")
+    world.box.cut = "loses the text"
+    assert world.yes(id) == "" and world.beat() and make("o2") == [], "it may have left"
+    assert sends.end(world.live, id, False) and len(make("o3")) == 1
+
+
 def test_with_no_answer_it_is_unknown_and_a_late_one_is_taken(world):
     id = world.ask()
     world.yes(id)

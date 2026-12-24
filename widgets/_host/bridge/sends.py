@@ -75,7 +75,7 @@ def leave(live, id: str, lane: str) -> str:
     if not box.record(id, mark, now, mail):
         return "not_waiting"
     live.settle()
-    door.leave(door.SEND, {"platform": it_is(it), "lane": lane, "ref": id, "to": ", ".join(it["part"]["to"]), "text": it["part"]["body"],
+    door.leave(door.SEND, {"platform": it_is(it), "lane": lane, "ref": id, "to": ", ".join(it["part"]["to"]), "cc": it["part"]["cc"], "text": it["part"]["body"],
                            "subject": it["part"]["subject"], "accountId": ingest.account_ref("email", _from(mail)), "mid": mark, "mail": mail})
     return ""
 
@@ -158,13 +158,25 @@ def _sought(live, it: dict) -> bool:
     box, mb = live.rows.outbox, config.mailbox()
     if mb is None or it["part"]["account"] and it["part"]["account"].casefold() != mb.address.casefold():
         return False
-    before = {p["id"]: p["state"] for p in box.of(live.inner)}
-    if not box.looked(it["id"], mb.was_sent(it["mark"]), now):
-        return False
-    moved = {p["id"]: p["state"] for p in box.of(live.inner) if before.get(p["id"]) != p["state"]}
+    moved = _moved(live, lambda: box.looked(it["id"], mb.was_sent(it["mark"]), now))
     for other in moved:
         _told(live, other, say=("sent_not_again" if O.CANCELLED in moved.values() else "sent_after_all") if other == it["id"] else "")
-    return True
+    return bool(moved)
+
+
+def _moved(live, what) -> dict[str, str]:
+    """The parts that `what` left in another state, and which."""
+    before = {p["id"]: p["state"] for p in live.rows.outbox.of(live.inner)}
+    what()
+    return {p["id"]: p["state"] for p in live.rows.outbox.of(live.inner) if before.get(p["id"]) != p["state"]}
+
+
+def end(live, id: str, counted: bool) -> bool:
+    """His word on one nobody knows about: `counted` as sent, or dropped."""
+    moved = _moved(live, lambda: live.rows.outbox.end(id, counted, live.now()))
+    for other in moved:
+        _told(live, other)
+    return bool(moved)
 
 
 def _told(live, id: str, why: str = "", say: str = "") -> str:
