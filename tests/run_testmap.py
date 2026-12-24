@@ -3462,12 +3462,10 @@ DOMAINS: list[dict] = [
                 "tests/browser/unit/agenda/test_what_needs_permission_and_what_does_not.py"]},
         {"id": "4.174", "title": "Un aviso de datos durante el montaje de la app se aplaza, no se pierde",
             "ch": UNIT, "paths": ["tests/browser/e2e/widgets/test_a_data_push_during_a_mount_is_not_lost.py"]},
-        # V2-613 — los DOS widgets piloto del seam ctx.t/ctx.lang: timer (strings propias, `add_to_playlist`-style
-        # "TEMPORIZADOR"/"Pausar"/"Cancelar" ahora vía bundle) y clock (día/mes vía Intl.DateTimeFormat(ctx.lang),
+        # V2-613 — el widget piloto del seam ctx.lang: clock (día/mes vía Intl.DateTimeFormat(ctx.lang),
         # nunca una plantilla de palabras traducidas — el orden ES/EN de una fecha difiere, no solo las palabras).
-        {"id": "4.127", "title": "Widgets piloto de i18n: timer (ctx.t) y clock (ctx.lang + Intl)",
-            "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_follows_the_operators_language.py",
-                                  "tests/browser/unit/clock/test_the_clock_reads_the_operators_locale.py"]},
+        {"id": "4.127", "title": "Widget piloto de i18n: clock (ctx.lang + Intl)",
+            "ch": UNIT, "paths": ["tests/browser/unit/clock/test_the_clock_reads_the_operators_locale.py"]},
         # The Energy gauge (2026-08-13): an engine ran out of energy mid-task and the only sign was a banner,
         # with no prior view of how much was left. This pins the SCALE — fixed slots and a variable value per
         # tick, with the colour tied to CAPACITY rather than balance so it does not change as you spend — one
@@ -6106,14 +6104,11 @@ DOMAINS: list[dict] = [
         {"id": "4.467", "title": "A search app shows its own state or an empty one: no request fetches nothing, no "
                                   "place reads his state or asks, and the header ends (V2-877 #12)",
             "ch": UNIT, "paths": ["tests/browser/unit/search/test_a_search_card_shows_its_own_state.py"]},
-        # V2-876 P-30…P-33 — agenda, timer and clock RENDERED in the phone card at 393×852.
+        # V2-876 P-30…P-33 — agenda and clock RENDERED in the phone card at 393×852.
         {"id": "4.468", "title": "The agenda fits the hand: one control row at 393pt with the title on its own line, week "
                                   "titles that wrap, the first hour whole, the day opening on the earlier of now and the "
                                   "first appointment, a localised reminder, a 44pt bell, no internal list id (V2-876)",
             "ch": UNIT, "paths": ["tests/browser/unit/phone_apps/test_the_agenda_fits_the_hand.py"]},
-        {"id": "4.463", "title": "The timer fits the hand and declares its data API: sans tabular digits ≥40px, no dots, "
-                                  "its own starts with nothing set, pause/cancel at 44pt, set/start/pause/reset declared",
-            "ch": UNIT, "paths": ["tests/browser/unit/phone_apps/test_the_timer_fits_the_hand.py"]},
         {"id": "4.499", "title": "The rest of the apps fit the hand (V2-876 T5): the messages header is one row with its "
                                   "channels and plug folded into ⋯, Images never repeats its name, unconnected Photos has "
                                   "one primary action, a blank Document offers the request that fills it, the contact "
@@ -6160,10 +6155,8 @@ DOMAINS: list[dict] = [
         # V2-879 — a card act that did nothing is never reported done. Disarmed 2026-11-11 (the funnel keeps the card's
         # answer / the catalogue names acts only / the timer's end state reads `present`) → red, each in its own file.
         {"id": "4.472", "title": "A app act whose call fills none of its declared slots and changes nothing is NOT done "
-                                  "(V2-879): `timer.set {minutes}` / `{duration}` come back as `slots_unfilled` naming "
-                                  "`seconds`, the turn says the refusal in his language (es/en; ja on the base pack), "
-                                  "never «Listo»; `{seconds}` starts it and meets its declared end state (`running`); a "
-                                  "running timer is never zeroed by a set that names no time (refused before it runs); a handler that reads "
+                                  "(V2-879): `timer.set_timer {minutes}` / `{duration}` come back as `slots_unfilled` naming "
+                                  "`seconds`, and what he had running is left as it was; a handler that reads "
                                   "an undeclared key (`documento.append {text}`) keeps working; an empty call is the "
                                   "handler's business",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_an_act_that_fills_no_slot_is_not_done.py"]},
@@ -6207,18 +6200,13 @@ DOMAINS: list[dict] = [
         # Disarmed 2026-12-03 (the manifest of origin/main, `criteria` declaring {changes, excluded}) → 6 red.
         {"id": "4.740", "title": "A `criteria` call the results sheet accepts is one its manifest declares: the payload lists every field the handler keeps, the seed of a brief (housing en, a vet es, a bare goal) and the worker's `{hard}` fill declared slots, and the funnel keeps the answer of a seed whose view did not move; a call in another vocabulary is still `slots_unfilled`",
             "ch": UNIT, "paths": ["tests/browser/unit/results/test_a_criteria_call_the_sheet_accepts_is_one_it_declares.py"]},
-        {"id": "4.513", "title": "The timer's phase is what each screen's countdown shows (V2-884 C8 step 5): the card says `phase` (idle · running · paused · finished) and `label` after every paint — finished the second its own count reaches zero, while the store still says running; `set`/`pause`/`start`/`reset` are `?ordered` on each screen until it acks (the phase follows both `running` and the target); two screen pairs; disarmed → red",
-            "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_reports_its_phase.py"]},
+        # V2-981 — disarmed 2026-12-24 (each line of `_host/bridge` named in the PR) → red, one test each.
+        {"id": "4.513", "title": "A contract widget lives in the present engine by its bridge (V2-981-T3), the timer in it: his words find a row by its name and ask which when there are two, what is said done says what was done, with nothing set no order says yes, a clock rings once with its name after a restart too, one that was lost is written again and one cancelled from outside goes in silence, an undo brings back the row with its clock, what the old card was counting goes on, and a widget that cannot be read takes no other with it",
+            "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_lives_in_the_present_engine.py"]},
         {"id": "4.474", "title": "The empty act is a class (V2-879): `imagenes.add {images}` (declared `items`) answered "
                                   "ok over an unchanged app and now comes back `slots_unfilled`; the declared key adds "
                                   "and stands",
             "ch": UNIT, "paths": ["tests/browser/unit/imagenes/test_an_add_in_another_vocabulary_is_not_done.py"]},
-        # V2-879 O6 — disarmed 2026-11-11 (the timer manifest without `present.mount`) → red.
-        {"id": "4.475", "title": "A countdown his turn sets comes on screen (V2-879 O6): `timer.set`/`start` declare "
-                                  "`present.mount`, so the turn's one door brings the app for them (es/en/ja words "
-                                  "that never name the app) and only once; `pause`/`reset` stay controls and a show "
-                                  "on them is a drag",
-            "ch": UNIT, "paths": ["tests/browser/unit/timer/test_a_countdown_set_by_his_turn_comes_on_screen.py"]},
         # V2-879 O1 — disarmed 2026-11-11 (`what_it_fills` ignores `fills` / `judge_free` keeps every place / `rows`
         # never read) → red, each in its own file.
         {"id": "4.476", "title": "A map show that carries only its modifiers is NOT done (V2-879 O1): `show`/`add` "

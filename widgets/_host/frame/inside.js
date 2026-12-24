@@ -47,7 +47,7 @@ export function start(render) {
   function heard({ data: m }) {
     if (m.theme) {
       for (const [name, colour] of Object.entries(m.theme)) document.documentElement.style.setProperty(name, colour)
-      document.documentElement.style.colorScheme = m.dark ? "dark" : "light"
+      document.body.style.colorScheme = m.dark ? "dark" : "light"
     }
     if (m.words) { words = m.words; host.lang = document.documentElement.lang = m.lang }
     if ("data" in m) last = m.data
@@ -65,12 +65,17 @@ export function start(render) {
     port.onmessage = heard
     port.postMessage({ ready: true })
   })
+  function sideways(e) {
+    for (; e && e !== document.body; e = e.parentElement) if (e.matches("input, canvas") || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible") return true
+    return false
+  }
   addEventListener("resize", () => { if (host.size !== size()) paint() })
-  // A swipe that begins at an edge of the screen belongs to the desk: the page hears it, since a frame keeps its touches.
-  for (const kind of ["touchstart", "touchend"]) {
+  // A swipe over a widget is the desk's too: the page hears it, since a frame keeps its touches, and
+  // whether what is under the finger moves sideways by itself.
+  for (const kind of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
     addEventListener(kind, (e) => {
       const p = e.changedTouches[0]
-      port?.postMessage({ touch: kind, x: p.clientX, y: p.clientY })
+      port?.postMessage({ touch: kind, x: p.clientX, y: p.clientY, own: kind === "touchstart" && sideways(e.target) })
     }, { passive: true, capture: true })
   }
 }

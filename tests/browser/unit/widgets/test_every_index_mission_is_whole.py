@@ -15,7 +15,7 @@ def _missions() -> list[tuple[str, str]]:
 
 #: widgets whose first sentence the index still cuts — each one changes only with a routing measure that wins, so the
 #: list may only shrink (V2-980-T8: messaging and documento left it measured; the rest tied or lost)
-STILL_CUT = {"archivos", "contactos", "fotos", "markets", "navegador", "results", "search", "stories", "timer"}
+STILL_CUT = {"archivos", "contactos", "fotos", "markets", "navegador", "results", "search", "stories"}
 
 
 def _cut() -> set[str]:

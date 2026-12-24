@@ -119,7 +119,9 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
 
     V2-965 P2 took TEN agenda acts out — every act on an appointment names it by `meetingId`, every task act by
     `taskId` — and put TWO in: `show_tasks` names its list by the list's id under `list` (the collection's id key), and
-    `invite` names WHO gets it (`ref: who`, open) while its meeting, optional, is a `meetingId`."""
+    `invite` names WHO gets it (`ref: who`, open) while its meeting, optional, is a `meetingId`.
+
+    A widget of the contract (V2-981) is not compared: the bridge writes the `ref` of each of its acts, by rule."""
     from widgets import runtime
 
     def sufijo_solo(wid: str, action: str):
@@ -132,7 +134,7 @@ def test_ninguna_otra_accion_del_catalogo_cambia_de_respuesta():
     # V2-965 P2 added THREE, one batch: music names a search result by its `uri` and a queued song by its `query`
     # (what the free player's queue holds) — keys that do not end in `id`, so each declares `ref`.
     cambian = []
-    for w in sorted(x.get("id") for x in runtime.catalog() if isinstance(x, dict) and x.get("id")):
+    for w in sorted(x.get("id") for x in runtime.catalog() if isinstance(x, dict) and x.get("id") and not x.get("contract")):
         for a in ((runtime.get(w) or {}).get("actions") or {}):
             if sufijo_solo(w, a) != refs.id_field_for_action(w, a):
                 cambian.append((w, a))

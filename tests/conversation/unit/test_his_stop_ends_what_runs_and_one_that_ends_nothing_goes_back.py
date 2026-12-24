@@ -1,8 +1,8 @@
 """His stop ends what runs, by what the widget DECLARES it ends, and a stop that ends nothing goes back to the model.
 
   · a widget's reported field may declare what his stop of it means (`state.report.<field>.stop = {act, when}`): the
-    timer's `phase` declares `pause` while `running`. ONE reader (`state_render.stops_now`) says what holds NOW;
-  · FRONT names it on the state line (`phase=running (stop: pause)`), so the model sees what «stop» ends there;
+    timer's `active` declares `pause` while it is true. ONE reader (`state_render.stops_now`) says what holds NOW;
+  · FRONT names it on the state line (`active (stop: pause)`), so the model sees what «stop» ends there;
   · the host's stop of everything (`all`) runs it at the door every tap takes, beside what sounds (a producer is the
     suspension's, never stopped twice); `media` stops only what sounds; each answers HOW MANY things it ended;
   · a stop other than voice alone that ended nothing — no line of ours cut, the host's count zero — is handed back to the model
@@ -27,34 +27,33 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_the_timer_declares_what_his_stop_ends():
-    from widgets import state_decl
-    man = json.loads((ROOT / "widgets/timer/manifest.json").read_text())
-    assert state_decl.stop_of(man["state"]["report"]["phase"]) == ("pause", "running")
+    from widgets import paths, state_decl
+    man = paths.manifest(str(ROOT / "widgets/timer"))
+    assert state_decl.stop_of(man["state"]["report"]["active"]) == ("pause", True)
     assert state_decl.problem(man) is None
 
 
 def _surface(monkeypatch, fields, app="timer"):
+    """The state the timer's host says, as no screen reports it: a contract widget's screen only paints."""
     from widgets import state_render
-    monkeypatch.setattr(state_render, "read", lambda a, instance=None, dev=None: {"declared": True, "surfaces": [
-        {"dev": "d1", "instance": app, "visible": True, "fields": dict(fields), "pending": [], "unknown": [],
-         "facts": [], "away": True, "at": 1}]} if a == app else {"declared": False, "surfaces": []})
+    monkeypatch.setattr(state_render, "ordered", lambda a, *_, **__: dict(fields) if a == app else {})
     return state_render
 
 
 def test_one_reader_says_what_his_stop_ends_now(monkeypatch):
-    sr = _surface(monkeypatch, {"phase": "running", "label": ""})
-    assert sr.stops_now("timer") == [("timer", "pause", "phase=running")]
-    sr = _surface(monkeypatch, {"phase": "paused", "label": ""})
+    sr = _surface(monkeypatch, {"active": True, "running": 1})
+    assert sr.stops_now("timer") == [("timer", "pause", "active=True")]
+    sr = _surface(monkeypatch, {"active": False, "running": 0})
     assert sr.stops_now("timer") == []
 
 
 def test_front_names_the_declared_stop_where_it_holds():
     from widgets import state_decl, state_render
     spec = state_decl.report_fields(state_decl.of("timer"))
-    run = {"fields": {"phase": "running", "label": ""}, "pending": [], "unknown": []}
-    paused = {"fields": {"phase": "paused", "label": ""}, "pending": [], "unknown": []}
-    assert [b[1] for b in state_render._bits(spec, run)] == ["phase=running (stop: pause)"]
-    assert [b[1] for b in state_render._bits(spec, paused)] == ["phase=paused"]
+    run = {"fields": {"active": True}, "pending": [], "unknown": [], "ordered": {}}
+    paused = {"fields": {"active": False}, "pending": [], "unknown": [], "ordered": {}}
+    assert [b[1] for b in state_render._bits(spec, run)] == ["active (stop: pause)"]
+    assert [b[1] for b in state_render._bits(spec, paused)] == []
 
 
 def test_the_hosts_stop_runs_the_declared_stop_and_counts_it(monkeypatch):
@@ -69,8 +68,8 @@ def test_the_hosts_stop_runs_the_declared_stop_and_counts_it(monkeypatch):
     monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "timer"}, {"id": "youtube"}])
     monkeypatch.setattr(producers, "all_specs", lambda: {"youtube": {}})
     monkeypatch.setattr(data_ops, "dispatch_and_report", dispatch)
-    sr = _surface(monkeypatch, {"phase": "running"})
-    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "phase=running")] if app == "timer"
+    sr = _surface(monkeypatch, {"active": True})
+    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "active=True")] if app == "timer"
                         else [("youtube", "pause", "playing=True")])
     assert asyncio.run(stops._declared()) == 1 and ran == [("timer", "pause")]     # the producer is the suspension's
 
@@ -141,15 +140,15 @@ def test_a_stop_that_ended_something_or_cannot_tell_stands(store, ended):
 def test_a_close_never_hides_a_running_countdown(monkeypatch):
     from nucleo.conversation_host import acts
     from widgets import producers
-    sr = _surface(monkeypatch, {"phase": "running"})
+    sr = _surface(monkeypatch, {"active": True})
     monkeypatch.setattr(producers, "all_specs", lambda: {"youtube": {}})
-    assert acts._live_work(["timer"]) == ["timer: phase=running"]
+    assert acts._live_work(["timer"]) == ["timer: active=True"]
     monkeypatch.setattr(sr, "stops_now", lambda app: [("youtube", "pause", "playing=True")] if app == "youtube" else [])
     assert acts._live_work(["youtube"]) == []                              # what sounds stops with its card
     monkeypatch.setattr(acts, "_open", lambda: ["timer"])
-    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "phase=running")] if app == "timer" else [])
+    monkeypatch.setattr(sr, "stops_now", lambda app: [("timer", "pause", "active=True")] if app == "timer" else [])
     got = acts._canvas("close", {"widget": "timer"}, "turn:w0")
-    assert got.status == "failed" and got.data["reason"] == "live_work" and got.data["tasks"] == ["timer: phase=running"]
+    assert got.status == "failed" and got.data["reason"] == "live_work" and got.data["tasks"] == ["timer: active=True"]
 
 
 def test_stopping_what_plays_never_stops_a_countdown_he_did_not_name(monkeypatch):

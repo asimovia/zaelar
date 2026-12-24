@@ -62,6 +62,23 @@ class Widget:
             return {"ok": False, "error": "bad_fields", "facts": {"why": str(e)}}
         return self.once(call, name, args, CHANGES if spec["effect"] == "write" else ASKS, now, "act_s", spec)
 
+    def trial(self, name: str, fields: dict, now: int) -> tuple[dict, dict]:
+        """What the act would answer and change, with nothing kept."""
+        spec = part(self.manifest, "acts", name)
+        try:
+            args = fitted(spec.get("in", {}), fields, True, f"the act `{name}`")
+        except ValueError as e:
+            return {"ok": False, "error": "bad_fields", "facts": {"why": str(e)}}, {}
+        with self.turn:
+            doors = Doors(self, CHANGES if spec["effect"] == "write" else ASKS, now)
+            try:
+                got = self.read(self.run(name, args, doors, S.FLOORS["act_s"][0]), spec, name)
+            except Broken as e:
+                return {"ok": False, "error": "broken", "facts": {"why": str(e)}}, {}
+        if got.get("ok") and not self.proved(spec, doors):
+            return {"ok": False, "error": "not_done"}, {}
+        return got, doors.changes
+
     def undo(self, call: str, now: int) -> bool:
         """Takes back what an act changed, its alarms with it, and tells the widget. False when it is too late."""
         with self.turn:

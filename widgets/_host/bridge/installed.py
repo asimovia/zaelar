@@ -1,0 +1,295 @@
+"""One installed widget, answering the questions the present core asks a card by name (`HOOKS`)."""
+from __future__ import annotations
+
+import os
+import shutil
+import time
+
+from loguru import logger
+
+from widgets._host import schema as S
+from widgets._host.bridge import alarms, before, catalog, told
+from widgets._host.folder import MANIFEST, part
+from widgets._host.host import Widget
+from widgets._host.store import Store
+
+HOOKS = ("view_data", "apply_action", "ref_index", "facts", "surface_acts", "spec_call", "would_refuse", "blank")
+NO_ROW = "none"                         # an id nobody has: the widget says in its own words that there is none
+_COPIED = ("id", "rev")
+
+
+def _stamp(folder: str) -> tuple:
+    return tuple(sorted((p, os.path.getmtime(os.path.join(d, p))) for d, _, names in os.walk(folder) for p in names if "__pycache__" not in d))
+
+
+class Live:
+    def __init__(self, inner: str, folder: str, place: str):
+        from nucleo.runtime_ids import new_id
+        from widgets import store
+        self.inner, self.folder, self.place, self.stamp = inner, folder, place, _stamp(folder)
+        self.lock = store.mutating(inner)               # the card's own lock: every action already comes holding it
+        path = os.path.join(place, "rows.db")
+        self.new = not os.path.exists(path)
+        self.rows = Store(path, lambda: new_id(inner[:3]))
+        self.widget = Widget(folder, self.rows, inner)
+        self.man = self.widget.manifest
+        self.colls = list(part(self.man, "data", "collections"))
+        self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
+        with self.lock:
+            if self.new:
+                self._bring()
+            self.settle()
+
+    def stale(self, folder: str) -> bool:
+        return folder != self.folder or not os.path.exists(os.path.join(self.place, "rows.db")) or (
+            os.path.getmtime(os.path.join(folder, MANIFEST)) != dict(self.stamp).get(MANIFEST))
+
+    def close(self) -> None:
+        self.widget.close()
+        self.rows.db.close()
+
+    def _bring(self) -> None:
+        """What he had in the card this one takes the place of, once; the old file stays beside, as it was."""
+        from widgets import store
+        old = before.OLD.get(self.inner)
+        kept = os.path.join(self.place, "state.json")
+        if old and os.path.isfile(kept):
+            shutil.copy2(kept, os.path.join(self.place, "before_contract.json"))
+            for act, fields in old(store.load(self.inner, {}), int(time.time())):
+                if not (got := self.widget.act(act, fields, int(time.time()))).get("ok"):
+                    logger.warning(f"widgets: {self.inner} did not take what the old card held: {got}")
+
+    def now(self) -> int:
+        from config import settings
+        from i18n import runtime
+        self.widget.zone, self.widget.lang = settings.user_zone() or "UTC", runtime.active_code() or "en"
+        return int(time.time())
+
+    # ── after each change ────────────────────────────────────────────────────────────────────────────────────────
+
+    def settle(self) -> None:
+        """What a change leaves to do: its clocks, what it says, and the copy the present core reads."""
+        from widgets import store
+        now = self.now()
+        jobs: dict[str, int] = {}
+        for _ in range(3):                              # a cancelled alarm is told to the widget, which may set another
+            jobs, cancelled = alarms.follow(self.inner, self.rows.rows(self.inner, "_alarms"), self.name)
+            for a in cancelled:
+                event = {"type": "time.cancelled", "key": a["id"], "facts": a["facts"]}
+                self.widget.deliver(event, now, f"cancelled:{a['id']}:{a['at']}:{a['rev']}", ("_alarms", a["id"]))
+            if not cancelled:
+                break
+        store.save(self.inner, self.copy(now, jobs))
+        self.tell(now)
+
+    def copy(self, now: int, jobs: dict[str, int]) -> dict:
+        pending = self.rows.rows(self.inner, "_alarms").values()
+        return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.colls},
+                "_alarms": [{"id": a["id"], "at": a["at"], "label": a["label"] or self.name(a), "job": jobs.get(a["id"])} for a in pending],
+                "_state": self.widget.state(now) if part(self.man, "state") else {}}
+
+    def tell(self, now: int) -> None:
+        for number, _, kind, body in self.rows.waiting():
+            if kind == "say":
+                told.tell(self.name(), self.inner, number, body, now, lambda n=number: self.rows.delivered(n))
+            else:                                       # an event for other widgets, or the end of a job: nobody listens yet
+                self.rows.delivered(number)
+
+    def name(self, _alarm: dict | None = None) -> str:
+        return (self.widget.packs.get(self.widget.lang) or self.widget.packs["en"])["name"]
+
+    def alarm(self, id: str) -> dict | None:
+        return self.rows.rows(self.inner, "_alarms").get(id)
+
+    def beat(self, at: int) -> None:
+        """An alarm is due. The scheduler counts whole seconds and may be a little early: it is as if it were time."""
+        with self.lock:
+            self.widget.beat(max(self.now(), at))
+            self.settle()
+
+    def keep_up(self) -> bool:
+        """Now and then: a clock that is missing, an alarm whose time went by and nobody brought, a sentence still to be told.
+        False when there was nothing to look at."""
+        due = self.rows.rows(self.inner, "_alarms").values()
+        if not due and not self.rows.waiting():
+            return False
+        with self.lock:
+            now = self.now()
+            if any(a["at"] < now - alarms.LATE_S and not alarms.waits(self.inner, a) for a in due):
+                self.widget.beat(now)
+            self.settle()
+        return True
+
+    # ── what an act is about ─────────────────────────────────────────────────────────────────────────────────────
+
+    def calls(self, action: str, payload: dict) -> tuple[list[dict], dict | None]:
+        """The fields of each call this order is, or the refusal. Without a row, it is the only one there can be; his «stop» reaches
+        all that run; any other asks which."""
+        act = self.man["acts"].get(action)
+        if not act:
+            return [], self.said({"ok": False, "error": "no_act"})
+        key, coll = catalog.id_field(act)
+        payload = dict(payload or {})
+        if key and payload.get(key) is None:            # his words come under the name the generated manifest gave it
+            payload[key] = payload.get(catalog.ref_key(self.man, coll)[0])
+        fields = {n: _read(S.parse_type(t), payload.get(n)) for n, t in act.get("in", {}).items()}
+        if not key or S.parse_type(act["in"][key]).optional and fields[key] is None:
+            return [fields], None
+        rows = self.rows.rows(self.inner, coll)
+        if fields[key] is not None:
+            named = str(fields[key]).casefold()
+            same = [i for i, r in rows.items() if i == fields[key]] or [
+                i for i, r in rows.items() if named == str(r.get(self.label(coll)) or "").casefold()]
+            return [{**fields, key: i} for i in same[:1]] or [fields], None
+        tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in rows}
+        can = [i for i, got in tried.items() if got.get("ok") or got.get("error") == "bad_fields"]
+        if len(can) == 1 or can and action == catalog.stop_act(self.man):
+            return [{**fields, key: i} for i in can], None
+        if can:
+            return [], self.which(coll, [rows[i] for i in can])
+        first = next(iter(tried.values()), None) or self.widget.trial(action, {**fields, key: NO_ROW}, self.now())[0]
+        return [], self.said(first)
+
+    def label(self, coll: str) -> str:
+        return catalog.label_field(part(self.man, "data", "collections", coll))
+
+    def which(self, coll: str, rows: list[dict]) -> dict:
+        from widgets import contract
+        rows = self.index(coll, rows)
+        said = [r["label"] for r in rows]
+        if len(set(said)) < len(said):                  # two alike are told apart by what they hold
+            said = [f"{r['label']} ({r['hint']})" for r in rows]
+        return {"ok": False, "error": contract.SELECTOR_MISSING, **contract.ASKS_WHICH, "message": contract._spoken("; ".join(said[:5])),
+                "options": [f"{r['label']} ({r['hint']})" for r in rows]}
+
+    def said(self, got: dict) -> dict:
+        """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""
+        facts = got.get("facts") or {}
+        if got.get("ok"):
+            return {"ok": True, **facts}
+        packs = self.widget.packs
+        words = part(packs.get(self.widget.lang) or {}, "errors").get(got["error"]) or part(packs["en"], "errors").get(got["error"])
+        if not words:
+            logger.warning(f"widgets: {self.inner} did not do it: {got}")
+        return {"ok": False, "error": got["error"], **({"message": words} if words else {}), **({"detail": facts["why"]} if "why" in facts else {})}
+
+    # ── the questions by name ────────────────────────────────────────────────────────────────────────────────────
+
+    def view_data(self, q: str = "") -> dict:
+        return self.widget.view(self.now(), {})
+
+    def apply_action(self, action: str, payload: dict) -> dict:
+        action = self.said_as.get(action, action)
+        with self.lock:
+            now = self.now()
+            if action == catalog.UNDO:
+                got = self.undo(now)
+            else:
+                calls, refused = self.calls(action, payload)
+                if refused:
+                    return refused
+                group = self.rows.mint()
+                done = [self.widget.act(action, f, now, f"{group}/{n}") for n, f in enumerate(calls)]
+                got = self.said(next((d for d in done if not d.get("ok")), done[0]))
+                if len(done) > 1 and got["ok"]:
+                    got = {"ok": True, "n": len(done)}
+                if got["ok"] and self.man["acts"][action]["effect"] == "write":
+                    got = {"ok": True, "did": self.hint(action), **got}      # «done» alone was told as a countdown that had ended
+            self.settle()
+            return got
+
+    def undo(self, now: int) -> dict:
+        """The last order that changed something here, all of it."""
+        act, calls = self.rows.last(self.inner)
+        before = self.named()
+        back = [self.widget.undo(c, now) for c in calls]
+        if not any(back):
+            return {"ok": False, "error": "nothing_to_undo"}
+        after = self.named()                            # what it left, by name: «undone» alone was taken for the act itself, done again
+        there = {"there_again": [n for i, n in after.items() if i not in before], "gone": [n for i, n in before.items() if i not in after]}
+        return {"ok": True, "undone": self.hint(act), "n": sum(back), **{k: v for k, v in there.items() if v}}
+
+    def named(self) -> dict[str, str]:
+        return {r["id"]: r["label"] for r in self.ref_index()}
+
+    def hint(self, act: str) -> str:
+        return part(self.widget.packs["en"], "acts", act).get("hint", act)
+
+    def would_refuse(self, action: str, payload: dict) -> dict | None:
+        action = self.said_as.get(action, action)
+        act = self.man["acts"].get(action)
+        if not act or act["effect"] == "read":
+            return None
+        with self.lock:
+            calls, refused = self.calls(action, payload)
+            if refused:
+                return refused
+            got = next((g for f in calls if not (g := self.widget.trial(action, f, self.now())[0]).get("ok")), None)
+            return got and self.said(got)
+
+    def spec_call(self, action: str, payload: dict):
+        """The same call, with the row it is about and the revision it will leave: what is read afterwards to know it was done."""
+        action = self.said_as.get(action, action)
+        act = self.man["acts"].get(action)
+        key, coll = catalog.id_field(act) if act else ("", "")
+        if not key:
+            return action, payload
+        with self.lock:
+            out = []
+            for fields in self.calls(action, payload)[0]:
+                _, changes = self.widget.trial(action, fields, self.now())
+                row = changes.get((coll, fields[key]))
+                out.append({**payload, **{k: v for k, v in fields.items() if v is not None}, **({"rev": row["rev"]} if row else {})})
+        return action, out[0] if len(out) == 1 else out or payload
+
+    def ref_index(self) -> list[dict]:
+        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))]
+
+    def index(self, coll: str, rows: list[dict]) -> list[dict]:
+        """The rows as he may name them, the oldest first, with what tells two alike apart."""
+        spec = part(self.man, "data", "collections", coll)["fields"]
+        kinds = {n: S.parse_type(f["type"] if isinstance(f, dict) else f).name for n, f in spec.items()}
+        key, _ = catalog.ref_key(self.man, coll)
+        one = part(self.widget.packs.get(self.widget.lang) or self.widget.packs["en"], "collections", coll).get("one", coll)
+        says = self.label(coll)
+        return [{"id": r["id"], "field": key, "label": str(r.get(says) or one), "no": n,
+                 "hint": ", ".join(f"{f} {_short(kinds[f], r[f])}" for f in spec if f != says and r.get(f) is not None)}
+                for n, r in enumerate(rows, 1)]
+
+    def facts(self, order: dict, known: dict, data: dict) -> dict:
+        return dict(data.get("_state") or {})
+
+    def surface_acts(self, data: dict) -> bool:
+        return False                                    # its state is the host's: a screen only paints it
+
+    def blank(self) -> dict:
+        """His reset: every row goes, but those of a collection that is his."""
+        with self.lock:
+            colls = part(self.man, "data", "collections")
+            gone = {(c, i): None for c in colls if not colls[c].get("his") for i in self.rows.rows(self.inner, c)}
+            gone.update({("_alarms", i): None for i in self.rows.rows(self.inner, "_alarms")})
+            if gone:
+                self.rows.commit(self.inner, self.rows.mint(), gone, [], {"ok": True})
+            self.settle()
+            return self.copy(self.now(), {})
+
+
+def _read(t: S.Type, value):
+    """A value as whoever fills a form writes it, in its declared type when it plainly is one."""
+    if isinstance(value, str):
+        value = value.strip()
+        if not value and t.optional or not value and t.name == "id":
+            return None
+        if t.name in ("int", "duration", "time") and value.lstrip("-").isdigit():
+            return int(value)
+    if isinstance(value, float) and value.is_integer() and t.name in ("int", "duration", "time"):
+        return int(value)
+    return value
+
+
+def _short(kind: str, value) -> str:
+    if kind == "time":
+        return time.strftime("%H:%M:%S", time.localtime(value))
+    if kind == "duration":
+        return f"{value // 60}:{value % 60:02d}"
+    return str(value)[:40]

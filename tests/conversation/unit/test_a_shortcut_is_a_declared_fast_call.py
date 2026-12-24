@@ -30,8 +30,8 @@ def test_every_row_of_the_pack_is_a_declared_fast_call(code):
 def test_a_call_its_manifest_does_not_make_fast_is_never_a_row():
     assert "not direct" in shortcut.problem("widget_action", {"widget": "agenda", "action": "clear_all"})
     assert "not direct" in shortcut.problem("widget_action", {"widget": "agenda", "action": "invite"})
-    assert "fills" in shortcut.problem("widget_action", {"widget": "timer", "action": "set"})
-    assert shortcut.problem("widget_action", {"widget": "timer", "action": "set", "payload": {"seconds": 60}}) == ""
+    assert "fills" in shortcut.problem("widget_action", {"widget": "timer", "action": "set_timer"})
+    assert shortcut.problem("widget_action", {"widget": "timer", "action": "set_timer", "payload": {"seconds": 60}}) == ""
     assert "declares no" in shortcut.problem("widget_action", {"widget": "timer", "action": "w9"})
     assert "not a declared" in shortcut.problem("start_task", {"request": "w1"})
     assert "not a declared" in shortcut.problem("send_message", {"to": "w2", "text": "w3"})
@@ -56,7 +56,7 @@ def test_a_bare_stop_or_a_negated_phrase_is_never_a_row(code):
 def test_an_ambiguous_stop_of_the_timer_is_the_reversible_act():
     es, en = shortcut.rows(shortcut.pack("es")), shortcut.rows(shortcut.pack("en"))
     pause = {"tool": "widget_action", "args": {"widget": "timer", "action": "pause"}}
-    reset = {"tool": "widget_action", "args": {"widget": "timer", "action": "reset"}}
+    reset = {"tool": "widget_action", "args": {"widget": "timer", "action": "remove_timer"}}
     assert es["para el temporizador"] == pause and en["stop the timer"] == pause
     assert es["quita el temporizador"] == reset and en["cancel the timer"] == reset
     assert es["cierra el temporizador"]["tool"] == "close_widget"           # closing the card is its own words

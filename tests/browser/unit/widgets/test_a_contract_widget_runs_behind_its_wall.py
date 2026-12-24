@@ -21,6 +21,7 @@ from widgets._host.runner import Broken, Runner
 from widgets._host.store import Store
 
 PILOTS = Path(__file__).parent / "contract_pilots"
+TIMER = Path(__file__).resolve().parents[4] / "widgets/timer"
 NOW = 1_800_000_000
 walled = pytest.mark.skipif(sys.platform != "darwin" and not (sys.platform == "linux" and os.geteuid() == 0),
                             reason="no wall on this system without root")
@@ -33,7 +34,7 @@ def store(tmp_path):
 
 @pytest.fixture
 def timer(store):
-    w = Widget(PILOTS / "timer", store, "timer", lang="es")
+    w = Widget(TIMER, store, "timer", lang="es")
     yield w
     w.close()
 
@@ -46,7 +47,7 @@ def test_a_timer_is_set_held_resumed_and_rings(timer, store):
     assert timer.act("set_timer", {"seconds": 90, "label": "pasta"}, NOW)["ok"]
     id = _only(timer)["id"]
     assert store.rows("timer", "_alarms")[id]["at"] == NOW + 90
-    assert timer.state(NOW) == {"active": True, "running": 1}
+    assert timer.state(NOW) == {"active": True, "running": 1, "held": 0}
     assert timer.act("pause", {"id": id}, NOW + 30)["ok"] and not store.rows("timer", "_alarms")
     assert timer.act("resume", {"id": id}, NOW + 60)["ok"]
     due = store.rows("timer", "_alarms")[id]
@@ -72,7 +73,7 @@ def test_the_same_order_twice_is_done_once_and_two_orders_are_two(timer):
 
 def test_what_is_not_true_is_never_said_done(timer, store):
     timer.act("set_timer", {"seconds": 60}, NOW)
-    assert timer.act("stop", {"id": "nobody"}, NOW) == {"ok": False, "error": "not_done"}
+    assert timer.act("stop", {"id": "nobody"}, NOW) == {"ok": False, "error": "no_timer"}
     assert timer.act("set_timer", {"seconds": "ten"}, NOW)["error"] == "bad_fields"
     assert timer.act("explode", {}, NOW)["error"] == "no_act"
     assert len(timer.view(NOW)["timers"]) == len(store.rows("timer", "_alarms")) == 1
@@ -80,11 +81,19 @@ def test_what_is_not_true_is_never_said_done(timer, store):
 
 def _changed(tmp_path, old, new):
     root = tmp_path / "w"
-    shutil.copytree(PILOTS / "timer", root)
+    shutil.copytree(TIMER, root)
     text = (root / "logic.py").read_text()
     assert old in text
     (root / "logic.py").write_text(text.replace(old, new, 1))
     return root
+
+
+def test_a_done_that_did_not_happen_is_refused(tmp_path, store):
+    w = Widget(_changed(tmp_path, "    ctx.rows(\"timers\").delete(id)\n    return", "    return"), store, "timer")
+    w.act("set_timer", {"seconds": 60}, NOW)
+    got = w.act("stop", {"id": _only(w)["id"]}, NOW)
+    w.close()
+    assert got == {"ok": False, "error": "not_done"} and len(store.rows("timer", "_alarms")) == 1
 
 
 def test_a_call_that_breaks_halfway_leaves_nothing(tmp_path, store):
@@ -111,7 +120,7 @@ def test_a_folder_the_gate_refuses_is_not_a_widget(tmp_path, store):
 
 
 def test_two_installations_share_no_row(store):
-    one, two = (Widget(PILOTS / "timer", store, inst) for inst in ("timer", "timer2"))
+    one, two = (Widget(TIMER, store, inst) for inst in ("timer", "timer2"))
     one.act("set_timer", {"seconds": 60}, NOW)
     assert two.view(NOW)["timers"] == [] and len(one.view(NOW)["timers"]) == 1
     one.close(), two.close()
@@ -162,7 +171,7 @@ def test_an_alarm_that_is_due_rings_once_and_is_gone(timer, store):
     timer.beat(NOW + 95)
     timer.beat(NOW + 96)
     assert [kind for _, _, kind, _ in store.waiting()] == ["say"]
-    assert not store.rows("timer", "_alarms") and timer.state(NOW + 96) == {"active": False, "running": 0}
+    assert not store.rows("timer", "_alarms") and timer.state(NOW + 96) == {"active": False, "running": 0, "held": 0}
 
 
 def test_an_alarm_waits_for_a_widget_that_breaks(tmp_path, store):

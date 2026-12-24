@@ -30,20 +30,17 @@ of a hidden list here.
 """
 from __future__ import annotations
 
-import json
 import os
 
 from loguru import logger
 
-from . import store
+from . import paths, store
 from . import hooks
 
 
 def _manifest(widget_id: str) -> dict:
     try:
-        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), widget_id, "manifest.json")
-        with open(p, encoding="utf-8") as f:
-            return json.load(f) or {}
+        return paths.manifest(os.path.join(paths.BUILTIN_ROOT, widget_id)) or {}
     except Exception:
         return {}
 

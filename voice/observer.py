@@ -379,8 +379,9 @@ def emit(kind: str, label: str, text: str = "", role: str = "", extra: dict | No
             _e = extra or {}
             # …and the ACTION and its payload: two different ops of one card within 150 ms are not a flood (a turn
             # of five calls lost its move of the whole piano series from the audit, 20261014-121305-en).
-            # V2-884: …and the screen, the instance and the state it reports — two screens are two reports, not a flood.
-            k = (kind, label, *(str(_e.get(f) or "") for f in ("id", "src", "action", "dev", "instance")), repr(_e.get("payload"))[:240], repr(_e.get("changed"))[:240])
+            # V2-884: …and the screen, the instance and the state it reports — two screens are two reports, not a flood;
+            # and the revision: a second change of its data in that time was never told, and the screen kept the first (V2-981).
+            k = (kind, label, *(str(_e.get(f) or "") for f in ("id", "src", "action", "dev", "instance", "rev")), repr(_e.get("payload"))[:240], repr(_e.get("changed"))[:240])
         else:
             k = (kind, label)
         if ts - _dedup.get(k, -1e9) < 150:

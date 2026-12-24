@@ -169,19 +169,20 @@ def test_a_courtesy_lot_is_said_once_and_the_bar_stays_normal(no_credit, monkeyp
 
 def test_a_widget_action_works_without_a_lease_and_none_hangs(runstate, no_credit):
     from widgets import server_api
-    from widgets.timer import data as timer
+    from widgets._host import bridge
     _deny()
-    timer.apply_action("reset", {})
+    timer = bridge.live("timer")
+    timer.blank()
     try:
         async def go():
-            set_ = await asyncio.wait_for(server_api._dispatch("timer", "set", {"seconds": 600}), 5)
-            reset = await asyncio.wait_for(server_api._dispatch("timer", "reset", {}), 5)
+            set_ = await asyncio.wait_for(server_api._dispatch("timer", "set_timer", {"seconds": 600}), 5)
+            reset = await asyncio.wait_for(server_api._dispatch("timer", "remove_timer", {}), 5)
             return set_, reset
         set_, reset = asyncio.run(go())
         assert set_.get("ok") is True and reset.get("ok") is not False, (set_, reset)
-        assert timer.view_data()["running"] is False, "the stop by hand did not reach the card"
+        assert not timer.view_data()["timers"], "the stop by hand did not reach the card"
     finally:
-        timer.apply_action("reset", {})
+        timer.blank()
 
 
 def _body(resp) -> dict:

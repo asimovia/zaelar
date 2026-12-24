@@ -33,7 +33,8 @@ _OTHER_KEY = {
 
 
 def _finds() -> list[tuple[str, str]]:
-    return sorted((str(m.get("id")), a) for m in runtime.catalog() for a in (m.get("actions") or {})
+    """A widget of the contract is not here: its reads answer declared facts, and its own gate and host hold them to it (V2-981)."""
+    return sorted((str(m.get("id")), a) for m in runtime.catalog() if not m.get("contract") for a in (m.get("actions") or {})
                   if effects.OUTPUT_ANSWER in effects.of(str(m.get("id")), a))
 
 

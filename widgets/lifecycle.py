@@ -112,7 +112,7 @@ def restorable_ids() -> list[str]:
         names = set()
     out = []
     for wid in sorted(names | set(hidden.ids())):
-        if not os.path.isfile(os.path.join(paths.BUILTIN_ROOT, wid, "manifest.json")):
+        if not paths.declares(os.path.join(paths.BUILTIN_ROOT, wid)):
             continue
         if wid in hidden.ids() or os.path.isfile(os.path.join(gen, wid, "manifest.json")):
             out.append(wid)
@@ -146,7 +146,7 @@ async def restore_widget(widget_id: str, src: str = "system") -> dict:
     if not wid:
         return {"ok": False, "error": "empty id"}
     shipped = os.path.join(paths.BUILTIN_ROOT, wid)
-    if not os.path.isfile(os.path.join(shipped, "manifest.json")):
+    if not paths.declares(shipped):
         return {"ok": False, "id": wid, "error": "no shipped version to restore to"}
     fork = os.path.join(paths.generated_root(), wid)
     had_fork = os.path.isdir(fork)

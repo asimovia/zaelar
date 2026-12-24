@@ -1,8 +1,8 @@
 """A card minimised or in a hidden tab says what it knows and nothing it guessed (plan estado-UI V3–V6).
 
-Minimising is CSS only: the card stays mounted, takes its data and reports. Four cards said wrong things meanwhile —
+Minimising is CSS only: the card stays mounted, takes its data and reports. Three cards said wrong things meanwhile —
 the sheet reported the last heading of a page nobody saw (V3), the gallery reported nothing at all (V4: only its
-resize observer spoke), the timer's face fell behind counting ticks a hidden tab throttles (V5), and the map reported
+resize observer spoke), and the map reported
 a zoom fitted to a size it guessed (V6). RENDERED: the real cards through the real reporter, hidden with
 `display:none` as the desk does. Disarms: each card's old line → red.
 """
@@ -57,15 +57,6 @@ def test_a_hidden_gallery_still_says_what_it_holds(card_page, tmp_store):  # noq
     assert said and said[-1]["filter"] == "montaña", f"a hidden gallery said nothing: {said}"
 
 
-def test_a_hidden_timer_counts_by_the_clock(card_page, tmp_store):  # noqa: F811
-    card_page.clock.install()
-    mount(card_page, "timer", {"remaining": 10, "target_seconds": 10, "label": "pasta", "running": True,
-                               "finished": False, "_rev": 1}, DEV)
-    card_page.clock.fast_forward(8000)               # a throttled tab: eight seconds pass, the interval fires once
-    shown = card_page.evaluate("() => document.getElementById('w').textContent")
-    assert "0min 02s" in shown, f"the face counted ticks, not the clock: {shown!r}"
-
-
 def test_a_hidden_map_does_not_say_a_zoom_it_guessed(card_page, tmp_store):  # noqa: F811
     d = {"places": [{"name": "Casa Lumbre", "lat": 40.41, "lon": -3.70}, {"name": "Bar Uno", "lat": 40.42, "lon": -3.71}],
          "selected": 1}
@@ -76,4 +67,3 @@ def test_a_hidden_map_does_not_say_a_zoom_it_guessed(card_page, tmp_store):  # n
     push(card_page, {**d, "selected": 2, "_rev": 2})
     last = _patches(card_page)[-1]
     assert last["selected"] == "Bar Uno" and "zoom" not in last, f"a hidden map said a zoom it guessed: {last}"
-

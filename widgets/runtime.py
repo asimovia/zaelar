@@ -2,7 +2,6 @@
 # in the browser. The ONLY thing the rest of the app talks to for widgets — isolated from the voice core.
 import difflib
 import functools
-import json
 import os
 import re
 import time
@@ -47,8 +46,8 @@ def _scanned() -> tuple:
         return _scan["rows"]
     rows = []
     for name, folder in paths.iter_folders():
-        man = os.path.join(folder, "manifest.json")
-        js = os.path.join(folder, "widget.js")
+        man = paths.declares(folder)
+        js = os.path.join(folder, "view.js" if man.endswith(paths.CONTRACT) else "widget.js")
         # A widget needs BOTH a manifest AND a widget.js to be usable. A folder with only a manifest is debris from
         # a generation that died half-way — skipping it keeps broken widgets OUT of the catalog + the brain's brief,
         # so a failed build can never poison show()/identify() ("a widget must not break the rest of the system").
@@ -88,7 +87,7 @@ def catalog() -> list[dict]:
             continue
         try:
             from widgets import aliases as _aliases
-            out.append(_aliases.overlaid(json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))))
+            out.append(_aliases.overlaid(paths.manifest(folder)))
         except Exception:
             pass
         else:

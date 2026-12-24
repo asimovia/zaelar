@@ -94,6 +94,12 @@ class Store:
             raise
         return (got[0], [{"collection": coll, "id": id} for coll, id, _, _ in rows]) if whole else None
 
+    def last(self, inst: str) -> tuple[str, list[str]]:
+        """The act of the last order that may be undone, and its calls: an order that reached several rows is `<order>/<n>` for each."""
+        got = self.db.execute("SELECT call, act FROM undo WHERE inst=? ORDER BY rowid DESC", (inst,)).fetchall()
+        order = got[0][0].partition("/")[0] if got else ""
+        return (got[0][1] if got else ""), [c for c, _ in got if c.partition("/")[0] == order]
+
     def waiting(self) -> list[tuple[int, str, str, dict]]:
         """What was committed and is still to be delivered: `(number, installation, kind, body)`, in order."""
         return [(n, i, k, json.loads(b)) for n, i, k, b in self.db.execute("SELECT seq, inst, kind, body FROM outgoing ORDER BY seq")]

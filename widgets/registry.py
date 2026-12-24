@@ -42,6 +42,12 @@ def _norm_aliases(seq) -> list[str]:
     return out[:64]
 
 
+def _contract_names(wid: str) -> dict:
+    """A widget of the contract carries its own name in each language (`i18n/<language>.json`)."""
+    from . import runtime
+    return (runtime.get(wid) or {}).get("names") or {}
+
+
 def display_name(kind: str, wid: str, fallback: str) -> str:
     """The name the operator READS for this piece, in their own language (V2-694).
 
@@ -57,6 +63,8 @@ def display_name(kind: str, wid: str, fallback: str) -> str:
     """
     try:
         from i18n import runtime as _i18n
+        if kind == "widgets" and (own := _contract_names(wid).get(_i18n.active_code())):
+            return own
         return _i18n.text(f"{kind}.{wid}.name", fallback) or fallback
     except Exception:  # noqa: BLE001 — an unreadable bundle names the widget as its manifest does, never crashes
         return fallback

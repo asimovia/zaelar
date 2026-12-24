@@ -771,7 +771,7 @@
    "tool": "widget_action",
    "args": {
     "widget": "timer",
-    "action": "reset"
+    "action": "remove_timer"
    }
   },
   {
@@ -783,7 +783,7 @@
    "tool": "widget_action",
    "args": {
     "widget": "timer",
-    "action": "start"
+    "action": "resume"
    }
   }
  ],

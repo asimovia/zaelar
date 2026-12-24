@@ -96,10 +96,11 @@ def _registered() -> list[tuple[str, str]]:
                     isinstance(t, ast.Name) and t.id == "ID_PREFIXES" for t in (n.targets if isinstance(n, ast.Assign)
                                                                                  else [n.target])):
                 out += [(k.value, rel) for k in n.value.keys if isinstance(k, ast.Constant)]
-    for man in sorted(ENGINE.glob("widgets/*/manifest.json")):
-        m = json.loads(man.read_text(encoding="utf-8"))
+    from widgets import paths
+    for wid in sorted(paths.shipped()):
+        m = paths.manifest(str(ENGINE / "widgets" / wid))
         cols = m.get("collections") or (m.get("protocol") or {}).get("collections") or {}
-        out += [(str(c["prefix"]), f"{man.parent.name}.{k}") for k, c in (cols if isinstance(cols, dict) else {}).items()
+        out += [(str(c["prefix"]), f"{wid}.{k}") for k, c in (cols if isinstance(cols, dict) else {}).items()
                 if isinstance(c, dict) and c.get("prefix")]
     return out
 
