@@ -34,6 +34,7 @@
     "prefs_notes": "list",
     "published": "str",
     "quality": "int",
+    "search_order": "str",
     "search_query": "str",
     "search_results": "list",
     "searched_at": "int",

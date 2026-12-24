@@ -182,3 +182,56 @@
   match 20-30 ms after a 60-200 ms preparation, once per route (here, by `tracemalloc`; not yet on a 2 GB machine).
 - Limits: SCT's «Creixent/Decreixent» needs the kilometre point along the route, which the router does not give: its
   way stays unconfirmed. Mobile cameras: no official source. Waze and Google: not used.
+
+## 2026-12-24 V2-980-T6 · his places, saved from where he is and said on the way
+
+- `learn` gains `here`. `here` takes the trip's last beat (`navigation.where_he_is`) only when
+  he is stopped (the screen beats when he stops, under 1 m/s — read off his metres along the route over 5 s when the browser gives no speed, and unknown is never stopped —, at most every 15 s, and always when he moves again,
+  over 2 m/s) or it is at most 20 s
+  old (`FRESH_S`); otherwise refused and said as it is: no exact position right now, nothing saved (`here_unknown`; a
+  stopped browser that sends no new fix is told the same, never «when you stop»); with no trip, refused and said (the engine's
+  own `here` is rounded to ~1 km: no point to save). The place he asked for goes to disk; the trip's position stays
+  in memory.
+- With no name of his, the place takes the road's (`stop_on`, «Parada en la A-2»), numbered when taken («… 2»),
+  never asked; no reverse geocoder (it would send his exact position to a third party). It keeps the way the route
+  ran there (`way`), compared on the way with the route's (`roads._way`): the area across the motorway is not his.
+- Whether a place is said on the way is his setting, its own act `place_voice` (class `set`, like `guidance_voice`:
+  reversible, it changes nothing else of the place) — `tell_place` / `quiet_place`, by its saved id or its saved
+  name; a name he has not saved is refused and said (`place_not_saved`). `learn` never sets it: a place saved with
+  `here` is told, any other not until he asks; its receipt's `told_on_route` says which. Measured: a `tell` inside
+  `learn` came false unasked in 4 of 56 calls, and the «did he ask?» reader, which sees only `widget.act` ids, gave
+  «no me avises de X» to no name of an edit act (`place_alert` read it as `forget`).
+- Open, until V2-980-T11 lands: the act ids say neither object nor effect, and the reader picks by id. «Guárdame esta
+  área de servicio» reaches `learn` 0–1 of 8 (it goes to `archivos.save_document`); `save_place` / `forget_place` /
+  `clear_shown` take it 8 of 8 with every negative still none. The rename goes in its own change, with the agenda's
+  kept-names migration made one piece of `widgets/` for both — never a copy.
+- Ahead (`beside.places`): a place with `tell` within 400 m of the line (`PLACE_M`; service areas lie 100–400 m off),
+  ahead of him and not against his way is its own item (`kind: place`, its row in `KINDS` with its reach, 3 km);
+  never within 500 m (`ENDS_M`) of the route's start, its end or his destination. Not a row of `SOURCES`: no gap, and
+  T7 never avoids one. His question lists it as «his saved place «X»».
+- The screen says it once, alone, about 3 km ahead, through `announce` kind `place` (`silenced_by: muted`): his mute
+  keeps it quiet, never grouped with an alert.
+- On the card each saved place has its notice toggle (`mapnotice`, `aria-pressed`, «Aviso al pasar: activado /
+  desactivado»), which calls `tell_place` / `quiet_place` with its `placeId`: the way that always reaches. The two
+  acts' `done_when` read the place's row (`tell` as asked), so quieting a quiet place is done, as `guidance_voice` is.
+- Limits by voice, measured by text with the real model, both in the core's choice of act, not in the map: in
+  Spanish «no me avises de la gasolinera» reaches no map act (0 of 4: it writes a rule, `set_rule`) and «avísame al
+  pasar por casa de Ana» neither (0 of 4: `start_task`, or it asks where); in English «don't tell me about the petrol
+  station» calls nothing (0 of 10), and «tell me when I pass Ana's house» calls `tell_place` 8 of 10 but answers
+  «you've just passed Ana's house» in 7 of those 8, the receipt saying it is a setting for later trips.
+- A place saved by its address or a pin carries no way (only `here` knows which way he was going): with its notice
+  on it is said from either carriageway. His answer gives a place of his by its name and distance only.
+- Stopped, the screen beats every 30 s and the engine takes a stop as where he is only while its last beat is at
+  most 60 s old (`STOP_S`): a locked screen, and he drove off, is refused and said. A state beat that fails (a
+  tunnel, or refused) is sent again: the first at once, then at most every 5 s, one at a time. The 30 s beats read no source before its period (a good
+  read holds 180 s; a failed one is tried again after 30 s, as before).
+- A place saved with `here` keeps its `way` (null off the line) and no address: its row in the saved list says «Guardado
+  donde estabas» / «Saved where you were», so a wrong one is seen and removed or edited there. The road is not on the
+  row (only in an auto name, «Parada en la A-9»).
+- Limits by voice, measured by text with the real model: what was saved is not always heard (a success receipt
+  carries no fixed line — the core keeps `say` for refusals — and about 8 of 35 answers to a `here` save said it is
+  where he is); «guarda la casa de Ana» with no address, on a trip, saved his position under that name 2 of 16 times
+  in English (0 of 8 in Spanish, one more try refused for a stale beat). The engine-wide fix (a success's own line)
+  is written as a requirement of the new engine.
+- Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
+  today); written as a limit.

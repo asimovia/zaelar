@@ -38,7 +38,7 @@ def row(tmp_path, monkeypatch):
     monkeypatch.setenv("ZAELAR_DB", str(tmp_path / "zaelar.db"))
     memdb.reset_db()
     memdb.get_db()
-    monkeypatch.setattr(asked_last, "last", lambda ask_id: True)
+    monkeypatch.setattr(asked_last, "last", lambda ask_id, **_: True)   # the question is the last one asked
     ts.task_put({"id": "w-1", "title": "a route widget", "goal": "a route widget", "state": "running",
                  "created_at": int(time.time())})
 
