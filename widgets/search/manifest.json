@@ -8,7 +8,7 @@
   "licence": "SUL-1.0",
   "title": "Búsqueda / Tiempo",
   "description": "Widget transitorio: muestra en vivo qué fuentes consulta (cilindro giratorio), pasa a la siguiente si una falla, va mostrando resultados y llega a una conclusión; luego se desvanece. Primera capacidad: el tiempo.",
-  "whenToUse": "Transient search view. For conversational weather or web questions use web_search with the requested place and date in the query. Deliver reports and proposals in results.",
+  "whenToUse": "Transient sign of a search running; findings → results. For conversational weather or web questions use web_search with the requested place and date in the query. Deliver reports and proposals in results.",
   "usage": "show_widget opens the empty view. Only the data endpoint takes q as a JSON string with kind (weather for current conditions or web), query (display text) and place (the requested town). Omit place for local conditions. Plain text q is for legacy callers.",
   "keywords": [
     "tiempo",

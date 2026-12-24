@@ -31,7 +31,7 @@
   "title": "Map and navigation",
   "name": "Map and navigation",
   "description": "Live driving guidance, saved places, travel links and numbered pins — the results of a search, the stops of a plan, the options of a trip — and the list beside it.",
-  "whenToUse": "Car GPS: «el navegador», «el GPS», «llévame». Navigate to a destination, saved name or shared map URL. Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
+  "whenToUse": "Car GPS («el navegador», «llévame»): drive somewhere, save a place. Navigate to a destination, saved name or shared map URL («el GPS»). Show places or search results on a map, save a place or alias, set a starting point or travel mode. GPS for driving, external links for walking, cycling or transit.",
   "keywords": [
     "map",
     "maps",

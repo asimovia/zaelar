@@ -17,7 +17,7 @@
   "uses": ["connector:fotos", "engine:connectors", "engine:i18n"],
   "title": "Fotos",
   "description": "Galería de fotos importadas de Google Photos: navega por año, pide una tanda nueva desde el selector de Google y busca por fecha o por la etiqueta que le hayas puesto a un viaje.",
-  "whenToUse": "When the user asks to SEE his photos, import/choose photos from Google Photos, or find photos by date or by a trip/tag he already named. BORDER: finding images on the internet → `imagenes`; a video → `youtube`.",
+  "whenToUse": "HIS photos (Google Photos): see, import, find by date, trip or tag. Choose photos, or find them by a trip/tag he already named. BORDER: finding images on the internet → `imagenes`; a video → `youtube`.",
   "keywords": [
     "fotos",
     "mis fotos",
