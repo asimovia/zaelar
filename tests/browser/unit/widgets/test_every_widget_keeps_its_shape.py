@@ -174,7 +174,7 @@ def test_a_grandfathered_file_only_shrinks_and_leaves_the_list_when_it_fits():
 # 2026-12-17 V2-976-T16: map — four device-local handlers: zoom ±, recenter the camera, routing consent and the button helper for starting
 #: or resuming GPS on this screen. The same helper also binds stop, which calls the shared stop_navigation act.
 CLIENT_ONLY = {"stories": 2,  # Local button and select callbacks, including unsaved draft fields.
-               "activity": 3, "cycling": 6, "agenda": 27, "archivos": 5, "contactos": 23, "fotos": 2, "map": 4,
+               "activity": 3, "cycling": 6, "agenda": 27, "archivos": 5, "contactos": 23, "fotos": 2, "map": 3,
                # mensajeria +7 2026-11-28 (V2-955 M3): presentation-only controls of the one inbox — the search toggle,
                # the ⋯ settings, the new-chat pencil and its two tabs, a quote's ✕, a menu's dim; the mail client still lives
                # in this card and leaves with M2
@@ -187,6 +187,8 @@ CLIENT_ONLY = {"stories": 2,  # Local button and select callbacks, including uns
 CLIENT_ONLY["youtube"] += 3
 CLIENT_ONLY["youtube"] -= 1   # 2026-12-10 (V2-952 T7): the ⋮ sheets and the queue-save form left; the segmented
 #                               Up next | Played, «Save to…»'s scrim and its «New list» field are navigation
+CLIENT_ONLY["youtube"] += 1   # 2026-12-20 (9634ecb2c): the tap that retries a native start the browser blocked — only his
+#                               own gesture may start it, so no act can; it plays the video already loaded and changes no state
 
 _HANDLER = re.compile(r"\.on(?:click|input|change)\s*=\s*"
                       r"|\.addEventListener\(\s*[\"'](?:click|input|change)[\"']\s*,\s*")
