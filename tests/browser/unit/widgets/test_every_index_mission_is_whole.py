@@ -1,8 +1,11 @@
 """V2-980-T8 · Every widget's line in the index carries a whole mission: what of his it holds and what it can do.
 
-The index cuts `whenToUse` at `brief.INDEX_MISSION`; a mission cut mid-sentence lost what told widgets apart (the
-messages widget read only «find past messages», the contacts one stopped at «his saved places,»). So the first
-sentence of every `whenToUse` fits whole in the cut, and the index shows it whole."""
+The index cuts `whenToUse` at `brief.INDEX_MISSION`, on a sentence boundary only past half the cut; a mission cut
+mid-sentence loses what tells widgets apart (contacts stops at «his saved places,», results at «the report of a
+search,»). So the first sentence of every `whenToUse` is whole in the cut: either the whole text fits, or its first
+sentence is between half the cut and one character less than it. A whole sentence can still route badly (messaging
+used to open with «Find past messages or mail→search_archive», whole and yet only about the archive): that is
+measured by text, not here."""
 from __future__ import annotations
 
 from widgets import brief, runtime
@@ -14,7 +17,7 @@ def _missions() -> list[tuple[str, str]]:
 
 
 #: widgets whose first sentence the index still cuts — each one changes only with a routing measure that wins, so the
-#: list may only shrink (V2-980-T8: messaging and documento left it measured; the rest tied or lost)
+#: list may only shrink (V2-980-T8: documento left it with a measure; the rest tied or lost and kept main's text)
 STILL_CUT = {"archivos", "contactos", "fotos", "markets", "navegador", "results", "search", "stories", "timer"}
 
 
@@ -29,7 +32,8 @@ def _whole(shown: str, text: str) -> bool:
 def test_no_new_widget_opens_with_a_sentence_the_index_cuts():
     new = _cut() - STILL_CUT
     assert not new, (f"the index cuts the first sentence of {sorted(new)}: open `whenToUse` with one sentence of at most "
-                     f"{brief.INDEX_MISSION - 1} characters that says what of his it holds and what it does")
+                     f"{brief.INDEX_MISSION // 2} to {brief.INDEX_MISSION - 1} characters (a shorter one is cut too: the index keeps "
+                     f"a boundary only past half the cut) that says what of his it holds and what it does")
 
 
 def test_the_list_of_cut_missions_only_shrinks():
@@ -40,3 +44,8 @@ def test_the_list_of_cut_missions_only_shrinks():
 def test_a_first_sentence_longer_than_the_cut_is_caught():
     long = "His files, his folders, his downloads and his torrents: find, download, open them. Then more."
     assert not _whole(brief._purpose(long, brief.INDEX_MISSION), long), "the disarm: a cut sentence must fail the rule"
+
+
+def test_a_first_sentence_shorter_than_half_the_cut_is_caught_too():
+    text = "Search view. For conversational weather or web questions use web_search with the place and date in it."
+    assert not _whole(brief._purpose(text, brief.INDEX_MISSION), text), "a short opening sentence is cut through too"

@@ -211,6 +211,12 @@ def apply_action(action: str, payload: dict | None = None):
     return handler(act, payload)
 
 
+def would_refuse(action: str, payload: dict | None = None) -> dict | None:
+    """An act on ONE download that names none, read before he is asked (`widgets.contract.would_refuse`)."""
+    rid = str((payload or {}).get("id") or "").strip()
+    return _tor.not_live(_load(), rid) if action in _tor.ONE_DOWNLOAD and rid else None
+
+
 def _unknown(act: str) -> dict:
     return _err(f"acción desconocida: «{act}». Las que hay: refresh, open_folder, go_up, go_home, "
                 f"search_files, clear_search, open_file, save_document, rename_file, copy_file, delete_file, "

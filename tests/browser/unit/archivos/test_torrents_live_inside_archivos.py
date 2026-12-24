@@ -55,8 +55,8 @@ class _FakeService:
                 "file_name": "Disclosure.Day.2026.2160p.UHD.BluRay.REMUX.mkv",
                 "name": "Disclosure Day 2026", "progress": 0.5, "state": "downloading"}
 
-    def active(self):
-        return list(self.rows)
+    def active(self):          # the download a test opens is a live one, as `status` answers for it (V2-980-T8)
+        return list(self.rows) or [self.status("rid1")]
 
     def available(self):
         return True
