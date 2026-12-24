@@ -225,7 +225,7 @@ def test_the_worker_bridge_carries_the_refusals_ACTIONABLE_half(agenda):
     assert gate["n"] == 4 and gate["names"] and "Dentist" in gate["detail"]
 
     contract_refusal = asyncio.run(worker_api._exec_allow(
-        "widget_data", {"widget_id": "agenda", "action": "cancel_meeting", "payload": {}}, rec))
+        "widget_data", {"widget_id": "agenda", "action": "delete_event", "payload": {}}, rec))
     assert contract_refusal["error"] == "selector_missing"
     assert "Dentist" in contract_refusal["detail"], "the menu the model is told to pick from has to travel"
 

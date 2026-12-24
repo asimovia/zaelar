@@ -1391,7 +1391,7 @@ _PACKAGE_CEILINGS["nucleo/circuit"] += 5   # 2026-11-22 (Auditor): a line carrie
 _TOTAL_MAX -= 284   # 2026-11-23 (operator): ZAELAR_HOLD_OUTBOUND retired — no variable decides whether the agent works; the errand reply is a worker task, the autoresponder and the bounded stream turn are gone
 _TOTAL_MAX += 34    # 2026-11-23 (Auditor): a mandate covers only the conversation it is bound to (`mandate.reaches`, its `chats`)
 _PACKAGE_CEILINGS["nucleo/errands"] += 30   # same cause
-_TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_meeting/cancel_meeting (`book.meeting_act`, the errand read off the task's row)
+_TOTAL_MAX += 95    # 2026-11-23 (Architect): an errand's worker books and calls off its own meeting through the agenda's own add_event/delete_event (`book.meeting_act`, the errand read off the task's row)
 _PACKAGE_CEILINGS["nucleo/errands"] += 82  # same cause
 _PACKAGE_CEILINGS["nucleo/cli"] += 3        # same cause: the worker bridge names the errand its task is (`book.acting_for`)
 _TOTAL_MAX -= 1024  # 2026-11-23 (operator): the modules the retired roads used go after the restart — errands/wake, errands/party, events/stream_reply, mensajeria/autorespond
@@ -1828,7 +1828,7 @@ _TOTAL_MAX += 28     # same, measured (re-measured: it had taken 6 from an older
 _PACKAGE_CEILINGS["widgets"] += 25       # 2026-11-27 (V2-950 S0, 4.701, sandbox pass 9): an irreversible act refuses a field it does not read, naming it (`contract._unknown_field`), and `when` folds into `at`
 _PACKAGE_CEILINGS["nucleo/workers"] += 2     # same: the exit door reads the call folded, as the act will, and hands the worker the refusal's detail
 _TOTAL_MAX += 24     # same, measured
-_PACKAGE_CEILINGS["widgets"] += 9        # 2026-11-27 (V2-950 S0): «who else do his words name» is a file of its own (`mensajeria/outbound/several.py`, its header), `targets.py` under its shape; `cancel_meeting` declares the `reason` its errand seam reads
+_PACKAGE_CEILINGS["widgets"] += 9        # 2026-11-27 (V2-950 S0): «who else do his words name» is a file of its own (`mensajeria/outbound/several.py`, its header), `targets.py` under its shape; `delete_event` declares the `reason` its errand seam reads
 _TOTAL_MAX += 6      # same, measured
 _PACKAGE_CEILINGS["widgets"] += 2        # 2026-11-27 (V2-950 S0, pass 12): a time the send cannot read is refused before asking; the card's own Send keeps the time
 _TOTAL_MAX += 1      # same, measured
@@ -3265,3 +3265,4 @@ _raise("widgets", 64)  # V2-980-T10: an order over many days checked whole first
 _raise("widgets", 22)  # V2-980-T4: `map/data.py` 457 → 290, back under the 400-line shape: the trip's acts move to `navigation.py` and the pins' to `places.py`, each behind one dispatch seam (`trip_act`, `pin_act`); the lines are those seams and their imports, the behaviour is unchanged.
 _raise("widgets", 495)  # V2-980-T5: what is on the road ahead (`map/roads.py`): one table of public traffic sources (DGT situations and cameras, SCT) read into one shape, one table of kinds (how long drawn, how long said, said with its way unconfirmed), matched to the route by road name and 100 m; `road_ahead`, the trip's heartbeat and his question; where no source covers or answers, said as such; a stretch told by its start or as inside it, the one that can be said winning its place, the sources read at once within one budget, his position gone at arrival, with his location off and after 15 min with no beat, a late source told by its last good read with its hour and no caller waiting on a read under way, an average speed camera his only when whole.
 _raise("widgets", 9)  # V2-980-T4: `set_view`, how a guided trip is drawn (driving or overview), his for the trip; the route, its mode and its voice are not touched.
+_raise("widgets", 166)  # V2-980-T11: `agenda/names.py`, the one table of the acts' former names and the one-time rewrite of what his stores kept under them (rules with their exceptions, acts kept for later), both ways, and the agenda closed for a change until its store is marked; an act the agenda does not know is refused; a stretch begins only on its first day in either shape.

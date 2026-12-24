@@ -60,7 +60,7 @@ def _rows(monkeypatch, rows):
     monkeypatch.setattr(store, "tasks_where", lambda **k: rows, raising=False)
 
 
-@pytest.mark.parametrize("words,widget,action", [("move the dentist to friday", "agenda", "move_meeting"),
+@pytest.mark.parametrize("words,widget,action", [("move the dentist to friday", "agenda", "move_event"),
                                                  ("pon la leche en la lista", "lista", "add_item")])
 def test_an_order_the_rows_show_is_not_listed_again(fresh_db, words, widget, action):
     from nucleo.circuit import ledger as T

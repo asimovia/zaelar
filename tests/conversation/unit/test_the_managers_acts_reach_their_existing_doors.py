@@ -364,13 +364,13 @@ def test_direct_changes_read_the_current_exchange_without_expired_requests(monke
     from nucleo import his_words
     from nucleo.request import asked
     seen = []
-    monkeypatch.setattr(asked, "_ask", lambda system, words: seen.append(words) or "agenda.add_meeting")
+    monkeypatch.setattr(asked, "_ask", lambda system, words: seen.append(words) or "agenda.add_event")
     his_words.note("w_expired", ts=time.time() - asked.BEFORE_S - 5)
     for words in ("w_request", "w_day", "w_time"):
         his_words.note(words)
-    assert asked.read("w_time", "add", target="agenda.add_meeting") == asked.REQUESTED
+    assert asked.read("w_time", "add", target="agenda.add_event") == asked.REQUESTED
     assert "w_expired" not in seen[0] and "w_request" in seen[0] and "w_day" in seen[0]
-    assert seen[0].count("w_time") == 1 and "agenda.add_meeting" in seen[0]
+    assert seen[0].count("w_time") == 1 and "agenda.add_event" in seen[0]
 
 
 def test_a_failed_classification_is_not_a_read(widget_door, doors, monkeypatch):

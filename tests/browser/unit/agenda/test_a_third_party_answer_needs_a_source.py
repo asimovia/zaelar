@@ -4,7 +4,7 @@
 him. The row was `{attendees: [<friend>], status: pending}` — the agenda's DEFAULT for any meeting with people (V2-642,
 which keeps its outlined paint) — and the digest wrote it as «SIN confirmar por la otra parte», which the model said.
 The default is now marked `status_by: default`: the paint still reads it, but the digest, the model-facing read and the
-detail card state the other side's answer only when it was stated (his words, `update_meeting`) or synced. Any card
+detail card state the other side's answer only when it was stated (his words, `update_event`) or synced. Any card
 reading the row, any language.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _tomorrow() -> str:
 
 
 def test_the_digest_and_the_read_say_nothing_about_a_default_answer():
-    agenda.apply_action("add_meeting", {"title": "Catch up with Rowan", "date": _tomorrow(), "startTime": "16:30",
+    agenda.apply_action("add_event", {"title": "Catch up with Rowan", "date": _tomorrow(), "startTime": "16:30",
                                         "attendees": ["Rowan"]})
     m = agenda.load_db()["meetings"][0]
     assert m["status"] == "pending" and m["status_by"] == "default"      # the paint keeps V2-642's outline
@@ -40,13 +40,13 @@ def test_the_digest_and_the_read_say_nothing_about_a_default_answer():
 
 
 def test_the_digest_and_the_read_say_a_stated_answer():
-    agenda.apply_action("add_meeting", {"title": "Catch up with Rowan", "date": _tomorrow(), "startTime": "16:30",
+    agenda.apply_action("add_event", {"title": "Catch up with Rowan", "date": _tomorrow(), "startTime": "16:30",
                                         "attendees": ["Rowan"]})
-    agenda.apply_action("update_meeting", {"title": "catch up with rowan", "status": "sigue sin confirmar"})
+    agenda.apply_action("update_event", {"title": "catch up with rowan", "status": "sigue sin confirmar"})
     m = agenda.load_db()["meetings"][0]
     assert m["status_by"] == "him" and "SIN confirmar por la otra parte" in query._row(m)
     assert "SIN confirmar por la otra parte" in index.prompt_digest()
-    agenda.apply_action("update_meeting", {"title": "catch up with rowan", "status": "ya me lo ha confirmado"})
+    agenda.apply_action("update_event", {"title": "catch up with rowan", "status": "ya me lo ha confirmado"})
     assert "confirmada" in query._row(agenda.load_db()["meetings"][0])
 
 
@@ -88,7 +88,7 @@ def test_any_source_but_the_default_states_and_the_card_reads_the_servers_answer
     m = {"title": "Catch up", "date": _tomorrow(), "startTime": "16:30", "attendees": ["Rowan"], "status": "pending",
          "status_by": by}
     assert stated(m) == says
-    agenda.apply_action("add_meeting", {"title": "Catch up", "date": _tomorrow(), "startTime": "16:30",
+    agenda.apply_action("add_event", {"title": "Catch up", "date": _tomorrow(), "startTime": "16:30",
                                         "attendees": ["Rowan"]})
     sent = agenda.view_data()["meetings"][0]
     assert sent["stated"] == stated(sent), "the view carries the one answer"

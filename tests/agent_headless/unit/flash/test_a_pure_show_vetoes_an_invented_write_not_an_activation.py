@@ -2,7 +2,7 @@
 
 ## El incidente que creó el guarda, y el que lo delató
 
-`show_request_blocks_data_action` nació de un caso real: «abre la agenda» y el modelo colaba un `add_meeting`
+`show_request_blocks_data_action` nació de un caso real: «abre la agenda» y el modelo colaba un `add_event`
 con título y fecha que el operador no había dicho. Eso hay que pararlo y se sigue parando.
 
 Lo que no funcionaba era CÓMO lo reconocía: preguntando «¿es una acción de vista?». Medido el 2026-09-16 —

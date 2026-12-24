@@ -156,8 +156,8 @@ def test_pos_names_the_printed_row_and_the_receipt_says_which(tools):
 
 
 def test_pos_where_the_action_does_not_count_its_rows_is_untyped(tools):
-    assert _agenda(tools, "add_meeting", {"title": "w_dentist", "date": _DAY, "startTime": "10:00"}).status == "ok"
-    got = _agenda(tools, "update_meeting", {"newTitle": "w_x"}, pos=1)
+    assert _agenda(tools, "add_event", {"title": "w_dentist", "date": _DAY, "startTime": "10:00"}).status == "ok"
+    got = _agenda(tools, "update_event", {"newTitle": "w_x"}, pos=1)
     assert got.status == "failed" and got.data["reason"] == "untyped", got
 
 

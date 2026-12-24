@@ -103,7 +103,7 @@ def _settle_rule(db: dict, twin: dict, new: dict) -> bool:
     demo's INIT list: first as one all-day entry, then — the repair pass, with the end date this time — as a
     daily span. The twin rule saw the same title on the same day and dropped the richer write, so her
     vacation was a single day on the calendar. A rule the row already has is never overwritten here: that is
-    `update_meeting`'s call, with the operator's words behind it. A stretch's end (`endDate`) is settled the same way:
+    `update_event`'s call, with the operator's words behind it. A stretch's end (`endDate`) is settled the same way:
     since V2-980-T1 that vacation is ONE row with its last day, never a daily series."""
     from . import reach
     if reach.by_rule(twin):                    # a series (ours or Google's) is not settled by a twin (V2-980-T1)
@@ -138,7 +138,7 @@ def same_series(new: dict, meetings: list) -> dict | None:
     of that series' sessions (V2-781 T520, 2026-10-04).
 
     Measured on `weekly-appointment-until-june__us`: «there's no class next Tuesday, take off just that day» →
-    the model wrote the whole series again from the FOLLOWING Tuesday (`add_meeting {date: 2026-10-13, repeat:
+    the model wrote the whole series again from the FOLLOWING Tuesday (`add_event {date: 2026-10-13, repeat:
     weekly, …}`) and said «Done»: 77 rows where there were 38, every Tuesday doubled, and the class he removed
     still there with its notice. A series that starts on one of its twin's own sessions adds nothing he asked
     for. A second series on OTHER days (piano on Thursdays too) does not start on one, and is left alone."""
@@ -153,11 +153,11 @@ def same_series(new: dict, meetings: list) -> dict | None:
 
 
 def series_refusal(new: dict, meetings: list) -> dict | None:
-    """`add_meeting`'s answer when the new series re-adds a live one (see `same_series`), or None."""
+    """`add_event`'s answer when the new series re-adds a live one (see `same_series`), or None."""
     m = same_series(new, meetings)
     if m is None:
         return None
     return {"ok": False, "code": "series_exists",
             "error": f"«{m.get('title')}» already repeats on these days from {m.get('date')} — this would write it "
-                     f"twice. To drop ONE day: cancel_meeting {{title, date: that day}}; to end it from a day: "
-                     f"cancel_meeting {{title, from}}; to change it: update_meeting."}
+                     f"twice. To drop ONE day: delete_event {{title, date: that day}}; to end it from a day: "
+                     f"delete_event {{title, from}}; to change it: update_event."}

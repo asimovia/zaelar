@@ -41,17 +41,17 @@ def test_the_fold_runs_BEFORE_the_destructive_guard():
     """The guard judges the call AFTER the fold. Since V2-965 a cancellation names its row by `meetingId`, and a
     name under any spelling is never folded into an id: «name: Dentista» stays a word the door must resolve, and the
     guard refuses it rather than let a word stand in for the row."""
-    payload = contract.fold_aliases("agenda", "cancel_meeting", {"name": "Dentista"})
+    payload = contract.fold_aliases("agenda", "delete_event", {"name": "Dentista"})
     assert "meetingId" not in payload
-    assert contract.guard("agenda", "cancel_meeting", payload) is not None
-    payload = contract.fold_aliases("agenda", "cancel_meeting", {"meetingId": "m_dentista"})
-    assert contract.guard("agenda", "cancel_meeting", payload) is None
+    assert contract.guard("agenda", "delete_event", payload) is not None
+    payload = contract.fold_aliases("agenda", "delete_event", {"meetingId": "m_dentista"})
+    assert contract.guard("agenda", "delete_event", payload) is None
 
 
 def test_an_empty_cancellation_is_still_refused():
     """The fold widens nothing: with no target under ANY spelling, the V2-705 refusal stands."""
-    payload = contract.fold_aliases("agenda", "cancel_meeting", {})
-    assert contract.guard("agenda", "cancel_meeting", payload)["error"] == contract.SELECTOR_MISSING
+    payload = contract.fold_aliases("agenda", "delete_event", {})
+    assert contract.guard("agenda", "delete_event", payload)["error"] == contract.SELECTOR_MISSING
 
 
 # ── the four refusals to guess ──────────────────────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ def test_the_recipient_said_as_name_lands_on_contact():
 
 def test_a_move_said_as_newStartTime_lands_on_newTime():
     """Demo run: {newStartTime 16:45, newEndTime 17:30} stretched the meeting instead of moving it."""
-    out = contract.fold_aliases("agenda", "move_meeting", {"title": "X", "newStartTime": "16:45",
+    out = contract.fold_aliases("agenda", "move_event", {"title": "X", "newStartTime": "16:45",
                                                            "newEndTime": "17:30"})
     assert out["newTime"] == "16:45"
 

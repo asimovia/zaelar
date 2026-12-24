@@ -1,8 +1,8 @@
 """A reference that carries its DAY («Piano de Abril del martes 2026-10-13») names that occurrence (V2-781).
 
 Measured in `agenda-everyday-edits__es` (2026-10-10): «el piano del martes que viene pásalo al miércoles, solo esa
-semana» → move_meeting {title: "Piano - Abril del martes 2026-10-13", newDate: …} with no `date` — the whole SERIES
-moved to Wednesdays, and «Hecho.»; «el martes 20 de octubre no hay clase de piano» → cancel_meeting {title: "Piano -
+semana» → move_event {title: "Piano - Abril del martes 2026-10-13", newDate: …} with no `date` — the whole SERIES
+moved to Wednesdays, and «Hecho.»; «el martes 20 de octubre no hay clase de piano» → delete_event {title: "Piano -
 Abril del martes 20 de octubre de 2026"} matched nothing («No he entendido cuál quitar»). The model put the day in
 the title; the agenda reads it out of there. Since V2-965 the act reads only `meetingId`: the reference goes through
 the door (`refs.resolve_ids`), which resolves the row to its id and keeps the day the words carried as `date`.
@@ -34,7 +34,7 @@ def _days():
 def test_a_move_whose_title_carries_an_iso_day_moves_only_that_day():
     _piano()
     wk2 = TUE + dt.timedelta(weeks=1)
-    _named("move_meeting", f"Piano de Abril del martes {wk2.isoformat()}",
+    _named("move_event", f"Piano de Abril del martes {wk2.isoformat()}",
            {"newDate": (wk2 + dt.timedelta(days=1)).isoformat()})
     days = _days()
     assert wk2.isoformat() not in days and (wk2 + dt.timedelta(days=1)).isoformat() in days
@@ -47,6 +47,6 @@ def test_a_cancel_whose_title_carries_a_named_day_finds_the_appointment():
     months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
               "noviembre", "diciembre"]
     words = f"Piano de Abril del martes {wk3.day} de {months[wk3.month - 1]} de {wk3.year}"
-    res = _named("cancel_meeting", words, {"date": wk3.isoformat()})
+    res = _named("delete_event", words, {"date": wk3.isoformat()})
     assert res.get("ok") is not False, res
     assert wk3.isoformat() not in _days() and (TUE + dt.timedelta(weeks=3)).isoformat() in _days()

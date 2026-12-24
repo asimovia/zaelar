@@ -75,17 +75,17 @@ def _use_svc(agenda, monkeypatch, svc):
     return svc
 
 
-# ── add_meeting writes THROUGH when connected ───────────────────────────────────────────────────────────────
+# ── add_event writes THROUGH when connected ───────────────────────────────────────────────────────────────
 def test_add_meeting_stays_local_only_when_not_connected(agenda, monkeypatch):
     _use_svc(agenda, monkeypatch, _FakeSvc(connected=False))
-    r = agenda.apply_action("add_meeting", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
+    r = agenda.apply_action("add_event", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
     m = r["meetings"][0]
     assert "source" not in m and "googleId" not in m
 
 
 def test_add_meeting_creates_on_google_first_when_connected(agenda, monkeypatch):
     svc = _use_svc(agenda, monkeypatch, _FakeSvc(connected=True))
-    r = agenda.apply_action("add_meeting", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
+    r = agenda.apply_action("add_event", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
     m = r["meetings"][0]
     assert m["source"] == "google" and m["googleId"] == "g-Dentista"
     assert svc.calls[0][0] == "create"
@@ -93,7 +93,7 @@ def test_add_meeting_creates_on_google_first_when_connected(agenda, monkeypatch)
 
 def test_add_meeting_keeps_the_reminder_across_the_google_enrichment(agenda, monkeypatch):
     _use_svc(agenda, monkeypatch, _FakeSvc(connected=True))
-    r = agenda.apply_action("add_meeting", {"title": "Reunión", "date": "2026-09-20", "startTime": "23:59"})
+    r = agenda.apply_action("add_event", {"title": "Reunión", "date": "2026-09-20", "startTime": "23:59"})
     m = r["meetings"][0]
     # a reminder is scheduled for a real future instant; here it may or may not land depending on the clock,
     # but the FIELD must survive the enrichment either way — check the mechanism, not the scheduler's verdict.
@@ -103,7 +103,7 @@ def test_add_meeting_keeps_the_reminder_across_the_google_enrichment(agenda, mon
 
 def test_a_google_failure_never_loses_the_local_write(agenda, monkeypatch):
     _use_svc(agenda, monkeypatch, _FakeSvc(connected=True, create_ok=False))
-    r = agenda.apply_action("add_meeting", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
+    r = agenda.apply_action("add_event", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
     m = r["meetings"][0]
     assert m["title"] == "Dentista" and "source" not in m   # fell back to the plain local write
 
@@ -116,18 +116,18 @@ def test_a_raised_network_exception_never_loses_the_local_write_either(agenda, m
         def create_event(self, meeting, calendar_id=""):
             raise RuntimeError("network exploded")
     _use_svc(agenda, monkeypatch, _RaisingSvc(connected=True))
-    r = agenda.apply_action("add_meeting", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
+    r = agenda.apply_action("add_event", {"title": "Dentista", "date": "2026-09-20", "startTime": "10:00"})
     assert r["meetings"][0]["title"] == "Dentista" and "source" not in r["meetings"][0]
 
 
 def test_allday_twin_settlement_patches_google_when_the_twin_is_a_google_row(agenda, monkeypatch):
     svc = _use_svc(agenda, monkeypatch, _FakeSvc(connected=True))
-    agenda.apply_action("add_meeting", {"title": "Cita Hacienda", "date": "2026-09-20"})   # all-day, no hour
+    agenda.apply_action("add_event", {"title": "Cita Hacienda", "date": "2026-09-20"})   # all-day, no hour
     db = agenda.load_db()
     db["meetings"][0]["source"] = "google"       # pretend the all-day promise-backstop row is a Google event
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    r = agenda.apply_action("add_meeting", {"title": "Cita Hacienda", "date": "2026-09-20", "startTime": "11:30"})
+    r = agenda.apply_action("add_event", {"title": "Cita Hacienda", "date": "2026-09-20", "startTime": "11:30"})
     assert len(r["meetings"]) == 1                # settled in place, not a second row
     assert any(c[0] == "patch" for c in svc.calls)
 
@@ -140,7 +140,7 @@ def test_cancel_meeting_deletes_the_google_event_too(agenda, monkeypatch):
                                           "source": "google", "googleId": "g1", "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    said("cancel_meeting", {"title": "Dentista"})
+    said("delete_event", {"title": "Dentista"})
     assert any(c[0] == "delete" for c in svc.calls)
     assert agenda.load_db()["meetings"] == []
 
@@ -153,7 +153,7 @@ def test_move_meeting_patches_the_google_event(agenda, monkeypatch):
                                           "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    r = said("move_meeting", {"title": "Dentista", "newDate": "2026-09-21"})
+    r = said("move_event", {"title": "Dentista", "newDate": "2026-09-21"})
     assert any(c[0] == "patch" for c in svc.calls)
     assert r["meetings"][0]["date"] == "2026-09-21"
 
@@ -165,7 +165,7 @@ def test_update_meeting_patches_the_google_event(agenda, monkeypatch):
                                           "source": "google", "googleId": "g1", "googleCalendarId": "primary"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    said("update_meeting", {"title": "Dentista", "location": "Clínica Ruiz"})
+    said("update_event", {"title": "Dentista", "location": "Clínica Ruiz"})
     assert any(c[0] == "patch" for c in svc.calls)
 
 
@@ -175,7 +175,7 @@ def test_a_local_only_meeting_never_touches_google_on_edit(agenda, monkeypatch):
     db.setdefault("meetings", []).append({"title": "Cumple", "date": "2026-09-20", "startTime": "10:00"})
     from widgets import store
     store.save(agenda.WIDGET_ID, db)
-    said("update_meeting", {"title": "Cumple", "location": "Casa"})
+    said("update_event", {"title": "Cumple", "location": "Casa"})
     assert svc.calls == []   # no source=google -> no network call attempted
 
 

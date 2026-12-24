@@ -61,9 +61,9 @@ CASES = [
     ("song-es", "es", "Pon Bohemian Rhapsody de Queen", [], ("music play",), ()),
     ("song-en", "en", "Play Bohemian Rhapsody by Queen", [], ("music play",), ()),
     ("meeting-es", "es", "Apúntame el viernes de doce a ocho de la tarde el partido de baloncesto", [],
-     ("data-op agenda:add_meeting",), ("partido",)),
+     ("data-op agenda:add_event",), ("partido",)),
     ("meeting-en", "en", "Put the basketball game on Friday from noon to 8 pm in my calendar", [],
-     ("data-op agenda:add_meeting",), ("basketball",)),
+     ("data-op agenda:add_event",), ("basketball",)),
     # His session of 2026-11-11, the orders that failed there
     ("alias-es", "es", "Ponle el alias Raquel a Raquel Salinas Ortega", ["contactos"],
      ("data-op contactos:set_alias",), ("raquel",)),

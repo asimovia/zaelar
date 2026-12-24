@@ -126,7 +126,10 @@ def is_destructive(spec: dict | None, name: str = "") -> bool:
     # The NAME only — never the prose. Measured on the whole catalog the day this shipped: reading the
     # description's own clause dragged in `not_now` («no la quita»), `filter_list` («q vacío quita el
     # filtro»), `create_playlist` («lista vacía») and `read` («quita el no-leído»), none of which removes a
-    # thing. An action's name is the contract; its sentence is guidance about it.
+    # thing. An action's name is the contract; its sentence is guidance about it. An act that UNDOES one
+    # (`undo_delete_event`) puts back what a removal took: its name says the removal it reverses, not one it does.
+    if str(name or "").strip().lower().startswith("undo_"):
+        return False
     return bool(_DESTRUCTIVE_RE.search(str(name or "").replace("_", " ")))
 
 

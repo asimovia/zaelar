@@ -7,11 +7,11 @@ the other person.»
 
 | i | what happened |
 |---|---|
-| 7908 | `agenda.cancel_meeting` with `payload: {}`, mode `fast` |
+| 7908 | `agenda.delete_event` with `payload: {}`, mode `fast` |
 | 7911 | REFUSED by the V2-705 contract — `selector_missing`, and the menu read «¡Feliz cumpleaños! (cita 2027-08-19)…» |
 | 7917 | the same sentence tripped `danger.is_dangerous` → the worker was PARKED before starting |
 | 8021 | the model, asked again, answered correctly: «The meeting at 5:00 PM today is Dentist. But I can see a meeting tomorrow too — Meeting with Cryptonite» |
-| 8064 | «Not today. Tomorrow.» → `cancel_meeting` re-emitted → **discarded as context-bleed** |
+| 8064 | «Not today. Tomorrow.» → `delete_event` re-emitted → **discarded as context-bleed** |
 | 8065 | the turn went mute and composed a closing |
 | 8067 | «Got it — cancelling Meeting with Cryptonite tomorrow at 5:00 PM. I'll notify the other person as well.» |
 
@@ -27,7 +27,7 @@ refusal that says «call me again naming one» and a guard that eats the second 
 
 The fix is subtraction: the seal follows the RESULT (`dispatch_and_report(..., seal=...)`), which is the only
 place that can know. The guard keeps its original job untouched — the V2-038 case it was built for («borra el
-reloj» dragging the dentist's `add_meeting`) is a mutation that SUCCEEDED, so it is still sealed and still
+reloj» dragging the dentist's `add_event`) is a mutation that SUCCEEDED, so it is still sealed and still
 caught.
 
 Run: .venv/bin/pytest tests/agent_headless/unit/flash/test_a_refused_action_is_not_remembered_as_done.py
@@ -72,7 +72,7 @@ def _run(res, *, seal):
     orig = widgets.dispatch_tag
     widgets.dispatch_tag = _fake_dispatch_tag
     try:
-        asyncio.run(data_ops.dispatch_and_report("agenda", "cancel_meeting", {}, seal=seal))
+        asyncio.run(data_ops.dispatch_and_report("agenda", "delete_event", {}, seal=seal))
     finally:
         widgets.dispatch_tag = orig
     return seen

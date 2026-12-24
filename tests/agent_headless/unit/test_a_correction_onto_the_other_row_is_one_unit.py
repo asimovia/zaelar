@@ -43,13 +43,13 @@ def _agenda(monkeypatch):
     db["meetings"] = [m for m in db.get("meetings") or [] if T not in str(m.get("title") or "")]
     store.save(agenda.WIDGET_ID, db)
     for start, end in (("10:00", "11:00"), ("17:00", "18:00")):
-        assert agenda.apply_action("add_meeting", {"title": T, "date": DAY, "startTime": start, "endTime": end}).get("ok") is not False
+        assert agenda.apply_action("add_event", {"title": T, "date": DAY, "startTime": start, "endTime": end}).get("ok") is not False
     db = agenda.load_db()
     db.pop("focus", None)
     store.save(agenda.WIDGET_ID, db)
     ROW.clear()
     ROW.update({m["startTime"]: m["meetingId"] for m in db["meetings"] if m.get("title") == T})
-    assert agenda.apply_action("move_meeting", _first()).get("ok") is not False   # his first turn: the 10:00 → 12:00
+    assert agenda.apply_action("move_event", _first()).get("ok") is not False   # his first turn: the 10:00 → 12:00
 
 
 def _rows() -> list[str]:
@@ -57,7 +57,7 @@ def _rows() -> list[str]:
 
 
 def _move(row: str, **pl) -> dict:
-    return agenda.apply_action("move_meeting", {"meetingId": ROW[row], "date": DAY, **pl})
+    return agenda.apply_action("move_event", {"meetingId": ROW[row], "date": DAY, **pl})
 
 
 def _run(owed):
@@ -66,18 +66,18 @@ def _run(owed):
 
 
 def test_the_end_state_says_what_the_correction_still_owes():
-    owed = agenda.correction_owed("move_meeting", _first())
+    owed = agenda.correction_owed("move_event", _first())
     assert len(owed["calls"]) == 2 and not owed["open"], owed      # nothing done yet: the move back AND the other
     _run(owed)
     assert _rows() == [f"{DAY} 10:00", f"{DAY} 12:00"]
-    assert agenda.correction_owed("move_meeting", _first()) == {"calls": [], "open": []}   # whole: nothing owed
+    assert agenda.correction_owed("move_event", _first()) == {"calls": [], "open": []}   # whole: nothing owed
 
 
 def test_after_the_models_move_back_only_the_other_row_is_owed():
     _move("10:00", newTime="10:00")                                # the model's ONLY call: the undo
-    owed = agenda.correction_owed("move_meeting", _first())
+    owed = agenda.correction_owed("move_event", _first())
     assert [(a, p["meetingId"], p["newDate"], p["newTime"]) for a, p in owed["calls"]] == \
-        [("move_meeting", ROW["17:00"], DAY, "12:00")], owed           # the OTHER row, by its id
+        [("move_event", ROW["17:00"], DAY, "12:00")], owed           # the OTHER row, by its id
     _run(owed)
     assert _rows() == [f"{DAY} 10:00", f"{DAY} 12:00"]
 
@@ -85,13 +85,13 @@ def test_after_the_models_move_back_only_the_other_row_is_owed():
 def test_the_other_row_sent_to_a_wrong_day_is_moved_from_where_it_sits():
     _move("10:00", newTime="10:00")
     _move("17:00", newDate=TODAY, newTime="12:00")                 # a wrong call: the right row, the wrong day
-    _run(agenda.correction_owed("move_meeting", _first()))
+    _run(agenda.correction_owed("move_event", _first()))
     assert _rows() == [f"{DAY} 10:00", f"{DAY} 12:00"], _rows()
 
 
 def test_two_candidates_for_the_other_row_are_not_guessed():
-    agenda.apply_action("add_meeting", {"title": T, "date": DAY, "startTime": "19:00", "endTime": "20:00"})
-    owed = agenda.correction_owed("move_meeting", _first())
+    agenda.apply_action("add_event", {"title": T, "date": DAY, "startTime": "19:00", "endTime": "20:00"})
+    owed = agenda.correction_owed("move_event", _first())
     assert owed["open"] == ["17:00", "19:00"] and len(owed["calls"]) == 1, owed    # the move back only
 
 
@@ -99,5 +99,5 @@ def test_a_move_already_put_back_is_not_undone_again():
     """The model's move back landed first: the newest moved row is now the 10:00 (its `movedFrom` says 12:00), and the
     old undo would have moved it to 12:00 again on the next call."""
     _move("10:00", newTime="10:00")
-    assert edit.undo_of("move_meeting", _first(), {"meetingId": ROW["17:00"], "date": DAY, "newTime": "12:00"}) is None
+    assert edit.undo_of("move_event", _first(), {"meetingId": ROW["17:00"], "date": DAY, "newTime": "12:00"}) is None
 

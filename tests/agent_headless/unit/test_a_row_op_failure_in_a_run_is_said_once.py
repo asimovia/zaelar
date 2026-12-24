@@ -42,10 +42,10 @@ def scene(monkeypatch):
 
 
 def test_a_row_the_op_claimed_in_a_run_is_not_late(scene):
-    asyncio.run(data_ops.dispatch_and_report("agenda", "cancel_meeting", {"title": "dentist"}))
+    asyncio.run(data_ops.dispatch_and_report("agenda", "delete_event", {"title": "dentist"}))
     assert scene == [(False, "row-claimed")], "the run says this refusal: nothing goes out of turn too"
 
 
 def test_a_row_the_caller_resumes_is_late(scene):
-    asyncio.run(data_ops.dispatch_and_report("agenda", "cancel_meeting", {"title": "dentist"}, row="row-handed"))
+    asyncio.run(data_ops.dispatch_and_report("agenda", "delete_event", {"title": "dentist"}, row="row-handed"))
     assert scene == [(True, "row-handed")], "a resume out of turn has no run to say it: notices does"

@@ -27,7 +27,7 @@
    "say": "",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Project review",
@@ -43,7 +43,7 @@
    "answer": "Added.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Dinner at home",
@@ -59,7 +59,7 @@
    "answer": "Done.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Coffee with Claire Bell",
@@ -73,7 +73,7 @@
    "say": "",
    "act": {
     "widget": "agenda",
-    "action": "move_meeting",
+    "action": "move_event",
     "payload_by": "hand",
     "payload": {
      "title": "Project review",

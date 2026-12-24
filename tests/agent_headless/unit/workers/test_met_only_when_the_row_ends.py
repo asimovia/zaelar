@@ -94,7 +94,7 @@ def test_the_end_state_the_worker_states_becomes_the_rows(world, monkeypatch):
 def test_an_unmet_spec_is_said_when_what_is_missing_changes_not_at_every_read(world):
     emitted, _ = world
     gone = {"all": [{"widget": "agenda", "collection": "meetings", "where": {"title~": "Quinn"}}]}
-    e = spec.open(gone, text="x", source="flash", widget="agenda", action="add_meeting", now=1000.0)
+    e = spec.open(gone, text="x", source="flash", widget="agenda", action="add_event", now=1000.0)
     for _ in range(25):
         assert spec.attest(e) is False
     unmet = [x for x in emitted if x[0].startswith("❌")]

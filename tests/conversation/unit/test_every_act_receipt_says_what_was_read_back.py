@@ -247,7 +247,7 @@ def test_routing_instructions_are_not_a_started_assignment(monkeypatch):
     from nucleo.conversation_host import acts_tasks
     from conversation.manager import failed
     monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
-    for widget, action in (("agenda", "add_meeting"), ("mensajeria", "search_archive")):
+    for widget, action in (("agenda", "add_event"), ("mensajeria", "search_archive")):
         redirect = acts_tasks.direct_instead({"widget": widget, "action": action})
         receipt = acts._with_done("start_task", redirect)
         assert receipt.data["call"] == "widget_action" and receipt.data["fields"]
@@ -269,7 +269,7 @@ def test_a_redirect_does_not_count_towards_a_batch(store, monkeypatch, refusal):
     from tests.conversation.unit.convkit import Harness
     monkeypatch.setattr(circuit, "receipt_waits", lambda: True)
     h = Harness(store, grace=False)
-    args = {"widget": "agenda", "action": "add_meeting"}
+    args = {"widget": "agenda", "action": "add_event"}
     route = acts._with_done("start_task", acts_tasks.direct_instead(args))
     steps = [(ToolCall("route", "agenda_add", args), route)]
     for i in range(3):

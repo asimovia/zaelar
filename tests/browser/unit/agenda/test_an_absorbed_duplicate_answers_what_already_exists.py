@@ -16,7 +16,7 @@ def _isolated_store(tmp_path, monkeypatch):
 
 
 def _add(title):
-    return agenda.apply_action("add_meeting", {"title": title, "date": "2099-11-06", "startTime": "16:00",
+    return agenda.apply_action("add_event", {"title": title, "date": "2099-11-06", "startTime": "16:00",
                                                "endTime": "17:00"})
 
 

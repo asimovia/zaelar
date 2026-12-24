@@ -188,7 +188,7 @@ def test_the_receipt_OWNS_the_outcome_so_report_failure_does_not_also_speak(wire
 
 def test_a_FAST_data_op_pays_no_witness_and_keeps_its_old_shape(wired):
     """Scope, deliberately narrow: the extra reads ride the confirmed path only."""
-    asyncio.run(data_ops.dispatch_and_report("agenda", "add_meeting", {}))
+    asyncio.run(data_ops.dispatch_and_report("agenda", "add_event", {}))
     assert wired["views"] == [], "a fast data-op must not pay two extra widget reads"
     assert wired["settled"] is None
     assert wired["reported"] is not None, "the V2-603 report still has to run on the fast path"

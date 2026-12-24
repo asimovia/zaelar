@@ -18,7 +18,7 @@ from widgets import store
 ENGINE = Path(__file__).resolve().parents[4]
 
 #: The container acts of the catalogue: one selector, everything inside it goes.
-CONTAINERS = {("agenda", "clear_list"), ("agenda", "delete_list"), ("agenda", "dedupe_meetings"),
+CONTAINERS = {("agenda", "clear_list"), ("agenda", "delete_list"), ("agenda", "dedupe_events"),
               ("contactos", "delete_group"), ("musica", "delete_playlist"), ("youtube", "delete_list")}
 
 

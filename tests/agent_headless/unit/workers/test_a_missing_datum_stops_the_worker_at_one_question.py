@@ -184,9 +184,9 @@ def test_a_session_close_clears_the_hold(rec):
 
 # ── third audit ──────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_datum_under_another_key_through_the_real_door_holds_nothing():
-    """`cancel_meeting {meeting: "x"}` is refused for its empty `title`, but the worker HAS the datum (wrong key)."""
+    """`delete_event {meeting: "x"}` is refused for its empty `title`, but the worker HAS the datum (wrong key)."""
     rec = SessionRecord(task_id="r3", goal="x")
-    got = _real(rec, "widget_data", {"widget_id": "agenda", "action": "cancel_meeting",
+    got = _real(rec, "widget_data", {"widget_id": "agenda", "action": "delete_event",
                                      "payload": {"meeting": "dentista"}})
     assert got["ok"] is False and not rec.missing_datum, got
 

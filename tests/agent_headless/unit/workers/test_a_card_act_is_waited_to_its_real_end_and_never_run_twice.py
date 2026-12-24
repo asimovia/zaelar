@@ -91,6 +91,6 @@ def test_an_act_that_outlives_the_wait_reaches_the_worker_as_data(monkeypatch):
 
 def test_the_agendas_sweeps_are_work_and_one_appointment_stays_direct():
     acts = json.loads((ROOT / "widgets/agenda/manifest.json").read_text())["actions"]
-    for name in ("clear_all", "clear_range", "dedupe_meetings"):
+    for name in ("clear_all", "clear_range", "dedupe_events"):
         assert not wactions.direct(acts[name], name, acts), f"{name} reaches one remote call per row: a task"
-    assert wactions.direct(acts["add_meeting"], "add_meeting", acts)
+    assert wactions.direct(acts["add_event"], "add_event", acts)

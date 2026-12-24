@@ -65,7 +65,7 @@ def test_only_the_local_cards_door_opens_inside_the_dry_turn():
     from nucleo import consequence
     real = consequence.passes
     with consequence.dry_turn(ingest=False), pt._LocalCardsOpen():
-        assert consequence.passes("widget.data", widget="agenda", action="add_meeting") is True
+        assert consequence.passes("widget.data", widget="agenda", action="add_event") is True
         assert consequence.passes("widget.data", widget="contactos", action="set_alias") is True
         assert consequence.passes("widget.data", widget="mensajeria", action="send_to") is False
         assert consequence.passes("worker.spawn") is False

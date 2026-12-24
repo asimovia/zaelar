@@ -3,15 +3,15 @@ from widgets import actions
 
 
 def test_declared_action_defaults_to_fast():
-    # The bug: a trivial data-op (add_meeting) must NOT end up as code work. Default = FAST.
-    assert actions.classify({"desc": "añade una cita/reunión al día"}, "add_meeting") == actions.FAST
+    # The bug: a trivial data-op (add_event) must NOT end up as code work. Default = FAST.
+    assert actions.classify({"desc": "añade una cita/reunión al día"}, "add_event") == actions.FAST
     assert actions.classify({}, "done") == actions.FAST
     assert actions.classify(None, "whatever") == actions.FAST
 
 
 def test_legacy_safe_never_escalates():
     assert actions.classify({"safe": True}, "done") == actions.FAST
-    assert actions.classify({"safe": False}, "add_meeting") == actions.FAST   # it used to escalate; it does NOT anymore
+    assert actions.classify({"safe": False}, "add_event") == actions.FAST   # it used to escalate; it does NOT anymore
 
 
 def test_explicit_confirm_and_irreversible():

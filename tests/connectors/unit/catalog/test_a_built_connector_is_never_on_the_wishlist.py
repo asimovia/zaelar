@@ -30,7 +30,7 @@ CONFIGPANEL = (ENGINE / "frontend" / "app" / "components" / "ConfigPanel.js").re
 # A `built` manifest with NO live registry row. Each entry needs a reason, and each reason has to be a
 # statement about the product, never «we have not got round to it».
 _NOT_A_ROW = {
-    # Meet is an ARGUMENT of add_meeting/update_meeting (V2-685), not a connector the operator connects:
+    # Meet is an ARGUMENT of add_event/update_event (V2-685), not a connector the operator connects:
     # its manifest exists so `catalog.search()` can find it by capability words.
     "google-meet",
     # The torrent client is a widget with its own operator switch, not an account to link (V2-637/V2-638).

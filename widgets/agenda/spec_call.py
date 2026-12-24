@@ -18,7 +18,7 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         return action, {"lens": "day", "shown": lens}
     if action in ("clear_list", "delete_list"):
         return _the_list(action, p)
-    if action == "add_meeting":
+    if action == "add_event":
         from . import actions, data, series, writes
         # Preview on a copy: only the booking may spend the proposed slot.
         p = actions.booking(dict(data.load_db()), series.normalize(p, instant=True))
@@ -38,13 +38,13 @@ def spec_call(action: str, payload: dict) -> tuple[str, dict]:
         lst = (task_read.list_by_id(data.load_db(), raw) if str(raw or "").strip()
                else task_read.pick_list(data.load_db(), task_read.GENERAL))[0]
         p = {**p, **({"doneListId": lst["id"]} if lst else {})}
-    if action == "update_meeting" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
-        action = "move_meeting"
+    if action == "update_event" and any(str(p.get(k) or "").strip() for k in edit.TIME_KEYS):
+        action = "move_event"
     for k in ("startTime", "newTime", "endTime", "newEndTime"):     # the act's own fields
         if isinstance(p.get(k), str) and p[k].strip():
             p[k] = _resolve_time(p[k])
     at = str(p.get("newTime") or p.get("startTime") or "")
-    for k in ("date", "newDate") + (("from",) if action == "cancel_meeting" else ()):   # there `from` is a DAY
+    for k in ("date", "newDate") + (("from",) if action == "delete_event" else ()):   # there `from` is a DAY
         if isinstance(p.get(k), str) and p[k].strip():
             p[k] = _resolve_date(p[k], at=at)
     return action, p

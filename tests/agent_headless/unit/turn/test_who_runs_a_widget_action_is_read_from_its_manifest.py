@@ -84,7 +84,7 @@ def test_every_declaration_says_what_is_true(wid, act, spec):
 
 @pytest.mark.parametrize("wid,act,patch", [
     ("mensajeria", "reply", {"confirm": True}),                                  # I2
-    ("agenda", "rsvp_meeting", {"consent_class": None}),                         # I3
+    ("agenda", "reply_to_invite", {"consent_class": None}),                         # I3
     ("navegador", "click", {"lane": "browser"}),                                 # I4
     ("mensajeria", "send_to", {"worker": False}),                                # I5
     ("mensajeria", "create_group", {"consent_class": "calendar.rsvp"}),          # I1: a harmless type over people
@@ -119,7 +119,7 @@ def test_a_leaving_acts_yes_is_its_exit_doors_by_its_type():
         assert exit_risk.asks_by_itself(w, a, p), f"{w}:{a}"
     for a in ("reply", "send_draft", "compose"):
         assert exit_risk.family("mensajeria", a) == "send", a
-    assert not exit_risk.asks_by_itself("agenda", "rsvp_meeting", {"title": "w_sync", "answer": "accepted"})
+    assert not exit_risk.asks_by_itself("agenda", "reply_to_invite", {"title": "w_sync", "answer": "accepted"})
 
 
 def test_disarmed_the_acts_that_leave_run_at_the_manager_again(monkeypatch):
@@ -162,7 +162,7 @@ def test_the_tasks_worker_reads_the_leaving_acts_own_method_from_its_first_act(m
     assert "mensajeria:create_group" in brief and "find_contact" in brief and "members" in brief
     assert "find_contact" in send_errand.brief_block({"first_act": {"widget": "mensajeria", "action": "send_to"}}), \
         "a message is a leaving act like any other: the same method (CRIT-T2b)"
-    assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_meeting"}}) == ""
+    assert send_errand.brief_block({"first_act": {"widget": "agenda", "action": "add_event"}}) == ""
 
 
 def test_the_prefix_never_tells_the_model_a_widgets_task_is_held():
@@ -204,7 +204,7 @@ def test_a_declared_lane_is_a_lane():
     from connectors import exit as lanes
     assert LANED, "an act that leaves by its own lane declares it"
     assert all(s["lane"] in lanes.LANES for _w, _a, s in LANED)
-    assert {(w, a) for w, a, _s in LANED} >= {("agenda", "invite"), ("agenda", "rsvp_meeting")}
+    assert {(w, a) for w, a, _s in LANED} >= {("agenda", "invite"), ("agenda", "reply_to_invite")}
 
 
 @pytest.mark.parametrize("wid,act,spec", LANED, ids=[f"{w}:{a}" for w, a, _s in LANED])

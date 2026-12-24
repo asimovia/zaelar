@@ -27,7 +27,7 @@
    "answer": "Added.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Lunch with Hannah Wells",
@@ -72,7 +72,7 @@
    "answer": "Done.",
    "act": {
     "widget": "agenda",
-    "action": "add_meeting",
+    "action": "add_event",
     "payload_by": "hand",
     "payload": {
      "title": "Dentist",

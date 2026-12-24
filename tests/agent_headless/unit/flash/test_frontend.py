@@ -25,13 +25,13 @@ def test_action_mode_three_ways(monkeypatch):
     from widgets import actions
     import widgets.runtime as rt
     monkeypatch.setattr(rt, "get", lambda wid: {"actions": {
-        "add_meeting": {"desc": "añade una cita"},          # normal data-op → FAST (the bug was that it escalated)
+        "add_event": {"desc": "añade una cita"},          # normal data-op → FAST (the bug was that it escalated)
         "done": {"safe": True},                             # legacy safe:true → FAST
         "drop_project": {"confirm": True},                  # explicitly irreversible → CONFIRM
         "pagar": {"desc": "paga la factura"},               # irreversibility heuristic → CONFIRM
         "rebuild": {"escalate": True},                      # escape hatch → ESCALATE
     }})
-    assert frontend.action_mode("agenda", "add_meeting") == actions.FAST
+    assert frontend.action_mode("agenda", "add_event") == actions.FAST
     assert frontend.action_mode("agenda", "done") == actions.FAST
     assert frontend.action_mode("agenda", "drop_project") == actions.CONFIRM
     assert frontend.action_mode("agenda", "pagar") == actions.CONFIRM

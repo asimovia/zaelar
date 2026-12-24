@@ -1,8 +1,8 @@
 """Two DIFFERENT ops on one card within 150 ms both reach the audit; only an identical repeat collapses (2026-10-14).
 
 Sandbox 20261014-121305-en, turn 12: the model made five agenda calls in one turn. The flood guard keyed a widget
-event on (label, id, src) only, so the third call — `move_meeting` on the piano series, 14 ms after a
-`move_meeting` on the dentist — vanished from the timeline, and the one op that moved the whole series to Wednesday
+event on (label, id, src) only, so the third call — `move_event` on the piano series, 14 ms after a
+`move_event` on the dentist — vanished from the timeline, and the one op that moved the whole series to Wednesday
 could not be seen anywhere. The key now carries the action and its payload.
 """
 from __future__ import annotations
@@ -16,12 +16,12 @@ def _widget_rows(label: str) -> list[dict]:
 
 def test_two_payloads_of_one_action_are_two_rows():
     observer._dedup.clear()
-    before = len(_widget_rows("data:move_meeting"))
-    observer.emit("widget", "data:move_meeting", extra={"id": "agenda", "src": "probe", "action": "move_meeting",
+    before = len(_widget_rows("data:move_event"))
+    observer.emit("widget", "data:move_event", extra={"id": "agenda", "src": "probe", "action": "move_event",
                                                         "payload": {"title": "dental checkup", "newTime": "11:30"}})
-    observer.emit("widget", "data:move_meeting", extra={"id": "agenda", "src": "probe", "action": "move_meeting",
+    observer.emit("widget", "data:move_event", extra={"id": "agenda", "src": "probe", "action": "move_event",
                                                         "payload": {"title": "piano", "newDate": "2026-10-21"}})
-    assert len(_widget_rows("data:move_meeting")) == before + 2
+    assert len(_widget_rows("data:move_event")) == before + 2
 
 
 def test_the_same_op_repeated_inside_the_window_still_collapses():

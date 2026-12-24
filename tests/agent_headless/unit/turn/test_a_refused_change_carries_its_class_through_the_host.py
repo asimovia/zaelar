@@ -46,7 +46,7 @@ def _call(tools, name, args):
     return asyncio.run(tools.call(name, args, effect_id="e1", idempotency_key=None, deadline_mono_ms=10 ** 12))
 
 
-@pytest.mark.parametrize("change,create", [("update_task", "add_task"), ("update_meeting", "add_meeting")])
+@pytest.mark.parametrize("change,create", [("update_task", "add_task"), ("update_event", "add_event")])
 def test_a_widget_change_refused_for_a_field_is_an_unmet_edit_and_its_create_an_add(host, change, create):
     from widgets.contract import FIELD_UNKNOWN
     tools, said = host

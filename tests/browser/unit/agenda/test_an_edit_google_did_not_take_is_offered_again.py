@@ -303,8 +303,8 @@ def test_no_answer_from_google_is_not_a_refusal(gcal, monkeypatch):
 
 
 @pytest.mark.parametrize("action,payload", [
-    ("update_meeting", {"title": "Lunch with Odile Varga", "notes": "bring the plans"}),
-    ("move_meeting", {"title": "Lunch with Odile Varga", "newTime": "15:00"}),
+    ("update_event", {"title": "Lunch with Odile Varga", "notes": "bring the plans"}),
+    ("move_event", {"title": "Lunch with Odile Varga", "newTime": "15:00"}),
 ])
 def test_an_edit_google_did_not_take_is_said_in_the_answer(gcal, monkeypatch, action, payload):
     from widgets.agenda import data as ag

@@ -38,18 +38,18 @@ def _row(title):
 
 def test_an_all_day_item_gets_a_notice_at_nine(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True})
+    d.apply_action("add_event", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True})
     assert made == [f"{next_october}-30 09:00"] and _row("Dexter premiere").get("remindAt") == f"{next_october}-30 09:00"
 
 
 def test_an_asked_notice_still_wins(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True,
+    d.apply_action("add_event", {"title": "Dexter premiere", "date": f"{next_october}-30", "allDay": True,
                                    "remind": f"{next_october}-29 20:00"})
     assert _row("Dexter premiere").get("remindAt") == f"{next_october}-29 20:00"
 
 
 def test_a_timed_item_keeps_two_hours_before(ag, next_october):
     d, made = ag
-    d.apply_action("add_meeting", {"title": "Dentista", "date": f"{next_october}-15", "startTime": "10:00"})
+    d.apply_action("add_event", {"title": "Dentista", "date": f"{next_october}-15", "startTime": "10:00"})
     assert _row("Dentista").get("remindAt") == f"{next_october}-15 08:00"

@@ -36,7 +36,7 @@ def test_the_scripted_actions_declare_their_end_state():
     have = {(w, a) for w, a, _ in _templates()}
     for pair in [("youtube", "search"), ("youtube", "play_result"), ("youtube", "pause"), ("imagenes", "show"),
                  ("imagenes", "wallpaper"), ("markets", "range"), ("documento", "append"),
-                 ("mensajeria", "send_to"), ("agenda", "add_meeting")]:
+                 ("mensajeria", "send_to"), ("agenda", "add_event")]:
         assert pair in have, pair
 
 

@@ -24,8 +24,8 @@ def mid(title: str, date: str = "") -> str:
     return str(rows[0]["meetingId"])
 
 
-MEETING_ACTS = ("cancel_meeting", "move_meeting", "update_meeting", "open_meeting", "rsvp_meeting", "set_reminder",
-                "dedupe_meetings", "invite")
+MEETING_ACTS = ("delete_event", "move_event", "update_event", "open_event", "reply_to_invite", "set_reminder",
+                "dedupe_events", "invite")
 TASK_ACTS = ("update_task", "delete_task", "done", "drop", "snooze", "not_now")
 LIST_ACTS = ("rename_list", "clear_list", "delete_list", "show_tasks", "done")
 

@@ -33,7 +33,7 @@ def apply_meet(meeting: dict, payload: dict) -> None:
 
     V2-685. A Meet link is an ATTRIBUTE of an appointment, not a second thing to create: it is
     `conferenceData` on the Google event, minted from the calendar scope the connector already holds. That
-    is why it rides `add_meeting`/`update_meeting` instead of getting a tool of its own — the model already
+    is why it rides `add_event`/`update_event` instead of getting a tool of its own — the model already
     has the tool that creates appointments, and what it lacked was knowing that one argument turns one into
     a video meeting.
 
@@ -146,7 +146,7 @@ def _apply_details(meeting: dict, payload: dict) -> None:
             st = _norm_status(payload.get("status"))
         if st:
             meeting["status"] = st
-            meeting["status_by"] = "him"       # stated (his words, update_meeting): now it is somebody's answer
+            meeting["status_by"] = "him"       # stated (his words, update_event): now it is somebody's answer
     if payload.get("allDay") or payload.get("all_day"):
         meeting["allDay"] = True
         meeting.pop("startTime", None)
@@ -157,7 +157,7 @@ def as_seen(m: dict) -> dict:
     """The meeting as he would read it: the whole row minus its bookkeeping, empty fields left out.
 
     remember-and-remind-deadline__us (V2-834 T27): the Wednesday notice WAS set (`remindAt`) and «show me the reminder»
-    was answered «I don't have any Wednesday reminder stored» — `open_meeting` answered with a hand-picked subset of the
+    was answered «I don't have any Wednesday reminder stored» — `open_event` answered with a hand-picked subset of the
     row that left out the notice, the attendees and the notes. T27 first added those three to the list; the next field
     nobody listed (a Meet link, a series exception) would fail the same way (S1 audit H7). So the answer is the row by
     default, and only the BOOKKEEPING the collection declares stays out (`collections.meetings.bookkeeping` in the

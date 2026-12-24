@@ -6,7 +6,7 @@ from __future__ import annotations
 def confirm_values(action: str, payload: dict) -> dict:
     """The blanks of a question: `listed` — «: «a», «b» y 1 más», the rows a list's deletion takes; `item` — EVERY
     appointment a cancellation names, each with its day and hour; `meeting` — the one an invitation is for. {} otherwise."""
-    if action in ("cancel_meeting", "move_meeting", "invite"):
+    if action in ("delete_event", "move_event", "invite"):
         return _meetings(action, payload)
     if action not in ("clear_list", "delete_list"):
         return {}
@@ -25,7 +25,7 @@ def _meetings(action: str, payload: dict) -> dict:
     from . import data, invite, sweep
     from widgets.confirm_gate import _day, listed
     db = data.load_db()
-    if action != "cancel_meeting":                       # one appointment, said by its name in the sentence
+    if action != "delete_event":                       # one appointment, said by its name in the sentence
         if action == "invite":                           # its selector is WHO; the meeting is its own blank
             m = invite.find_meeting(db, payload)
             return {"meeting": str(m.get("title") or "")} if m else {}

@@ -148,8 +148,8 @@ def test_show_tab_still_carries_the_phrase_that_makes_it_routable():
 #: exists because the same defect has now been paid for three times (V2-742, V2-753, V2-755) and a
 #: silent cut is invisible until a live session hits it.
 BEHEADED_DESCRIPTORS = 45
-#: V2-778 (2026-10-02) — 49 → 45, PAID: the four F0 raised it for (agenda:add_meeting 751, cancel_meeting 308,
-#: move_meeting 235, youtube:open_channel 220) now say what the action IS in `desc` (≤ 200) and carry the payload's
+#: V2-778 (2026-10-02) — 49 → 45, PAID: the four F0 raised it for (agenda:add_event 751, delete_event 308,
+#: move_event 235, youtube:open_channel 220) now say what the action IS in `desc` (≤ 200) and carry the payload's
 #: rules in `how`, which only the model reads (`widgets/brief.py` joins the two). The model reads the same words;
 #: the screen question stops reading a sentence cut in half. Edit DOWNWARD only.
 

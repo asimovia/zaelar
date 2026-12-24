@@ -176,7 +176,7 @@ def test_a_legitimate_change_reschedules_once(ledger, clock):
     db, saves = _db(_series()), []
     _tick(db, saves)
     m = db["meetings"][0]
-    reminders._cancel_reminder(m)                              # what a move does to the row (actions.move_meeting)
+    reminders._cancel_reminder(m)                              # what a move does to the row (actions.move_event)
     for k in ("reminder_id", "remindAt", "remindFor"):
         m.pop(k, None)
     m["startTime"] = "18:00"

@@ -67,12 +67,12 @@ def test_an_errand_that_wrote_NOTHING_removes_nothing(env):
 
 
 def test_it_leaves_through_the_agendas_OWN_door_with_the_selector_filled():
-    """The V2-705 contract from the inside: `cancel_meeting` is called with its selector, never empty, so
+    """The V2-705 contract from the inside: `delete_event` is called with its selector, never empty, so
     the incident that started V2-705 cannot be re-entered through the door we built afterwards."""
     import inspect
     from nucleo.errands import book
     src = inspect.getsource(book.unbook)
-    assert 'apply_action("cancel_meeting"' in src
+    assert 'apply_action("delete_event"' in src
     assert '"meetingId": mine.get("meetingId")' in src, "the selector travels (its id, V2-965); an empty one is what deleted 100 events"
 
 

@@ -35,7 +35,7 @@ def _agenda(monkeypatch):
 
 
 def _series() -> dict:
-    agenda.apply_action("add_meeting", {"title": "Piano", "date": TUE.isoformat(), "startTime": "15:15",
+    agenda.apply_action("add_event", {"title": "Piano", "date": TUE.isoformat(), "startTime": "15:15",
                                         "endTime": "16:00", "repeat": "weekly",
                                         "until": (TUE + dt.timedelta(weeks=10)).isoformat()})
     return agenda.load_db()["meetings"][0]

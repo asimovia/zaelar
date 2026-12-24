@@ -8,7 +8,7 @@ from widgets.agenda import actions as _actions  # read through the module so a p
 
 def _a_set_reminder(action, payload, db, _extra) -> dict:
     # V2-473 — moving the notice is VOCABULARY (the clear_all lesson: a frequent intention with no
-    # action cannot be gotten right). Finds the meeting like cancel_meeting does, cancels its current
+    # action cannot be gotten right). Finds the meeting like delete_event does, cancels its current
     # reminder and schedules the new instant; errors NAME what is missing so the model can retry.
     named = bool(_d.sweep.ids_of(payload))                 # the appointment it names by id (V2-965)
     raw_date = payload.get("date", "")
@@ -45,7 +45,7 @@ def _a_set_reminder(action, payload, db, _extra) -> dict:
         return _d.view_data()
     if not named or not _hits:
         return _d.edit.not_found(db, payload)
-    # V2-781 T519 (EN live): `set_reminder {remind: "…12:00"}` — the key add_meeting reads — was refused four times
+    # V2-781 T519 (EN live): `set_reminder {remind: "…12:00"}` — the key add_event reads — was refused four times
     _asked = next((payload[k] for k in _d.reminders.ASK_KEYS if payload.get(k) not in (None, "", False, True)), "")
     _at = str(payload.get("at") or _asked or payload.get("time") or payload.get("startTime") or "").strip()
     if not _at:
@@ -88,8 +88,8 @@ def _a_add_meeting_noticed(action, payload, db, _extra):
         if m is not None:                          # this write's end state: an entry that did not exist before
             __import__("widgets.mint", fromlist=["x"]).fill(_d.WIDGET_ID, db)   # its id now: the undo names it
             _d.writes.note(db, "add_meeting", m, asked=str(payload.get("title") or ""))
-            undo = {"action": "cancel_meeting", "payload": {"meetingId": m.get("meetingId"), "whole": True}}  # by its id (V2-965)
-            res.value.update(id=m.get("meetingId"), **({"revert": undo} if res.value.get("revert") else {}))  # what update_meeting takes
+            undo = {"action": "delete_event", "payload": {"meetingId": m.get("meetingId"), "whole": True}}  # by its id (V2-965)
+            res.value.update(id=m.get("meetingId"), **({"revert": undo} if res.value.get("revert") else {}))  # what update_event takes
     if raw is None or not isinstance(res, _d._Continue):
         return res
     if m is not None and m not in db.get("meetings", []):

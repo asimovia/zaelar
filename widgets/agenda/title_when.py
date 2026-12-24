@@ -114,7 +114,7 @@ def split_when(title: str, *, date: bool = True) -> tuple[str, str]:
 
 
 def said_when(payload: dict) -> dict:
-    """An `add_meeting` payload whose title carries no when: the date phrase goes only when a `date` came (else it is
+    """An `add_event` payload whose title carries no when: the date phrase goes only when a `date` came (else it is
     the only copy of the day), and the hour the title said fills `startTime` when none was sent."""
     if not isinstance(payload, dict) or not str(payload.get("title") or "").strip():
         return payload

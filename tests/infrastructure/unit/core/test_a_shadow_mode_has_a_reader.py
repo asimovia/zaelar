@@ -67,7 +67,7 @@ def seeded(tmp_path, monkeypatch):
 
 def test_a_shadow_verdict_is_readable_and_broken_out_by_its_RULE(seeded):
     seeded("arbiter", "data-drag", allow=False, text="data agenda:clear_range")
-    seeded("arbiter", "data-drag", allow=False, text="data agenda:cancel_meeting")
+    seeded("arbiter", "data-drag", allow=False, text="data agenda:delete_event")
     seeded("arbiter", "operator-hands", allow=True, text="show agenda")
     out = flows.shadow(days=1)
     assert out["measured"] is True and out["n"] == 3

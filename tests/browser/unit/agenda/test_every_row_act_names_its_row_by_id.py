@@ -8,7 +8,7 @@ collection's id as its `ref`; a title or «the second one» is only an alias the
 unknown id refuses the whole batch.
 
 Disarm (seen red): `sweep.radius` answering 1 for a batch (the batch runs FAST, nothing asked); the unknown-id
-refusal taken out of `sweep.cancel_meeting` and `data.would_refuse` (the two known ids go).
+refusal taken out of `sweep.delete_event` and `data.would_refuse` (the two known ids go).
 """
 from __future__ import annotations
 
@@ -53,8 +53,8 @@ def test_every_row_act_refs_a_declared_collection_id():
         if key and not (isinstance(ref, dict) and ref.get("open")):
             assert key in ids, f"{name}: its ref `{key}` is no collection's id"
         assert not {"n", "index"} & set(spec.get("payload") or {}), f"{name} declares a place"
-    for name in ("cancel_meeting", "open_meeting", "move_meeting", "update_meeting", "rsvp_meeting", "set_reminder",
-                 "dedupe_meetings"):
+    for name in ("delete_event", "open_event", "move_event", "update_event", "reply_to_invite", "set_reminder",
+                 "dedupe_events"):
         spec = man["actions"][name]
         assert spec["ref"]["key"] == "meetingId" and "title" not in spec["payload"], name
     # an invitation's target is WHO gets it (outside the agenda: `open`); its meeting, when named, is by its id
@@ -66,7 +66,7 @@ def test_every_row_act_refs_a_declared_collection_id():
 
 def test_an_act_by_id_lands_on_that_row(agenda):
     ids = _ids(agenda)
-    res = agenda.apply_action("move_meeting", {"meetingId": ids["Piano"], "newTime": "11:00"})
+    res = agenda.apply_action("move_event", {"meetingId": ids["Piano"], "newTime": "11:00"})
     assert res.get("ok") is not False, res
     row = next(m for m in agenda.load_db()["meetings"] if m["meetingId"] == ids["Piano"])
     assert row["startTime"] == "11:00"
@@ -76,7 +76,7 @@ def test_an_act_by_id_lands_on_that_row(agenda):
 
 def test_an_unknown_id_is_refused_and_nothing_moves(agenda):
     before = agenda.load_db()["meetings"]
-    res = agenda.apply_action("move_meeting", {"meetingId": "nope", "newTime": "11:00"})
+    res = agenda.apply_action("move_event", {"meetingId": "nope", "newTime": "11:00"})
     assert res.get("ok") is False
     assert agenda.load_db()["meetings"] == before
 
@@ -84,12 +84,12 @@ def test_an_unknown_id_is_refused_and_nothing_moves(agenda):
 def test_a_place_or_a_title_said_by_voice_resolves_to_the_id(agenda):
     from widgets import refs
     ids = _ids(agenda)
-    got = refs.resolve("agenda", "cancel_meeting", "Haircut", {})
+    got = refs.resolve("agenda", "delete_event", "Haircut", {})
     assert got.ok and got.payload == {"meetingId": ids["Haircut"]}, (got.needs, got.payload)
-    got = refs.resolve("agenda", "open_meeting", "", {"meetingId": "Piano"})
+    got = refs.resolve("agenda", "open_event", "", {"meetingId": "Piano"})
     assert got.ok and got.payload["meetingId"] == ids["Piano"]
     # meetings are not numbered on screen: «the second one» names no appointment (positional: false)
-    assert not refs.resolve("agenda", "cancel_meeting", "2", {}).ok
+    assert not refs.resolve("agenda", "delete_event", "2", {}).ok
     # tasks ARE numbered: «la 1» of the list he sees is that task's id
     assert agenda.apply_action("add_task", {"title": "pan"}).get("ok") is not False
     tid = next(t["id"] for t in agenda.load_db()["tasks"] if t["title"] == "pan")
@@ -102,46 +102,46 @@ def test_a_batch_of_three_is_one_question_naming_each_and_nothing_goes_before_th
     from widgets import actions, confirm_gate
     ids = _ids(agenda)
     batch = {"meetingIds": [ids["Dentist"], ids["Piano"], ids["Haircut"]]}
-    assert frontend.action_mode_now("agenda", "cancel_meeting", batch) == actions.CONFIRM
-    d = confirm_gate.decide("agenda", "cancel_meeting", batch)
+    assert frontend.action_mode_now("agenda", "delete_event", batch) == actions.CONFIRM
+    d = confirm_gate.decide("agenda", "delete_event", batch)
     assert d["kind"] == "ask" and d["n"] == 3, d
     for t in ("Dentist", "Piano", "Haircut"):
         assert t in d["question"], d["question"]
     assert "Insurance" not in d["question"]
     assert _titles(agenda) == sorted(t for t, _d, _h in ROWS)         # asked: nothing cancelled yet
-    res = agenda.apply_action("cancel_meeting", batch)                # his yes runs the one act it asked
+    res = agenda.apply_action("delete_event", batch)                # his yes runs the one act it asked
     assert res.get("ok") is True and res["result"]["removed"] == 3
     assert _titles(agenda) == ["Insurance"]
     from nucleo.circuit import spec as _spec                          # its end state reads every id of the batch
-    where = _spec._fill(_spec.template_of("agenda", "cancel_meeting"), batch)["where"]
+    where = _spec._fill(_spec.template_of("agenda", "delete_event"), batch)["where"]
     entries = [w for w in agenda.load_db()["writes"] if w["action"] == "cancel_meeting"]
     assert where["askedIds"] == ", ".join(batch["meetingIds"]) and entries
     assert all(w["askedIds"] == where["askedIds"] for w in entries) and {w["askedId"] for w in entries} == set(batch["meetingIds"])
 
 
 def test_one_named_appointment_runs_without_a_question(agenda):
-    """One clear appointment is cancelled at once, by voice and by a worker: `restore_meeting` undoes it (golden rule
+    """One clear appointment is cancelled at once, by voice and by a worker: `undo_delete_event` undoes it (golden rule
     3, ask only in doubt). Only a batch asks — the radius, not the act's name."""
     from nucleo.acts import frontend
     from nucleo.cli import worker_policy as wp
     from widgets import actions
     ids = _ids(agenda)
-    assert frontend.action_mode_now("agenda", "cancel_meeting", {"meetingId": ids["Piano"]}) == actions.FAST
-    door = lambda p: wp.classify_act("widget_data", {"widget_id": "agenda", "action": "cancel_meeting", "payload": p})
+    assert frontend.action_mode_now("agenda", "delete_event", {"meetingId": ids["Piano"]}) == actions.FAST
+    door = lambda p: wp.classify_act("widget_data", {"widget_id": "agenda", "action": "delete_event", "payload": p})
     assert door({"meetingId": ids["Piano"]}) == wp.ALLOW
     assert door({"meetingIds": [ids["Piano"], ids["Dentist"]]}) == wp.CONFIRM
 
 
 def test_an_id_names_its_appointment_with_every_identical_copy(agenda):
     """Eleven copies of one «Dentist» are one appointment (`ref_index` publishes the group as one row): its id takes
-    them all, one entry in the end state per id named, and nothing asked. Keeping one is `dedupe_meetings`."""
+    them all, one entry in the end state per id named, and nothing asked. Keeping one is `dedupe_events`."""
     from widgets import store
     db = agenda.load_db()
     db["meetings"] += [{"title": "Dentist", "date": "2099-09-16", "startTime": "17:00", "endTime": "17:00"}
                        for _ in range(2)]
     store.save(agenda.WIDGET_ID, db)
     one = next(m["meetingId"] for m in agenda.load_db()["meetings"] if m["title"] == "Dentist")
-    res = agenda.apply_action("cancel_meeting", {"meetingId": one})
+    res = agenda.apply_action("delete_event", {"meetingId": one})
     assert res.get("ok") is True and res["result"]["removed"] == 3
     assert "Dentist" not in _titles(agenda)
 
@@ -150,8 +150,8 @@ def test_one_unknown_id_refuses_the_whole_batch(agenda):
     from widgets import confirm_gate
     ids = _ids(agenda)
     batch = {"meetingIds": [ids["Dentist"], "nope", ids["Haircut"]]}
-    assert confirm_gate.decide("agenda", "cancel_meeting", batch)["kind"] == "which"   # never asked: «which?», no row
-    res = agenda.apply_action("cancel_meeting", batch)
+    assert confirm_gate.decide("agenda", "delete_event", batch)["kind"] == "which"   # never asked: «which?», no row
+    res = agenda.apply_action("delete_event", batch)
     assert res.get("ok") is False and res.get("unknown") == ["nope"]
     assert _titles(agenda) == sorted(t for t, _d, _h in ROWS)
 
@@ -159,5 +159,5 @@ def test_one_unknown_id_refuses_the_whole_batch(agenda):
 def test_the_sweeps_keep_their_own_questions():
     from widgets import actions, runtime
     acts = runtime.get("agenda")["actions"]
-    for name in ("dedupe_meetings", "clear_range", "clear_all", "clear_list", "delete_list", "drop_project"):
+    for name in ("dedupe_events", "clear_range", "clear_all", "clear_list", "delete_list", "drop_project"):
         assert actions.classify(acts[name], name) == actions.CONFIRM, name

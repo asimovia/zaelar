@@ -37,7 +37,7 @@ def test_reopening_a_task_never_offers_an_inline_request():
     """M5 — `reopen_task` reopens REPORTS; a session's thirty agenda adds must not turn it into a question."""
     from nucleo.errands import task_recall
     for i in range(4):
-        _inline(f"add the flat viewing number {i} to my calendar", "agenda", "add_meeting", "met")
+        _inline(f"add the flat viewing number {i} to my calendar", "agenda", "add_event", "met")
     ts.task_put({"id": "w-flat", "title": "Find a flat to rent in Madrid", "goal": "find me a flat in Madrid",
                  "kind": "web", "state": "done", "finished_at": int(time.time())})
     got = task_recall.resolve("the flat task")

@@ -10,7 +10,7 @@
 The capability inference already exists: a `manifest.json` IS the declaration of what a widget can do, and
 `hbwidget read` hands it over with the real ids. What did not exist is the other half — anything that
 checks the declared surface against the GUARDS standing in front of it. And that gap is not theoretical:
-on 2026-09-16 a correct `cancel_meeting` was thrown away by the anti-drag guard while the model was told to
+on 2026-09-16 a correct `delete_event` was thrown away by the anti-drag guard while the model was told to
 re-issue it, and nothing anywhere said an action had become unreachable.
 
 So this walks the catalog: **for every widget, for every declared action, a minimal valid call must reach

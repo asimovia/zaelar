@@ -61,6 +61,6 @@ class Engine:
         for title, wd, start, end in ((("Dentista", "Dentist")[not es], 3, "16:00", "16:45"),
                                       (("Reunión de equipo", "Team meeting")[not es], 1, "10:00", "11:00"),
                                       (("Cena con Rowan", "Dinner with Rowan")[not es], 4, "21:00", "23:00")):
-            out.append(self._req("POST", "/widgets/agenda/action", {"action": "add_meeting", "payload": {
+            out.append(self._req("POST", "/widgets/agenda/action", {"action": "add_event", "payload": {
                 "title": title, "date": nxt(wd), "startTime": start, "endTime": end}}))
         return out

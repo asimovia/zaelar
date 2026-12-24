@@ -12,7 +12,7 @@ from . import gcal, sweep
 from .confirm import confirm_values  # noqa: F401 — the card's blanks for its questions (V2-953)
 from .reminders import _cancel_reminder, _schedule_reminder  # noqa: F401  (V2-705)
 from .details import _apply_details, _norm_attendees, _norm_status, default_status, stated  # noqa: F401
-from . import edit, past, planner, recur, series, tasklists, writes
+from . import edit, names, past, planner, recur, series, tasklists, writes
 from widgets.agenda import task_read as _task_read_m
 
 
@@ -201,24 +201,24 @@ class _Continue:
 
 ACTIONS = {
     "drop_project": _a_drop_project,
-    "add_meeting": _a_add_meeting_noticed,
-    "dedupe_meetings": _a_dedupe_meetings,
-    "cancel_meeting": _a_cancel_meeting,
+    "add_event": _a_add_meeting_noticed,
+    "dedupe_events": _a_dedupe_meetings,
+    "delete_event": _a_cancel_meeting,
     "set_reminder": _a_set_reminder,
     "add_reminder": _a_add_reminder,
     "clear_range": _a_clear_range,
     "clear_all": _a_clear_all,
-    "move_meeting": _a_move_meeting,
-    "open_meeting": _a_open_meeting,
-    "close_meeting": _a_open_meeting,
-    "update_meeting": _a_update_meeting,
+    "move_event": _a_move_meeting,
+    "open_event": _a_open_meeting,
+    "close_event": _a_open_meeting,
+    "update_event": _a_update_meeting,
     "invite": _a_invite,
-    "rsvp_meeting": _a_rsvp_meeting,
+    "reply_to_invite": _a_rsvp_meeting,
     "accept_proposal": _a_proposal,
     "decline_proposal": _a_proposal,
     "show_day": _a_show_day,
     "find_free": _a_find_free,
-    "restore_meeting": _a_restore_meeting,
+    "undo_delete_event": _a_restore_meeting,
     "set_default_calendar": _a_connection,
 }
 
@@ -232,12 +232,17 @@ def apply_action(action: str, payload: dict | None = None) -> dict:
     tid = writes.ASKED_ID.set(str((payload or {}).get("meetingId") or "")) if writes.ASKED_ID.get() is None else None
     try:
         with store.mutating(WIDGET_ID), reminders.rows_in_hand(None):
-            return _apply_action(action, payload)
+            return names.gate(action) or _apply_action(action, payload)
     finally:
         if tok is not None:
             writes.ASKED.reset(tok)
         if tid is not None:
             writes.ASKED_ID.reset(tid)
+
+
+def on_start() -> dict:
+    """The start step (`"background": {"on_start": true}`): the act names kept in his stores brought up to date."""
+    return names.on_start()
 
 
 def would_refuse(action: str, payload: dict | None = None) -> dict | None:
@@ -256,28 +261,28 @@ def _declares(action: str, field: str) -> bool:
 
 
 def _apply_action(action: str, payload: dict | None = None) -> dict:
-    if action in ("add_meeting", "cancel_meeting"):
+    if action in ("add_event", "delete_event"):
         from nucleo.errands import book as _errand_book     # an errand's worker: its own meeting, its own record
         if (errand := _errand_book.errand_now()) is not None:
-            return answer(_errand_book.meeting_act(
-                action, series.normalize(payload or {}) if action == "add_meeting" else (payload or {}), errand))
-    if action == "move_meeting" and (payload or {}).get("day") and not payload.get("newDate"):
+            return answer(_errand_book.meeting_act(           # it reads the former names (`names`)
+                names.table(back=True)[action], series.normalize(payload or {}) if action == "add_event" else (payload or {}), errand))
+    if action == "move_event" and (payload or {}).get("day") and not payload.get("newDate"):
         payload = {**payload, "newDate": payload["day"]}   # in a move, a bare `day` is where it goes
         payload.pop("day")
     # A move is a write too: the model names its fields the way it names a meeting's ({date, start, end}); so does
     # every writer of a row, and one that declares `when` reads it as the whole instant (`series.normalize`).
     payload = series.normalize(payload, instant=_declares(action, "when")) if action in (
-        "add_meeting", "update_meeting", "move_meeting", "add_task", "add_reminder") else (payload or {})
-    if action in ("move_meeting", "update_meeting", "cancel_meeting", "open_meeting"):
+        "add_event", "update_event", "move_event", "add_task", "add_reminder") else (payload or {})
+    if action in ("move_event", "update_event", "delete_event", "open_event"):
         payload = edit.day_out_of_title(payload)       # «Piano del martes 2026-10-13» names that day (V2-781)
     if action == "add_task" and payload.get("date") and any(payload.get(k) not in (None, "", False, True)
                                                              for k in reminders.ASK_KEYS):
         # A dated task that asks for a NOTICE is an agenda item: only an item carries a notice that is cancelled
         # with it (V2-781 T515).
-        return apply_action("add_meeting", payload)
-    if action == "update_meeting" and any(str(payload.get(k) or "").strip() for k in edit.TIME_KEYS):
+        return apply_action("add_event", payload)
+    if action == "update_event" and any(str(payload.get(k) or "").strip() for k in edit.TIME_KEYS):
         # WHEN inside an edit is a reschedule: the door that owns the notice takes it, the rest lands below (V2-770).
-        _moved = apply_action("move_meeting", payload)
+        _moved = apply_action("move_event", payload)
         payload = {k: v for k, v in payload.items() if k not in edit.TIME_KEYS}
         if _moved.get("ok") is False or not (set(payload) - {"meetingId", "date", "whole"}):
             return _moved

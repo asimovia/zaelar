@@ -266,7 +266,7 @@ def test_a_connected_calendar_teaches_the_ARGUMENT_that_creates_a_meet(shipped, 
     from connectors.google import brain
     monkeypatch.setattr(brain, "connected_services", lambda: ["calendar", "meet"])
     line = brain.brain_state()
-    assert "meet: true" in line and "add_meeting" in line
+    assert "meet: true" in line and "add_event" in line
     assert "NO hay ninguna tool aparte" in line
 
 

@@ -1,7 +1,7 @@
 """Agenda suite isolation — the SCHEDULER half (V2-652).
 
 A unit test must never touch live artifacts. Every file here already isolates the widget STORE
-(`store.DATA_DIR` → tmp_path), but `add_meeting`'s default reminder (V2-473) reaches
+(`store.DATA_DIR` → tmp_path), but `add_event`'s default reminder (V2-473) reaches
 `nucleo.pulse.scheduler.create`, which persists into `memory.journal` — the operator's REAL `zaelar.db`,
 because nothing in the test conftests overrides `ZAELAR_DB`.
 

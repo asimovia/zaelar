@@ -7,7 +7,7 @@ en su sitio → escalate»), the worker's method («los widgets son solo ESPEJOS
 and the auditor's risk signal («¿reflejo local de una acción real no ejecutada?»). The code, meanwhile:
 the agenda IS the calendar (V2-643, two-way Google sync) and `send_to` executes an order directly and opens
 the engine-owned errand (V2-692). Result: «write to Kryptonite and organise a meeting» went to a shell
-worker for six minutes with zero messages, and one `cancel_meeting` was executed twice by two executors.
+worker for six minutes with zero messages, and one `delete_event` was executed twice by two executors.
 
 These cases pin that the four surfaces now say the SAME thing, so the next fix to one of them cannot
 silently re-open the contradiction.

@@ -66,7 +66,7 @@ def test_the_tasks_half_may_be_counted_even_though_the_calendar_may_not():
         "cancel an appointment nobody named")
     for a in ("done", "update_task", "delete_task", "show_tasks", "clear_list", "delete_list"):
         assert refs.positional("agenda", a) is True, f"«la {a} número 3» is unsayable: {a} is not positional"
-    for a in ("cancel_meeting", "set_reminder", "dedupe_meetings"):
+    for a in ("delete_event", "set_reminder", "dedupe_events"):
         assert refs.positional("agenda", a) is False, f"{a} counts rows nobody numbered"
 
 

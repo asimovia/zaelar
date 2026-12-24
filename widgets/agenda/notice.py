@@ -161,7 +161,7 @@ def in_the_cards_shape(payload: dict, now: _dt.datetime | None = None) -> dict:
     """The notice's slots, read from the shape every other write of this card takes (`date` + `time`, `title`).
 
     Measured 2026-11-16: «Remind me tomorrow at 8am to water the plants» → `add_reminder {title, date, time}` — the
-    slots `add_meeting` and `add_task` declare — and the door refused it for a missing `notice_at`. A day and an
+    slots `add_event` and `add_task` declare — and the door refused it for a missing `notice_at`. A day and an
     hour ARE the instant; a title IS what to tell him. Slots only: a payload with neither day nor hour still asks,
     and so does one whose day or hour is not one (`instant_of`)."""
     p = dict(payload) if isinstance(payload, dict) else {}

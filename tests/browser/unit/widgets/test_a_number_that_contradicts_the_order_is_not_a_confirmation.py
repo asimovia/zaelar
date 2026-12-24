@@ -154,10 +154,10 @@ def test_the_refusal_is_in_the_operators_language(agenda):
 # ── 4 · the RADIUS reader answers None where it cannot count, and the gate then behaves as before ────────
 
 def test_an_action_with_no_countable_radius_is_untouched(agenda):
-    """`cancel_meeting` names ONE row: there is nothing to compare, and a count in the sentence would be
+    """`delete_event` names ONE row: there is nothing to compare, and a count in the sentence would be
     the door inventing a disagreement."""
-    assert gate.radius("agenda", "cancel_meeting", {"title": "Dentist"}) is None
-    d = gate.decide("agenda", "cancel_meeting", {"title": "Dentist"}, "delete the three")
+    assert gate.radius("agenda", "delete_event", {"title": "Dentist"}) is None
+    d = gate.decide("agenda", "delete_event", {"title": "Dentist"}, "delete the three")
     assert d["kind"] != "mismatch", d                      # no count compared (it asks, or «which?» for no row)
 
 

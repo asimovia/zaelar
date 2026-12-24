@@ -82,7 +82,7 @@ def inside(m: dict, day: str) -> str:
     head = f"«{m.get('title')}» es UN solo evento seguido, del {m.get('date')} al {recur.stretch(m)}"
     if kind(m) == SINGLE:
         return (f"{head}, no días sueltos: quitar solo el {day} lo partiría en dos, y eso no lo hago. Para quitarlo "
-                f"entero, vuelve a llamar con `whole: true`; para acortarlo, cambia su último día con `update_meeting` "
+                f"entero, vuelve a llamar con `whole: true`; para acortarlo, cambia su último día con `update_event` "
                 f"y `endDate`. No he borrado nada.")
     return (f"{head}: el {day} es uno de sus días. Para quitarlo entero, vuelve a llamar con `whole: true`; para "
             f"quitar solo el {day}, con ese `date` y `whole: false`. No he borrado nada.")

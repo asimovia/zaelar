@@ -19,7 +19,7 @@ import datetime as _dt
 from widgets.field_types import WEEKDAYS, _weekday_of, coded_day
 
 #: the acts that make something to come, and whether one of them may be a record of what already happened
-TO_COME = {"add_meeting": True, "add_task": True, "add_reminder": False}
+TO_COME = {"add_event": True, "add_task": True, "add_reminder": False}
 _HOUR_KEYS = ("startTime", "time")
 _clock = lambda: _dt.datetime.fromtimestamp(__import__("time").time())   # the agenda's now, as every reader takes it
 

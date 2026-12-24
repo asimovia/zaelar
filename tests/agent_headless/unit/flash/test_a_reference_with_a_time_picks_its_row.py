@@ -1,6 +1,6 @@
 """Two rows with the same name: the caller tells them apart, never a token of the reference (INI-083 H5).
 
-Demo run 2026-09-26: «Move it 30 minutes later» → `move_meeting` with the item «Catch up with Oscar tomorrow September
+Demo run 2026-09-26: «Move it 30 minutes later» → `move_event` with the item «Catch up with Oscar tomorrow September
 27 at 16:15», over two «Catch up with Oscar» at 15:30 and 16:15. The resolver used to read the hour out of the words
 against each row's hint. Now the two homonyms go back to the calling model with their hints, and it calls again with
 the row's `item` — it read the hour he said; the door only checks that the item is a row.
@@ -16,7 +16,7 @@ ROWS = [{"id": "m1", "label": "Catch up with Oscar", "field": "title", "hint": "
 def _resolve(monkeypatch, ref):
     monkeypatch.setattr(refs, "_ref_index", lambda wid: ROWS)
     monkeypatch.setattr(refs, "id_field_for_action", lambda wid, a: "title", raising=False)
-    return refs.resolve("agenda", "move_meeting", ref, {})
+    return refs.resolve("agenda", "move_event", ref, {})
 
 
 def test_homonyms_go_back_to_the_caller_with_their_hints(monkeypatch):

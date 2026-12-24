@@ -39,7 +39,7 @@
 #   «cuando le he pedido que añadiéramos una cita para el dentista … inmediatamente ha añadido una cita sin
 #    nombre en Google Calendar cuando aún todavía no había terminado yo ni siquiera de hablar»
 #
-# Flows `T13·6948` and `T14·ea37`, one sentence, two `add_meeting` writes:
+# Flows `T13·6948` and `T14·ea37`, one sentence, two `add_event` writes:
 #
 #   T13  «Add me add me one item to my agenda on Okay. Add me add me one item to my agenda on Thursday
 #         seventeenth.»                        → date present, NO title  → wrote an all-day «Cita» on the 17th
@@ -87,7 +87,7 @@ def test_there_is_no_connect_action_a_worker_could_call():
 def test_an_add_with_a_date_and_NO_title_is_refused_instead_of_called_Cita():
     """The two-events-for-one-sentence case. The fragment carried a date, so the older guard — which only
     refuses a payload with nothing at all in it — let it straight through to a defaulted title."""
-    res = agenda.apply_action("add_meeting", {"date": "2026-09-17"})
+    res = agenda.apply_action("add_event", {"date": "2026-09-17"})
     assert res.get("ok") is False, res
     assert agenda.load_db().get("meetings") in (None, []), "nothing may be written"
 
@@ -95,7 +95,7 @@ def test_an_add_with_a_date_and_NO_title_is_refused_instead_of_called_Cita():
 def test_the_refusal_has_the_operators_half_and_the_models_half():
     """V2-652's two audiences, which is what keeps a retry possible without the operator hearing our prose:
     `error` coaches the model, `message` is the only half `report_failure` ever voices."""
-    res = agenda.apply_action("add_meeting", {"date": "2026-09-17", "startTime": "17:00"})
+    res = agenda.apply_action("add_event", {"date": "2026-09-17", "startTime": "17:00"})
     assert "title" in str(res.get("error") or ""), res
     assert res.get("message") and "title" not in str(res.get("message")), (
         "the spoken half must be a sentence for a person, not a field name")
@@ -103,13 +103,13 @@ def test_the_refusal_has_the_operators_half_and_the_models_half():
 
 @pytest.mark.parametrize("title", ["   ", "", None])
 def test_whitespace_is_not_a_title_either(title):
-    assert agenda.apply_action("add_meeting", {"title": title, "date": "2026-09-17"}).get("ok") is False
+    assert agenda.apply_action("add_event", {"title": title, "date": "2026-09-17"}).get("ok") is False
 
 
 def test_a_real_appointment_still_lands_untouched():
     """The counterweight that decides whether any of this is safe: the ordinary write must be byte-for-byte
     the behaviour it had, title and all."""
-    agenda.apply_action("add_meeting", {"title": "Dentist", "date": "2026-09-17", "startTime": "17:00"})
+    agenda.apply_action("add_event", {"title": "Dentist", "date": "2026-09-17", "startTime": "17:00"})
     rows = agenda.load_db().get("meetings") or []
     assert [m["title"] for m in rows] == ["Dentist"]
     assert rows[0].get("startTime") == "17:00"
@@ -125,7 +125,7 @@ def test_the_refusal_is_spoken_in_the_operators_language(monkeypatch):
     said = {}
     for code in ("es", "en"):
         monkeypatch.setenv("ZAELAR_LANGUAGE", code)
-        said[code] = agenda.apply_action("add_meeting", {"date": "2026-09-17"})["message"]
+        said[code] = agenda.apply_action("add_event", {"date": "2026-09-17"})["message"]
     assert said["es"] != said["en"], "the same sentence in both languages means the table is not being read"
     assert "apuntado" in said["es"] and "put it in" in said["en"], said
 

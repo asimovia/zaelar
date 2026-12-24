@@ -14,7 +14,7 @@ Three facts are declared here and nowhere else:
 
 1. **Whether the account is connected**, service by service, so «conéctame Gmail» can be declined with a
    reason instead of answered with «Hecho.».
-2. **How a Meet link is actually asked for** — as a field of `add_meeting`, not as a tool of its own.
+2. **How a Meet link is actually asked for** — as a field of `add_event`, not as a tool of its own.
    The model has the appointment tool already; what it lacks is the knowledge that one argument turns an
    appointment into a video meeting. A capability that is reachable but undeclared gets narrated.
 3. **Through WHICH door each service is consented** (V2-686; since 2026-10-04 that door is always the
@@ -129,8 +129,8 @@ def brain_state() -> str:
     if "meet" in live:
         # The one sentence that exists to prevent an invented tool. It names the ARGUMENT because that is
         # what the model has to produce; naming the capability alone is what makes it improvise a verb.
-        out.append("MEET: una cita puede nacer con videollamada. Se pide en el MISMO add_meeting/"
-                   "update_meeting de la agenda con `meet: true` — NO hay ninguna tool aparte para crear "
+        out.append("MEET: una cita puede nacer con videollamada. Se pide en el MISMO add_event/"
+                   "update_event de la agenda con `meet: true` — NO hay ninguna tool aparte para crear "
                    "una reunión de Meet, y el enlace lo devuelve Google, así que no te lo inventes ni lo "
                    "prometas antes de que la cita esté creada.")
     rest = _how_to_connect(missing=_ALL_DOORS - live)

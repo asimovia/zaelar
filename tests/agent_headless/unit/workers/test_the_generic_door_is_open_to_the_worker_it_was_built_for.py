@@ -13,7 +13,7 @@ Everything got built except the last wire. `nucleo/cli/widget.py` documents `hbw
 
     classify_act("widget_data", {"widget_id": "agenda", "action": "rows.delete"}) -> deny
     classify_act("widget_data", {"widget_id": "agenda", "action": "rows.list"})   -> deny
-    classify_act("widget_data", {"widget_id": "agenda", "action": "cancel_meeting"}) -> allow
+    classify_act("widget_data", {"widget_id": "agenda", "action": "delete_event"}) -> allow
 
 because the `widget_data` branch resolves the mode with `frontend.action_mode`, which answers `None` for
 anything not DECLARED in the manifest — and `rows.*` is not declared there BY DESIGN: it is the door for
@@ -66,8 +66,8 @@ def test_a_widget_that_does_not_exist_is_still_refused_downstream_not_here():
 
 def test_a_declared_FAST_action_is_still_allowed():
     """V2-965: one appointment named by its id runs (radius 1); with no id the call names nothing and asks."""
-    assert _act("widget_data", widget_id="agenda", action="cancel_meeting", payload={"meetingId": "m1"}) == ALLOW
-    assert _act("widget_data", widget_id="agenda", action="cancel_meeting") == CONFIRM
+    assert _act("widget_data", widget_id="agenda", action="delete_event", payload={"meetingId": "m1"}) == ALLOW
+    assert _act("widget_data", widget_id="agenda", action="delete_event") == CONFIRM
 
 
 def test_an_UNDECLARED_named_action_is_still_denied():

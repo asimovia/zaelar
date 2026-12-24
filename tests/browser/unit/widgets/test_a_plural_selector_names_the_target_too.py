@@ -31,6 +31,6 @@ def test_nothing_named_is_still_refused():
 
 
 def test_an_undeclared_plural_does_not_open_the_door():
-    """Only a sibling the action DECLARES counts — `agenda.cancel_meeting` declares no `titles`."""
-    r = contract.guard("agenda", "cancel_meeting", {"titles": "Dentist"})
+    """Only a sibling the action DECLARES counts — `agenda.delete_event` declares no `titles`."""
+    r = contract.guard("agenda", "delete_event", {"titles": "Dentist"})
     assert r and r.get("error") == contract.SELECTOR_MISSING

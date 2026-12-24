@@ -70,24 +70,24 @@ CHANGES = {
 
 CONTEXT = {
     "es": [
-        ("agenda.add_meeting", True, "A las diez", "Apunta una reunión mañana", ""),
-        ("agenda.add_meeting", True, "A las diez", "Apunta una reunión mañana", "¿A qué hora?"),
+        ("agenda.add_event", True, "A las diez", "Apunta una reunión mañana", ""),
+        ("agenda.add_event", True, "A las diez", "Apunta una reunión mañana", "¿A qué hora?"),
         ("contactos.add_contact", True, "Añade un contacto a la libreta de direcciones", "", ""),
-        ("agenda.add_meeting", True, "A las diez", "Apunta una reunión\nMañana", ""),
-        ("agenda.add_meeting", False, "Añade un contacto a la libreta de direcciones", "", ""),
-        ("agenda.add_meeting", True, "Sí, apúntala", "", "¿Apunto una reunión mañana a las diez?"),
+        ("agenda.add_event", True, "A las diez", "Apunta una reunión\nMañana", ""),
+        ("agenda.add_event", False, "Añade un contacto a la libreta de direcciones", "", ""),
+        ("agenda.add_event", True, "Sí, apúntala", "", "¿Apunto una reunión mañana a las diez?"),
         ("contactos.add_contact", False, "Apunta una cita mañana a las diez", "", ""),
-        ("agenda.add_meeting", False, "Muéstrame mañana", "Apunta una reunión el viernes", ""),
+        ("agenda.add_event", False, "Muéstrame mañana", "Apunta una reunión el viernes", ""),
     ],
     "en": [
-        ("agenda.add_meeting", True, "At ten", "Schedule a meeting tomorrow", ""),
-        ("agenda.add_meeting", True, "At ten", "Schedule a meeting tomorrow", "What time?"),
+        ("agenda.add_event", True, "At ten", "Schedule a meeting tomorrow", ""),
+        ("agenda.add_event", True, "At ten", "Schedule a meeting tomorrow", "What time?"),
         ("contactos.add_contact", True, "Add a new contact to the address book", "", ""),
-        ("agenda.add_meeting", True, "At ten", "Schedule a meeting\nTomorrow", ""),
-        ("agenda.add_meeting", False, "Add a new contact to the address book", "", ""),
-        ("agenda.add_meeting", True, "Yes, do it", "", "Shall I schedule a meeting at ten tomorrow?"),
+        ("agenda.add_event", True, "At ten", "Schedule a meeting\nTomorrow", ""),
+        ("agenda.add_event", False, "Add a new contact to the address book", "", ""),
+        ("agenda.add_event", True, "Yes, do it", "", "Shall I schedule a meeting at ten tomorrow?"),
         ("contactos.add_contact", False, "Schedule a meeting tomorrow at ten", "", ""),
-        ("agenda.add_meeting", False, "Show me tomorrow", "Schedule a meeting on Friday", ""),
+        ("agenda.add_event", False, "Show me tomorrow", "Schedule a meeting on Friday", ""),
     ],
 }
 
@@ -100,16 +100,16 @@ NAMING = {
         ("contactos.set_alias", False, "Es él", "", "He encontrado a Marcos Ibáñez en tus contactos."),
         ("contactos.set_alias", False, "Qué raro que no tenga alias", "", "Es Marcos Ibáñez, de tu agenda."),
         ("contactos.set_alias", True, "Ponle Marquitos de alias", "", "Es Marcos Ibáñez, de tu agenda."),
-        ("agenda.move_meeting", True, "Cambia la reunión a mediodía", "", "Te he apuntado la reunión a las diez."),
-        ("agenda.move_meeting", False, "Vale, gracias", "", "Te he apuntado la reunión a las diez."),
+        ("agenda.move_event", True, "Cambia la reunión a mediodía", "", "Te he apuntado la reunión a las diez."),
+        ("agenda.move_event", False, "Vale, gracias", "", "Te he apuntado la reunión a las diez."),
     ],
     "en": [
         ("contactos.set_alias", True, "Yes, that's him indeed", "", "It's Marcus Hale, from your contacts. Shall I set «Marky» as his alias?"),
         ("contactos.set_alias", False, "That's him", "", "I found Marcus Hale in your contacts."),
         ("contactos.set_alias", False, "Weird that he has no alias", "", "It's Marcus Hale, from your contacts."),
         ("contactos.set_alias", True, "Set Marky as his alias", "", "It's Marcus Hale, from your contacts."),
-        ("agenda.move_meeting", True, "Move the meeting to noon", "", "I've put the meeting at ten."),
-        ("agenda.move_meeting", False, "OK, thanks", "", "I've put the meeting at ten."),
+        ("agenda.move_event", True, "Move the meeting to noon", "", "I've put the meeting at ten."),
+        ("agenda.move_event", False, "OK, thanks", "", "I've put the meeting at ten."),
     ],
 }
 
@@ -118,7 +118,7 @@ def mutations(langs, reps):
     from nucleo.request import asked
     from nucleo import his_words
     rows = []
-    targets = {"add": "agenda.add_meeting", "edit": "agenda.move_meeting", "remove": "agenda.delete_task"}
+    targets = {"add": "agenda.add_event", "edit": "agenda.move_event", "remove": "agenda.delete_task"}
     for lang in langs:
         cases = [(kind, targets[kind], expected, words, "", "") for kind, expected, words in CHANGES[lang]]
         cases.extend(("add", *case) for case in CONTEXT[lang])

@@ -31,10 +31,10 @@ def ag(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("value", UNFORMED)
-@pytest.mark.parametrize("action, field", [("add_meeting", "date"), ("move_meeting", "newDate"),
+@pytest.mark.parametrize("action, field", [("add_event", "date"), ("move_event", "newDate"),
                                            ("add_reminder", "date"), ("add_task", "date")])
 def test_a_model_writing_a_day_in_another_form_is_refused_by_format(ag, action, field, value):
-    named = {"meetingId": "w_Dentista"} if action == "move_meeting" else {"title": "w_Dentista"}   # a row by its id
+    named = {"meetingId": "w_Dentista"} if action == "move_event" else {"title": "w_Dentista"}   # a row by its id
     got = field_types.model_form("agenda", action, {**named, field: value, "startTime": "10:00"})
     assert got and got["error"] == contract.DAY_FORM and got["field"] == field, got
     assert "<code> YYYY-MM-DD" in got["detail"] and "message" not in got, "silent: the model calls again"
@@ -46,29 +46,29 @@ def test_a_bare_date_is_answered_with_the_form_and_its_rule_never_a_fact_or_a_va
     """Node 4.766: the code is the check's second source only when it is the weekday HE said. A refusal that resolves
     it («2026-12-06 is sun: write `sun 2026-12-06`») turns the check into a copy — measured: «Thursday January 15», a
     Friday, stored as `fri` on every run. The fact comes only by `day_mismatch`, once both halves are committed."""
-    got = field_types.model_form("agenda", "add_meeting", {"title": "w_Dentista", "date": "2026-12-06"})
+    got = field_types.model_form("agenda", "add_event", {"title": "w_Dentista", "date": "2026-12-06"})
     assert field_types.DAY_FORM in got["detail"] and "the weekday HE said" in got["detail"], got
     assert "is sun" not in got["detail"] and "`sun 2026-12-06" not in got["detail"], ("a stated fact or a value to copy", got["detail"])
     assert "; sun 2026-12-06;" in got["detail"], ("the week around the date, in DAYS' form", got["detail"])
 
 
 def test_through_the_brains_door_nothing_is_stored(ag):
-    res = asyncio.run(server_api.brain_action("agenda", "add_meeting",
+    res = asyncio.run(server_api.brain_action("agenda", "add_event",
                                               {"title": "w_Dentista", "date": "2026-12-12", "startTime": "10:00"}))
     assert res.get("error") == contract.DAY_FORM, res
     assert not [m for m in ag.load_db().get("meetings", []) if m.get("title") == "w_Dentista"]
 
 
 def test_the_coded_form_passes_the_brains_door_and_is_stored(ag):
-    res = asyncio.run(server_api.brain_action("agenda", "add_meeting",
+    res = asyncio.run(server_api.brain_action("agenda", "add_event",
                                               {"title": "w_Dentista", "date": "sat 2026-12-12", "startTime": "10:00"}))
     assert res.get("ok") is not False, res
     assert [m["date"] for m in ag.load_db()["meetings"] if m.get("title") == "w_Dentista"] == ["2026-12-12"]
 
 
 def test_the_screens_button_with_a_bare_date_still_saves(ag):
-    """`detail.js`: `ctx.action("add_meeting", {title, date: at.date, startTime, endTime})` — the funnel, no model."""
-    res = asyncio.run(server_api._dispatch("agenda", "add_meeting", {"title": "w_Piano", "date": "2026-12-12",
+    """`detail.js`: `ctx.action("add_event", {title, date: at.date, startTime, endTime})` — the funnel, no model."""
+    res = asyncio.run(server_api._dispatch("agenda", "add_event", {"title": "w_Piano", "date": "2026-12-12",
                                                                      "startTime": "17:00", "endTime": "18:00"}))
     assert res.get("ok") is not False, res
     assert [m["date"] for m in ag.load_db()["meetings"] if m.get("title") == "w_Piano"] == ["2026-12-12"]
@@ -81,7 +81,7 @@ def test_the_screens_button_with_a_bare_date_still_saves(ag):
     ("thu", "2027-01-15", "fri", "thu in that week is 2027-01-14")])     # the code's day next to HIS date, never today's
 def test_a_coded_day_that_disagrees_says_the_real_weekday_the_codes_dates_and_what_to_change(ag, code, date, real,
                                                                                             dates):
-    got = contract.guard("agenda", "add_meeting", {"title": "w_x", "date": f"{code} {date}"})
+    got = contract.guard("agenda", "add_event", {"title": "w_x", "date": f"{code} {date}"})
     assert got and got["error"] == contract.DAY_MISMATCH, got
     d = got["detail"]
     assert f"{date} is {real}" in d and dates in d, d
@@ -151,13 +151,13 @@ def test_a_reminder_instant_in_another_form_is_refused_silently_never_asked_of_h
 def test_disarm_the_form_read_at_the_funnel_breaks_the_screens_button(ag, monkeypatch):
     real = contract.guard
     monkeypatch.setattr(contract, "guard", lambda w, a, p: real(w, a, p) or field_types.model_form(w, a, p))
-    res = asyncio.run(server_api._dispatch("agenda", "add_meeting", {"title": "w_Piano", "date": "2026-12-12",
+    res = asyncio.run(server_api._dispatch("agenda", "add_event", {"title": "w_Piano", "date": "2026-12-12",
                                                                      "startTime": "17:00"}))
     assert res.get("error") == contract.DAY_FORM, "the class test cannot see the form read where every caller passes"
 
 
 def test_disarm_a_door_that_does_not_read_the_form_stores_a_bare_date(ag, monkeypatch):
     monkeypatch.setattr(field_types, "model_form", lambda *a, **k: None)
-    res = asyncio.run(server_api.brain_action("agenda", "add_meeting",
+    res = asyncio.run(server_api.brain_action("agenda", "add_event",
                                               {"title": "w_Dentista", "date": "2026-12-12", "startTime": "10:00"}))
     assert res.get("error") != contract.DAY_FORM
