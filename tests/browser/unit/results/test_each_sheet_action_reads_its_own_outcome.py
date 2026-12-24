@@ -12,20 +12,45 @@ import pytest
 from nucleo.circuit import spec, verify
 from widgets.results import data
 
+DEV = "desktop:aaa"
 ITEMS = [{"title": "Dell 27 Plus S2725QC", "price": "$329.99"}, {"title": "KTC M27P6S", "price": "$399.99"}]
 
 
 @pytest.fixture
 def sheet(monkeypatch, tmp_path):
-    from widgets import store
+    from voice import screens
+    from widgets import state, store
+    from tests.on_screen import show
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    state._reset_for_tests()
+    screens._reset_for_tests()
+    import widgets.state_api  # noqa: F401 — the move listener
+    screens.attach(DEV)
+    show({DEV: ["results"]})
     assert data.apply_action("present", {"items": ITEMS}).get("ok")
+    yield
+    state._reset_for_tests()
+    screens._reset_for_tests()
+
+
+def _painted():
+    """What the card reports once it paints the sheet: its tab and the record open (`selected_id`, the row's
+    `screenId`), as the rendered card does (`test_the_sheet_reports_its_tab_and_its_open_record`). `detail`'s end
+    state reads that report since 2026-12-21, so with no card it could only read as not verifiable."""
+    from widgets import state
+    from widgets.results.find import row_id
+    v = data.view_data()
+    it = next((i for i in v.get("items") or [] if v.get("view") == "detail" and row_id(i) == v.get("focus")), {})
+    painted = {"tab": "results", "selected": it.get("title", ""), "selected_id": it.get("screenId", "")}
+    state.report("results", {"instance": "results", "dev": DEV, "mount": "m1", "n": 1, "full": True,
+                             "ack": state.stamp("results"), "patch": painted})
 
 
 def _run(action, payload):
     dw = spec.render("results", action, payload)
     assert dw, f"results:{action} declares no renderable end state"
     got = data.apply_action(action, payload)
+    _painted()
     return got, verify.check(dw)
 
 

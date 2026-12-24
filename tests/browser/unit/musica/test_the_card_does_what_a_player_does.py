@@ -186,7 +186,7 @@ def test_a_queue_the_provider_cannot_edit_says_so(prov):
     prov.editable = False
     _seed(yt={"videoId": "v1", "queue": ["Song A"]})
     r = md.apply_action("queue_remove", {"query": "Song A"})
-    assert not r["ok"] and r["reason"] == "unsupported" and "edited" in r["message"]
+    assert not r["ok"] and r["reason"] == "unsupported" and "skip it" in r["message"]  # what he can do instead
 
 
 def test_a_song_not_in_the_queue_is_refused_naming_whats_next(prov):

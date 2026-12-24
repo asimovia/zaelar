@@ -3271,3 +3271,4 @@ _raise("widgets", 26)  # V2-980-T13: `contract._bare_id`, a bare `id` read as th
 _raise("widgets", 13)  # V2-980 (agenda reds): the Google series' six refusals read through the pack (`say`), `recur.on_date` (no caller) gone
 _raise("widgets", 8)  # V2-980-T8 archivos: the viewer is the store's (`preview`): `open_file` files it whichever door asked, `go_up` closes it first, every other library verb and `show_section` close it.
 _raise("widgets", 25)  # V2-980-T8 review: the mail folder said by what is shown, an Inbox category by its key; the files viewer ends with its card, a new run, a file gone or a torrent move
+_raise("widgets", 11)  # V2-980-T8 musica: a queue the player keeps read-only says what can be done instead, by the act the card declares (`_queue_refused`)
