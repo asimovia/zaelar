@@ -14,7 +14,8 @@ def _timer(old: dict, now: int) -> list[tuple[str, dict]]:
 
 OLD = {"timer": _timer}
 
-#: widget → act → the class the old card declared for what that act does now. The present core reads his words again before an
-#: `add`, an `edit` or a `remove`: an act it did not judge is not judged for being rebuilt. An act the old card could not do has no
-#: class here (`add_time`) and is judged by what it does.
-CLASSES = {"timer": {"set_timer": "control", "pause": "control", "resume": "control", "stop": "control"}}      # `set`, `pause`, `start`, `reset`
+#: widget → act → the class of the act of the old card with which he gave that same order. The present core reads his words again
+#: before an `add`, an `edit` or a `remove`: an order it did not judge is not judged for being rebuilt. One he could not give has no
+#: class here, and is judged by what it does.
+CLASSES = {"timer": {"set_timer": "control", "add_time": "control",         # both were `set`, the one way to change how long is left
+                     "pause": "control", "resume": "control", "stop": "control"}}       # `pause`, `start`, `reset`

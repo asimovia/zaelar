@@ -275,7 +275,7 @@ def test_the_generated_manifest_is_one_the_present_engine_takes():
     man = runtime.get("timer")
     assert not validator_protocol.problem(man)
     acts = man["protocol"]["acts"]
-    assert [acts[a]["class"] for a in ("set_timer", "pause", "resume", "stop", "add_time")] == ["control"] * 4 + ["edit"]
+    assert [acts[a]["class"] for a in ("set_timer", "add_time", "pause", "resume", "stop")] == ["control"] * 5
     assert man["actions"]["remove_timer"]["ref"]["key"] == "label", "he says its name, not its id"
     assert man["actions"]["stop"]["internal"] and not man["actions"]["remove_timer"].get("internal")
     assert man["actions"]["set_timer"]["effects"] == ["present.mount"] and "effects" not in man["actions"]["pause"]
