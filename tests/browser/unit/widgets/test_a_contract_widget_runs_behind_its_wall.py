@@ -5,6 +5,7 @@ to hold a widget that got past every reader.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -14,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from widgets._host.ctx import Failed
-from widgets._host.doors import Nowhere
+from widgets._host.ctx import Failed, Refused
+from widgets._host.doors import Doors, Nowhere
 from widgets._host.host import NotAWidget, Widget
 from widgets._host.runner import Broken, Runner
 from widgets._host.store import Store
@@ -27,6 +28,11 @@ walled = pytest.mark.skipif(sys.platform != "darwin" and not (sys.platform == "l
                             reason="no wall on this system without root")
 
 
+def _ours(root, store, inst, **how):
+    how.setdefault("granted", set(json.loads((Path(root) / "widget.json").read_text()).get("uses", {})))
+    return Widget(root, store, inst, author="zaelar", **how)
+
+
 @pytest.fixture
 def store(tmp_path):
     return Store(str(tmp_path / "w.db"), lambda: uuid.uuid4().hex)
@@ -34,7 +40,7 @@ def store(tmp_path):
 
 @pytest.fixture
 def timer(store):
-    w = Widget(TIMER, store, "timer", lang="es")
+    w = _ours(TIMER, store, "timer", lang="es")
     yield w
     w.close()
 
@@ -89,7 +95,7 @@ def _changed(tmp_path, old, new):
 
 
 def test_a_done_that_did_not_happen_is_refused(tmp_path, store):
-    w = Widget(_changed(tmp_path, "    ctx.rows(\"timers\").delete(id)\n    return", "    return"), store, "timer")
+    w = _ours(_changed(tmp_path, "    ctx.rows(\"timers\").delete(id)\n    return", "    return"), store, "timer")
     w.act("set_timer", {"seconds": 60}, NOW)
     got = w.act("stop", {"id": _only(w)["id"]}, NOW)
     w.close()
@@ -97,7 +103,7 @@ def test_a_done_that_did_not_happen_is_refused(tmp_path, store):
 
 
 def test_a_call_that_breaks_halfway_leaves_nothing(tmp_path, store):
-    w = Widget(_changed(tmp_path, "    arm(ctx, id, ends_at, label)\n    return", "    arm(ctx, id, ends_at, label)\n    ctx.now / 0\n    return"),
+    w = _ours(_changed(tmp_path, "    arm(ctx, id, ends_at, label)\n    return", "    arm(ctx, id, ends_at, label)\n    ctx.now / 0\n    return"),
                store, "timer")
     got = w.act("set_timer", {"seconds": 60}, NOW)
     w.close()
@@ -106,7 +112,7 @@ def test_a_call_that_breaks_halfway_leaves_nothing(tmp_path, store):
 
 
 def test_a_widget_that_hangs_is_ended_alone_and_the_next_call_answers(tmp_path, store):
-    w = Widget(_changed(tmp_path, "def time_left(ctx, id):\n", "def time_left(ctx, id):\n    while id is None:\n        pass\n"), store, "timer")
+    w = _ours(_changed(tmp_path, "def time_left(ctx, id):\n", "def time_left(ctx, id):\n    while id is None:\n        pass\n"), store, "timer")
     w.act("set_timer", {"seconds": 60}, NOW)
     w.runner.call, real = (lambda m, a, b: real(m, a, 0.5)), w.runner.call
     assert "Overtime" in w.act("time_left", {}, NOW)["facts"]["why"]
@@ -116,11 +122,23 @@ def test_a_widget_that_hangs_is_ended_alone_and_the_next_call_answers(tmp_path, 
 
 def test_a_folder_the_gate_refuses_is_not_a_widget(tmp_path, store):
     with pytest.raises(NotAWidget, match="W302"):
-        Widget(_changed(tmp_path, "def pause(ctx, id):", "def hold(ctx, id):"), store, "timer")
+        _ours(_changed(tmp_path, "def pause(ctx, id):", "def hold(ctx, id):"), store, "timer")
+
+
+def test_who_made_it_is_what_the_installation_says_and_not_the_folder(tmp_path, store):
+    with pytest.raises(NotAWidget, match="installed as `ana`"):
+        Widget(TIMER, store, "timer", author="ana")
+    root = tmp_path / "hers"
+    shutil.copytree(TIMER, root)
+    (root / "widget.json").write_text((root / "widget.json").read_text().replace('"zaelar.timer"', '"ana.timer"'))
+    with pytest.raises(NotAWidget):
+        Widget(root, store, "timer", author="zaelar")
+    hers, ours = Widget(root, store, "timer", author="ana"), _ours(TIMER, store, "timer")
+    assert hers.runner.must_seal and not ours.runner.must_seal
 
 
 def test_two_installations_share_no_row(store):
-    one, two = (Widget(TIMER, store, inst) for inst in ("timer", "timer2"))
+    one, two = (_ours(TIMER, store, inst) for inst in ("timer", "timer2"))
     one.act("set_timer", {"seconds": 60}, NOW)
     assert two.view(NOW)["timers"] == [] and len(one.view(NOW)["timers"]) == 1
     one.close(), two.close()
@@ -137,7 +155,7 @@ class Mailbox(Nowhere):
 
 
 def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox())
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox())
     assert [m["id"] for m in w.view(NOW)["messages"]] == ["m1"] and w.state(NOW) == {"unread": 1}
     got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
     w.close()
@@ -145,7 +163,7 @@ def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
 
 
 def test_a_send_that_got_past_the_gate_keeps_nothing(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox())
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox())
     text = w.runner.sources["logic"]
     w.runner.sources["logic"] = text.replace("def reply_message(ctx, id, all, body):\n", "def reply_message(ctx, id, all, body):\n    ctx.rows('drafts').put({'body': body})\n")
     got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
@@ -155,7 +173,7 @@ def test_a_send_that_got_past_the_gate_keeps_nothing(store):
 
 
 def test_an_entry_he_did_not_grant_is_closed(store):
-    w = Widget(PILOTS / "email", store, "email", world=Mailbox(), granted={"connector:email"})
+    w = _ours(PILOTS / "email", store, "email", world=Mailbox(), granted={"connector:email"})
     with pytest.raises(Broken, match="zaelar.contacts/rows/people"):
         w.view(NOW)
     w.close()
@@ -174,12 +192,48 @@ def test_an_alarm_that_is_due_rings_once_and_is_gone(timer, store):
     assert not store.rows("timer", "_alarms") and timer.state(NOW + 96) == {"active": False, "running": 0, "held": 0}
 
 
-def test_an_alarm_waits_for_a_widget_that_breaks(tmp_path, store):
-    w = Widget(_changed(tmp_path, '    if event["type"] == "time.due":\n', '    if event["type"] == "time.due":\n        ctx.now / 0\n'), store, "timer")
-    w.act("set_timer", {"seconds": 5}, NOW)
-    w.beat(NOW + 9)
+_BREAKS = ('    if event["type"] == "time.due":\n', '    if event["type"] == "time.due":\n        ctx.now / 0\n')
+
+
+def test_an_alarm_of_a_widget_that_breaks_is_told_by_its_label_and_once(tmp_path, store):
+    w = _ours(_changed(tmp_path, *_BREAKS), store, "timer", lang="es")
+    w.act("set_timer", {"seconds": 5, "label": "pasta"}, NOW), w.act("set_timer", {"seconds": 5}, NOW)
+    w.beat(NOW + 9), w.beat(NOW + 14)
+    assert [(b["text"], b["urgency"]) for _, _, _, b in store.waiting()] == [("pasta", "now"), ("Temporizador", "now")]
+    assert not store.rows("timer", "_alarms") and not w.suspended
     w.close()
-    assert len(store.rows("timer", "_alarms")) == 1 and not store.waiting()
+
+
+def test_the_third_failure_in_ten_minutes_stops_it_alone_and_he_is_told(tmp_path, store):
+    w = _ours(_changed(tmp_path, *_BREAKS), store, "timer")
+    other = _ours(TIMER, store, "other")
+    for n, at in enumerate((0, 700, 800, 900, 1000)):
+        w.act("set_timer", {"seconds": 5, "label": f"n{n}"}, NOW + at)
+        w.beat(NOW + at + 5)
+        assert w.suspended == (n >= 3), "the first was more than ten minutes before"
+    assert w.act("set_timer", {"seconds": 5}, NOW + 1001)["error"] == "suspended"
+    assert [b.get("text", kind) for _, _, kind, b in store.waiting()] == ["n0", "n1", "n2", "suspended", "n3"], "and what was still to ring is told"
+    assert other.act("set_timer", {"seconds": 5}, NOW)["ok"]
+    w.close(), other.close()
+
+
+def test_what_waited_when_it_was_stopped_still_rings_by_its_label(tmp_path, store):
+    w = _ours(_changed(tmp_path, *_BREAKS), store, "timer")
+    for n in range(4):
+        w.act("set_timer", {"seconds": 5 + n, "label": f"n{n}"}, NOW)
+    for n in range(4):
+        w.beat(NOW + 5 + n)
+    w.close()
+    assert [b.get("text", kind) for _, _, kind, b in store.waiting()] == ["n0", "n1", "suspended", "n2", "n3"]
+
+
+def test_the_world_saying_no_is_not_a_failure_of_the_widget(store):
+    w = _ours(TIMER, store, "timer", granted=set())
+    for n in range(4):
+        w.act("set_timer", {"seconds": 5, "label": f"n{n}"}, NOW + n * 10)
+        w.beat(NOW + n * 10 + 5)
+    w.close()
+    assert not w.suspended and [b["text"] for _, _, _, b in store.waiting()] == ["n0", "n1", "n2", "n3"], "it may not speak: its label does"
 
 
 def test_undo_puts_back_the_timer_and_its_alarm_together(timer, store):
@@ -193,6 +247,81 @@ def test_undo_puts_back_the_timer_and_its_alarm_together(timer, store):
     assert store.rows("timer", "_alarms")[id]["at"] == alarms[id]["at"]
     assert [{**t, "rev": 0} for t in store.rows("timer", "timers").values()] == [{**t, "rev": 0} for t in sorted(before, key=lambda t: t["label"])]
     assert store.rows("timer", "timers")[id]["rev"] > before[0]["rev"]
+
+
+def test_an_event_that_was_undone_is_taken_off_the_queue_or_told_again_as_undone(tmp_path, store):
+    root = _changed(tmp_path, "    arm(ctx, id, ends_at, label)\n    return", '    arm(ctx, id, ends_at, label)\n    ctx.emit("rang", {"n": 1})\n    return')
+    man = json.loads((root / "widget.json").read_text())
+    (root / "widget.json").write_text(json.dumps({**man, "offers": {"events": {"rang": {"n": "int:0..9"}}}}))
+    w = _ours(root, store, "shop")
+    assert w.act("set_timer", {"seconds": 60}, NOW, "a")["ok"]
+    assert w.undo("a", NOW) and store.waiting() == [], "nobody had heard it"
+    w.act("set_timer", {"seconds": 60}, NOW, "b")
+    [(number, *_)] = store.waiting()
+    store.delivered(number)
+    assert w.undo("b", NOW)
+    assert [(kind, body) for _, _, kind, body in store.waiting()] == [("emit", {"event": "rang", "facts": {"n": 1}, "undone": True})]
+    w.close()
+
+
+class Web(Nowhere):
+    def fetch(self, url, head, hosts):
+        return {"status": 200, "headers": {}, "text": url, "blob": None}
+
+
+@pytest.mark.parametrize("url, reaches", [("https://good.example/x", True), ("https://bad.example/x", False), ("https://good.example@bad.example/", False),
+                                          ("https://bad.example\\@good.example/", False), ("file:///etc/passwd", False), ("https://GOOD.example/", True)])
+def test_a_host_he_did_not_grant_is_refused_at_the_door(tmp_path, store, url, reaches):
+    w = _ours(TIMER, store, "timer", granted={"net:good.example"}, world=Web())
+    ask = Doors(w, "asks", NOW)
+    if reaches:
+        assert ask(["fetch"], [url], {})["text"] == url
+    else:
+        with pytest.raises((Refused, ValueError)):
+            ask(["fetch"], [url], {})
+    w.close()
+
+
+def test_with_nothing_granted_no_door_opens(store):
+    w = Widget(TIMER, store, "timer", author="zaelar", world=Web())
+    ask = Doors(w, "changes", NOW)
+    for door, args in (("say", ["done"]), ("fetch", ["https://good.example"]), ("connector", ["email", "accounts"])):
+        with pytest.raises(Refused, match="not granted"):
+            ask([door], args, {})
+    w.close()
+
+
+def test_it_says_no_more_than_it_declared_and_with_a_known_urgency(timer, store):
+    ask = Doors(timer, "changes", NOW)
+    with pytest.raises(ValueError, match="urgency"):
+        ask(["say"], ["done"], {"urgency": "shout"})
+    for _ in range(30):
+        ask(["say"], ["done"], {})
+    with pytest.raises(Refused, match="30 sentences"):
+        ask(["say"], ["done"], {})
+    store.commit("timer", "x", {}, ask.outgoing, {"ok": True})
+    with pytest.raises(Refused, match="30 sentences"):
+        Doors(timer, "changes", NOW + 3599)(["say"], ["done"], {})
+    Doors(timer, "changes", NOW + 3601)(["say"], ["done"], {})
+
+
+def test_a_blob_no_row_of_its_own_holds_is_not_given(timer):
+    with pytest.raises(Refused, match="holds that blob"):
+        Doors(timer, "asks", NOW)(["media"], ["somebody_elses"], {})
+
+
+def test_two_threads_never_fall_in_the_same_transaction(store):
+    """A sentence delivered from the loop, and the rows asked by the clock, while a call commits."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def write(n):
+        for i in range(60):
+            store.commit("w", f"{n}/{i}", {("c", f"{n}/{i}"): {"rev": 1}}, [("job", {})], {"ok": True})
+            store.set("w", f"s{n}", i)
+            store.waiting(), store.rows("w", "c")
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(write, range(6)))
+    assert len(store.rows("w", "c")) == 360 and len(store.waiting()) == 360
 
 
 def test_undo_does_not_step_on_what_came_after(timer, store):
@@ -222,7 +351,7 @@ class Pages(Mailbox):
 
 def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     pages = Pages()
-    w = Widget(PILOTS / "email", store, "email", world=pages)
+    w = _ours(PILOTS / "email", store, "email", world=pages)
     assert w.act("import_mailbox", {}, NOW)["ok"]
 
     def job():
@@ -234,7 +363,7 @@ def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     w.beat(NOW)
     assert len(pages.asked) == 1
     w.close()
-    w = Widget(PILOTS / "email", store, "email", world=pages)              # the host was started again
+    w = _ours(PILOTS / "email", store, "email", world=pages)              # the host was started again
     w.deliver({"type": "connector", "family": "email", "event": "account", "facts": {}}, NOW, "c1")
     for _ in range(4):
         w.beat(NOW)
@@ -247,7 +376,7 @@ def test_a_step_that_always_breaks_ends_as_failed(store):
     class Nonsense(Mailbox):
         def connector(self, family, op, args):
             return {}
-    w = Widget(PILOTS / "email", store, "email", world=Nonsense())
+    w = _ours(PILOTS / "email", store, "email", world=Nonsense())
     w.act("import_mailbox", {}, NOW)
     for _ in range(5):
         w.beat(NOW)
@@ -322,6 +451,42 @@ def test_with_no_wall_a_users_widget_does_not_run_and_ours_does(monkeypatch):
     ours = Runner(source, must_seal=False)
     assert ours.call(call, None, 5) == 7 and not ours.sealed
     ours.end()
+
+
+@pytest.fixture
+def linux(monkeypatch, tmp_path):
+    """The child of Linux in this process, with every step of its wall done by hand: a network and a witness out of reach already."""
+    import ctypes
+    import resource
+    import types
+    from widgets._host import child
+
+    def closed(*_, **__):
+        raise OSError("closed")
+    for name in ("unshare", "chroot", "setgroups", "setresgid", "setresuid"):
+        monkeypatch.setattr(os, name, lambda *_: None, raising=False)
+    for name in ("CLONE_NEWNET", "CLONE_NEWNS", "CLONE_NEWIPC"):
+        monkeypatch.setattr(os, name, 0, raising=False)
+    monkeypatch.setattr(os, "chdir", lambda _: None)
+    monkeypatch.setattr(ctypes, "CDLL", lambda *_, **__: types.SimpleNamespace(mount=lambda *_: 0, prctl=lambda *_: 0))
+    monkeypatch.setattr(resource, "setrlimit", lambda *_: None)
+    monkeypatch.setattr(child.socket, "create_connection", closed)
+    monkeypatch.setattr(os, "setuid", closed)
+    monkeypatch.setattr(os, "listdir", lambda _: ["usr"])
+    return types.SimpleNamespace(closed=closed, stands=lambda: child.stands(str(tmp_path / "gone"), ["/usr/none-of-this"], 1 << 30))
+
+
+def test_a_wall_half_built_counts_as_none(linux, monkeypatch):
+    assert linux.stands()
+    with monkeypatch.context() as m:                    # its own /tmp, and no root of its own
+        m.setattr(os, "chroot", linux.closed)
+        assert not linux.stands()
+    with monkeypatch.context() as m:
+        m.setattr(os, "setuid", lambda _: None)         # still root, or able to be
+        assert not linux.stands()
+    with monkeypatch.context() as m:
+        m.setattr(os, "listdir", lambda _: ["etc", "usr"])      # the machine's tree
+        assert not linux.stands()
 
 
 def _bare(wall):

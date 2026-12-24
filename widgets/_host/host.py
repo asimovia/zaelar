@@ -31,9 +31,10 @@ class NotAWidget(Exception):
 
 
 class Widget:
-    """`inst` names the installation, which outlives its versions. `granted`: the entries of `uses` he said yes to."""
+    """`inst` names the installation, which outlives its versions. `author`: who made it, as the installation knows it and never as the
+    folder says; only ours may run without a wall. `granted`: the entries of `uses` he said yes to."""
 
-    def __init__(self, root: str | Path, store: Store, inst: str, granted: set[str] | None = None, world=None,
+    def __init__(self, root: str | Path, store: Store, inst: str, *, author: str, granted: set[str] | None = None, world=None,
                  zone: str = "UTC", lang: str = "en"):
         if found := check(root):
             raise NotAWidget(found)
@@ -43,9 +44,10 @@ class Widget:
         self.store, self.inst, self.zone, self.lang = store, inst, zone, lang
         self.granted = set(part(self.manifest, "uses")) if granted is None else granted
         self.world = world or Nowhere()
-        ours = self.manifest["id"].startswith(S.AUTHOR_OURS + ".")
+        if (said := self.manifest["id"].partition(".")[0]) != author:
+            raise NotAWidget([f"the folder says it is by `{said}`, and it was installed as `{author}`'s"])
         self.runner = Runner({n[:-3].replace("/", "."): t for n, t in folder.text.items() if n == LOGIC or n.startswith("logic/")},
-                             must_seal=not ours)
+                             must_seal=author != S.AUTHOR_OURS)
         self.hears = any(isinstance(n, ast.FunctionDef) and n.name == "on" for n in folder.python[LOGIC].body)
         self.turn = threading.Lock()            # one call at a time: each sees what the one before left
 

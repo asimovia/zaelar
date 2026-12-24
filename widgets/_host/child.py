@@ -40,15 +40,27 @@ class Conflict(Exception):
 _RAISED = {e.__name__: e for e in (Refused, Failed, Conflict, KeyError, ValueError)}
 
 
-def sealed(witness: str) -> bool:
-    """Is the wall standing? The host leaves a file that nobody inside may read, and no socket may open."""
+def sealed(witness: str, keep: list[str]) -> bool:
+    """Is the wall standing, whole? The host leaves a file that nobody inside may read; no socket may open; it is not root and cannot
+    be again; and where it built its own tree (`keep`), the root is that one and not the machine's."""
     closed = []
-    for reach in (lambda: open(witness).close(), lambda: socket.create_connection(("127.0.0.1", 9), 0.2).close()):
+    for reach in (lambda: open(witness).close(), lambda: socket.create_connection(("127.0.0.1", 9), 0.2).close(), lambda: os.setuid(0)):
         try:
             reach()
         except OSError as e:
             closed.append(not isinstance(e, ConnectionRefusedError))    # refused by the machine: it did reach it
-    return closed == [True, True]
+    return closed == [True, True, True] and (not keep or set(os.listdir("/")) <= {path.split("/")[1] for path in keep})
+
+
+def stands(witness: str, keep: list[str], memory: int) -> bool:
+    """Builds the wall where it is for the process to build, and proves it. One that was left half built counts as none."""
+    if keep:
+        try:
+            shut_in(keep, memory)
+        except OSError as e:
+            sys.stderr.write(f"no wall here: {e}\n")
+            return False
+    return sealed(witness, keep)
 
 
 # ── the wall on Linux: the process builds it around itself, as root, and then stops being root for good ───────────
@@ -60,8 +72,7 @@ _NO_NEW_PRIVS = 38
 def shut_in(keep: list[str], memory: int) -> None:
     """A network, a file tree and a user of its own. The tree holds `keep`, read only, and nothing else.
 
-    It is built on `/tmp`, seen only from here. Raises `OSError` where the system does not allow it: the check after it
-    (`sealed`) is what decides, this only tries.
+    It is built on `/tmp`, seen only from here. Raises `OSError` where the system does not allow it (`stands` decides).
     """
     import ctypes
     import resource
@@ -207,13 +218,8 @@ def main() -> None:
     os.dup2(2, 1)
     first = wire.next()
     try:
-        if first["keep"]:
-            try:
-                shut_in(first["keep"], first["memory"])
-            except OSError as e:
-                sys.stderr.write(f"no wall here: {e}\n")
-        loader = Loader(first["load"], first["modules"], first["builtins"])
-        shut = sealed(first["witness"])         # before a line of the widget runs
+        loader = Loader(first["load"], first["modules"], first["builtins"])     # the library's own modules: none of the widget yet
+        shut = stands(first["witness"], first["keep"], first["memory"])
         if first["must_seal"] and not shut:
             raise Refused("there is no wall around this process")
         loader.load("logic")
