@@ -160,7 +160,9 @@ class Whole(bytes):
 
     def __repr__(self) -> str:
         return f"<a mail of {len(self)} bytes>"
-    __str__ = __repr__
+
+    def __str__(self) -> str:
+        return repr(self)
 
 
 def publish_send(order: dict) -> None:
