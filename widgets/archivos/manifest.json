@@ -244,7 +244,8 @@
     },
     "torrent_save": {"done_when_unreadable": "the torrent service files it; the card shows its live rows, and the grammar reads a row's change only from a declared collection",
       "direct": true,
-      "desc": "GUARDA una descarga de torrent TERMINADA en la biblioteca (para un formato no reproducible, o para quedársela)",
+      "desc": "GUARDA una descarga de torrent TERMINADA en la biblioteca (para un formato no reproducible, o para quedársela) y deja de compartirla: es «deja de compartir ese torrent» sin perder el fichero",
+      "hint": "keep a finished one; stops sharing it",
       "payload": {
         "id": "el id de la descarga"
       },
@@ -252,7 +253,7 @@
     },
     "torrent_remove": {"done_when_unreadable": "the torrent service drops it; the card shows its live rows, and the grammar reads a row's absence only from a declared collection",
       "direct": true,
-      "desc": "CANCELA una descarga de torrent y BORRA el fichero — irreversible",
+      "desc": "CANCELA una descarga de torrent y BORRA el fichero — irreversible. Para dejar de compartir una TERMINADA y quedársela es `torrent_save`",
       "confirm_q": "¿Cancelo la descarga de «{item}» y borro el fichero? No se puede deshacer.",
       "payload": {
         "id": "el id de la descarga"

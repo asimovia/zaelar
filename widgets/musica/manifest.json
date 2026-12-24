@@ -170,7 +170,7 @@
     },
     "create_playlist": {
       "direct": true,
-      "hint": "an EMPTY list, nothing added; a list of X: add_tracks",
+      "hint": "an EMPTY list, nothing added",
       "desc": "crea una lista de reproducción vacía y la abre",
       "payload": {
         "name": "Disco de los 80"
