@@ -18,6 +18,8 @@ from math import atan2, cos, degrees, hypot, radians
 logger = logging.getLogger(__name__)
 
 NEAR_M = 100                       # the route line to an item on the same road (measured max 61 m)
+PLACE_M = 400                      # the route line to a place of his beside it (a service area lies 100–400 m off)
+ENDS_M = 500                       # a place this near where the route starts or ends is never said: home, every trip
 STALE_DAYS = 30                    # a closure or a closed lane this long without a new version: drawn only
 
 # Kind → {drawn: hours it is drawn (None: while the source says active), said: hours it is said (0: never; None: while
@@ -35,6 +37,8 @@ KINDS = {
     "works": {"drawn": None, "said": 0},
     "weather": {"drawn": None, "said": 0},
     "other": {"drawn": 24, "said": 0},
+    "place": {"drawn": None, "said": None, "reach": 3000},       # his saved place he asked to be told of (V2-980-T6):
+                                                                 # never a source, never avoided, said about 3 km ahead
 }
 _ACTIVE_SAID = ("closure", "lane_closed")        # said while active, up to STALE_DAYS since their last version
 
@@ -250,6 +254,7 @@ def prepare(steps):
                 pts.append((lat, lon))
                 owner.append(i)
     names = [{_norm(x) for x in str(s.get("ref") or "").replace("/", ";").split(";") if x.strip()} for s in steps]
+    refs = [str(s.get("ref") or "").replace("/", ";").split(";")[0].strip() for s in steps]
     left, grid = [0.0] * len(pts), {}
     for k in range(len(pts) - 2, -1, -1):
         left[k] = left[k + 1] + _metres(pts[k], pts[k + 1])
@@ -258,7 +263,7 @@ def prepare(steps):
         for x in range(int(min(a, c) // _CELL) - 1, int(max(a, c) // _CELL) + 2):
             for y in range(int(min(b, d) // _CELL) - 1, int(max(b, d) // _CELL) + 2):
                 grid.setdefault((x, y), []).append(k)
-    return {"pts": pts, "owner": owner, "names": names, "left": left, "grid": grid}
+    return {"pts": pts, "owner": owner, "names": names, "refs": refs, "left": left, "grid": grid}
 
 
 def _metres(p, q):
@@ -305,8 +310,7 @@ def ahead(route, at, sources, now=None):
     """The items on this route ahead of `at` ((lat, lon) or None for the whole route), nearest first, and the
     stretches where a kind of source is missing or unread: {"items", "gaps", "read"}."""
     now = now or time.time()
-    mine = _nearest(route, *at) if at else None
-    here = route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
+    here = position(route, at)
     found = []
     for source, got in sources:
         for it in got["items"]:
@@ -328,6 +332,41 @@ def ahead(route, at, sources, now=None):
     items.sort(key=lambda x: x["ahead"])
     return {"items": items, "gaps": gaps(route, sources, here), "read": [
         {"source": s["name"], "gives": s["gives"], "at": g["at"], "ok": g["ok"]} for s, g in sources]}
+
+
+def position(route, at):
+    """His metres left to the route's end, from where he is (the route's start with no position)."""
+    mine = _nearest(route, *at) if at else None
+    return route["left"][0] if not mine else route["left"][mine[1]] - mine[2] * _metres(*route["pts"][mine[1]:mine[1] + 2])
+
+
+def on_line(route, lat, lon, near):
+    """(segment, the way the route runs there, its road, metres left) of a point within `near` of the line, else None."""
+    if not (hit := _nearest(route, lat, lon)) or hit[0] > near:
+        return None
+    _, k, t = hit
+    a, b = route["pts"][k], route["pts"][k + 1]
+    return k, round(_bearing(a, b)), route["refs"][route["owner"][k]], route["left"][k] - t * _metres(a, b)
+
+
+def places(route, here, saved, ends):
+    """His saved places he asked to be told of (`tell`), ahead of him within PLACE_M of the line and on his side of it
+    (the way he was going when he saved one, against the route's there): never one beside the route's start, its end
+    or his destination (`ends`). Not a source: they count in no gap and T7 never avoids one."""
+    out = []
+    for p in saved:
+        pt = (p["lat"], p["lon"])
+        if not p.get("tell") or any(_metres(pt, e) < ENDS_M for e in (route["pts"][0], route["pts"][-1], *ends)):
+            continue
+        if not (hit := on_line(route, *pt, PLACE_M)) or hit[3] >= here:
+            continue                                         # off his route, or behind him
+        way = _way({"way": p.get("way")}, route, hit[0])
+        if way != "against":
+            out.append({"id": "place:" + p["placeId"], "kind": "place", "name": p["name"], "road": "", "way": way,
+                        "lat": p["lat"], "lon": p["lon"], "left": round(hit[3]), "end": round(hit[3]), "inside": False,
+                        "ahead": round(here - hit[3]), "since": None, "source": "", "said": True,
+                        "reach": KINDS["place"]["reach"]})
+    return out
 
 
 def _on_route(route, it):

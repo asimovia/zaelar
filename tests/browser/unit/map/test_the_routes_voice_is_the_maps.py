@@ -57,7 +57,7 @@ def test_a_muted_route_guides_without_saying_its_turns(mapa, monkeypatch):
 
 def test_the_map_declares_which_announcements_its_silence_calls():
     kinds = runtime.get("map")["actions"]["announce"]["kinds"]
-    assert kinds == {"guidance": {"silenced_by": "muted"}, "alert": {}}, kinds
+    assert kinds == {"guidance": {"silenced_by": "muted"}, "alert": {}, "place": {"silenced_by": "muted"}}, kinds
 
 
 def test_the_panel_shows_and_reports_muted(mapa, card_page):

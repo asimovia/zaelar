@@ -11,7 +11,11 @@ from . import navigation, travel, sheet as _sheet
 
 
 class Refusal(ValueError):
-    """The request cannot safely identify or update a place."""
+    """The request cannot safely identify or update a place; what its receipt says, when it says more than its code."""
+
+    def __init__(self, code, **said):
+        super().__init__(code)
+        self.said = said
 
 
 def _key(value):
@@ -62,12 +66,40 @@ def _point(p, rows, locate):
     return {**locate(address), "address": address}
 
 
+def _here(db):
+    """Where he is, as a point to save (`learn here`): a trip's fresh position, else refused and said why."""
+    got, why = navigation.where_he_is(db)
+    if not got:
+        raise Refusal(why, say=f"widgets.map.{why}", status="say why, and only that: start no trip and save no other point for it")
+    road = got.pop("road")
+    base = _text("widgets.map.stop_on", "Stop on the {road}").format(road=road) if road else _text("widgets.map.stop", "Stop")
+    return {**got, "auto": base}
+
+
+def _text(key, fallback):
+    try:
+        from i18n import runtime as _i18n
+        return _i18n.text(key, fallback) or fallback
+    except Exception:  # noqa: BLE001 — an unread bundle: the fallback
+        return fallback
+
+
+def _numbered(saved, base):
+    """A name of his saved places not yet taken: the base, else the base and its number («Stop on the A-2 2»)."""
+    taken = set().union(*(_names(row) for row in saved)) if saved else set()
+    return next(name for n in range(1, len(saved) + 2) if _key(name := base if n == 1 else f"{base} {n}") not in taken)
+
+
 def _learn(db, p, current, locate):
     saved = db["saved"]
-    point = _point(p, saved + current, locate)
+    if "tell" in p and not {"placeId", "point", "address"} & set(p) and (row := named(saved, p.get("name"))):
+        p = {**p, "placeId": row["placeId"], "here": False}    # «no me avises de X»: his saved X, by its name
+    point = _here(db) if p.get("here") is True and not p.get("placeId") else _point(p, saved + current, locate)
     old = next((row for row in saved if row["placeId"] == point.get("placeId")), None)
-    if old and ("point" in p or p.get("address")):
-        point = _point({**p, "placeId": None}, [], locate)
+    if old and ("point" in p or p.get("address") or p.get("here") is True):
+        point = _here(db) if p.get("here") is True else _point({**p, "placeId": None}, [], locate)
+    if "auto" in point and not p.get("name"):          # no name of his: the road's, numbered, never asked
+        point["name"] = _numbered([r for r in saved if r is not old], point["auto"])
     name = str(p.get("name") or (old or point).get("name") or "").strip()[:120]
     if not name:
         raise Refusal("missing_name")
@@ -78,12 +110,17 @@ def _learn(db, p, current, locate):
         raise Refusal("invalid_aliases")
     labels = [str(x).strip()[:120] for x in aliases if isinstance(x, str) and x.strip()]
     entry = {"name": name, "aliases": list(dict.fromkeys(labels)), "address": point.get("address") or "",
-             "lat": point["lat"], "lon": point["lon"]}
+             "lat": point["lat"], "lon": point["lon"],
+             # said on the way: his word, else the place's own, else yes for where he was (a stop of his trip)
+             "tell": p["tell"] if isinstance(p.get("tell"), bool) else (old or {}).get("tell", "auto" in point)}
+    if point.get("way") is not None:                    # the way he was going there: the other side is not his
+        entry["way"] = point["way"]
     for other in saved:
         if other is not old and _names(other) & _names(entry):
             raise Refusal("name_taken")
     if old:
         entry["placeId"] = old["placeId"]
+        old.pop("way", None)                            # a new point has the way it brings, or none
         old.update(entry)
         for pin in db["places"]:
             if pin.get("savedId") == entry["placeId"]:

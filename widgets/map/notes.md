@@ -182,3 +182,25 @@
   match 20-30 ms after a 60-200 ms preparation, once per route (here, by `tracemalloc`; not yet on a 2 GB machine).
 - Limits: SCT's «Creixent/Decreixent» needs the kilometre point along the route, which the router does not give: its
   way stays unconfirmed. Mobile cameras: no official source. Waze and Google: not used.
+
+## 2026-12-24 V2-980-T6 · his places, saved from where he is and said on the way
+
+- `learn` gains `here` and `tell`; no new act. `here` takes the trip's last beat (`navigation.where_he_is`) only when
+  he is stopped (the screen beats when he stops, under 1 m/s, at most every 15 s, and always when he moves again,
+  over 2 m/s) or it is at most 20 s
+  old (`FRESH_S`); moving otherwise, refused and said «when you stop»; with no trip, refused and said (the engine's
+  own `here` is rounded to ~1 km: no point to save). The place he asked for goes to disk; the trip's position stays
+  in memory.
+- With no name of his, the place takes the road's (`stop_on`, «Parada en la A-2»), numbered when taken («… 2»),
+  never asked; no reverse geocoder (it would send his exact position to a third party). It keeps the way the route
+  ran there (`way`), compared on the way with the route's (`roads._way`): the area across the motorway is not his.
+- `tell`: his word, else the place's own, else yes for a place saved with `here`. «Don't tell me about X» is `learn`
+  with its id and `tell: false`.
+- Ahead (`roads.places`): a place with `tell` within 400 m of the line (`PLACE_M`; service areas lie 100–400 m off),
+  ahead of him and not against his way is its own item (`kind: place`, its row in `KINDS` with its reach, 3 km);
+  never within 500 m (`ENDS_M`) of the route's start, its end or his destination. Not a row of `SOURCES`: no gap, and
+  T7 never avoids one. His question lists it as «his saved place «X»».
+- The screen says it once, alone, about 3 km ahead, through `announce` kind `place` (`silenced_by: muted`): his mute
+  keeps it quiet, never grouped with an alert.
+- Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
+  today); written as a limit.

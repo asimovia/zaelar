@@ -286,7 +286,8 @@ def _road_ahead(db, p, fetch, save):
         return _forget()
     if heard:
         lat, lon = coordinates(p["at"]["lat"], p["at"]["lon"])
-        _HERE[g["trip"]] = {"at": {"lat": lat, "lon": lon, "t": round(time.time())}, "route": str(p.get("route") or "")}
+        _HERE[g["trip"]] = {"at": {"lat": lat, "lon": lon, "t": round(time.time()), "stopped": p.get("stopped") is True},
+                            "route": str(p.get("route") or "")}
     here = _HERE.get(g["trip"]) or {}
     if not (at := here.get("at")) or at["t"] < time.time() - POSITION_S:
         _HERE.pop(g["trip"], None)                             # none yet, or no beat for 15 min: it answers nothing
@@ -294,13 +295,31 @@ def _road_ahead(db, p, fetch, save):
     if (route := _prepared(here["route"])) is None:            # a route this process never gave: the screen asks anew
         return {"ok": False, "error": "route_unknown"}
     got = roads.ahead(route, (at["lat"], at["lon"]), roads.for_route(route, fetch))
+    mine = roads.places(route, roads.position(route, (at["lat"], at["lon"])), db.get("saved") or [], [(g["lat"], g["lon"])])
+    got["items"] = sorted(got["items"] + mine, key=lambda x: x["ahead"])
     here["ahead"] = {"items": got["items"][:20], "gaps": got["gaps"], "read": got["read"], "t": at["t"]}
     return {"ok": True, **got} if heard else _told(here["ahead"])
 
 
-_SAID = {"stopped": "stopped vehicle", "congestion": "slow traffic", "closure": "road closed", "lane_closed": "lane closed",
+_SAID = {"place": "his saved place", "stopped": "stopped vehicle", "congestion": "slow traffic", "closure": "road closed", "lane_closed": "lane closed",
          "camera": "fixed speed camera", "camera_section": "average speed camera", "works": "roadworks",
          "weather": "bad weather", "obstacle": "obstacle on the road", "other": "incident"}
+
+
+FRESH_S = 20          # moving, a beat this old is still where he is for `learn here`; stopped, his last beat is
+
+
+def where_he_is(db):
+    """Where he is for `learn here`: the trip's last beat if he is stopped (the screen beats when he stops and when he
+    moves again) or it is seconds old, with the way the route runs there and its road; else (None, why)."""
+    g = db.get("guidance")
+    if not g:
+        return None, "here_no_trip"
+    here, now = _HERE.get(g["trip"]) or {}, time.time()
+    if not (at := here.get("at")) or at["t"] < now - POSITION_S or not (at["stopped"] or at["t"] >= now - FRESH_S):
+        return None, "here_moving"
+    on = (route := _prepared(here.get("route"))) and roads.on_line(route, at["lat"], at["lon"], roads.PLACE_M)
+    return {"lat": at["lat"], "lon": at["lon"], "way": on[1] if on else None, "road": on[2] if on else ""}, ""
 
 
 def _forget():
@@ -311,7 +330,7 @@ def _forget():
 
 def _told(ahead):
     """His answer: each item with its road, distance, way, source and hour; a stretch with no data said as such."""
-    items = [{"what": _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
+    items = [{"what": f"his saved place «{x['name']}»" if x["kind"] == "place" else _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
               "way": {"yours": "his way", "both": "both ways"}.get(x["way"], "way not confirmed"),
               "since": _clock(x["since"]), "source": x["source"], **({"inside": "he is in it now"} if x.get("inside")
                                                                     else {})} for x in ahead["items"]]

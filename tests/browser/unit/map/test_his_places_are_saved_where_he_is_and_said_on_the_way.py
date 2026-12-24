@@ -1,0 +1,177 @@
+"""His places: saved from where he is on a trip, and said on the way when he asked to be told (V2-980-T6).
+
+- `learn here` takes the trip's last beat only when he is stopped or it is seconds old (moving: refused, «when you
+  stop»); with no trip it is refused. With no name of his the place takes the road's, numbered without asking him,
+  and keeps the way he was going there. Its position goes to disk because he asked; the trip's stays in memory.
+- `tell` says it on the way; «don't tell me about X» changes only that one, told apart by its number.
+- Ahead, a place with `tell` within 400 m of the line and on his side is an item of its own (not a source: no gap):
+  never across the motorway, beside the route's start, at his destination or behind him.
+- On the card it is said once, about 3 km ahead, alone, through `announce` kind place (his mute keeps it quiet).
+Disarms (named in the tests): a moving beat 30 s old taken; the way not compared; the ends not left out; the place
+grouped with an alert.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from widgets.map import navigation, places, roads
+from tests.browser.unit.widgets.state_card import card_page, mount  # noqa: F401
+
+NOW = datetime(2026, 12, 24, 12, 0, tzinfo=timezone(timedelta(hours=1))).timestamp()
+LINE = [[-3.0, round(40.0 + i * 0.001, 3)] for i in range(301)]          # the A-9 north, 40.000 → 40.300
+STEPS = [{"name": "Autovía", "ref": "A-9", "type": "depart", "modifier": "", "exit": None, "points": LINE},
+         {"name": "", "ref": "", "type": "arrive", "modifier": "", "exit": None, "points": [LINE[-1]]}]
+DEV = "mobile:nav"
+EAST = -2.997                     # ~255 m east of the line: a service area on his side going north
+
+
+@pytest.fixture
+def trip(monkeypatch):
+    clock = [NOW]
+    monkeypatch.setattr(navigation.time, "time", lambda: clock[0])
+    monkeypatch.setattr(places, "_text", lambda key, fallback: fallback)
+    navigation._HERE.clear()
+    navigation._remember("r1", STEPS)
+    db = {"guidance": {"trip": "t1", "dev": DEV, "name": "North", "lat": 40.3, "lon": -3.0, "mode": "driving"},
+          "saved": [], "places": [], "mode": "driving", "origin": None, "updated": 1}
+    def beat(lat, stopped=False):
+        return navigation.trip_act("road_beat", db, {"trip": "t1", "route": "r1", "dev": DEV, "stopped": stopped,
+                                   "at": {"lat": lat, "lon": EAST}}, get=None, stamp=lambda x: 1, save=lambda _: None,
+                                   location_on=lambda: True, fetch=lambda url, **_: {"status": 503, "text": ""})
+    def learn(p):
+        try:
+            return places.change("learn", db, p, lambda row: row.get("id"), None, None, lambda x: 1)
+        except places.Refusal as exc:
+            return {"refused": str(exc)}
+    yield db, clock, beat, learn
+    navigation._HERE.clear()
+
+
+def test_save_where_he_is_only_stopped_or_seconds_old_and_named_by_his_road(trip):
+    db, clock, beat, learn = trip
+    assert learn({"here": True}) == {"refused": "here_moving"}, "a trip with no beat yet: when you stop"
+    beat(40.15)
+    clock[0] += 30
+    assert learn({"here": True}) == {"refused": "here_moving"}, "moving, a beat 30 s old is not where he is"
+    beat(40.15, stopped=True)
+    clock[0] += 120                                         # stopped two minutes: his last beat is where he is
+    first = learn({"here": True})["place"]
+    assert first["name"] == "Stop on the A-9" and first["way"] == 0 and first["tell"] is True, first
+    assert (first["lat"], first["lon"]) == (40.15, EAST)
+    beat(40.2)                                              # moving again, a beat seconds old
+    clock[0] += 5
+    second = learn({"here": True})["place"]
+    assert second["name"] == "Stop on the A-9 2", "two stops on one road, told apart without asking him"
+    assert learn({"here": True, "name": "Área de Medinaceli"})["place"]["name"] == "Área de Medinaceli"
+    assert "at" not in db["guidance"], "the trip's position stays in memory: only the place he asked for is saved"
+
+
+def test_with_no_trip_where_he_is_is_refused_and_said(trip):
+    db, _, _, learn = trip
+    db.pop("guidance")
+    assert learn({"here": True}) == {"refused": "here_no_trip"}
+
+
+def test_dont_tell_me_about_one_changes_only_that_one(trip):
+    db, clock, beat, learn = trip
+    beat(40.15, stopped=True)
+    learn({"here": True})
+    learn({"here": True})
+    one, two = db["saved"]
+    assert learn({"placeId": two["placeId"], "tell": False})["place"]["tell"] is False
+    assert one["tell"] is True and two["tell"] is False and two["way"] == 0, "the other kept, its way kept"
+    assert places.named(db["saved"], "stop on the a-9 2") is two
+    assert learn({"name": "Stop on the A-9", "tell": False, "here": True})["place"]["placeId"] == one["placeId"]
+    assert one["tell"] is False and len(db["saved"]) == 2, "by its saved name: that one, never a new place here"
+
+
+def _place(name, lat, lon=EAST, way=0, tell=True):
+    return {"placeId": f"plc_{name}", "name": name, "aliases": [], "lat": lat, "lon": lon, "tell": tell,
+            **({"way": way} if way is not None else {})}
+
+
+def test_ahead_his_places_on_his_side_never_at_the_ends_or_behind():
+    route = roads.prepare(STEPS)
+    saved = [_place("area", 40.15), _place("across", 40.16, lon=-3.003, way=180), _place("quiet", 40.17, tell=False),
+             _place("home", 40.0005), _place("work", 40.2995), _place("mum", 40.25), _place("passed", 40.05),
+             _place("by address", 40.18, way=None)]
+    here = roads.position(route, (40.1, -3.0))
+    got = {x["name"]: x for x in roads.places(route, here, saved, [(40.25, -3.0)])}
+    assert set(got) == {"area", "by address"}, sorted(got)
+    assert got["area"]["way"] == "yours" and 5500 <= got["area"]["ahead"] <= 5600 and got["area"]["reach"] == 3000
+    assert got["by address"]["way"] == "unconfirmed", "saved by address: no way of his, still on his route"
+
+
+def test_the_heartbeat_gives_his_places_and_no_gap_for_them(trip):
+    db, _, beat, _ = trip
+    db["saved"] = [_place("area", 40.15)]
+    got = beat(40.1)
+    assert [x["id"] for x in got["items"]] == ["place:plc_area"], got["items"]
+    assert all(g["gives"] != "place" for g in got["gaps"]), "a place is no source: it counts in no gap"
+    told = navigation.trip_act("road_ahead", db, {}, get=None, stamp=lambda x: 1, save=lambda _: None,
+                               location_on=lambda: True, fetch=lambda url, **_: {"status": 503, "text": ""})
+    assert told["ahead"][0]["what"] == "his saved place «area»" and told["ahead"][0]["km_ahead"] == 5.6
+
+
+def test_on_the_card_his_place_is_said_once_about_3_km_ahead_alone(card_page):
+    # at 216 km/h an alert's minute (3.6 km) reaches 200 m past his place before the place's own 3 km: still apart
+    pg = card_page
+    route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
+    place = roads.places(roads.prepare(STEPS), roads.position(roads.prepare(STEPS), None), [_place("Área Norte", 40.15)],
+                         [])[0]
+    alert = {"id": "dgt:a", "kind": "accident", "road": "A-9", "way": "yours", "lat": 40.152, "lon": -3.0,
+             "left": place["left"] - 200, "end": place["left"] - 200, "inside": False, "ahead": 0, "since": None,
+             "source": "DGT", "said": True}
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""([route, items]) => {
+      window.said = []; window.beats = [];
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => name === 'directions' ? route
+        : name === 'road_beat' ? (window.beats.push(p), {ok: true, items})
+        : (name === 'announce' && p.kind && p.kind !== 'guidance' && window.said.push(p), {ok: true});
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
+        trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
+    }""", [route, [place, alert]])
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    heard = []
+    for i in range(0, 200):
+        lat = round(40.0 + i * 0.001, 3)
+        for _ in range(2 if i < 3 else 1):
+            pg.evaluate("f => window.fix(f)", {"lat": lat, "lon": -3.0, "accuracy": 5, "speed": 60, "heading": 0})
+            pg.wait_for_timeout(15)
+        heard += [{**s, "at": lat} for s in pg.evaluate("n => window.said.slice(n)", len(heard))]
+    mine = [h for h in heard if h["kind"] == "place"]
+    assert len(mine) == 1 and mine[0]["text"].replace(",", ".") in ("In 3 km: Área Norte", "In 2.9 km: Área Norte"), mine
+    assert 40.122 <= mine[0]["at"] <= 40.125, "said once, as it comes within 3 km (fixes every ~111 m)"
+    assert [h["step"] for h in heard if h["kind"] == "alert"] == ["dgt:a"], "the alert apart: never one warning with it"
+
+
+def test_the_screen_beats_when_he_stops_and_when_he_moves_again(card_page):
+    pg = card_page
+    route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""(route) => {
+      window.beats = []; let now = 1_000_000; Date.now = () => now; window.tick = ms => { now += ms; };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => name === 'directions' ? route
+        : name === 'road_beat' ? (window.beats.push(p.stopped), {ok: true, items: []}) : {ok: true};
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
+        trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
+    }""", route)
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    def fix(speed, ms=2000):
+        pg.evaluate("([ms, f]) => { window.tick(ms); window.fix(f); }", [ms, {"lat": 40.05, "lon": -3.0, "accuracy": 5,
+                                                                          "speed": speed, "heading": 0}])
+        pg.wait_for_timeout(30)
+    for _ in range(3):
+        fix(25)
+    for _ in range(8):                                       # under 1 m/s: a stop beat once 15 s passed since the last
+        fix(0)
+    for _ in range(3):
+        fix(15)
+    beats = pg.evaluate("() => window.beats")
+    assert beats[0] is False and beats.count(True) == 1 and beats[-1] is False and len(beats) == 3, beats

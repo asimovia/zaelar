@@ -267,7 +267,7 @@ def _apply(action: str, payload: dict = None) -> dict:
     try:
         receipt = places.change(action, db, p, place_id, locate, _get, _stamp, screen=_asking_screen(p))
     except places.Refusal as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": str(exc), **exc.said}
     except navigation.INVALID + (OverflowError,) as exc:
         return navigation.not_reached(exc)
     if receipt is not None:
