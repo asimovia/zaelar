@@ -325,6 +325,9 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
                     folded[key] = val
                     break
         folded.update(_fold_text_field(widget_id, action, declared, {**pl, **folded}))
+        if (moved := _bare_id(widget_id, action, declared, {**pl, **folded})):
+            folded.update(moved)
+            pl = {k: v for k, v in pl.items() if k != "id"}      # renamed, not copied: the act reads its own key
         if not folded:
             return pl
         try:
@@ -336,6 +339,22 @@ def fold_aliases(widget_id: str, action: str, payload: dict | None) -> dict:
         return {**pl, **folded}
     except Exception:  # noqa: BLE001
         return pl
+
+
+def _bare_id(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
+    """A bare `id` (a read's name for a row's identity), no id of the act filled: the act's declared reference
+    (V2-980-T13). An exact identity only, never a title; an act that declares `id` is left as it came."""
+    bare = pl.get("id")
+    if "id" in declared or bare is None or not str(bare).strip() or isinstance(bare, (dict, list)):
+        return {}
+    if any(str(k).lower().endswith(("id", "ids")) and str(pl.get(k) if pl.get(k) is not None else "").strip()
+           for k in declared):
+        return {}
+    from . import refs
+    key = str(refs.id_field_for_action(widget_id, action) or "")
+    if not key or key == "id" or key not in declared or str(pl.get(key) if pl.get(key) is not None else "").strip():
+        return {}
+    return {key: bare}
 
 
 def _fold_text_field(widget_id: str, action: str, declared: dict, pl: dict) -> dict:
