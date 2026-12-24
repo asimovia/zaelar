@@ -199,6 +199,8 @@ A function answers one of these:
 **The Python.** It has functions (also inside functions, and `lambda`), `if`, `for`, `while`, `break`, `continue`, `pass`, `return`, `try` / `except` / `else` / `finally`, `raise`, `del`, assignments with unpacking, comprehensions, slices, f-strings, the conditional expression, `import` at the top of the file. It does not have classes, decorators, generators, `async`, `with`, `global`, `nonlocal`, `match`, `:=`, `assert`, names with `__`. Modules: `collections`, `datetime`, `html`, `itertools`, `json`, `math`, `re`, `unicodedata`, `zoneinfo`. Built-in names:
 `True`, `False`, `None`, `abs`, `all`, `any`, `bool`, `dict`, `divmod`, `enumerate`, `filter`, `float`, `frozenset`, `int`, `isinstance`, `len`, `list`, `map`, `max`, `min`, `ord`, `chr`, `print`, `range`, `repr`, `reversed`, `round`, `set`, `sorted`, `str`, `sum`, `tuple`, `zip`, `Exception`, `KeyError`, `IndexError`, `TypeError`, `ValueError`, `ZeroDivisionError`, `OverflowError`. `print` writes to the widget's log.
 
+Call a door where you name it: `ctx.rows("x").list()`, never `r = ctx.rows("x")`. Hand `ctx` on only to a function of your package whose parameter is `ctx`.
+
 The process runs in UTC. His zone is `ctx.zone`: «tomorrow at nine» is `datetime(…, tzinfo=ZoneInfo(ctx.zone)).timestamp()`.
 
 ## `view.js`

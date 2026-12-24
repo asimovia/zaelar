@@ -90,6 +90,10 @@ NEGATIVES = [
     ("W301", "timer", _swap(L, "ctx.now + seconds", "eval('1') + seconds")),
     ("W301", "timer", _swap(L, "ctx.now + seconds", "().__class__ and seconds")),
     ("W301", "timer", _swap(L, "def running(ctx):", "import datetime\nT = datetime.datetime.now()\n\n\ndef running(ctx):")),
+    # a door the gate cannot follow: kept in a name, handed on, or reached by a `ctx` that is called something else
+    *(("W301", "email", _swap(L, "def send_email(ctx, to, cc, subject, body, files):\n", "def send_email(ctx, to, cc, subject, body, files):\n    " + line + "\n"))
+      for line in ('r = ctx.rows("drafts")\n    r.put({"to": to})', 'say = ctx.emit\n    say("arrived", {})', "c = ctx\n    c.emit('arrived', {})",
+                   "(lambda c: c.emit('arrived', {}))(ctx)", "[d('arrived', {}) for d in [ctx.emit]]", "body_of(files, ctx)", "f = body_of\n    f(ctx, {})")),
     ("W302", "timer", _swap(L, "def pause(ctx, id):", "def hold(ctx, id):")),
     ("W302", "timer", _swap(L, "def set_timer(ctx, seconds, label):", "def set_timer(ctx, seconds):")),
     ("W303", "timer", _swap(L, "ctx.cancel(id)", "ctx.sql(id)")),

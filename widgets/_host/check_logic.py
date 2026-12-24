@@ -38,8 +38,9 @@ class Logic:
 
     def run(self) -> None:
         own = self.f.logic_parts()
+        takes = {n: [a.arg for a in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs)] for n, (_, fn) in self.functions.items()}
         for file, tree in self.f.python.items():
-            for line, what, fix in subset.problems(tree, own):
+            for line, what, fix in (*subset.problems(tree, own), *subset.kept_doors(tree, takes)):
                 self.report.add("W301", file, line, f"{what} is outside the subset", fix)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):
