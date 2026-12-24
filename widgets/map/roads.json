@@ -1,0 +1,98 @@
+{
+ "kinds": {
+  "stopped": {
+   "drawn": 6,
+   "said": 2,
+   "what": "stopped vehicle",
+   "why": "median age 0.5 h: one of 5 h has almost surely moved on"
+  },
+  "accident": {
+   "drawn": 24,
+   "said": 6,
+   "why": "one of 15 h said aloud discredits the rest"
+  },
+  "obstacle": {
+   "drawn": 24,
+   "said": 6,
+   "what": "obstacle on the road"
+  },
+  "congestion": {
+   "drawn": 6,
+   "said": 1,
+   "what": "slow traffic"
+  },
+  "closure": {
+   "drawn": null,
+   "said": null,
+   "loose": true,
+   "what": "road closed",
+   "why": "a closed road matters whichever way it is said"
+  },
+  "lane_closed": {
+   "drawn": null,
+   "said": null,
+   "what": "lane closed"
+  },
+  "camera": {
+   "drawn": null,
+   "said": null,
+   "loose": true,
+   "what": "fixed speed camera",
+   "why": "a fixed camera watches the road: «on this road»"
+  },
+  "camera_section": {
+   "drawn": null,
+   "said": null,
+   "whole": true,
+   "what": "average speed camera",
+   "why": "its way is its from → to; his only with both its ends on the route: one off it never measures him"
+  },
+  "works": {
+   "drawn": null,
+   "said": 0,
+   "what": "roadworks"
+  },
+  "weather": {
+   "drawn": null,
+   "said": 0,
+   "what": "bad weather"
+  },
+  "other": {
+   "drawn": 24,
+   "said": 0,
+   "what": "incident"
+  },
+  "place": {
+   "drawn": null,
+   "said": null,
+   "reach": 3000,
+   "what": "his saved place",
+   "why": "his saved place he asked to be told of (V2-980-T6): never a source, never avoided, said about 3 km ahead"
+  }
+ },
+ "dgt": {
+  "vehicleStuck": "stopped",
+  "brokenDownVehicle": "stopped",
+  "vehicleOnFire": "accident",
+  "accident": "accident",
+  "roadClosed": "closure",
+  "carriagewayClosures": "closure",
+  "laneClosures": "lane_closed",
+  "singleAlternateLineTraffic": "lane_closed",
+  "narrowLanes": "lane_closed",
+  "doNotUseSpecifiedLanesOrCarriageways": "lane_closed",
+  "lanesDeviated": "lane_closed",
+  "slowTraffic": "congestion",
+  "queuingTraffic": "congestion",
+  "stationaryTraffic": "congestion",
+  "heavyTraffic": "congestion",
+  "roadworks": "works",
+  "snowploughsInUse": "works",
+  "poorEnvironment": "weather"
+ },
+ "sct": {
+  "Retenció": "congestion",
+  "Accident": "accident",
+  "Obstacle": "obstacle"
+ }
+}

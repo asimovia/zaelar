@@ -53,8 +53,8 @@ def _a_show_view(action, payload, q, db, contacts, now) -> dict:
     fav = payload.get("favorites")
     if fav is not None and str(fav).strip() != "":
         sel["favorites"] = _d._truthy(fav)
-    # The HIDDEN shelf, by voice (V2-715): the one rail section that reads another pool; without it «enséñame los
-    # que oculté» had no answer, and hiding felt like a softer delete.
+    # The HIDDEN shelf, by voice (V2-715): the one rail section that reads another pool; without it «show me the ones
+    # I hid» had no answer, and hiding felt like a softer delete.
     hid = _d._truthy(payload.get("hidden"))
     if hid:
         sel["hidden"] = True

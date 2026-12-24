@@ -301,11 +301,6 @@ def _road_ahead(db, p, fetch, save):
     return {"ok": True, **got} if heard else _told(here["ahead"])
 
 
-_SAID = {"place": "his saved place", "stopped": "stopped vehicle", "congestion": "slow traffic", "closure": "road closed", "lane_closed": "lane closed",
-         "camera": "fixed speed camera", "camera_section": "average speed camera", "works": "roadworks",
-         "weather": "bad weather", "obstacle": "obstacle on the road", "other": "incident"}
-
-
 FRESH_S = 20          # moving, a beat this old is still where he is for `learn here`
 STOP_S = 60           # stopped, the screen beats every 30 s: a stop with no beat for longer is a silent screen, not him
 
@@ -332,7 +327,7 @@ def _forget():
 def _told(ahead):
     """His answer: each item with its road, distance, way, source and hour; a stretch with no data said as such."""
     items = [{"what": f"his saved place «{x['name']}»", "km_ahead": round(x["ahead"] / 1000, 1)} if x["kind"] == "place"
-             else {"what": _SAID.get(x["kind"], x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
+             else {"what": roads.KINDS.get(x["kind"], {}).get("what", x["kind"]), "road": x["road"], "km_ahead": round(x["ahead"] / 1000, 1),
                    "way": {"yours": "his way", "both": "both ways"}.get(x["way"], "way not confirmed"),
                    "since": _clock(x["since"]), "source": x["source"],
                    **({"inside": "he is in it now"} if x.get("inside") else {})} for x in ahead["items"]]
