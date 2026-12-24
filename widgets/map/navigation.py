@@ -278,7 +278,7 @@ def _road_ahead(db, p, fetch, save):
         return {"ok": False, "error": "no_route_guided", "say": "widgets.map.say_no_route",
                 "status": "no trip is under way: say so; his question starts no trip"}
     for trip in [t for t in _HERE if t != g["trip"]]:          # another trip's position: gone
-        _HERE.pop(trip)
+        _HERE.pop(trip, None)
     if (heard := "at" in p) or p.get("ended"):
         if g["trip"] != p.get("trip") or (g.get("dev") and p.get("dev") != g["dev"]):
             return {"ok": False, "error": "Not the trip this screen guides"}
