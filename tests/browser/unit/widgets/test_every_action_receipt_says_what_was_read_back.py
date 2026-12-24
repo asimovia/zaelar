@@ -125,7 +125,7 @@ def _reports(wid: str, e, *, before: bool) -> dict:
 
 
 def _open(wid: str, action: str):
-    return spec.open_for_action(wid, action, _payload(wid, action))
+    return spec.open_for_action(wid, action, {**_payload(wid, action), **_HOLDS.get(wid, ({}, {}))[1]})
 
 
 @pytest.mark.parametrize("wid,action,sp", _ALL, ids=_IDS)
@@ -145,8 +145,16 @@ def test_a_surface_that_never_answers_is_never_done(surface, wid, action, sp):
 _SCREEN = [(w, a, s) for w, a, s in _ALL if "report." in json.dumps(s.get("done_when") or {})]
 
 
+#: what a widget holds for the act to name, and how the act names it: `imagenes.select` binds its `url` to a picture of
+#: the set on screen (its `spec_call`), so with none named its end state asks the screen for a position it can never
+#: report (−1)
+_HOLDS = {"imagenes": ({"_v": 1, "items": [{"url": SAMPLE, "title": SAMPLE}], "i": 0, "set_seq": 0}, {"url": SAMPLE})}
+
+
 @pytest.mark.parametrize("wid,action,sp", _SCREEN, ids=[f"{w}:{a}" for w, a, _s in _SCREEN])
 def test_the_screen_reporting_what_it_declares_is_done_at_once(surface, wid, action, sp):
+    if wid in _HOLDS:
+        store.save(wid, _HOLDS[wid][0])
     e = _open(wid, action)
     if not _screen_only(e):
         pytest.skip(f"{wid}:{action} also reads its store: the screen alone cannot meet it")
@@ -173,6 +181,10 @@ def test_the_screen_rows_are_measured():
 
 # ── the door: `widget_action` carries `done`, and with the switch off its receipt is exactly what it was ──────────
 
+#: the act as the model calls it: the door reads its class from the widget and action it names (`act_class`)
+_OPEN = {"widget": "mensajeria", "action": "open", "payload": {"name": SAMPLE}}
+
+
 def _door(monkeypatch, *, ok: bool = True, mode=None, answer: dict | None = None):
     import asyncio
 
@@ -195,7 +207,7 @@ def _door(monkeypatch, *, ok: bool = True, mode=None, answer: dict | None = None
     monkeypatch.setattr(acts_widget, "on_screen", lambda card: True)
     monkeypatch.setattr(acts_widget, "_ask", lambda *a: __import__("conversation.ports", fromlist=["x"]).ToolResult(
         "ok", {"asked": "?", "waits_for": "his yes"}))
-    return asyncio.run(acts_widget.widget_act({}, "x1"))
+    return asyncio.run(acts_widget.widget_act(_OPEN, "x1"))
 
 
 def test_the_door_says_started_over_a_screen_that_never_answered(surface, monkeypatch):
@@ -288,7 +300,7 @@ def _closed_card(surface, monkeypatch, *, front_answers: bool, refuses: bool = F
             surface("mensajeria", {"thread_open": f"{SAMPLE} ({SAMPLE})"})
     t = threading.Thread(target=card) if front_answers else None
     t and t.start()
-    got = asyncio.run(acts_widget.widget_act({}, "x9"))
+    got = asyncio.run(acts_widget.widget_act(_OPEN, "x9"))
     t and t.join()
     return got.data, shows
 
