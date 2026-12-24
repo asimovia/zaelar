@@ -94,8 +94,8 @@ IN_THE_PAST = "in_the_past"
 UNDECLARED_SCOPE = {VALUE_UNKNOWN: "every act", DAY_MISMATCH: "every act", FIELD_UNKNOWN: "irreversible or no ref"}
 MODEL_FIELD_SCOPE = "every act"
 #: Keys the ENGINE puts on a call, never the model's: the order's name, a composer's ref, the exit door's citation, the
-#: errand's own sheet and who wrote a row (stamped on a worker's write, `nucleo/cli/worker_api_exec`).
-_ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by", "sheet", "writer"})
+#: errand's sheet, a row's writer (`nucleo/cli/worker_api_exec`), the playbook a send continues as (`exit_gate`).
+_ENGINE_KEYS = frozenset({ORDER_REF, "ref", "confirmed_by", "sheet", "writer", "playbook"})
 
 
 def _spec_strict(widget_id: str, action: str) -> dict:
