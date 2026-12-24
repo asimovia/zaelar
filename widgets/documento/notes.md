@@ -42,3 +42,13 @@
   never copied (it was never ours); an empty sheet keeps nothing. note `docs/modules/zaelar-chat-refs`.
 
 - Every fresh sheet keeps the current store schema, including task changes, clearing and reopening an older report.
+
+## 2026-12-24 · review for the next core (V2-980-T15)
+
+- Fixed: «saved to your files» was a Spanish literal for every speaker; it is `widgets.documento.saved`, es and en.
+- Acts against what he asks: show, add, go to a part, read aloud and go on, save to his files, empty. Nothing he
+  would ask lacks an act with data behind it; printing or sharing have none.
+- Seams (5 modules): `widgets.store`, `widgets.say`, `widgets.numbers_said` (the platform); `library.index` (saving
+  into his files and keeping a report); `nucleo.dispatch` (the live process of a report errand);
+  `nucleo.conversation_host.voice_mouth` (reading aloud, three sites). For INI-104: the core knows this widget
+  (`nucleo/docsheet.py` binds a report errand to it, `nucleo/turn/task_recall` reopens a kept report).

@@ -7,7 +7,7 @@ import os
 import re
 import time
 
-from .. import store
+from .. import say as _say, store
 from . import data as _d
 from .blocks import _best_block, _blocks, lead
 
@@ -212,4 +212,4 @@ def _a_save_to_library(action: str, p: dict) -> dict:
     ent = res.get("entry") or {}
     return {"ok": True, "file": {"name": ent.get("name") or name, "rel": res.get("rel") or ""},
             "path": res.get("path") or "", "where": "documents",
-            "message": f"Guardado en tus archivos, en Documentos: «{ent.get('name') or name}»."}
+            "message": _say.say("documento", "saved", "Saved to your files, in Documents: «{name}».", name=ent.get("name") or name)}

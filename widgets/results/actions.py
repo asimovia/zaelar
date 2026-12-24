@@ -200,18 +200,12 @@ def _a_list(action, payload, sheet) -> dict:
 
 def _a_scroll(action, payload, sheet) -> dict:
     # V2-591 — scrolling is CARD CHROME: the server only stores a witnessed REQUEST (counter + expiry) and widget.js
-    # asks its host (ctx.scroll), the road a wheel gesture takes.
-    _raw = "".join(c for c in _d._ud.normalize("NFKD",
-                   str(payload.get("where") or payload.get("to") or "").strip().lower())
-                   if not _d._ud.combining(c))
-    if "arrib" in _raw or "sube" in _raw or _raw == "up":
-        _wh = "up"
-    elif "princip" in _raw or "inicio" in _raw or _raw in ("top", "start"):
-        _wh = "top"
-    elif "fond" in _raw or "final" in _raw or _raw in ("bottom", "end"):
-        _wh = "bottom"
-    else:
-        _wh = "down"                         # «haz scroll» with nothing else = keep going down
+    # asks its host (ctx.scroll), the road a wheel gesture takes. Where to is a declared value (`types.where`): the
+    # model maps his words in any language, the sheet never reads them; nothing said = keep going down.
+    _wh = str(payload.get("where") or "").strip().lower() or "down"
+    _where = _spec_call.declared_values("scroll", "where")
+    if _wh not in _where:
+        return {"ok": False, "error": "where must be one of: " + " · ".join(_where), "field": "where"}
     data = _d.view_data(sheet)
     prev = data.get("scroll") or {}
     data["scroll"] = {"where": _wh, "n": int(prev.get("n", 0)) + 1, "at": _d._tm.time()}

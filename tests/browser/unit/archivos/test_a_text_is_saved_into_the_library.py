@@ -102,7 +102,8 @@ def test_the_sheet_on_screen_is_saved_without_fetching_anything(ws):
     r = doc.apply_action("save_to_library", {})
     assert r["ok"] and r["where"] == "documents"
     assert r["file"]["name"] == "Declaración de Independencia (1776).md", "the title names the file"
-    assert "Documentos" in r["message"], "the spoken face says where it went (V2-463)"
+    assert "Documents" in r["message"] and r["file"]["name"] in r["message"], \
+        "the spoken face says where it went (V2-463), in his language (the English default here)"
     assert pathlib.Path(r["path"]).read_text(encoding="utf-8").startswith("# Declaración")
     assert "save_to_library" in _manifest("documento")["actions"]
 
