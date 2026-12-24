@@ -2079,6 +2079,8 @@ DOMAINS: list[dict] = [
         # own report `internal`. Backend with fake providers + the rendered screens on the real dark palette.
         {"id": "4.264", "title": "Music app does what a player does: lists renamed/deleted/reordered, played from a song or shuffled; the queue seen and edited; shuffle, repeat, mute; search with artist and album pages; every op declared, the card's own report internal (V2-795)",
             "ch": UNIT, "paths": ["tests/browser/unit/musica/test_the_card_does_what_a_player_does.py"]},
+        {"id": "4.878", "title": "A queue the player keeps read-only says what can be done instead (skip it, play it now, pause), in his language, only an act the card declares (V2-980-T8)",
+            "ch": UNIT, "paths": ["tests/browser/unit/musica/test_a_queue_the_player_keeps_read_only_says_what_can_be_done_instead.py"]},
         {"id": "4.265", "title": "Music app RENDERS a player's screens: shelves are quiet panels one rung up, lists are apps with cover mosaics, rows heart/queue/add-to-list, rename and ask-first delete in place, drag reorders once, queue/search/artist/album faces, shuffle/repeat/mute on the bar, a progress row with elapsed/total that a click or drag seeks once, a volume bar showing the provider's level, the meter animating ONLY while sounding (paused = a still marker), hover never looking like current, legible on the dark palette (V2-795)",
             "ch": UNIT, "paths": ["tests/browser/unit/musica/test_the_card_renders_a_players_screens.py"]},
         {"id": "4.3", "title": "Widget de música — cabecera y pie FIJOS, solo la lista central hace scroll "

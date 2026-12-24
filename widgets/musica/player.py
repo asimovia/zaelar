@@ -154,9 +154,20 @@ def _queue_edit(op: str, p: dict) -> dict:
     r = music.queue_edit(op, idx, to)
     out = _result(r)
     if not out["ok"] and out["reason"] == "unsupported":
-        out["message"] = "This player's queue can be seen but not edited from here."
+        out["message"] = _queue_refused(op, str(getattr(r, "provider", "") or ""))
     _d._save_view()
     return out
+
+
+def _queue_refused(op: str, provider: str) -> str:
+    """A read-only queue says what can be done instead (skip, play now, pause), only an act this card declares."""
+    from widgets import runtime
+    from widgets.say import say
+    instead = "next" if op == "remove" else "play" if op == "move" else "pause"
+    acts = (runtime.get("musica") or {}).get("actions") or {}
+    key = f"queue_{op}_refused" if instead in acts else "queue_edit_refused"
+    return say("musica", key, "{player}'s queue can be seen but not changed from here.",
+               player=provider.replace("_", " ").strip().title() or "This player")
 
 
 def a_queue_remove(action: str, p: dict) -> dict:
