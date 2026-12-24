@@ -20,13 +20,17 @@ import re
 from widgets import contract, field_types
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
-_READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*|\[\s*)["'](\w+)["']""")
+#: a read, never a write: `p["k"] = …` puts a key on the call the engine passes on (`results.spec_call` names the row it
+#: resolved as `screenId`); it reads nothing the model sends
+_READ = re.compile(r"""\b(?:payload|pl|p)(?:\.get\(\s*["'](\w+)["']|\[\s*["'](\w+)["']\s*\](?!\s*=[^=]))""")
 
 #: today's count (2026-12-07; a collection's declared `id` is a declared key: the engine fills it on a group act);
 #: lower it when a manifest declares what its code reads, never raise it
 # 2026-12-17 V2-976-T16: the map declares its saved places and trip fields.
-CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 13, "documento": 3, "map": 5,
-            "markets": 2, "mensajeria": 6, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
+# 2026-12-24 V2-980-T8: map 5 → 2 (rows it walks are named as rows, not `p`); mensajeria 6 → 7 (4f96165d3): the archive
+# reads `accountId` the engine passes from the row he picked, so a reply keeps its account; the model never sends it
+CEILINGS = {"activity": 2, "agenda": 31, "archivos": 6, "contactos": 9, "cycling": 13, "documento": 3, "map": 2,
+            "markets": 2, "mensajeria": 7, "musica": 6, "navegador": 7, "results": 8, "youtube": 4}
 
 
 def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
@@ -37,7 +41,7 @@ def undeclared_reads(folder: pathlib.Path, extra_code: str = "") -> list[str]:
     declared |= {str(c["id"]) for c in (man.get("collections") or {}).values() if isinstance(c, dict) and c.get("id")}
     known = declared | {a for k in declared for a in contract._ALIASES.get(k, ())} | contract._ENGINE_KEYS
     code = extra_code + "".join(p.read_text("utf-8") for p in folder.rglob("*.py") if "test" not in p.name)
-    return sorted({k for k in _READ.findall(code) if k not in known and not k.startswith("_")})
+    return sorted({k for got in _READ.findall(code) if (k := got[0] or got[1]) not in known and not k.startswith("_")})
 
 
 def _counts() -> dict[str, int]:
