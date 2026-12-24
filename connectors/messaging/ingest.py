@@ -155,6 +155,14 @@ def publish_reply(key: dict) -> None:
         pass
 
 
+class Whole(bytes):
+    """A mail that travels in an order. Whoever writes the order down (the log of every event) writes its size, never what it says."""
+
+    def __repr__(self) -> str:
+        return f"<a mail of {len(self)} bytes>"
+    __str__ = __repr__
+
+
 def publish_send(order: dict) -> None:
     """Widget asks to OPEN a conversation and send (V2-683): {ref, platform, to, chatId, text, subject?}.
     That platform's connector drains it from its `SendInbox`, resolves `to` into a real conversation, sends,
@@ -162,7 +170,10 @@ def publish_send(order: dict) -> None:
     asked for it."""
     try:
         from connectors.messaging import calls
-        calls.handoff(bus, TOPIC_SEND, dict(order or {}), "queued")
+        order = dict(order or {})
+        if order.get("mail"):
+            order["mail"] = Whole(order["mail"])
+        calls.handoff(bus, TOPIC_SEND, order, "queued")
     except Exception:
         pass
 
@@ -235,7 +246,7 @@ class _PlatformInbox:
         try:
             self._sub.close()
         except Exception:
-            pass
+            order["mail"] = Whole(order["mail"])
 
 
 NAP_STEP_S = 0.5

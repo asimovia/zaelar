@@ -155,3 +155,13 @@ def test_an_order_that_brings_its_mail_adds_nothing_to_it(box, monkeypatch, cut)
         assert not b.left and [m["ref"] for m in failed] == ["r1"] and "mail" not in failed[0], "a failure does not carry the mail about"
     else:
         assert _bytes(b) == [mail] and (out[0]["msgid"], out[0]["body"]) == (mid, "hi")
+
+
+def test_the_mail_of_an_order_is_not_written_in_the_log_of_events(monkeypatch):
+    from bus import log
+    seen = []
+    monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, m: seen.append({"topic": topic, "payload": m}))
+    ingest.publish_send({"platform": "email", "ref": "r1", "to": "ana@example.invalid", "mail": MAIL})
+    [order] = [r for r in seen if r["topic"] == ingest.TOPIC_SEND]
+    assert order["payload"]["mail"] == MAIL, "the connector gets it whole"
+    assert "Subject" not in log._row(order)[2] and f"{len(MAIL)} bytes" in log._row(order)[2]
