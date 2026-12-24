@@ -263,7 +263,7 @@ def test_a_stop_is_where_he_is_only_while_the_screen_keeps_beating(trip):
 
 
 def test_stopped_the_screen_beats_every_30_s_and_a_lost_state_beat_is_sent_again_at_once(card_page):
-    """The beat of «moving again» lost (a tunnel): sent again on the next fix, never three minutes later, and one at a
+    """The beat of «moving again» lost (a tunnel): sent again within 5 s, never three minutes later, and one at a
     time; stopped, a beat every 30 s, so the engine's 60 s holds while he stands."""
     pg = card_page
     route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
@@ -300,7 +300,39 @@ def test_stopped_the_screen_beats_every_30_s_and_a_lost_state_beat_is_sent_again
     pg.evaluate("() => { window.fail = true; }")
     fix(15)                                                  # off again: its beat lost
     pg.evaluate("() => { window.fail = false; }")
-    fix(15)
+    fix(15, 5000)                                            # the next fix past the 5 s between tries
     beats = pg.evaluate("() => window.beats")
     assert beats[-2:] == [[False, True], [False, False]], beats
     assert pg.evaluate("() => window.most") == 1, "one beat at a time"
+
+
+def test_a_beat_the_engine_refuses_is_tried_again_every_5_s_never_on_every_fix(card_page):
+    """The engine answering no (`location_off`) while he stands: the stop's beat goes at once, then at most every 5 s,
+    never once a second on every fix."""
+    pg = card_page
+    route = {"ok": True, "route": "r1", "distance": 33000, "duration": 1300, "steps": STEPS}
+    mount(pg, "map", {"places": []}, DEV)
+    pg.evaluate("""(route) => {
+      window.beats = []; let now = 1_000_000; Date.now = () => now; window.tick = ms => { now += ms; };
+      window.__ctx.screen = async () => 'mobile:nav';
+      window.__ctx.device = async () => ({ watchLocation(cb) { window.fix = cb; return () => {}; } });
+      window.__ctx.action = async (name, p) => name === 'directions' ? route
+        : name === 'road_beat' ? (window.beats.push([now, p.stopped]), {ok: false, error: 'location_off'}) : {ok: true};
+      window.__mod.render(document.getElementById('w'), {places: [], guidance: {name: 'North', lat: 40.3, lon: -3.0,
+        trip: 't1', dev: 'mobile:nav', mode: 'driving'}}, window.__ctx);
+    }""", route)
+    pg.wait_for_function("() => !!window.fix", timeout=3000)
+    def fix(speed):
+        pg.evaluate("([ms, f]) => { window.tick(ms); window.fix(f); }", [1000, {"lat": 40.05, "lon": -3.0, "accuracy": 5,
+                                                                          "speed": speed, "heading": 0}])
+        pg.wait_for_timeout(20)
+    for _ in range(16):                                      # 16 s driving: past the stop-and-go gap
+        fix(25)
+    start = pg.evaluate("() => window.beats.length")
+    fix(0)                                                   # he stops: its beat at once
+    first = pg.evaluate("() => window.beats.at(-1)")
+    for _ in range(29):                                      # 30 s standing, a fix a second, every beat refused
+        fix(0)
+    stops = pg.evaluate("() => window.beats").__getitem__(slice(start, None))
+    assert stops[0] == first and first[1] is True, stops
+    assert 5 <= len(stops) <= 7, f"{len(stops)} beats in 30 s"

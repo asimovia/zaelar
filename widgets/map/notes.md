@@ -223,7 +223,7 @@
   on it is said from either carriageway. His answer gives a place of his by its name and distance only.
 - Stopped, the screen beats every 30 s and the engine takes a stop as where he is only while its last beat is at
   most 60 s old (`STOP_S`): a locked screen, and he drove off, is refused and said. A state beat that fails (a
-  tunnel) is sent again on the next fix, one at a time. The 30 s beats read no source before its period (a good
+  tunnel, or refused) is sent again: the first at once, then at most every 5 s, one at a time. The 30 s beats read no source before its period (a good
   read holds 180 s; a failed one is tried again after 30 s, as before).
 - Limit: with no trip a touch on the card that sends its own point is not built (the card has no way to the act
   today); written as a limit.
