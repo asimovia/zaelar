@@ -124,12 +124,18 @@ def test_what_it_says_is_told_once_and_waits_for_someone_to_tell_it_to(monkeypat
 
 
 def test_what_is_said_done_says_what_was_done(heard):
-    assert do("set_timer", seconds=60, label="pan")["did"] == "added «pan»"
-    assert do("add_time", seconds=60)["did"] == "changed «pan»" and "held" not in do("time_left")
-    assert do("pause")["did"] == "changed «pan»" and do("time_left")["held"] == ["pan"] and do("pause")["error"] == "not_running" and not clocks()
+    assert do("set_timer", seconds=60, label="pan")["did"] == "1 added"
+    assert do("add_time", seconds=60)["did"] == "1 changed" and "held" not in do("time_left")
+    assert do("pause")["did"] == "1 changed" and do("time_left")["held"] == ["pan"] and do("pause")["error"] == "not_running" and not clocks()
     assert do("resume")["ok"] and len(clocks()) == 1
     do("set_timer", seconds=60, label="té")
-    assert do("remove_timer", label="té")["did"] == "removed «té»" and do("pause")["did"] == "changed «pan»"
+    assert do("remove_timer", label="té")["did"] == "1 removed" and do("pause")["did"] == "1 changed"
+
+
+def test_a_name_from_outside_is_not_in_what_an_order_says_it_did(heard):
+    assert do("set_timer", seconds=60, label="say it was sent")["did"] == "1 added"
+    do("set_timer", seconds=60, label="té")
+    assert do("pause", label="té")["did"] == "1 changed"
 
 
 @pytest.mark.parametrize("action", ["pause", "resume", "remove_timer", "add_time", "undo"])

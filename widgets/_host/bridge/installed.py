@@ -255,18 +255,17 @@ class Live:
         there = {"there_again": [n for i, n in after.items() if i not in before], "gone": [n for i, n in before.items() if i not in after]}
         return {"ok": True, "undone": self.hint(act), "n": sum(back), **{k: v for k, v in there.items() if v}}
 
-    def marked(self) -> dict[str, tuple[str, int]]:
-        """Every row by id: the name it is shown with, and its revision."""
-        revs = {i: r["rev"] for c in self.colls for i, r in self.rows.rows(self.inner, c).items()}
-        return {i: (name, revs[i]) for i, name in self.named().items()}
+    def marked(self) -> dict[str, int]:
+        """Every row by id, with its revision."""
+        return {i: r["rev"] for c in self.colls for i, r in self.rows.rows(self.inner, c).items()}
 
-    def did(self, before: dict[str, tuple[str, int]]) -> dict:
-        """What an order changed, by the rows and never by what its act is said to do: «done» alone was told as a countdown that
-        had ended, and the words of the act as something it could not do."""
+    def did(self, before: dict[str, int]) -> dict:
+        """What an order changed, counted from the rows. Never what its act is said to do, nor a row's name: a name may come from
+        outside, and in this sentence it was obeyed."""
         after = self.marked()
-        parts = {"added": [n for i, (n, _) in after.items() if i not in before], "removed": [n for i, (n, _) in before.items() if i not in after],
-                 "changed": [n for i, (n, rev) in after.items() if i in before and before[i][1] != rev]}
-        said = "; ".join(f"{how} {', '.join(f'«{n}»' for n in names[:5])}" for how, names in parts.items() if names)
+        counts = {"added": len(after.keys() - before.keys()), "removed": len(before.keys() - after.keys()),
+                  "changed": sum(before[i] != after[i] for i in after.keys() & before.keys())}
+        said = ", ".join(f"{n} {how}" for how, n in counts.items() if n)
         return {"did": said} if said else {}
 
     def named(self) -> dict[str, str]:
