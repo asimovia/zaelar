@@ -3275,6 +3275,7 @@ _raise("widgets", 25)  # V2-980-T8 review: the mail folder said by what is shown
 _raise("widgets", 11)  # V2-980-T8 musica: a queue the player keeps read-only says what can be done instead, by the act the card declares (`_queue_refused`)
 _raise("widgets", 15)  # V2-981-T3: a rebuilt widget of ours keeps the classes its old card declared (`bridge/before.CLASSES`); in any other, removing what is `his` is a removal
 _raise("widgets", 1853)  # V2-981-T2: `widgets/_host`, the widget contract as tables, its gate, its page and its template — a declared new mechanism that replaces the validator, the generator's rules and each widget's own checks as widgets are rewritten
+_raise("widgets", 218)  # V2-981-T4: a part of a contract widget leaves by the one door and he hears what became of it (`bridge/sends`): unknown, for some only, or not sent again
 _raise("widgets", 28)  # V2-981-T3: the fields of each act printed beside its name in the index of every turn (`takes`, checked by `brief._takes`)
 _raise("widgets", 151)  # V2-981-T4: the outbox of the widget host (`widgets/_host/outbox`): each part written down before the network, one that may have left is `uncertain`, and only his order sends it again
 _raise("widgets", 27)  # V2-981-T4: a mail that may have left is kept whole with its part, so that sending it again is the same bytes

@@ -185,6 +185,7 @@ def publish_send(order: dict) -> None:
 NO_RIGHTS = "cannot_write"          # the platform refused the send because he may not write in that chat
 NOT_ADMIN = "not_admin"
 IS_OWNER = "is_owner"              # the change was asked on the group's owner, whose role nobody changes             # the platform refused a change to a group because he is not one of its admins
+UNCERTAIN = "uncertain"             # it may have left: neither sent nor refused, and whoever ordered it looks for it and says it
 NO_LINK = "no_link"                 # the group has no invite link to revoke
 
 

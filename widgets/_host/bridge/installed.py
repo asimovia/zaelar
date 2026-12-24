@@ -116,7 +116,7 @@ class Live:
         for number, _, kind, body in self.rows.waiting():
             if kind == "suspended":
                 body = {**body, "text": self.in_words("suspended"), "urgency": "next", "ring": False}
-            if kind in ("say", "suspended"):
+            if kind in ("say", "suspended", "host"):
                 told.tell(self.name(), self.inner, number, body, now, lambda n=number: self.rows.delivered(n))
             else:                                       # an event for other widgets, or the end of a job: nobody listens yet
                 self.rows.delivered(number)
@@ -124,10 +124,13 @@ class Live:
     def name(self, _alarm: dict | None = None) -> str:
         return self.widget.name()
 
-    def in_words(self, what: str) -> str:
+    def in_words(self, what: str, /, **facts: str) -> str:
         """What the host says of a widget, in his language: the widget has no word for it."""
         from i18n import runtime
-        return runtime.text(f"widgets.host.{what}").replace("{name}", self.name())
+        text = runtime.text(f"widgets.host.{what}")
+        for name, value in {"name": self.name(), **facts}.items():
+            text = text.replace("{" + name + "}", value)
+        return text
 
     def alarm(self, id: str) -> dict | None:
         return self.rows.rows(self.inner, "_alarms").get(id)
@@ -168,7 +171,7 @@ class Live:
         payload = {} if every else dict(payload or {})
         if key and payload.get(key) is None:            # his words come under the name the generated manifest gave it
             payload[key] = payload.get(catalog.ref_key(self.man, coll)[0])
-        fields = {n: _read(S.parse_type(t), payload.get(n)) for n, t in act.get("in", {}).items()}
+        fields = {n: _read(S.type_of(t), payload.get(n)) for n, t in act.get("in", {}).items()}
         if not key:
             return [fields], None
         rows = self.rows.rows(self.inner, coll)
@@ -179,7 +182,7 @@ class Live:
                 return [{**fields, key: meant[0]} if meant else fields], None
             if not meant:                               # «the timer», and each has a name of its own: it names none
                 fields[key], meant = None, list(rows)
-        if fields[key] is None and S.parse_type(act["in"][key]).optional:
+        if fields[key] is None and S.type_of(act["in"][key]).optional:
             return [fields], None
         tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in meant}
         can = [i for i, got in tried.items() if got.get("ok") or got.get("error") == "bad_fields"]
@@ -329,7 +332,7 @@ class Live:
     def index(self, coll: str, rows: list[dict]) -> list[dict]:
         """The rows as he may name them, the oldest first, with what tells two alike apart."""
         spec = part(self.man, "data", "collections", coll)["fields"]
-        kinds = {n: S.parse_type(f["type"] if isinstance(f, dict) else f).name for n, f in spec.items()}
+        kinds = {n: S.type_of(f).name for n, f in spec.items()}
         key, _ = catalog.ref_key(self.man, coll)
         one = part(self.widget.packs.get(self.widget.lang) or self.widget.packs["en"], "collections", coll).get("one", coll)
         says = self.label(coll)

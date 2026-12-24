@@ -9,9 +9,6 @@ from connectors.email.mailbox.smtp import Uncertain
 from connectors.messaging import ingest, store
 from connectors.messaging.store.media import sending
 
-#: the `code` of a send nobody knows the end of (`msg.send_failed`): neither sent nor refused
-UNCERTAIN = "uncertain"
-
 
 def _tell_the_voice(text: str) -> None:
     """A mail order that failed, said once out of turn (V2-851 F4: a matter of his order, of kind `email`)."""
@@ -35,7 +32,7 @@ def _not_known(r: dict, info) -> bool:
     if not (r.get("mid") and isinstance(info, Uncertain)):
         return False
     logger.warning("Email: a mail left without its answer; whoever ordered it looks for it")
-    ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), code=UNCERTAIN)
+    ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), code=ingest.UNCERTAIN)
     return True
 
 
