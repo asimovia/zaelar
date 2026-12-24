@@ -304,6 +304,22 @@ def held(widget_id: str, collection: str) -> list[dict] | None:
         return None
 
 
+def _held(where, rows: list[dict], idf: str):
+    """`where` (or a list of them) with each identity selector said as the rows hold it: a whole number said as its
+    own digits («1», as a model writes it) is the row 1 unless a row holds the text «1»; «01», « 1», «1.0» and
+    booleans stay what they are (V2-980-T8)."""
+    if isinstance(where, (list, tuple)):
+        return [_held(w, rows, idf) for w in where]
+    keys = {v for r in rows for f in ("id", idf) if isinstance(v := r.get(f), (str, int))}
+
+    def said(v):
+        if isinstance(v, list):
+            return [said(x) for x in v]
+        return next((k for k in keys if type(k) is int and str(k) == v), v) if type(v) is str and v not in keys else v
+    return {k: said(v) if _split(k)[0] in ("id", idf) and _split(k)[1] in ("=", "!=") else v
+            for k, v in where.items()} if isinstance(where, dict) else where
+
+
 def excluded(row: dict, nots, id_field="id") -> bool:
     """Does this row match ANY of the exclusion clauses? Each clause is a `where` of its own, so «everything
     today except the meeting with Ivan and the dentist» is two clauses, not one impossible one."""
@@ -338,8 +354,10 @@ def group(widget_id: str, collection: str, payload: dict | None, held_rows: list
     idf = str(spec(widget_id, coll).get("id") or "id")
 
     source = _rows(widget_id, coll) if held_rows is None else held_rows
+    where, nots = _held(where, source, idf), _held(nots, source, idf)
     out = [r for r in source if matches(r, where, idf)]
     if ids is not None:
+        ids = _held({"id": list(ids)}, source, "id")["id"]
         out = [r for r in out if _one(r.get(idf, r.get("id")), "=", ids, identity=True)]
     if nots:
         out = [r for r in out if not excluded(r, nots, idf)]
@@ -348,8 +366,9 @@ def group(widget_id: str, collection: str, payload: dict | None, held_rows: list
 
 def select(widget_id: str, collection: str, where: dict | None) -> list[dict]:
     cspec = spec(widget_id, collection)
-    where = relabel(where, cspec)
-    return [r for r in _rows(widget_id, collection) if matches(r, where, cspec.get("id"))]
+    where, held = relabel(where, cspec), _rows(widget_id, collection)
+    where = _held(where, held, str(cspec.get("id") or "id"))
+    return [r for r in held if matches(r, where, cspec.get("id"))]
 
 
 def relabel(where, cspec: dict):

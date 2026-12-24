@@ -246,3 +246,19 @@ def test_declared_identity_is_a_read_projection_even_for_plain_store_writes(tmp_
     query = {"collection": "items", "where": {"code": "1"}, "set": {"title": "edited"}}
     assert asyncio.run(rows.apply("sample", "patch", query))["done"] == 1
     assert saved == [[{"id": 1, "title": "edited"}, *data[1:]]]
+
+
+@pytest.mark.parametrize("said,found", [("1", True), (1, True), ("01", False), (" 1", False), ("1.0", False), (1.0, False),
+                                        (True, False), ("2", False)])
+def test_a_numeric_id_is_found_by_its_own_digits_and_nothing_near_them(tmp_path, monkeypatch, said, found):
+    """A model writes a declared numeric id as text: «1» is the row 1; a padded, spaced, decimal or boolean
+    form is another key, so a delete never reaches a row it did not name."""
+    from widgets import store
+
+    monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(rows, "declared", lambda wid: {"items": {"id": "id", "ops": ["list", "patch", "delete"]}})
+    data = [{"id": 1, "title": "one"}, {"id": "01", "title": "padded"}, {"id": True, "title": "flag"}]
+    monkeypatch.setattr(store, "load", lambda *args: {"items": data})
+    got = rows.select("sample", "items", {"id": said})
+    assert (got == [data[0]]) is found, got
+    assert all(r["title"] != "padded" for r in got) or said == "01"
