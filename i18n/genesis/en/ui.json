@@ -1076,7 +1076,7 @@
  "widgets.archivos.cloud_services": "Cloud services",
  "widgets.archivos.confirm.delete_file": "Shall I delete “{item}” from your files? This can't be undone.",
  "widgets.archivos.confirm.disconnect_provider": "Shall I disconnect “{item}”? You'll have to grant it permission to read your files again.",
- "widgets.archivos.confirm.torrent_remove": "Cancel the download of «{item}» and delete the file? This can't be undone.",
+ "widgets.archivos.confirm.torrent_delete": "Cancel the download of «{item}» and delete the file? This can't be undone.",
  "widgets.archivos.confirm_delete": "Delete «{name}»?",
  "widgets.archivos.copy": "Copy",
  "widgets.archivos.crumbs_more": "{n} more folder(s) — tap to see the full path",

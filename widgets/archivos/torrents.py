@@ -105,7 +105,7 @@ def live_rows(db: dict) -> list[dict]:
     return out
 
 
-ONE_DOWNLOAD = ("torrent_open", "torrent_save", "torrent_remove")
+ONE_DOWNLOAD = ("torrent_open", "torrent_unshare", "torrent_delete")
 
 
 def not_live(db: dict, rid: str) -> dict | None:
@@ -327,7 +327,7 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
             return torrent_router.route_audio(rid, row["title"])
         return {"ok": False, "error": "este fichero no se reproduce aquí — usa «Guardar» para pasarlo a la biblioteca"}
 
-    if act == "torrent_save":
+    if act == "torrent_unshare":
         rid = str(payload.get("id") or "").strip()
         if not rid:
             return {"ok": False, "error": "falta la descarga a guardar"}
@@ -336,7 +336,7 @@ def handle(db: dict, act: str, payload: dict) -> dict | None:
             (t.get("titles") or {}).pop(rid, None)
         return res
 
-    if act == "torrent_remove":
+    if act == "torrent_delete":
         rid = str(payload.get("id") or "").strip()
         if not rid:
             return {"ok": False, "error": "falta la descarga a cancelar"}

@@ -1076,7 +1076,7 @@
  "widgets.archivos.cloud_services": "Servicios en la nube",
  "widgets.archivos.confirm.delete_file": "¿Borro «{item}» de tus archivos? No se puede deshacer.",
  "widgets.archivos.confirm.disconnect_provider": "¿Desconecto «{item}»? Tendrás que volver a darle permiso para leer tus archivos.",
- "widgets.archivos.confirm.torrent_remove": "¿Cancelo la descarga de «{item}» y borro el fichero? No se puede deshacer.",
+ "widgets.archivos.confirm.torrent_delete": "¿Cancelo la descarga de «{item}» y borro el fichero? No se puede deshacer.",
  "widgets.archivos.confirm_delete": "¿Borrar «{name}»?",
  "widgets.archivos.copy": "Copiar",
  "widgets.archivos.crumbs_more": "{n} carpeta(s) más — pulsa para ver la ruta completa",

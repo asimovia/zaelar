@@ -152,11 +152,11 @@ def test_a_download_row_plays_and_cancels_only_after_confirming(card):
     card.click(".arx-trow[data-id='d1'] button[title='Reproducir']")
     assert _all_calls(card)[-1] == ["torrent_open", {"id": "d1"}]
     card.click(".arx-trow[data-id='d1'] button[title='Cancelar y borrar el fichero']")
-    assert not any(c[0] == "torrent_remove" for c in _all_calls(card)), "✕ deleted without asking"
+    assert not any(c[0] == "torrent_delete" for c in _all_calls(card)), "✕ deleted without asking"
     _mount_keep_ui(card, _data("descargas"))
     card.evaluate("""() => [...document.querySelectorAll('.arx-trow[data-id="d1"] button')]
                      .find(b => b.textContent === 'Sí, borrar').click()""")
-    assert _all_calls(card)[-1] == ["torrent_remove", {"id": "d1"}]
+    assert _all_calls(card)[-1] == ["torrent_delete", {"id": "d1"}]
 
 
 def _mount_keep_ui(pg, data):
@@ -168,7 +168,7 @@ def _mount_keep_ui(pg, data):
 def test_a_seed_row_saves_to_the_library(card):
     _mount(card, _data("semillas"))
     card.click(".arx-trow[data-id='s1'] button[title='Guardar en la biblioteca']")
-    assert _all_calls(card)[-1] == ["torrent_save", {"id": "s1"}]
+    assert _all_calls(card)[-1] == ["torrent_unshare", {"id": "s1"}]
 
 
 def test_refresh_polls_and_a_live_download_polls_by_itself(card):

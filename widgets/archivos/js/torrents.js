@@ -173,7 +173,7 @@ export function torrentRow(r, act, ui) {
   if (r.complete) {
     const save = el("button", "arx-btn", "💾");
     save.title = tt("tor_save", null, "Guardar en la biblioteca");
-    save.onclick = () => act("torrent_save", { id: r.id });
+    save.onclick = () => act("torrent_unshare", { id: r.id });
     h.appendChild(save);
   }
   const x = el("button", "arx-btn", "✕");
@@ -198,7 +198,7 @@ export function torrentRow(r, act, ui) {
     const c = el("div", "arx-trow-s");
     c.appendChild(el("span", null, tt("tor_confirm", null, "¿Cancelo la descarga y borro el fichero?")));
     const yes = el("button", "arx-btn", tt("tor_yes", null, "Sí, borrar"));
-    yes.onclick = () => { ui.torConfirm = ""; act("torrent_remove", { id: r.id }); };
+    yes.onclick = () => { ui.torConfirm = ""; act("torrent_delete", { id: r.id }); };
     const no = el("button", "arx-btn", tt("tor_no", null, "No"));
     no.onclick = () => { ui.torConfirm = ""; act("torrent_poll", {}); };
     c.appendChild(yes); c.appendChild(no);

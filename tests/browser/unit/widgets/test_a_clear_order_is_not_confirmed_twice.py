@@ -40,7 +40,7 @@ _RUNS = [
     ("mensajeria", "trash", {"messageId": "email|ana@example.com|m3"}, "tira ese correo"),   # V2-965: by its id
     # an EMPTY named list is one thing: deleting it removes nothing else (its radius is 1, `youtube/library.radius`)
     ("youtube", "delete_list", {"name": "Rock"}, "borra la lista Rock (vacía)"),
-    ("archivos", "torrent_remove", {"id": "t3"}, "cancela esa descarga"),   # V2-764: was torrent:remove
+    ("archivos", "torrent_delete", {"id": "t3"}, "cancela esa descarga"),   # V2-764: was torrent:remove
     # «desconecta Spotify» / «desconecta el calendario» used to be rows here: since 2026-10-04 no widget
     # carries a connect/disconnect action — accounts are managed in the ⚙ Conectores section, outside the
     # widget consent path this file measures.

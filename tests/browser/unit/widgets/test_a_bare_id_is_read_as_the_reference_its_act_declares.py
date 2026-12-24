@@ -90,7 +90,7 @@ def test_two_different_identities_in_a_removal_are_refused():
 @pytest.mark.parametrize("wid,act,call", [
     ("agenda", "cancel_meeting", {"id": "a", "meetingId": "b"}),          # its own key wins
     ("mensajeria", "trash", {"id": "42", "messageIds": ["7"]}),           # another id of its own is filled
-    ("archivos", "torrent_remove", {"id": "t1"}),                         # the act declares `id` itself
+    ("archivos", "torrent_delete", {"id": "t1"}),                         # the act declares `id` itself
 ])
 def test_an_act_with_an_id_of_its_own_is_left_as_it_came(wid, act, call):
     assert contract.action_payload(wid, act, call) == call

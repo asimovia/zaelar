@@ -197,8 +197,8 @@ from .local import _reveal_in_os, _same_machine  # noqa: E402,F401 — tests rea
 # read off those names, so no list of action words is written twice.
 _a_refresh = _a_open_folder = _a_go_up = _a_go_home = _a_search_files = _a_clear_search = _a_open_file = _nav
 _a_reveal_local_file = _a_rename_file = _a_copy_file = _a_delete_file = _local_write
-_a_show_section = _a_torrent_search = _a_torrent_download = _a_torrent_open = _a_torrent_save = _torrent
-_a_torrent_remove = _a_torrent_poll = _torrent
+_a_show_section = _a_torrent_search = _a_torrent_download = _a_torrent_open = _torrent
+_a_torrent_unshare = _a_torrent_delete = _a_torrent_poll = _torrent
 ACTIONS = {name[3:]: fn for name, fn in list(globals().items()) if name.startswith("_a_")}
 
 

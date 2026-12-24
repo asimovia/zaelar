@@ -145,7 +145,7 @@ def test_file_it_refuses_an_unfinished_download_without_touching_the_session(mon
 # downloads nothing, and the digest speaks per tab.
 class _Section:
     _MAP = {"search": "torrent_search", "add_magnet": "torrent_download", "open": "torrent_open",
-            "save": "torrent_save", "remove": "torrent_remove"}
+            "save": "torrent_unshare", "remove": "torrent_delete"}
 
     def __init__(self, mp):
         self._mp = mp

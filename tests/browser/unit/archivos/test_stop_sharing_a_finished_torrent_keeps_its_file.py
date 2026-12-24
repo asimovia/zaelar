@@ -1,5 +1,5 @@
-"""V2-980-T8 · «Stop sharing that torrent» keeps the file: on a FINISHED download it is `torrent_save` (filed into
-the library, its handle retired, so it stops seeding), never `torrent_remove`, which cancels and deletes. The
+"""V2-980-T8 · «Stop sharing that torrent» keeps the file: on a FINISHED download it is `torrent_unshare` (filed into
+the library, its handle retired, so it stops seeding), never `torrent_delete`, which cancels and deletes. The
 conversation reads an action by its name and hint only, so the hint is what tells the two apart."""
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ def _offered(wid: str) -> list[str]:
 
 
 def test_the_save_door_says_it_stops_sharing():
-    assert any(n.startswith("torrent_save") and "stops sharing" in n for n in _offered("archivos")), _offered("archivos")
+    assert any(n.startswith("torrent_unshare") and "kept" in n for n in _offered("archivos")), _offered("archivos")
 
 
 def test_removing_still_asks_first():
-    assert (runtime.get("archivos") or {})["actions"]["torrent_remove"].get("confirm") is True
+    assert (runtime.get("archivos") or {})["actions"]["torrent_delete"].get("confirm") is True
 
 
 # ── an act on ONE download names a live one, or it is refused before anything runs ──
@@ -61,7 +61,7 @@ def svc(monkeypatch, tmp_path):
     return use
 
 
-@pytest.mark.parametrize("act", ["torrent_remove", "torrent_save", "torrent_open"])
+@pytest.mark.parametrize("act", ["torrent_delete", "torrent_unshare", "torrent_open"])
 def test_an_id_that_is_no_download_is_refused_with_the_rows_there_are(svc, act):
     s = svc(_FILM, _SONG)
     got = arch.apply_action(act, {"id": "all"})
@@ -72,20 +72,20 @@ def test_an_id_that_is_no_download_is_refused_with_the_rows_there_are(svc, act):
 
 def test_with_no_download_the_refusal_says_there_is_none(svc):
     s = svc()
-    got = arch.apply_action("torrent_remove", {"id": "t1"})
+    got = arch.apply_action("torrent_delete", {"id": "t1"})
     assert got["ok"] is False and "rows" not in got and got["error"], got
     assert not s.removed
 
 
 def test_the_gate_reads_the_same_refusal_before_he_is_asked(svc):
     svc(_FILM)
-    assert contract.would_refuse("archivos", "torrent_remove", {"id": "all"})["ok"] is False
-    assert contract.would_refuse("archivos", "torrent_remove", {"id": "t1"}) is None
+    assert contract.would_refuse("archivos", "torrent_delete", {"id": "all"})["ok"] is False
+    assert contract.would_refuse("archivos", "torrent_delete", {"id": "t1"}) is None
 
 
 def test_a_live_one_is_removed_and_a_remove_that_took_nothing_is_no_yes(svc, monkeypatch):
     s = svc(_FILM)
-    assert arch.apply_action("torrent_remove", {"id": "t1"})["ok"] is True and s.removed == ["t1"]
+    assert arch.apply_action("torrent_delete", {"id": "t1"})["ok"] is True and s.removed == ["t1"]
     s.live["t1"] = dict(_FILM)                            # the card still lists it, the client no longer holds it
     monkeypatch.setattr(s, "remove", lambda rid: {"ok": True, "removed": False})
-    assert arch.apply_action("torrent_remove", {"id": "t1"})["ok"] is False
+    assert arch.apply_action("torrent_delete", {"id": "t1"})["ok"] is False
