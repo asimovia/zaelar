@@ -83,7 +83,7 @@
       "view": true,
       "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}
     },
-    "go_up": {"done_when": {"any": [{"widget": "archivos", "field": "report.folder", "expect": "changed"}, {"widget": "archivos", "field": "report.open", "expect": "absent"}]},
+    "go_up": {"done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"},
       "direct": true,
       "desc": "sube un nivel: con un archivo abierto en el visor, lo CIERRA y vuelve a su carpeta; si no, sube a la carpeta de arriba",
       "payload": {},
@@ -319,7 +319,7 @@
       "folder": {"kind": "item", "collection": "files", "named_by": ["name", "id"], "resolver": "refs", "via": "open_folder",
                  "args": {"name": "folderId", "id": "folderId"},
                  "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
-      "up": {"kind": "step", "via": "go_up", "done_when": {"any": [{"widget": "archivos", "field": "report.folder", "expect": "changed"}, {"widget": "archivos", "field": "report.open", "expect": "absent"}]}},
+      "up": {"kind": "step", "via": "go_up", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
       "home": {"kind": "step", "via": "go_home", "done_when": {"widget": "archivos", "field": "report.folder", "expect": "changed"}},
       "file_folder": {"kind": "item", "collection": "files", "named_by": ["name", "id", "path"], "resolver": "refs", "via": "reveal_local_file",
                       "args": {"name": "fileId", "id": "fileId", "path": "fileId"},

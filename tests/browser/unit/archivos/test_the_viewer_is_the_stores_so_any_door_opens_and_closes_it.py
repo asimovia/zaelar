@@ -142,11 +142,11 @@ def test_a_viewer_on_a_file_gone_or_behind_another_section_closes(lib, card_page
         _open(card_page, data)
 
 
-def test_go_ups_end_state_is_one_the_report_reads(lib, card_page):
-    """Review P3: `go_up` promised `report.open changed`, which never holds — `changed` reads nothing that goes back to
-    the empty rest. Its end state is that no file is open (`absent`), read off the card's report through the real
-    verifier: met after closing the file, and the clause the action declares is the one the screen step declares.
-    Disarm: back to `changed` → the close reads not met."""
+def test_go_up_with_no_file_open_is_never_read_as_done_by_the_viewer(lib, card_page):
+    """Review P3: `report.open absent` holds whenever no file is open, so as an `any` beside the folder it read a
+    `go_up` that moved nothing as done. The end state is the folder moving, the one clause that says the act did
+    something; the viewer closing stays unconfirmed. Through the real verifier, act and screen step alike.
+    Disarm: `any` of `report.open absent` back → the move that did not happen reads met."""
     import json
     import pathlib
     from nucleo.circuit import reported, verify
@@ -154,9 +154,9 @@ def test_go_ups_end_state_is_one_the_report_reads(lib, card_page):
     man = json.loads((pathlib.Path(data.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
     act_dw = man["actions"]["go_up"]["done_when"]
     assert act_dw == man["protocol"]["targets"]["up"]["done_when"], "the act and its screen step promise two things"
-    _open(card_page, data)
+    _repaint(card_page, data)                                             # in a folder, no file open
+    clauses = act_dw.get("any") or [act_dw]
     born = [{**c, "dev": DEV, **({"baseline": reported.baseline(c)} if c.get("expect") == "changed" else {})}
-            for c in act_dw["any"]]
-    data.apply_action("go_up", {})
-    _repaint(card_page, data)
-    assert verify.check({"any": born}) is True, [verify.check_clause(c) for c in born]
+            for c in clauses]
+    _repaint(card_page, data)                                             # nothing moved
+    assert verify.check({"any": born}) is not True, [verify.check_clause(c) for c in born]
