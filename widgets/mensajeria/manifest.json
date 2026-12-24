@@ -31,7 +31,7 @@
   },
   "title": "Mensajería",
   "description": "WhatsApp, Telegram y correo en un sitio: leer, filtrar y ENVIAR o contestar mensajes («message Rowan on Telegram», «escríbele a Anna», «reply to that email»), ya triado a lo que va dirigido a ti. Se vinculan en Conectores; puedes dictar una respuesta y mandarla, con fotos o archivos, crear grupos, y SALIR de un grupo o borrarlo («elimina el grupo X»).",
-  "whenToUse": "Find past messages or mail→search_archive («the tax office one»). See who wrote to him, summarise, reply or send WhatsApp/Telegram/mail and its archive («when did X write?»). Create or LEAVE a group (leave_group). CONNECTING a channel is NOT here: show_panel(panel='conectores', connector=…)",
+  "whenToUse": "His WhatsApp, Telegram and mail: read, reply, send, search, groups. Past messages or mail→search_archive («the tax office one», «when did X write?»); who wrote, summarise. Create or LEAVE a group (leave_group). CONNECTING a channel is NOT here: show_panel(panel='conectores', connector=…)",
   "keywords": [
     "mensajes",
     "mensajeria",
