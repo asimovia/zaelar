@@ -162,12 +162,14 @@ def test_the_email_reads_what_it_was_granted_and_prepares_what_leaves(store):
     assert got["send"] == [{"ref": "r1", "all": None, "body": "yes"}]
 
 
-def test_a_send_that_got_past_the_gate_keeps_nothing(store):
+@pytest.mark.parametrize("line", ["ctx.rows('drafts').put({'body': body})", "r = ctx.rows('drafts'); r.put({'body': body})",
+                                  "ctx.emit('arrived', {'message': id})", "tell = ctx.emit; tell('arrived', {'message': id})"])
+def test_a_send_that_got_past_the_gate_keeps_nothing(store, line):
     w = _ours(PILOTS / "email", store, "email", world=Mailbox())
     text = w.runner.sources["logic"]
-    w.runner.sources["logic"] = text.replace("def reply_message(ctx, id, all, body):\n", "def reply_message(ctx, id, all, body):\n    ctx.rows('drafts').put({'body': body})\n")
+    w.runner.sources["logic"] = text.replace("def reply_message(ctx, id, all, body):\n", "def reply_message(ctx, id, all, body):\n    " + line + "\n")
     got = w.act("reply_message", {"id": "m1", "body": "yes"}, NOW)
-    assert got["error"] == "broken" and "read only" in got["facts"]["why"] and not store.rows("email", "drafts")
+    assert got["error"] == "broken" and any(w in got["facts"]["why"] for w in ("read only", "changes something")) and not store.rows("email", "drafts")
     assert w.act("save_draft", {"to": ["ana@example.com"], "subject": "s", "body": "yes"}, NOW)["ok"] and len(store.rows("email", "drafts")) == 1
     w.close()
 
