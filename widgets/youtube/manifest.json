@@ -404,7 +404,7 @@
     "clear_history": {
       "done_when": {"widget": "youtube", "field": "history", "expect": "absent"},
       "direct": true,
-      "desc": "borra el historial de vídeos reproducidos",
+      "desc": "borra el historial de vídeos reproducidos", "hint": "clears every video watched; no undo",
       "confirm_q": "¿Borro entero el historial de vídeos que has visto?",
       "payload": {},
       "confirm": true
@@ -625,7 +625,7 @@
       "fans_out": true,
       "done_when": {"any": [{"widget": "youtube", "field": "lists", "expect": "changed"}, {"widget": "youtube", "field": "lists", "expect": "absent"}]},
       "direct": true,
-      "desc": "DELETES a saved list with its videos (the queue is not touched)",
+      "desc": "DELETES a saved list with its videos (the queue is not touched)", "hint": "deletes a saved list and its videos",
       "ref": {"key": "list", "open": true},
       "confirm_q": "¿Borro la lista guardada «{item}»? Se van {n} cosas, la lista incluida. Es permanente.",
       "payload": {

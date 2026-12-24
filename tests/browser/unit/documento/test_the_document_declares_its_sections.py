@@ -35,10 +35,12 @@ def test_the_collection_reads_from_the_view_and_is_read_only(doc):
 def test_goto_moves_the_focus_and_the_postcondition_reads_it(doc):
     from nucleo.circuit import spec, verify
     dw = spec.render("documento", "goto", {"text": "proof of work"})
+    focus, rev, anchor = dw["all"]      # focus moved, same revision, the card's anchor on the passage's line (90aece1a3)
     # before any goto the sheet looks at nothing — an EMPTY focus, a value (None would read «unverifiable»)
-    assert dw["baseline"] == {"text": "", "at": 0}, dw
+    assert focus["baseline"] == {"text": "", "at": 0}, dw
+    assert anchor["field"] == "report.anchor" and anchor["is"] == "9", "the passage's rendered line, read off the card"
     assert doc.apply_action("goto", {"text": "proof of work"})["ok"]
-    assert verify.check(dw) is True
+    assert verify.check(focus) is True and verify.check(rev) is True
     assert verify.check({"widget": "documento", "field": "focus", "has": "proof-of-work"}) is True
 
 

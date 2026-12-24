@@ -178,7 +178,7 @@
     },
     "discard": {
       "direct": true,
-      "desc": "Throw away the ride being recorded without saving it: its track is deleted.",
+      "desc": "Throw away the ride being recorded without saving it: its track is deleted.", "hint": "deletes the ride being recorded; nothing saved",
       "payload": {},
       "confirm": true,
       "done_when": {"all": [{"widget": "cycling", "field": "status", "is": "idle"},
