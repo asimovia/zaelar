@@ -23,12 +23,14 @@ DEV = "desktop:n1-ava"
 @pytest.fixture
 def stores(tmp_path, monkeypatch):
     from widgets import state, store
+    from widgets._host import bridge
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
     state._reset_for_tests()
     store.save("musica", {"yt": {"videoId": "vid00000001", "title": "Canción X", "paused": False},
                           "source": {"provider": "youtube"}})
-    store.save("timer", {"running": True, "target_seconds": 600, "started_at": time.time() - 30, "label": "pasta"})
+    bridge.live("timer").apply_action("set_timer", {"seconds": 600, "label": "pasta"})
     yield
+    bridge.live("timer").blank()
     state._reset_for_tests()
 
 
@@ -44,9 +46,9 @@ def test_with_no_screen_what_runs_is_said_as_ordered_never_unreported(stores):
     text = state_render.screen()
     assert text.splitlines()[0].startswith("screen (this turn): ?"), text
     assert 'musica(no-screen): playing (stop: pause), playing_id=vid00000001, title="Canción X" (ordered)' in text, text
-    assert 'timer(no-screen): phase=running (stop: pause), label="pasta" (ordered)' in text, text
+    assert 'timer(no-screen): active (stop: pause), running=1 (ordered)' in text, text
     assert "unreported" not in text
-    assert ("timer", "pause", "phase=running") in state_render.stops_now("timer"), "a hidden countdown is not stopped"
+    assert ("timer", "_stop", "active=True") in state_render.stops_now("timer"), "a hidden countdown is not stopped"
 
 
 def test_on_a_screen_the_canvas_the_front_and_every_widget_are_said(stores, monkeypatch):
@@ -63,7 +65,7 @@ def test_on_a_screen_the_canvas_the_front_and_every_widget_are_said(stores, monk
     assert lines[1] == "mensajeria@computer(front): ?", "unseen and unordered is unknown, never «at rest», and the " \
         "widget in front comes right after its screen"
     assert any(x.startswith("musica@computer(visible): playing (stop: pause)") and "(ordered)" not in x for x in lines)
-    assert any(x.startswith("timer@computer(min): phase=running") and x.endswith("(ordered)") for x in lines), lines
+    assert any(x.startswith("timer@computer(min): active") and x.endswith("(ordered)") for x in lines), lines
     assert memory_read.front_card() == "mensajeria", "FRONT is not the widget really in front"
     assert "app state (reported)" not in memory_read._front(), "FRONT repeats the line SCREEN carries"
     assert memory_read.topic("screen").startswith(lines[0]) and state_now.snapshot()["screen"].startswith(lines[0])

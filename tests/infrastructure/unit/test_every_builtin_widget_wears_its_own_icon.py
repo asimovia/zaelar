@@ -46,7 +46,7 @@ def test_every_builtin_declares_an_icon_file_that_is_a_clean_svg():
 
     bad = []
     for wid in sorted(paths.shipped()):
-        man = json.loads((WIDGETS / wid / "manifest.json").read_text(encoding="utf-8"))
+        man = paths.manifest(str(WIDGETS / wid))
         svg = WIDGETS / wid / "icon.svg"
         if man.get("icon") != "icon.svg" or not svg.is_file():
             bad.append(f"{wid}: no icon")

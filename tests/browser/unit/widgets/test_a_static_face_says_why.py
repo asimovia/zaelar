@@ -13,7 +13,7 @@ import pathlib
 
 import pytest
 
-from widgets import state, state_decl, state_render
+from widgets import paths, state, state_decl, state_render
 
 ENGINE = pathlib.Path(__file__).resolve().parents[4]
 
@@ -36,6 +36,6 @@ def test_static_needs_its_reason_and_stands_alone():
 def test_static_is_for_a_face_no_order_can_move():
     """Step-5 audit P2-4: the timer's manifest (four actions, a live countdown) with `{"static": "aaaaaaaaaaaa"}` passed —
     the cheapest way through a REQUIRED state. `static` is accepted only for an app that declares no actions."""
-    man = json.loads((ENGINE / "widgets/timer/manifest.json").read_text())
+    man = paths.manifest(str(ENGINE / "widgets/timer"))
     err = state_decl.problem({**man, "state": {"static": "aaaaaaaaaaaa — nothing to see"}})
     assert err and "actions" in err, err

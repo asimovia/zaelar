@@ -25,14 +25,14 @@ export function mount(root, { outer, inner, words }, answers) {
   const { port1: port, port2 } = new MessageChannel()
   f.setAttribute("sandbox", "allow-scripts")
   f.setAttribute("title", answers.title || "")
-  f.style.cssText = "display:block;border:0;width:100%;height:100%;background:transparent"
+  f.style.cssText = "display:block;border:0;width:100%;height:100%;background:transparent;color-scheme:light"
   const lang = () => words[answers.lang()] ? answers.lang() : "en"
   let ready = false, data, wants = false
   const give = () => { if (ready && wants) port.postMessage({ ...theme(), lang: lang(), words: { ...words.en, ...words[lang()] }, data }) }
   port.onmessage = async ({ data: m }) => {
     if (m.ready) { ready = true; give(); return }
     if (m.painted || m.broke) { answers.painted?.(m); return }
-    if (m.touch) { answers.touch?.(m.touch, m.x, m.y, f); return }
+    if (m.touch) { answers.touch?.(m, f); return }
     const doing = Object.hasOwn(answers, m.ask) && answers[m.ask]
     try {
       if (!doing) throw new Error(`the host has no \`${String(m.ask).slice(0, 20)}\` yet`)

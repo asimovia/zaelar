@@ -100,6 +100,11 @@ def dispatcher(active_brain, first_lifespan_entry: bool) -> bool:
             later_migrate.migrate()
         except Exception as e:
             logger.warning(f"scheduled tasks at boot: migration failed (voice/chat unaffected): {e}")
+        try:                     # V2-981: the clocks and sentences of the contract widgets
+            from widgets._host import bridge as widget_bridge
+            widget_bridge.start()
+        except Exception as e:
+            logger.warning(f"contract widgets at boot failed (voice/chat unaffected): {e}")
         try:                     # its own block: the rows' clocks are rebuilt even when the migration failed
             from nucleo.circuit import later as nucleo_later
             nucleo_later.reconcile()

@@ -5,7 +5,7 @@
   "acts": {
     "open": {"effect": "view"},
     "set_timer": {
-      "in": {"seconds": "int:1..86400", "label": "text:40?"},
+      "in": {"label": "text:40?", "seconds": "int:1..86400"},
       "effect": "write",
       "done": {"rows.timers": "added"}
     },
@@ -31,6 +31,7 @@
       "in": {"id": "id:timers"},
       "effect": "write",
       "done": {"rows.timers": "removed"},
+      "errors": ["no_timer"],
       "was": ["reset"]
     },
     "time_left": {"in": {"id": "id:timers?"}, "effect": "read", "errors": ["no_timer"]}
@@ -44,7 +45,7 @@
       }
     }
   },
-  "state": {"active": "bool", "running": "int:0..100"},
+  "state": {"active": "bool", "running": "int:0..100", "held": "int:0..100"},
   "uses": {"speak": {"per_hour": 30}},
   "screen": {"min": {"compact": [280, 200], "medium": [480, 240], "expanded": [901, 300]}}
 }

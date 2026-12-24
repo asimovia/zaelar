@@ -1,0 +1,190 @@
+"""What the present engine reads of a widget, written from its `widget.json` and its words. Nobody edits it: it is made each time
+the folder changes, and it goes away with the bridge.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from conversation.ports import ADD, EDIT, REMOVE
+from widgets._host import schema as S
+from widgets._host.folder import MANIFEST, part
+
+ID_CLASS = dict(zip(S.DATA["done"]["rows.<collection>"]["values"], (ADD, EDIT, REMOVE)))      # what a row went through, in the core's classes
+MOUNTS = ("play", "resume")             # these verbs set something going again: he sees it
+STOP = "_stop"                          # the bridge's own act, for his «stop» of everything; no widget can declare the name
+UNDO = "undo"                           # the host's own act, in every widget that changes something
+PAIR_MAX = 31                           # `<inner id>.<act>`: the longest the present judge of his words answers whole
+_WIDTH, _HEIGHT = 380, 300              # the size a card opens at, unless its smallest is bigger
+_AROUND_W, _AROUND_H = 32, 76           # what the card draws around the frame: its margins and its bar
+
+
+class Unfit(Exception):
+    """A widget the contract takes and this engine cannot hold."""
+
+
+def packs(folder: str | Path) -> dict[str, dict]:
+    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((Path(folder) / "i18n").glob("*.json"))}
+
+
+def changed_in(act: dict) -> tuple[str, str]:
+    """`(collection, added | changed | removed)` of what the act says it does to its rows; empty when it says none."""
+    for key, value in act.get("done", {}).items():
+        kind, _, coll = key.partition(".")
+        if kind == "rows":
+            return coll, value
+    return "", ""
+
+
+def id_field(act: dict) -> tuple[str, str]:
+    """`(field, collection)` of the row of its own an act is about."""
+    for name, text in act.get("in", {}).items():
+        t = S.parse_type(text)
+        if t.name == "id" and not t.widget:
+            return name, t.collection
+    return "", ""
+
+
+def label_field(spec: dict) -> str:
+    """The field a row of the collection is called by."""
+    return (spec.get("says") or list(spec["fields"]))[0]
+
+
+def ref_key(man: dict, coll: str) -> tuple[str, str]:
+    """`(the key his words fill, the contract's own)` for a row of `coll`. A model shown rows by name sends the name: the key is
+    the name's field, and `id` where an act of the collection takes that field for something else."""
+    about = [(a, id_field(a)) for a in man["acts"].values()]
+    own = next((k for _, (k, c) in about if c == coll), "id")
+    said = label_field(part(man, "data", "collections", coll))
+    return (own if any(said in a.get("in", {}) for a, (_, c) in about if c == coll) else said), own
+
+
+def said_name(inner: str, name: str, act: dict, en: dict) -> str:
+    """The name the present core gives an act that removes and does not say what: `remove_<one of its rows>`; empty for the rest.
+    Called `stop`, his bare «stop» removed what he meant to hold."""
+    coll, change = changed_in(act)
+    if change != "removed" or name not in S.VERBS:
+        return ""
+    said = "remove_" + re.sub(r"[^a-z0-9]+", "_", part(en, "collections", coll).get("one", coll).lower()).strip("_")
+    return said if len(f"{inner}.{said}") <= PAIR_MAX else ""
+
+
+def stop_act(man: dict) -> str:
+    """The act his «stop» runs while the widget is active: holding before ending."""
+    return next((a for a in ("pause", "stop") if a in man["acts"]), "") if S.ACTIVE in part(man, "state") else ""
+
+
+def manifest(folder: str | Path) -> dict:
+    inner, root = Path(folder).name, Path(folder)
+    man = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+    words = packs(root)
+    en = words["en"]
+    acts = {n: a for n, a in man["acts"].items() if S.GONE not in a and a["effect"] != "view"}
+    out = {n: _act(inner, n, a, part(en, "acts", n), part(man, "data", "collections"), ref_key(man, id_field(a)[1])[0] if id_field(a)[1] else "")
+           for n, a in acts.items()}
+    said = {n: name for n, a in acts.items() if (name := said_name(inner, n, a, en))}
+    out.update({name: out[n] for n, name in said.items()})
+    out.update({n: {**out[n], "internal": True} for n in said})     # its own frame still asks by the contract's name
+    if any(a["effect"] == "write" for a in acts.values()):
+        out[UNDO] = {"direct": True, "hint": "takes back the last change made here, whatever it was", "payload": {},
+                     "desc": "Takes back the last change made in this widget.",
+                     "done_when": {"door": "answer", "reads": "the host puts the rows back together, or says it could not"}}
+    if stop_act(man):
+        out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
+                     "done_when": {"door": "answer", "reads": "the host says how many it stopped"}}
+    if long := [f"{inner}.{n}" for n in out if len(f"{inner}.{n}") > PAIR_MAX]:
+        raise Unfit(f"longer than {PAIR_MAX}: {', '.join(long)}")
+    colls = {n: _collection(inner, c) for n, c in part(man, "data", "collections").items()}
+    small = part(man, "screen", "min").get("compact", [0, 0])
+    small = [small[0] + _AROUND_W, small[1] + _AROUND_H]
+    names = [w for p in words.values() for w in (p["name"], *p.get("aliases", []))]
+    return {
+        "id": inner, "version": man["version"], "owner": "Zaelar", "licence": "SUL-1.0", "security": "standard",
+        "icon": "icon.svg", "entry": "widget.js", "screens": "shared", "contract": man["contract"],
+        "name": en["name"], "names": {lang: p["name"] for lang, p in words.items()},
+        "title": en["name"], "aliases": list(dict.fromkeys(names)), "description": en["about"], "whenToUse": en["about"],
+        "size": {"w": max(_WIDTH, small[0]), "h": max(_HEIGHT, small[1])}, "min": {"w": small[0], "h": small[1]},
+        "state": _state(man, said), "actions": out, "protocol": _protocol(acts, colls, said, bool(stop_act(man))),
+        "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
+        # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
+        "collections": {**colls, "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
+    }
+
+
+def _act(inner: str, name: str, act: dict, words: dict, colls: dict, named: str) -> dict:
+    fields = {n: S.parse_type(t) for n, t in act.get("in", {}).items()}
+    out = {"direct": act["effect"] != "send", "hint": words["hint"], "desc": words["hint"].capitalize() + ".",
+           "payload": {named if n == id_field(act)[0] else n: _says(t, colls) for n, t in fields.items()}}
+    if types := {n: k for n, t in fields.items() if (k := _kind(t))}:
+        out["types"] = types
+    key, _ = id_field(act)
+    if key:                                 # without it the host finds the only one there can be, or asks which
+        out["ref"] = {"key": named, "optional": True}
+    needed = [n for n, t in fields.items() if not t.optional and t.name != "id"]
+    if needed:
+        out["fills"] = needed
+    coll, change = changed_in(act)
+    if act["effect"] == "read":
+        out.update(view=True, effects=["output.answer"], done_when={"door": "answer", "reads": "its answer is the product"})
+    elif coll:
+        row = {"added": {"expect": "added"}, "removed": {"expect": "absent", "where": {"id": "{%s}" % key}},
+               "changed": {"expect": "present", "where": {"id": "{%s}" % key, "rev": "{rev}"}}}[change]
+        out["done_when"] = {"widget": inner, "collection": coll, **row}
+        if change == "added" or name in MOUNTS:
+            out["effects"] = ["present.mount"]
+    return out
+
+
+def _says(t: S.Type, colls: dict) -> str:
+    """A field in a few words, for who fills it."""
+    said = {"text": f"text, {t.size} characters at most", "int": f"whole number, {t.low} to {t.high}", "enum": " | ".join(t.words),
+            "id": f"the name or the id of one of {t.collection}", "time": "seconds since 1970", "date": "YYYY-MM-DD", "duration": "seconds"}.get(t.name, t.name)
+    if t.name == "list" and t.item:
+        said = f"list, {t.size} at most: {_says(t.item, colls)}"
+    return f"optional: {said}" if t.optional else said
+
+
+def _kind(t: S.Type):
+    return {"bool": "bool", "int": "int", "list": "list"}.get(t.name) or (list(t.words) if t.name == "enum" else None)
+
+
+def _collection(inner: str, spec: dict) -> dict:
+    return {"id": "id", "prefix": inner[:3], "label": label_field(spec), "ops": ["list"],
+            "fields": {n: (f["type"] if isinstance(f, dict) else f) for n, f in spec["fields"].items()}}
+
+
+def _state(man: dict, said: dict) -> dict:
+    report = {}
+    for name, spec in part(man, "state").items():
+        if isinstance(spec, dict) and spec.get("per"):
+            continue
+        t = S.parse_type(spec["type"] if isinstance(spec, dict) else spec)
+        kind = {"bool": "bool", "int": f"int:{t.low}-{t.high}", "enum": "enum:" + "|".join(t.words), "text": f"text:{min(t.size, 60)}"}.get(t.name)
+        if kind:
+            report[name] = {"type": kind, "follows": name}
+            if t.name == "bool" or t.name == "int" and t.low == 0:
+                report[name]["rest"] = t.name == "int" and 0       # at nothing, it takes no words of the state's line
+    if (act := stop_act(man)) and S.ACTIVE in report:
+        report[S.ACTIVE]["stop"] = {"act": STOP, "when": True, "said": said.get(act, act)}
+    if not report:
+        return {"static": "it declares no state of its own"}
+    return {"order": {n: f"_state.{n}" for n in report}, "report": report}
+
+
+def _protocol(acts: dict, colls: dict, said: dict, stops: bool) -> dict:
+    """What each act does, by class: the present core reads his words against it."""
+    out = {}
+    for name, act in acts.items():
+        coll, change = changed_in(act)
+        if act["effect"] == "read":
+            out[name] = {"class": "read", "to": name}
+        elif coll and (name not in S.VERBS or change == "removed" and name not in S.ENDS_WORK):
+            out[name] = {"class": ID_CLASS[change], "collection": coll, "to": name}
+        else:                               # a verb of the host (`pause`, `resume`, `stop`): it handles work in course
+            out[name] = {"class": "control", "to": name}
+        if name in said:
+            out[name].update(by=id_field(act)[0], to={name: name, said[name]: said[name]})
+    if any(a["effect"] == "write" for a in acts.values()):
+        out[UNDO] = {"class": "control", "to": UNDO}
+    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in colls}, "targets": {}, "acts": out, "internal": [STOP] if stops else []}

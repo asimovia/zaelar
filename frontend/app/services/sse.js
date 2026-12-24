@@ -19,8 +19,7 @@ import { snapshotAll, inUseNow } from "../widgets/state-reporter.js?v=1";
 import { orderAck, reportAll, surfaceAck } from "../widgets/screen-order.js?v=1";
 import { a2aEvent } from "../components/A2AView.js?v=1";
 import { routeWall } from "./wall-bridge.js?v=1";
-
-
+import { ring } from "./ring.js?v=1";
 // V2-464 — SHOWCASE mode: ?showcase=1 in the URL. The use-case recorder (recorder.py) uses it to keep the chat
 // open and the grid auto-arranged, so the video is readable without hands.
 // Guarded: the frontier harness mounts this module under Node, where `location` does not exist.
@@ -181,6 +180,7 @@ export function routeEvent(desktop, d) {
       // the single choke point that emits this. No polling anywhere: re-fetch + re-render ONLY if that widget
       // happens to be open right now; otherwise there's nothing on screen to update.
       else if (d.label === "data" && d.id) desktop.refreshData(d.id);
+      else if (d.label === "ring") ring();                                               // V2-981: a widget's alarm
       else if (d.label === "alias") desktop.refreshRegistry && desktop.refreshRegistry();  // V2-082: a name/alias changed → repaint header + panel
       // V2-641: the voice set (or cleared) the desktop WALLPAPER — the server already persisted it, so this
       // apply is persist:false (echoing it back would be a pointless write loop). Empty url = clear.

@@ -18,7 +18,7 @@ from widgets._host import frame
 from widgets._host.check import check
 
 HERE = Path(__file__).parent
-TIMER = HERE / "contract_pilots" / "timer"
+TIMER = HERE.parents[3] / "widgets/timer"
 MOUNT = Path(frame.__file__).with_name("mount.js")
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -143,7 +143,7 @@ def test_it_speaks_his_language_and_wears_his_theme(page):
     assert inner.evaluate("getComputedStyle(document.body).color") == "rgb(250, 250, 250)"
     page.evaluate("document.documentElement.style.cssText = '--hb-bg:#ffffff;--hb-ink:#111111'")
     page.wait_for_function("said.length > 1")
-    assert inner.evaluate("[getComputedStyle(document.body).color, document.documentElement.style.colorScheme]") == ["rgb(17, 17, 17)", "light"]
+    assert inner.evaluate("[getComputedStyle(document.body).color, document.body.style.colorScheme]") == ["rgb(17, 17, 17)", "light"]
 
 
 def test_a_press_is_an_act_of_the_page(page):
@@ -152,6 +152,32 @@ def test_a_press_is_an_act_of_the_page(page):
     _inner(page).get_by_role("button", name=words["en"]["hold"]).click()
     page.wait_for_function("said.some(x => x.act)")
     assert page.evaluate("said.find(x => x.act)") == {"act": "pause", "fields": {"id": "a"}}
+
+
+def test_a_countdown_counts_by_the_clock_and_not_by_its_ticks(page):
+    view, words = _pilot()
+    _show(page, view, {"now": NOW, "timers": [{**TWO["timers"][0], "ends_at": NOW + 100}]}, words)
+    inner = _inner(page)
+    assert "1:40" in inner.inner_text("body")
+    inner.evaluate("() => { const real = Date.now; Date.now = () => real() + 70000 }")     # a tab the browser slowed down
+    page.wait_for_timeout(600)
+    assert any(f"0:{n}" in inner.inner_text("body") for n in (30, 29, 28, 27))
+
+
+@pytest.mark.parametrize("over, own", [("b", False), ("input", True)])
+def test_the_page_hears_a_finger_over_the_frame_and_whose_it_is(page, over, own):
+    view = {"view.js": 'export function render(root, data, host) {\n  const b = document.createElement("b"), i = document.createElement("input")\n'
+                       '  b.textContent = data.who\n  root.replaceChildren(b, i)\n}\n'}
+    _show(page, view, {"who": "x"}, {"en": {}})
+    inner = _inner(page)
+    page.evaluate("void (answers.touch = (m) => said.push(m))")
+    inner.evaluate("""(on) => { const target = document.querySelector(on)
+      for (const [kind, x] of [["touchstart", 40], ["touchmove", 90], ["touchend", 90]]) {
+        const t = new Touch({ identifier: 1, target, clientX: x, clientY: 9 })
+        target.dispatchEvent(new TouchEvent(kind, { bubbles: true, touches: kind === "touchend" ? [] : [t], changedTouches: [t] })) } }""", over)
+    page.wait_for_function("said.filter(m => m.touch).length === 3")
+    got = page.evaluate("said.filter(m => m.touch).map(m => [m.touch, m.x, m.own])")
+    assert got == [["touchstart", 40, own], ["touchmove", 90, False], ["touchend", 90, False]]
 
 
 def test_a_paint_does_not_take_away_what_he_is_typing(page):

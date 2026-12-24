@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import json
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from widgets._host import schema as S
-from widgets._host.ctx import INTENTS, NEEDS, ROW_READS, ROW_WRITES, WAITS, Conflict, Failed, Refused
+from widgets._host.ctx import INTENTS, NEEDS, ROW_READS, ROW_WRITES, URGENCIES, WAITS, Conflict, Failed, Refused
 from widgets._host.folder import part
 
 #: what a handler may do besides reading: a paint nothing, a question may wait for the world, the rest also change
@@ -19,11 +20,11 @@ PAINT, ASKS, CHANGES = "paint", "asks", "changes"
 class World(Protocol):
     """What is outside the host: the network, his accounts, other widgets. The bridge gives one; without it nothing answers."""
 
-    def fetch(self, url: str, head: bool) -> dict: ...
+    def fetch(self, url: str, head: bool, hosts: list[str]) -> dict: ...
     def connector(self, family: str, op: str, args: dict) -> object: ...
     def connector_rows(self, family: str, name: str) -> dict[str, dict]: ...
     def widget_rows(self, widget: str, collection: str) -> dict[str, dict]: ...
-    def media(self, blob: str) -> dict: ...
+    def media(self, inst: str, blob: str) -> dict: ...
 
 
 class Doors:
@@ -136,9 +137,13 @@ class Doors:
         self.outgoing.append(("emit", {"event": event, "facts": fitted(shape[event], facts or {}, True, f"the event `{event}`")}))
 
     def door_say(self, key: str, facts: dict | None = None, urgency: str = "next", valid_for: int = 3600, ring: bool = False) -> None:
-        self.entry("speak")
+        most = self.entry("speak").get("per_hour")
+        if urgency not in URGENCIES:
+            raise ValueError(f"`urgency` is one of {', '.join(URGENCIES)}")
+        if most is not None and self.w.store.spoken(self.w.inst, self.now - 3600) + sum(k == "say" for k, _ in self.outgoing) >= most:
+            raise Refused(f"it may say {most} sentences in an hour")
         self.outgoing.append(("say", {"key": key, "text": self.w.sentence(key, facts), "urgency": urgency,
-                                      "until": self.now + int(valid_for), "ring": bool(ring)}))
+                                      "at": self.now, "until": self.now + int(valid_for), "ring": bool(ring)}))
 
     def door_job(self, name: str, cursor=None) -> str:
         id = self.w.store.mint()
@@ -152,6 +157,9 @@ class Doors:
         return self.w.sentence(key, facts)
 
     def door_fetch(self, url: str, head: bool = False) -> dict:
+        if not isinstance(url, str) or any(c <= " " or c == "\\" for c in url) or urlsplit(url).scheme not in ("http", "https"):
+            raise ValueError("`fetch` takes a web address")         # what two readers would take for two hosts is not one
+        self.entry(f"net:{urlsplit(url).hostname}")
         return self.w.world.fetch(url, head, [e[4:] for e in self.w.granted if e.startswith("net:")])
 
     def door_connector(self, family: str, op: str, args: dict | None = None):
@@ -159,7 +167,10 @@ class Doors:
         return self.w.world.connector(family, op, args or {})
 
     def door_media(self, blob: str) -> dict:
-        return self.w.world.media(blob)
+        if not any(blob == v or isinstance(v, list) and blob in v for c in part(self.m, "data", "collections")
+                   for row in self.rows(c).values() for v in row.values()):
+            raise Refused("no row of its own holds that blob")
+        return self.w.world.media(self.w.inst, blob)
 
 
 def _list(rows: dict, where: dict | None = None, sort: str = "", limit: int = 200) -> list[dict]:

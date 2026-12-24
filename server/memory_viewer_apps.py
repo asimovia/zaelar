@@ -70,12 +70,9 @@ def _measure_dirs() -> None:
 
 def _widget_title(wid: str) -> str:
     """The manifest's title — the client prefers its own translated name and falls back to this."""
-    import widgets
-    p = os.path.join(os.path.dirname(widgets.__file__), wid, "manifest.json")
-    if os.path.exists(p):
-        with open(p, encoding="utf-8") as fh:
-            return str(json.load(fh).get("title") or "")
-    return ""
+    from widgets import paths
+    folder = os.path.join(paths.BUILTIN_ROOT, wid)
+    return str(paths.manifest(folder).get("title") or "") if paths.declares(folder) else ""
 
 
 def _dir_rows() -> list[dict] | None:

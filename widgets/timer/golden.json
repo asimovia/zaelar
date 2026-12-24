@@ -1,9 +1,0 @@
-{
-  "view_data_shape": {
-    "finished": "bool",
-    "label": "str",
-    "remaining": "int",
-    "running": "bool",
-    "target_seconds": "int"
-  }
-}

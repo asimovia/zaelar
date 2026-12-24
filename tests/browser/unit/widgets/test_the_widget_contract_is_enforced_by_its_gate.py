@@ -20,7 +20,7 @@ from widgets._host.rules import RULES
 ENGINE = Path(__file__).resolve().parents[4]
 TEMPLATE = ENGINE / "widgets/_host/template"
 PILOTS = Path(__file__).parent / "contract_pilots"
-FOLDERS = {"template": TEMPLATE, "timer": PILOTS / "timer", "email": PILOTS / "email"}
+FOLDERS = {"template": TEMPLATE, "timer": ENGINE / "widgets/timer", "email": PILOTS / "email"}
 
 
 @pytest.mark.parametrize("name", FOLDERS)
@@ -77,7 +77,7 @@ NEGATIVES = [
     ("W205", "email", _put(M, "acts", "search", "in", "from", value="text:20?")),
     ("W206", "timer", _put(M, "acts", "timer", value={"effect": "view"})),
     ("W206", "timer", _put(M, "acts", "move_conversation_to_folder", value={"effect": "view"})),
-    ("W207", "timer", _swap(M, '"done": {\n        "rows.timers": "added"\n      }' if '"done": {\n' in (PILOTS / "timer/widget.json").read_text()
+    ("W207", "timer", _swap(M, '"done": {\n        "rows.timers": "added"\n      }' if '"done": {\n' in (ENGINE / "widgets/timer/widget.json").read_text()
                             else '"done": {"rows.timers": "added"}', '"errors": []')),
     ("W207", "email", _put(M, "acts", "search", "to", value={"connector": "email", "op": "send"})),
     ("W208", "timer", _put(M, "acts", "stop", "done", value={"rows.alarms": "removed"})),
@@ -111,12 +111,12 @@ NEGATIVES = [
     ("W403", "timer", _put(EN, "acts", "pause", "hint", value="x" * 121)),
     ("W501", "timer", _swap(V, "export function render", "export function paint")),
     ("W501", "timer", _swap(V, 'from "kit"', 'from "https://example.com/kit.js"')),
-    ("W503", "timer", _swap(V, "function clock(t, now) {", 'function clock(t, now) {\n  t.textContent = "Time is up"')),
-    ("W503", "timer", _swap(V, "function clock(t, now) {", 'function clock(t, now) {\n  button({ label: "Pause it" })')),
-    ("W503", "timer", _swap(V, "function clock(t, now) {", 'function clock(t, now) {\n  t.title = `${now} left`')),
+    ("W503", "timer", _swap(V, "function left(t, now) {", 'function left(t, now) {\n  t.textContent = "Time is up"')),
+    ("W503", "timer", _swap(V, "function left(t, now) {", 'function left(t, now) {\n  button({ label: "Pause it" })')),
+    ("W503", "timer", _swap(V, "function left(t, now) {", 'function left(t, now) {\n  t.title = `${now} left`')),
     ("W504", "timer", _swap(V, "host.act(", "host.store(")),
     ("W504", "timer", _swap(V, "import { ", "import { map, ")),
-    ("W208", "timer", _swap(V, "function clock(t, now) {", 'function clock(t, now) {\n  host.act("explode")')),
+    ("W208", "timer", _swap(V, "function left(t, now) {", 'function left(t, now) {\n  host.act("explode")')),
     ("W601", "timer", _put("phrases.json", "cases", 0, value={"id": "x", "say": {"en": "a", "es": "b"}})),
     ("W602", "timer", _swap("phrases.json", '"id": "a_reminder"', '"asks": "seconds", "id": "a_reminder"')),
 ]
@@ -136,7 +136,7 @@ def test_what_looks_like_code_in_a_view_and_is_not(tmp_path):
     """Comments, strings, templates and regular expressions hold no code; a division is not the start of one."""
     root = tmp_path / "w"
     shutil.copytree(FOLDERS["timer"], root)
-    _swap(V, "function clock(t, now) {", """function clock(t, now) {
+    _swap(V, "function left(t, now) {", """function left(t, now) {
   // host.nothing( and import x from "y"
   /* t.title = "Not a sentence" */
   const a = "host.nothing()", b = /["'`]host.nothing/g, c = now / 2 / 3, d = `host.nothing ${`in ${a}`} "`;

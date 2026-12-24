@@ -17,7 +17,7 @@ def set_timer(ctx, seconds, label):
     ends_at = ctx.now + seconds
     id = ctx.rows("timers").put({"label": label, "seconds": seconds, "ends_at": ends_at, "left": None})
     arm(ctx, id, ends_at, label)
-    return {"ok": True, "facts": {"seconds": seconds, "label": label}}
+    return {"ok": True, "facts": {"left": seconds, "label": label}}
 
 
 def add_time(ctx, id, seconds):
@@ -27,11 +27,11 @@ def add_time(ctx, id, seconds):
     if t["ends_at"] is None:
         left = max(0, t["left"] + seconds)
         ctx.rows("timers").patch(id, {"left": left})
-        return {"ok": True, "facts": {"seconds": left}}
+        return {"ok": True, "facts": {"left": left}}
     ends_at = max(ctx.now + 1, t["ends_at"] + seconds)
     ctx.rows("timers").patch(id, {"ends_at": ends_at})
     arm(ctx, id, ends_at, t["label"])
-    return {"ok": True, "facts": {"seconds": ends_at - ctx.now}}
+    return {"ok": True, "facts": {"left": ends_at - ctx.now}}
 
 
 def pause(ctx, id):
@@ -54,10 +54,12 @@ def resume(ctx, id):
     ends_at = ctx.now + t["left"]
     ctx.rows("timers").patch(id, {"ends_at": ends_at, "left": None})
     arm(ctx, id, ends_at, t["label"])
-    return {"ok": True, "facts": {"seconds": t["left"]}}
+    return {"ok": True, "facts": {"left": t["left"]}}
 
 
 def stop(ctx, id):
+    if ctx.rows("timers").get(id) is None:
+        return {"ok": False, "error": "no_timer"}
     ctx.cancel(id)
     ctx.rows("timers").delete(id)
     return {"ok": True}
@@ -68,7 +70,8 @@ def time_left(ctx, id):
     if not rows or rows[0] is None:
         return {"ok": False, "error": "no_timer"}
     left = {t["label"] or t["id"]: t["left"] if t["ends_at"] is None else max(0, t["ends_at"] - ctx.now) for t in rows}
-    return {"ok": True, "facts": {"left": left}}
+    held = [t["label"] or t["id"] for t in rows if t["ends_at"] is None]
+    return {"ok": True, "facts": {"left": left, **({"held": held} if held else {})}}
 
 
 def on(ctx, event):
@@ -86,7 +89,7 @@ def on(ctx, event):
 
 def state(ctx):
     n = len(running(ctx))
-    return {"active": n > 0, "running": n}
+    return {"active": n > 0, "running": n, "held": len(ctx.rows("timers").list()) - n}
 
 
 def view(ctx, q):

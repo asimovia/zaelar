@@ -7,13 +7,14 @@ from pathlib import Path
 
 from widgets._host import schema as S
 from widgets._host.check import check
-from widgets._host.ctx import ANSWERS
+from widgets._host.ctx import ANSWERS, HELPERS
 from widgets._host.doors import ASKS, CHANGES, PAINT, Doors, Nowhere, fitted
 from widgets._host.folder import LOGIC, MANIFEST, Folder, part
 from widgets._host.rules import Report
 from widgets._host.runner import Broken, Runner
 from widgets._host.store import Store
 
+FAILURES, WITHIN_S = 3, 600                     # so many in so long, and it is suspended
 STEP_TRIES = 3          # a step that breaks is tried again; what it had asked for never happened
 
 
@@ -32,9 +33,10 @@ class NotAWidget(Exception):
 
 class Widget:
     """`inst` names the installation, which outlives its versions. `author`: who made it, as the installation knows it and never as the
-    folder says; only ours may run without a wall. `granted`: the entries of `uses` he said yes to."""
+    folder says; only ours may run without a wall. `granted`: the entries of `uses` he said yes to; with none said,
+    none. `suspended`: it broke too often, and nothing of it runs until it is opened again."""
 
-    def __init__(self, root: str | Path, store: Store, inst: str, *, author: str, granted: set[str] | None = None, world=None,
+    def __init__(self, root: str | Path, store: Store, inst: str, *, author: str, granted: frozenset[str] | set[str] = frozenset(), world=None,
                  zone: str = "UTC", lang: str = "en"):
         if found := check(root):
             raise NotAWidget(found)
@@ -42,13 +44,15 @@ class Widget:
         self.manifest = folder.json[MANIFEST].value
         self.packs = {n[5:7]: v.value for n, v in folder.json.items() if n.startswith("i18n/")}
         self.store, self.inst, self.zone, self.lang = store, inst, zone, lang
-        self.granted = set(part(self.manifest, "uses")) if granted is None else granted
+        self.granted = granted
         self.world = world or Nowhere()
         if (said := self.manifest["id"].partition(".")[0]) != author:
             raise NotAWidget([f"the folder says it is by `{said}`, and it was installed as `{author}`'s"])
         self.runner = Runner({n[:-3].replace("/", "."): t for n, t in folder.text.items() if n == LOGIC or n.startswith("logic/")},
                              must_seal=author != S.AUTHOR_OURS)
         self.hears = any(isinstance(n, ast.FunctionDef) and n.name == "on" for n in folder.python[LOGIC].body)
+        self.failures: list[int] = []
+        self.suspended = False
         self.turn = threading.Lock()            # one call at a time: each sees what the one before left
 
     # ── what the host asks of it ─────────────────────────────────────────────────────────────────────────────────
@@ -64,6 +68,25 @@ class Widget:
             return {"ok": False, "error": "bad_fields", "facts": {"why": str(e)}}
         return self.once(call, name, args, CHANGES if spec["effect"] == "write" else ASKS, now, "act_s", spec)
 
+    def trial(self, name: str, fields: dict, now: int) -> tuple[dict, dict]:
+        """What the act would answer and change, with nothing kept."""
+        spec = part(self.manifest, "acts", name)
+        try:
+            args = fitted(spec.get("in", {}), fields, True, f"the act `{name}`")
+        except ValueError as e:
+            return {"ok": False, "error": "bad_fields", "facts": {"why": str(e)}}, {}
+        with self.turn:
+            if self.suspended:
+                return {"ok": False, "error": "suspended"}, {}
+            doors = Doors(self, CHANGES if spec["effect"] == "write" else ASKS, now)
+            try:
+                got = self.read(self.run(name, args, doors, S.FLOORS["act_s"][0]), spec, name)
+            except Broken as e:
+                return {"ok": False, "error": "broken", "facts": {"why": str(e)}}, {}
+        if got.get("ok") and not self.proved(spec, doors):
+            return {"ok": False, "error": "not_done"}, {}
+        return got, doors.changes
+
     def undo(self, call: str, now: int) -> bool:
         """Takes back what an act changed, its alarms with it, and tells the widget. False when it is too late."""
         with self.turn:
@@ -72,12 +95,15 @@ class Widget:
             self.deliver({"type": "undone", "act": back[0], "rows": back[1]}, now, f"undone:{call}")
         return back is not None
 
-    def deliver(self, event: dict, now: int, call: str, spent: tuple[str, str] | None = None) -> dict:
+    def deliver(self, event: dict, now: int, call: str, spent: tuple[str, str] | None = None,
+                instead: list | None = None) -> dict:
         """An event for `on`, and for the jobs that wait for one of its type. `call` is the identity of the event;
-        `spent`, the row of the host that goes with it."""
+        `spent`, the row of the host that goes with it; `instead`, what is told if the widget could not take it: it is spent all the same."""
         got = {"ok": True}
         if self.hears:
             got = self.once(call, "on", [event], CHANGES, now, "event_s", {}, {spent: None} if spent else {})
+            if spent and got.get("error") in ("broken", "suspended"):
+                self.store.commit(self.inst, call, {spent: None}, instead or [], got)
         elif spent:
             self.store.commit(self.inst, call, {spent: None}, [], got)
         waiting = {("_jobs", id): {**job, "state": "running", "waits": "", "rev": job["rev"] + 1}
@@ -87,13 +113,15 @@ class Widget:
         return got
 
     def beat(self, now: int) -> None:
-        """What time brings: each alarm that is due, the oldest first, and one step of each job that goes on."""
+        """What time brings: each alarm that is due, the oldest first, and one step of each job that goes on. An alarm is brought
+        once: if the widget breaks on it, he hears its label."""
         due = sorted((a for a in self.store.rows(self.inst, "_alarms").values() if a["at"] <= now), key=lambda a: a["at"])
         for a in due:
             event = {"type": "time.due", "key": a["id"], "at": a["at"], "facts": a["facts"], "late": now - a["at"]}
-            self.deliver(event, now, f"due:{a['id']}:{a['at']}:{a['rev']}", ("_alarms", a["id"]))
+            self.deliver(event, now, f"due:{a['id']}:{a['at']}:{a['rev']}", ("_alarms", a["id"]),
+                         [("say", {"key": "", "text": a["label"] or self.name(), "urgency": "now", "at": now, "until": now + WITHIN_S, "ring": True})])
         for id, job in self.store.rows(self.inst, "_jobs").items():
-            if job["state"] == "running":
+            if job["state"] == "running" and not self.suspended:
                 self.step(id, job, now)
 
     def step(self, id: str, job: dict, now: int) -> None:
@@ -127,7 +155,23 @@ class Widget:
 
     def paint(self, fn: str, args: list, now: int) -> dict:
         with self.turn:
-            return self.run(fn, args, Doors(self, PAINT, now), S.FLOORS["act_s"][0])
+            if self.suspended:
+                raise Broken("Suspended", "it broke too often")
+            try:
+                return self.run(fn, args, Doors(self, PAINT, now), S.FLOORS["act_s"][0])
+            except Broken as e:
+                self.broke(e.kind, now)
+                raise
+
+    def broke(self, kind: str, now: int) -> None:
+        """One failure of its own more. The third in ten minutes stops it alone, and he is told."""
+        if kind in HELPERS:                 # the world said no: the widget did not break
+            return
+        self.failures = [t for t in self.failures if t > now - WITHIN_S] + [now]
+        if len(self.failures) >= FAILURES and not self.suspended:
+            self.suspended = True
+            self.runner.end()
+            self.store.commit(self.inst, self.store.mint(), {}, [("suspended", {"until": now + 86400})], {"ok": True})
 
     def run(self, fn: str, args, doors: Doors, budget_s: float):
         settings = {n: s["default"] for n, s in part(self.manifest, "data", "settings").items()}
@@ -143,16 +187,21 @@ class Widget:
         with self.turn:
             if (before := self.store.answered(self.inst, call)) is not None:
                 return before
+            if self.suspended:
+                return {"ok": False, "error": "suspended"}
             doors = Doors(self, reach, now)
             doors.changes.update(first or {})
             try:
-                got = self.run(fn, args, doors, S.FLOORS[budget][0])
+                answer, kind = self.read(self.run(fn, args, doors, S.FLOORS[budget][0]), spec, fn), "Shape"
             except Broken as e:
-                return {"ok": False, "error": "broken", "facts": {"why": str(e)}}
-            answer = self.read(got, spec, fn)
+                answer, kind = {"ok": False, "error": "broken", "facts": {"why": str(e)}}, e.kind
+            if answer.get("error") == "broken":
+                if fn != "step":                        # a step has its own tries
+                    self.broke(kind, now)
+                return answer
             if answer.get("ok") and not self.proved(spec, doors):
                 return {"ok": False, "error": "not_done"}
-            if after and answer.get("error") != "broken":
+            if after:
                 row, told = after(answer)
                 doors.changes = doors.changes if answer.get("ok", True) else {}         # a step that refuses leaves nothing of its own
                 doors.changes[of[0], of[1]] = {**row, "rev": of[2] + 1}
@@ -191,6 +240,9 @@ class Widget:
             if key == "job" and value not in doors.jobs or coll and value not in happened:
                 return False
         return True
+
+    def name(self) -> str:
+        return (self.packs.get(self.lang) or self.packs["en"])["name"]
 
     def sentence(self, key: str, facts: dict | None = None) -> str:
         """A sentence of `text` in his language, or in English, with its blanks filled."""

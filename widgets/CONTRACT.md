@@ -153,7 +153,7 @@ that nobody gave is `None`. Besides:
 | `time.cancelled` | `key`, `at`, `facts`: cancelled from outside the widget |
 | `start` | nothing: the host is up, or the widget has just been installed or updated |
 | `connector` | `family`, `event`, `facts` |
-| `widget` | `widget`, `event`, `facts` |
+| `widget` | `widget`, `event`, `facts`, `undone`: true when what caused it was taken back |
 | `part` | `id`, `state`, `error`: what became of a send part |
 | `grant` | `entry`, `granted` |
 | `undone` | `act`, `rows`: what was taken back |

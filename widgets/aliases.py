@@ -54,6 +54,8 @@ def _manifest_path(wid: str) -> str:
 
 def _load(wid: str):
     p = _manifest_path(wid)
+    if folder := paths.contract_dir(_safe(wid)):
+        return paths.manifest(folder), paths.declares(folder)
     if not _safe(wid) or not os.path.isfile(p):
         return None, p
     try:

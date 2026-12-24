@@ -4,8 +4,10 @@ A commit is one transaction: the rows, what has to be delivered afterwards, and 
 """
 from __future__ import annotations
 
+import functools
 import json
 import sqlite3
+import threading
 import time
 from typing import Callable
 
@@ -16,45 +18,65 @@ CREATE TABLE IF NOT EXISTS setting (inst TEXT NOT NULL, name TEXT NOT NULL, valu
 CREATE TABLE IF NOT EXISTS outgoing (seq INTEGER PRIMARY KEY AUTOINCREMENT, inst TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS undo (inst TEXT NOT NULL, call TEXT NOT NULL, act TEXT NOT NULL, rows TEXT NOT NULL, PRIMARY KEY (inst, call));
 CREATE TABLE IF NOT EXISTS done (inst TEXT NOT NULL, call TEXT NOT NULL, answer TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (inst, call));
+CREATE TABLE IF NOT EXISTS spoken (inst TEXT NOT NULL, at INTEGER NOT NULL);
 """
+
+
+def _alone(does):
+    """One connection for every thread: whole, one at a time, so that nothing falls inside the transaction of another."""
+    @functools.wraps(does)
+    def held(self, *args, **kwargs):
+        with self.lock:
+            return does(self, *args, **kwargs)
+    return held
 
 
 class Store:
     """`mint` gives an id that was never given: the platform has one place for that, and it is not here."""
 
     def __init__(self, path: str, mint: Callable[[], str]):
-        self.mint = mint
+        self.mint, self.lock = mint, threading.RLock()
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(_TABLES)
 
+    @_alone
     def rows(self, inst: str, coll: str) -> dict[str, dict]:
         """Every row by id, the oldest first."""
         got = self.db.execute("SELECT id, rev, body FROM row WHERE inst=? AND coll=? ORDER BY seq", (inst, coll))
         return {id: {**json.loads(body), "id": id, "rev": rev} for id, rev, body in got}
 
+    @_alone
     def settings(self, inst: str) -> dict:
         return {n: json.loads(v) for n, v in self.db.execute("SELECT name, value FROM setting WHERE inst=?", (inst,))}
 
+    @_alone
     def set(self, inst: str, name: str, value) -> None:
         self.db.execute("INSERT OR REPLACE INTO setting VALUES (?, ?, ?)", (inst, name, json.dumps(value)))
 
+    @_alone
     def answered(self, inst: str, call: str) -> dict | None:
         """What a call already done answered: an event or an order that arrives twice is done once."""
         got = self.db.execute("SELECT answer FROM done WHERE inst=? AND call=?", (inst, call)).fetchone()
         return json.loads(got[0]) if got else None
 
+    @_alone
     def commit(self, inst: str, call: str, changes: dict, outgoing: list[tuple[str, dict]], answer: dict, act: str = "") -> None:
         """`changes`: `(collection, id)` → the whole row, or None when it goes. `act`: an act of his, which he may undo."""
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            if act and changes:
+            told = []
+            for kind, body in outgoing:
+                row = self.db.execute("INSERT INTO outgoing (inst, kind, body) VALUES (?, ?, ?)", (inst, kind, json.dumps(body, ensure_ascii=False)))
+                if kind == "emit":
+                    told.append([row.lastrowid, body])
+                if kind == "say":
+                    self.db.execute("INSERT INTO spoken VALUES (?, ?)", (inst, body["at"]))
+            if act and (changes or told):
                 before = [[coll, id, self._stored(inst, coll, id), row and row["rev"]] for (coll, id), row in changes.items()]
-                self.db.execute("INSERT INTO undo VALUES (?, ?, ?, ?)", (inst, call, act, json.dumps(before, ensure_ascii=False)))
+                self.db.execute("INSERT INTO undo VALUES (?, ?, ?, ?)", (inst, call, act, json.dumps([before, told], ensure_ascii=False)))
             for (coll, id), row in changes.items():
                 self._write(inst, coll, id, row)
-            self.db.executemany("INSERT INTO outgoing (inst, kind, body) VALUES (?, ?, ?)",
-                                [(inst, kind, json.dumps(body, ensure_ascii=False)) for kind, body in outgoing])
             self.db.execute("INSERT INTO done VALUES (?, ?, ?, ?)", (inst, call, json.dumps(answer, ensure_ascii=False), int(time.time())))
             self.db.execute("COMMIT")
         except BaseException:
@@ -74,19 +96,25 @@ class Store:
         self.db.execute("INSERT INTO row (inst, coll, id, rev, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT (inst, coll, id) "
                         "DO UPDATE SET rev=excluded.rev, body=excluded.body", (inst, coll, id, row["rev"], body))
 
+    @_alone
     def undo(self, inst: str, call: str) -> tuple[str, list[dict]] | None:
-        """Puts back every row that call changed, in its place, or none: only if each is still as that call left it.
+        """Puts back every row that call changed, in its place, or none: only if each is still as that call left it. An event it
+        emitted is taken off the queue, or told again to whoever heard it, marked `undone`.
         Answers the act and the rows, `{"collection", "id"}`; None when it cannot be undone (any more)."""
         self.db.execute("BEGIN IMMEDIATE")
         try:
             got = self.db.execute("SELECT act, rows FROM undo WHERE inst=? AND call=?", (inst, call)).fetchone()
-            rows = json.loads(got[1]) if got else []
+            rows, told = json.loads(got[1]) if got else ([], [])
             now = [self._stored(inst, coll, id) for coll, id, _, _ in rows]
-            whole = bool(rows) and all((n and n[1]) == left for n, (_, _, _, left) in zip(now, rows))
+            whole = got is not None and all((n and n[1]) == left for n, (_, _, _, left) in zip(now, rows))
             for (coll, id, before, left) in rows if whole else ():
                 self._write(inst, coll, id, None)
                 if before:                      # a revision nobody has seen: who holds the old one learns it changed
                     self.db.execute("INSERT INTO row VALUES (?, ?, ?, ?, ?, ?)", (before[0], inst, coll, id, max(before[1], left or 0) + 1, before[2]))
+            for number, body in told if whole else ():
+                if not self.db.execute("DELETE FROM outgoing WHERE seq=?", (number,)).rowcount:
+                    self.db.execute("INSERT INTO outgoing (inst, kind, body) VALUES (?, 'emit', ?)",
+                                    (inst, json.dumps({**body, "undone": True}, ensure_ascii=False)))
             self.db.execute("DELETE FROM undo WHERE inst=? AND call=?", (inst, call) if whole else ("", ""))
             self.db.execute("COMMIT")
         except BaseException:
@@ -94,9 +122,28 @@ class Store:
             raise
         return (got[0], [{"collection": coll, "id": id} for coll, id, _, _ in rows]) if whole else None
 
+    @_alone
+    def last(self, inst: str) -> tuple[str, list[str]]:
+        """The act of the last order that may be undone, and its calls: an order that reached several rows is `<order>/<n>` for each."""
+        got = self.db.execute("SELECT call, act FROM undo WHERE inst=? ORDER BY rowid DESC", (inst,)).fetchall()
+        order = got[0][0].partition("/")[0] if got else ""
+        return (got[0][1] if got else ""), [c for c, _ in got if c.partition("/")[0] == order]
+
+    @_alone
     def waiting(self) -> list[tuple[int, str, str, dict]]:
         """What was committed and is still to be delivered: `(number, installation, kind, body)`, in order."""
         return [(n, i, k, json.loads(b)) for n, i, k, b in self.db.execute("SELECT seq, inst, kind, body FROM outgoing ORDER BY seq")]
 
+    @_alone
     def delivered(self, number: int) -> None:
         self.db.execute("DELETE FROM outgoing WHERE seq=?", (number,))
+
+    @_alone
+    def spoken(self, inst: str, since: int) -> int:
+        """How many sentences it has said since that instant."""
+        self.db.execute("DELETE FROM spoken WHERE inst=? AND at<=?", (inst, since))
+        return self.db.execute("SELECT COUNT(*) FROM spoken WHERE inst=?", (inst,)).fetchone()[0]
+
+    @_alone
+    def close(self) -> None:
+        self.db.close()

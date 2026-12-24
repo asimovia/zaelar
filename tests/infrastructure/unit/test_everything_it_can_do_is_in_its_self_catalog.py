@@ -66,10 +66,9 @@ def test_every_needed_fact_has_its_reader():
 
 
 def test_every_shipped_widget_has_one_topic_in_the_live_tool():
-    import json
     from nucleo.conversation_host import tools_read
-    shipped = {"widget:" + json.loads(p.read_text(encoding="utf-8"))["id"]
-               for p in (ENGINE / "widgets").glob("*/manifest.json")}
+    from widgets import paths
+    shipped = {"widget:" + wid for wid in paths.shipped()}
     owners = _covered()
     assert {key for key in owners if key.startswith("widget:")} == shipped
     tool = next(t for t in tools_read.catalog() if t.name == "about_self")

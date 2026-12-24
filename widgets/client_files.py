@@ -52,9 +52,19 @@ def _js(p: str, v: str = ""):
         return Response(_versioned(fh.read(), v), media_type="text/javascript", headers=headers)
 
 
+@router.get("/widgets/_host/mount.js")
+async def contract_mount():
+    """The page's side of a contract widget's frame (`widgets/_host/frame`), one for all of them."""
+    from widgets._host.bridge import client
+    return _js(str(client.MOUNT))
+
+
 @router.get("/widgets/{wid}/widget.js")
 async def widget_js(wid: str, v: str = ""):
     """The widget's client render module, lazy-loaded by the canvas host."""
+    if folder := _paths.contract_dir(_safe(wid)):
+        from widgets._host.bridge import client
+        return Response(client.module(folder), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
     return _js(os.path.join(_folder(wid), "widget.js"), v)
 
 

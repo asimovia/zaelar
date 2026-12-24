@@ -3,20 +3,22 @@
   "about": "Countdowns that ring when they end.",
   "aliases": [
     "countdown",
-    "oven timer"
+    "oven timer",
+    "kitchen timer",
+    "time left"
   ],
   "acts": {
     "open": {
       "hint": "shows the timers"
     },
     "set_timer": {
-      "hint": "starts a new countdown of some length"
+      "hint": "starts a new countdown, with the name he gives it"
     },
     "add_time": {
       "hint": "gives a countdown more or less time"
     },
     "pause": {
-      "hint": "holds a countdown where it is"
+      "hint": "stops a countdown where it is, to go on later"
     },
     "resume": {
       "hint": "goes on with a held countdown"
@@ -46,6 +48,11 @@
     "hold": "Hold",
     "go_on": "Go on",
     "end": "End",
-    "none": "No timer"
+    "none": "No timer",
+    "more": "+1 min",
+    "minutes": {
+      "one": "1 minute",
+      "other": "{n} minutes"
+    }
   }
 }

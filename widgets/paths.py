@@ -40,18 +40,49 @@ def shipped() -> dict[str, dict]:
     """`{id: manifest}` of the widgets shipped with the engine — the folders under `BUILTIN_ROOT` itself. The folder is
     the trust anchor: what a shipped manifest declares (`template`, `offers`, `engine:<module>` in `uses`) is read only
     here, so a generated widget that writes the same field grants itself nothing."""
-    import json
     out = {}
     for wid in sorted(os.listdir(BUILTIN_ROOT)):
-        path = os.path.join(BUILTIN_ROOT, wid, "manifest.json")
-        if not wid.startswith((".", "_")) and os.path.isfile(path):
+        folder = os.path.join(BUILTIN_ROOT, wid)
+        if not wid.startswith((".", "_")) and declares(folder):
             try:
-                with open(path, encoding="utf-8") as fh:
-                    man = json.load(fh)
+                man = manifest(folder)
             except (OSError, ValueError):        # unreadable: shipped, declaring nothing
                 man = {}
             out[wid] = man if isinstance(man, dict) else {}
     return out
+
+
+CONTRACT = "widget.json"         # a widget of the contract (`widgets/CONTRACT.md`): its `manifest.json` is made from it
+
+
+def declares(folder: str) -> str:
+    """The file in which the widget in `folder` says what it is, or "" when it is no widget."""
+    for name in ("manifest.json", CONTRACT):
+        if os.path.isfile(os.path.join(folder, name)):
+            return os.path.join(folder, name)
+    return ""
+
+
+def manifest(folder: str) -> dict:
+    """THE read of a widget's manifest. Raises when it cannot be read."""
+    import json
+    path = declares(folder)
+    if path.endswith(CONTRACT):
+        from widgets._host.bridge import catalog
+        return catalog.manifest(folder)
+    with open(path or os.path.join(folder, "manifest.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def contract_dir(widget_id: str) -> str:
+    """The folder of a shipped widget of the contract, or "". One made for the user enters with its own installer."""
+    folder = dir_for(str(widget_id or "").split("::", 1)[0])
+    return folder if folder and is_repo_source(folder) and declares(folder).endswith(CONTRACT) else ""
+
+
+def contract_ids() -> list[str]:
+    from widgets import hidden
+    return [n for n, folder in iter_folders() if contract_dir(n) == folder and n not in hidden.ids()]
 
 
 def generated_root() -> str:
@@ -124,6 +155,8 @@ def forget_modules(widget_id: str) -> None:
     prefix = f"widgets.{wid}"
     if "widgets.host" in sys.modules:                      # the widget host answers from no old code either
         sys.modules["widgets.host"].forget(wid)
+    if "widgets._host.bridge" in sys.modules:
+        sys.modules["widgets._host.bridge"].forget(wid)
     for name in [n for n in list(sys.modules) if n == prefix or n.startswith(prefix + ".")]:
         sys.modules.pop(name, None)
 
@@ -135,7 +168,7 @@ def dir_for(widget_id: str) -> str | None:
         return None
     for base in roots():
         folder = os.path.join(base, wid)
-        if os.path.isfile(os.path.join(folder, "manifest.json")):
+        if declares(folder):
             return folder
     return None
 

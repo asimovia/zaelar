@@ -3,20 +3,22 @@
   "about": "Cuentas atrás que suenan al acabar.",
   "aliases": [
     "cuenta atrás",
-    "temporizador del horno"
+    "temporizador del horno",
+    "cronómetro",
+    "tiempo restante"
   ],
   "acts": {
     "open": {
       "hint": "enseña los temporizadores"
     },
     "set_timer": {
-      "hint": "empieza una cuenta atrás nueva"
+      "hint": "empieza una cuenta atrás nueva, con el nombre que le dé"
     },
     "add_time": {
       "hint": "da más o menos tiempo a una cuenta atrás"
     },
     "pause": {
-      "hint": "detiene una cuenta atrás donde está"
+      "hint": "para una cuenta atrás donde está, para seguir luego"
     },
     "resume": {
       "hint": "sigue con una cuenta atrás detenida"
@@ -46,6 +48,11 @@
     "hold": "Pausa",
     "go_on": "Seguir",
     "end": "Acabar",
-    "none": "Ningún temporizador"
+    "none": "Ningún temporizador",
+    "more": "+1 min",
+    "minutes": {
+      "one": "1 minuto",
+      "other": "{n} minutos"
+    }
   }
 }

@@ -96,6 +96,10 @@ def _in_host(wid: str, name: str, args, kwargs, *, wait: float, module: str = "d
 
 def _hook(wid: str, name: str, module: str = "data"):
     try:
+        from widgets import paths
+        if paths.contract_dir(wid):                  # a widget of the contract: the host answers for it
+            from widgets._host import bridge
+            return bridge.hook(_base(wid), str(name or "")) if module == "data" else None
         fn = getattr(_module(wid, module), str(name or ""), None)
     except Exception as e:  # noqa: BLE001 — a widget whose python does not load answers no hook
         logger.debug(f"hooks: {wid} has no {module} module ({type(e).__name__}: {e})")
@@ -146,8 +150,12 @@ def may_have(wid: str, name: str) -> bool:
 def loads(wid: str, module: str = "data") -> str:
     """Why widget `wid`'s python does not load, or "" when it does: for the reader that must say it (the check)."""
     try:
+        from widgets import paths
         if _apart(wid):
             _in_host(wid, "", (), {}, wait=READ_S, module=module, probe=True)
+        elif paths.contract_dir(wid):
+            from widgets._host import bridge
+            bridge.live(_base(wid))
         else:
             _module(wid, module)
     except Exception as e:  # noqa: BLE001 — the answer IS the failure
