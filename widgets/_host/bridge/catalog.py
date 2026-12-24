@@ -10,6 +10,7 @@ from pathlib import Path
 from conversation.ports import ADD, EDIT, REMOVE
 from widgets._host import schema as S
 from widgets._host.folder import MANIFEST, part
+from widgets.brief import TAKES_MAX
 
 ID_CLASS = dict(zip(S.DATA["done"]["rows.<collection>"]["values"], (ADD, EDIT, REMOVE)))      # what a row went through, in the core's classes
 MOUNTS = ("play", "resume")             # these verbs set something going again: he sees it
@@ -124,6 +125,8 @@ def _act(inner: str, name: str, act: dict, words: dict, colls: dict, named: str)
     needed = [n for n, t in fields.items() if not t.optional and t.name != "id"]
     if needed:
         out["fills"] = needed
+    if takes := _takes(out["payload"], {n for n, said in out["payload"].items() if n != named and not said.startswith("optional")}):
+        out["takes"] = takes
     coll, change = changed_in(act)
     if act["effect"] == "read":
         out.update(view=True, effects=["output.answer"], done_when={"door": "answer", "reads": "its answer is the product"})
@@ -134,6 +137,15 @@ def _act(inner: str, name: str, act: dict, words: dict, colls: dict, named: str)
         if change == "added" or name in MOUNTS:
             out["effects"] = ["present.mount"]
     return out
+
+
+def _takes(payload: dict, asked: set) -> str:
+    """The fields of an act in few characters, for the line every turn carries: what must come first, «?» on what may be left out. A
+    name is whole or it is not there, and «…» says there are more."""
+    names = sorted((n if n in asked else n + "?" for n in payload), key=lambda n: n.endswith("?"))
+    while len(said := ", ".join(names)) > TAKES_MAX:
+        names = [n for n in names if n != "…"][:-1] + ["…"]
+    return said
 
 
 def _says(t: S.Type, colls: dict) -> str:
