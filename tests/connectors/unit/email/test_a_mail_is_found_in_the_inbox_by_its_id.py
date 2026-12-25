@@ -163,8 +163,8 @@ def test_review_scope_disposals_refuse_a_different_account_or_ambiguous_header(m
     mb.address = "local"
     moved = []
     monkeypatch.setattr(mb, "_imap", lambda: im)
-    monkeypatch.setattr(mb, "_folders", lambda _: [(["\\archive"], "Archive")])
-    monkeypatch.setattr(mb, "_dispose_uids", lambda im, uids, dest: moved.extend(uids) or set(uids))
+    monkeypatch.setattr(mb, "_folders", lambda _: [(["\\archive"], "Archive"), (["\\trash"], "Trash")])
+    monkeypatch.setattr(mb, "_dispose_uids", lambda im, uids, dest: moved.extend(uids) or {})
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(orders, "_tell_the_voice", lambda *a, **k: None)
     for verb in ("archive", "trash"):

@@ -6214,6 +6214,9 @@ DOMAINS: list[dict] = [
             "ch": UNIT, "paths": ["tests/connectors/unit/email/test_he_ends_by_his_word_a_mail_nobody_knows_about.py"]},
         {"id": "2.2009", "title": "What became of a mail is known or said unknown (V2-981-T4): one that may have left is neither a failure nor a success, it is looked for by its own id, and whether a mail put in the bin can come back is known before it goes",
             "ch": UNIT, "paths": ["tests/connectors/unit/email/test_what_became_of_a_mail_is_known_or_said_unknown.py"]},
+        # V2-981 — disarmed 2026-12-25 (one line of `mailbox/dispose` at a time) → red
+        {"id": "2.2014", "title": "Archiving or deleting a mail takes out that one and no other (V2-981-T4): what another client had marked in the inbox stays, in a server that moves, in one that only expunges by number and in Gmail; with neither nothing is touched and he hears why; with no bin it is not deleted; and one that could not go is not left marked",
+            "ch": UNIT, "paths": ["tests/connectors/unit/email/test_a_mail_that_goes_takes_no_other_with_it.py"]},
         {"id": "2.2010", "title": "An order a connector turns down before it tries it is answered as failed and told to him, once, and is not kept (V2-981-T16)",
             "ch": UNIT, "paths": ["tests/connectors/unit/messaging/test_an_order_turned_down_is_told_to_him.py"]},
         {"id": "4.887", "title": "The outbox of the host (V2-981-T4): a part is written down before the network and leaves once, one that may have left is not sent again but by his express order and once, and a store that exists takes the steps it lacks",
