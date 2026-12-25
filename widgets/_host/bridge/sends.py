@@ -1,13 +1,12 @@
 """The parts of a widget on their way out by the one door of the engine (`connectors/exit`), and what came back of each.
 
-Only new mails so far. He hears from here how each ended when it was not plainly well, and whoever heard a doubt hears its end. What a
+He hears from here how each ended when it was not plainly well, and whoever heard a doubt hears its end. What a
 server wrote stays in the log: the widget and he get one of those he has words for (`has_words`).
 """
 from __future__ import annotations
 
 import os
-from email.parser import BytesHeaderParser
-from email.utils import parseaddr
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,7 +18,8 @@ from widgets._host.ctx import Refused
 from widgets._host.doors import fitted
 from widgets._host.folder import part
 
-ROADS = {("email", "send")}             # `(family, op)` that leave by here
+#: `(family, op)` that leave by here → the module of its connector that knows what such a part is. Nothing else here does
+ROADS = {("email", "send"): "connectors.email.road"}
 LATE_S = 180                            # recorded this long ago and not a word: nobody knows
 SHORT = 60                              # of a subject, or of a name, in what he hears
 LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in Sent, counted from when it was unknown
@@ -38,12 +38,22 @@ def listen() -> None:
             _heard[topic] = bus.subscribe(topic)
 
 
+def goes_by(live, act: str, op: str = "") -> tuple[str, str]:
+    """The `(family, op)` an act sends by. Of a part whose act a later version of its widget no longer has, by its `op`."""
+    to = part(live.man, "acts", act).get("to")
+    return (to["connector"], to["op"]) if isinstance(to, dict) else next(way for way in ROADS if way[1] == op)
+
+
+def road(live, it: dict):
+    """What answers about a part: who it is for, what it is called, how it is written."""
+    return import_module(ROADS[goes_by(live, it["act"], it["op"])])
+
+
 def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
-    """The ids of the parts of a `send` act, and its answer when it gives none: nothing has left, and each waits for his yes. A mail has
-    his signature from here on, put by the host: what he is shown is what leaves."""
+    """The ids of the parts of a `send` act, and its answer when it gives none: nothing has left, and each waits for his yes. What the
+    host puts in it (his signature) is there from here on: what he is shown is what leaves."""
     spec, now = part(live.man, "acts", act), live.now()
-    to = (spec["to"]["connector"], spec["to"]["op"])
-    if to not in ROADS:
+    if goes_by(live, act) not in ROADS:
         return [], {"ok": False, "error": "no_road"}
     got = live.widget.act(act, fields, now, order)
     if "send" not in got:
@@ -58,51 +68,43 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
 
 
 def shaped(live, act: str, those: list[dict]) -> tuple[list[tuple[str, dict]], dict | None]:
-    """The parts a widget gave, `(op, part)`, as the connector takes them and with his signature; or why they are not."""
-    from connectors.email import config
-    to = part(live.man, "acts", act)["to"]
-    shape = catalog.CONNECTORS[to["connector"]]["sends"][to["op"]]["part"]
+    """The parts a widget gave, `(op, part)`, as the connector takes them and as it leaves them ready; or why they are not."""
+    family, op = goes_by(live, act)
+    shape = catalog.CONNECTORS[family]["sends"][op]["part"]
     try:
         parts = [fitted(shape, p, True, f"a part of `{act}`") for p in those]
     except ValueError as e:
         return [], {"ok": False, "error": "broken", "facts": {"why": str(e)}}
-    return [(to["op"], {**p, "body": config.signed(p["body"])}) for p in parts], None
+    return [(op, import_module(ROADS[family, op]).ready(p)) for p in parts], None
 
 
-def cannot(live, body: dict) -> str:
+def cannot(live, it: dict) -> str:
     """Why this part could not leave now, as far as it is known here; '' when it could. Asked before he is, and again when it leaves."""
-    from connectors.email import config, service
-    mb = config.mailbox()
-    if mb is None:
-        return "no_account"
-    if body["account"] and body["account"].casefold() != mb.address.casefold():
-        return "other_account"
-    if not all("@" in parseaddr(a)[1] for a in [*body["to"], *(body["cc"] or [])]):
-        return "no_address"
+    by, body = road(live, it), it["part"]
+    if why := by.cannot(body):
+        return why
     try:
-        for blob in body["files"] or []:
+        for blob in by.files(body):
             live.rows.blobs.read(live.inner, blob)
     except Refused:
         return "no_file"
-    return "" if service.takes_orders() else "no_connection"
+    return "" if by.takes_orders() else "no_connection"
 
 
 def leave(live, id: str, lane: str, in_task: bool = False) -> str:
     """A part he said yes to leaves, once. '' when it was handed to the connector; else why it did not, and it is cancelled.
     `in_task`: a task waits for its end, and says it if it does not leave."""
     from connectors import exit as door
-    from connectors.email import config
-    from connectors.messaging import ingest
     box, now = live.rows.outbox, live.now()
-    it, mb = box.read(id), config.mailbox()
+    it = box.read(id)
     if not it or it["state"] != O.RESERVED:
         return "not_waiting"
     if in_task:
         _in_task.add(id)
-    why = cannot(live, it["part"])
+    why = cannot(live, it)
     mark, mail = box.leaving(id) or ("", None)
     if not why and mail is None:
-        mail, mark = _written(live, mb, it["part"])
+        mail, mark = _written(live, it)
         why = "" if mail else mark
     if why:
         box.cancel(id, now, why)
@@ -111,21 +113,16 @@ def leave(live, id: str, lane: str, in_task: bool = False) -> str:
     if not box.record(id, mark, now, mail):
         return "not_waiting"
     live.settle()
-    door.leave(door.SEND, {"platform": it_is(it), "lane": lane, "ref": id, "to": ", ".join(it["part"]["to"]), "cc": it["part"]["cc"], "text": it["part"]["body"],
-                           "subject": it["part"]["subject"], "accountId": ingest.account_ref("email", _from(mail)), "mid": mark, "mail": mail})
+    door.leave(door.SEND, {**road(live, it).order(it["part"], mail, mark), "platform": goes_by(live, it["act"], it["op"])[0], "lane": lane, "ref": id})
     return ""
 
 
-def it_is(it: dict) -> str:
-    """The family a part goes by."""
-    return next(f for f, op in ROADS if op == it["op"])
-
-
-def _written(live, mb, body: dict) -> tuple[bytes | None, str]:
-    """The mail, whole, as he was shown it."""
+def _written(live, it: dict) -> tuple[bytes | None, str]:
+    """It whole, as he was shown it."""
+    by, body = road(live, it), it["part"]
     with TemporaryDirectory() as folder:
         paths = []
-        for n, blob in enumerate(body["files"] or []):
+        for n, blob in enumerate(by.files(body)):
             try:
                 data, name = live.rows.blobs.read(live.inner, blob), live.rows.blobs.handle(live.inner, blob)["name"]
             except Refused:
@@ -134,14 +131,10 @@ def _written(live, mb, body: dict) -> tuple[bytes | None, str]:
             place.mkdir()
             paths.append(str(place / (os.path.basename(name.replace("\\", "/")).strip(". ") or "file")))
             Path(paths[-1]).write_bytes(data)
-        mail, mark = mb.compose(", ".join(body["to"]), body["subject"], body["body"], cc=body["cc"], attachments=paths or None)
+        mail, mark = by.write(body, paths)
     if mail is None:
-        logger.warning(f"widgets: a mail of {live.inner} could not be written: {mark}")
+        logger.warning(f"widgets: a part of {live.inner} could not be written: {mark}")
     return mail, mark if mail else "not_written"
-
-
-def _from(mail: bytes) -> str:
-    return str(BytesHeaderParser().parsebytes(mail)["From"])
 
 
 # ── what came back ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -196,17 +189,15 @@ def came(live, id: str, state: str, reason: str = "", refused=(), code: str = ""
 
 
 def _sought(live, it: dict) -> bool:
-    """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for. With no mailbox
-    there is no look; one where Sent could not be read is made again after the next wait."""
-    from connectors.email import config
-    box, n, now = live.rows.outbox, it["looks"], live.now()
+    """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for. With no place
+    to look there is no look; one that could not be made is made again after the next wait."""
+    box, by, n, now = live.rows.outbox, road(live, it), it["looks"], live.now()
     when, missed = _missed.get(it["id"], (0, 0))
     if it["again"] or n >= len(LOOKS) or now < max(when, it["at"] + LOOKS[n]) or _repeated(live, it, O.RECORDED, O.ACCEPTED):
         return False
-    mb = config.mailbox()
-    if mb is None or it["part"]["account"] and it["part"]["account"].casefold() != mb.address.casefold():
+    if by.no_place(it["part"]):
         return False
-    found = mb.was_sent(it["mark"])
+    found = by.find(it["part"], it["mark"])
     if found is None:
         _missed[it["id"]] = (now + LOOKS[min(n + missed + 1, len(LOOKS) - 1)], missed + 1)
         return False
@@ -283,20 +274,26 @@ def _say(live, those: list[dict], what: str, texts: list[str], also) -> None:
 
 
 def _words(live, it: dict, say: str) -> str:
-    no = {parseaddr(a)[1].casefold() for a in it["refused"]}
-    who = [a for a in _who(it) if parseaddr(a)[1].casefold() not in no]
+    by = road(live, it)
+    no = {by.same(a) for a in it["refused"]}
+    who = [a for a in by.who(it["part"]) if by.same(a) not in no]
     why = live.in_words(f"why_{it['error']}") if say == "not_sent" else ""
-    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=_short(it["part"]["subject"]), why=why)
+    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=named(live, it), why=why)
 
 
 def _mails(live, those: list[dict], most: int = 3) -> str:
-    """Each by its subject and who it is for, the first few."""
-    some = [live.in_words("a_mail", what=_short(it["part"]["subject"]), who=_few(_who(it))) for it in those[:most]]
+    """Each by what it is called and who it is for, the first few."""
+    some = [live.in_words("a_mail", what=named(live, it), who=reaches(live, it)) for it in those[:most]]
     return "; ".join(some) + (f" (+{len(those) - most})" if len(those) > most else "")
 
 
-def _who(it: dict) -> list[str]:
-    return [*it["part"]["to"], *(it["part"]["cc"] or [])]
+def named(live, it: dict) -> str:
+    return _short(road(live, it).what(it["part"]))
+
+
+def reaches(live, it: dict) -> str:
+    """Who it is for, the first few."""
+    return _few(road(live, it).who(it["part"]))
 
 
 def _short(text: str) -> str:
