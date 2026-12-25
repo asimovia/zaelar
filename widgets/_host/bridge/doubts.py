@@ -54,13 +54,15 @@ COLLECTION = {"id": "id", "label": "what", "ops": ["list"], "fields": {"what": "
 
 
 def rows(live) -> list[dict]:
-    """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it."""
+    """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it; once it left, there is no doubt left."""
     those = {it["id"]: it for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)}
-    return [{"id": i, "what": sends._short(it["part"]["subject"]), "who": sends._few(sends._who(it)), "at": it["at"]} for i, it in those.items() if it["again"] not in those]
+    return [{"id": i, "what": sends._short(it["part"]["subject"]), "who": sends._few(sends._who(it)), "at": it["at"]} for i, it in those.items()
+            if it["again"] not in those and not sends._repeated(live, it, O.ACCEPTED)]
 
 
 def index(live, some: list[dict]) -> list[dict]:
-    return [{"id": r["id"], "field": KEY, "label": r["what"] or live.in_words("no_subject"), "no": n, "hint": r["who"]} for n, r in enumerate(some, 1)]
+    """Each by its subject, and `also` by its order: who sent it knows it by that."""
+    return [{"also": live.rows.outbox.read(r["id"])["ord"], "id": r["id"], "field": KEY, "label": r["what"] or live.in_words("no_subject"), "no": n, "hint": r["who"]} for n, r in enumerate(some, 1)]
 
 
 def waiting(live) -> list[dict]:
@@ -77,7 +79,8 @@ def meant(live, payload: dict) -> tuple[list[str], dict | None]:
         return [], {"ok": False, "error": "none_in_doubt", "message": live.in_words("none_in_doubt")}
     said = (payload or {}).get(KEY) or []
     said = [str(s).strip().removeprefix(f"{live.inner}:") for s in (said if isinstance(said, list) else [said]) if str(s).strip()]
-    those = [live.called(OUTBOX, s, some) for s in said] or [list(some)]
+    of = {s: [i for i in some if live.rows.outbox.read(i)["ord"] == s] for s in said}
+    those = [of[s] or live.called(OUTBOX, s, some) for s in said] or [list(some)]
     if all(len(t) == 1 for t in those):
         return list(dict.fromkeys(t[0] for t in those)), None
     unclear = next(t for t in those if len(t) != 1)

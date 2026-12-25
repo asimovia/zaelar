@@ -72,12 +72,26 @@ def test_his_yes_sends_what_the_question_said_and_nothing_left_before_it(core):
     assert got["ok"] and row(core, got["ref"])["state"] == "queued" and "sent" not in got["did"]
     core.beat()
     assert len(core.box.left) == 1 and row(core, got["ref"])["state"] == "sent" and not core.heard
+    left = row(core, got["ref"])
+    assert (left["to"], left["subject"]) == (ANA, MAIL["subject"]) and left["body"].startswith(MAIL["body"]), "a worker looks for its end by these"
 
 
 def test_the_question_names_everybody_it_reaches_and_its_files(core):
     blob = core.live.rows.blobs.enter("email", b"%PDF-1", "pick", core.clock, type="application/pdf", name="bill.pdf")
     question, _ = ask(core, cc=[BO], files=[blob["blob"]])
     assert all(w in question for w in (ANA, BO, "bill.pdf"))
+
+
+def test_who_it_reaches_what_goes_with_it_and_that_it_may_arrive_twice_are_still_said_when_the_question_is_reworded(core):
+    """The core words the question again for his ear, and keeps what stands between «». A copy was dropped, and that it may arrive twice."""
+    from nucleo import wording
+    blob = core.live.rows.blobs.enter("email", b"%PDF-1", "pick", core.clock, type="application/pdf", name="bill.pdf")
+    question, _ = ask(core, cc=[BO], files=[blob["blob"]])
+    for left_out in (ANA, BO, "bill.pdf", MAIL["subject"], MAIL["body"]):
+        assert not wording.keeps_quoted(question, question.replace(left_out, "")), left_out
+    core.unknown("loses the text", order="o2")
+    question, _ = ask(core, asks.AGAIN)
+    assert not wording.keeps_quoted(question, question.replace("could arrive twice", ""))
 
 
 @pytest.mark.parametrize("lane", [None, "worker", "hand"])
@@ -104,6 +118,16 @@ def test_what_changed_between_the_question_and_the_call_that_is_held_does_not_le
     got = yes(core, "send_email", confirm_gate.bound("email", "send_email", fields))
     core.beat()
     assert got["error"] == "not_as_shown" and not core.box.left
+
+
+@pytest.mark.parametrize("goal", [{"to~": ANA}, {"to~": ANA, "subject~": "hello", "state": "sent"}])
+def test_his_no_ends_the_task_that_asked(core, monkeypatch, goal):
+    """The end a worker writes down is known by who it is for and its subject. Not recognised as this act's, his «no» left it owed: he
+    was asked again."""
+    from nucleo.circuit import spec, spec_receipt
+    monkeypatch.setattr(spec, "of_task", lambda _uid: {"done_when": {"widget": "email", "collection": "outbox", "where": goal}})
+    assert spec_receipt.matches_goal("t", "email", "send_email", MAIL)
+    assert not spec_receipt.matches_goal("t", "email", "send_email", {**MAIL, "to": [BO]}), "of another mail it is not"
 
 
 def test_the_same_yes_twice_sends_it_once(core):
@@ -188,6 +212,24 @@ def test_one_that_was_found_between_his_order_and_his_yes_is_not_sent(core):
     assert not core.box.left
 
 
+def test_the_one_that_sent_it_names_it_by_its_order_and_what_was_sent_again_is_that_same_order(core):
+    """The task knows the reference it was given: by it nothing was found, and he was told that he could not choose it. And its order
+    was owed for ever: his mail left the second time, and he heard that it had not been done."""
+    core.box.cut = "loses the text"
+    first = yes(core, "send_email", ask(core)[1])
+    core.beat()
+    core.box.cut = ""
+    question, held = ask(core, asks.AGAIN, id=first["ref"])
+    assert question and row(core, first["ref"])["state"] == "unknown"
+    from widgets import rows
+    assert not any(rows.matches(o, {"to~": ANA, "subject": "hello"}) for o in core.live.view_data()["outbox"]), "«done, I checked it» was said of it"
+    again = yes(core, asks.AGAIN, held)
+    assert again["ref"] == first["ref"] and row(core, first["ref"])["state"] == "queued"
+    core.beat()
+    assert [r["state"] for r in core.live.view_data()["outbox"]] == ["sent"] and len(core.box.left) == 1
+    assert not core.live.pending_rows() and core.live.would_refuse(asks.AGAIN, {})["error"] == "none_in_doubt", "it left: there is no doubt left"
+
+
 def test_with_several_in_doubt_one_is_sent_again_at_a_time(core):
     a, b = core.unknown("loses the text"), core.unknown("loses the text", order="o2", subject="the invoice", to=[BO])
     for said in ({}, {"id": ["hello", "the invoice"]}):
@@ -209,6 +251,18 @@ def test_a_rule_that_lets_mails_go_does_not_send_one_twice_unless_he_was_told(co
     got = core.live.apply_action(asks.AGAIN, door.by(door.WORKER, {}))
     core.beat()
     assert got["ok"] is told and len(core.box.left) == int(told) and (told or "could arrive twice" in got["message"])
+
+
+@pytest.mark.parametrize("over, twin", [({"body": "hi again"}, True), ({"subject": "another thing"}, False), ({"to": [BO]}, False)])
+def test_the_same_mail_ordered_as_a_new_one_is_asked_about_as_one_that_may_arrive_twice(core, monkeypatch, over, twin):
+    _rules(monkeypatch, "allow")
+    core.unknown("loses the text")
+    question, _ = ask(core, **over)
+    assert ("could arrive twice" in question) is twin
+    ex = exit_gate.gate(core.rec, {"widget_id": "email", "action": "send_email", "payload": {**MAIL, **over}})
+    assert ex.verdict == ("ask" if twin else "released"), "no rule of his was made for that"
+    got = core.live.apply_action("send_email", door.by(door.WORKER, {**MAIL, **over}))
+    assert got.get("error", "") == ("not_told" if twin else "")
 
 
 def test_a_rule_against_sending_is_one_against_sending_again(core, monkeypatch):
@@ -233,9 +287,22 @@ def test_one_nobody_knows_about_is_never_reported_as_sent(core):
     core.box.cut = "loses the text"
     got = yes(core, "send_email", ask(core)[1])
     core.beat()
-    assert row(core, got["ref"])["state"] == "unconfirmed" and core.heard, "the host says the doubt"
+    r = row(core, got["ref"])
+    assert r["state"] == "unknown" and "may have arrived" in r["reason"] and core.heard, "the host says the doubt"
     core.live.apply_action("count_as_sent", {})
-    assert row(core, got["ref"])["state"] == "unconfirmed"
+    assert row(core, got["ref"])["state"] == "unknown"
+
+
+def test_the_task_that_sent_it_ends_when_nobody_knows(core, monkeypatch):
+    """Left open waiting for a receipt, it took for itself his «send it again», and nothing was sent."""
+    from nucleo.request import send_receipt
+    monkeypatch.setattr(send_receipt, "_own_row", lambda _wid, ref: row(core, ref))
+    core.box.cut = "loses the text"
+    got = yes(core, "send_email", ask(core)[1])
+    assert send_receipt.receipt("email", got["ref"], None) == ("", "")
+    core.beat()
+    how, why = send_receipt.receipt("email", got["ref"], None)
+    assert how not in ("", "sent") and "nobody knows whether it left" in why
 
 
 def test_a_yes_the_engine_took_and_did_not_send_before_it_ended_is_told(core):

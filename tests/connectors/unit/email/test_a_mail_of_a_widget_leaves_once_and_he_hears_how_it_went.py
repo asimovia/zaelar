@@ -327,19 +327,6 @@ def test_one_answer_that_cannot_be_taken_does_not_lose_the_others(world, monkeyp
     assert (world.state(first), world.state(second)) == (O.RECORDED, O.ACCEPTED)
 
 
-def _leaves_by_here(manifest: Path) -> list[str]:
-    acts = json.loads(manifest.read_text()).get("acts") or {}
-    return [a for a, spec in acts.items() if isinstance(spec, dict) and isinstance(to := spec.get("to"), dict)
-            and (to.get("connector"), to.get("op")) in sends.ROADS]
-
-
-def test_no_widget_of_ours_leaves_by_here_yet():
-    """Taken out when something takes what he answers about one nobody found, and `end` and `again` ask for his order."""
-    assert _leaves_by_here(PILOT / "widget.json"), "the pilot does, so it would be seen"
-    ours = sorted(Path(store.__file__).parent.glob("*/widget.json"))
-    assert ours and not {m.parent.name: a for m in ours if (a := _leaves_by_here(m))}
-
-
 def test_his_second_try_is_the_same_mail_byte_by_byte(world, monkeypatch):
     id = world.unknown("loses the text")
     kept = world.live.rows.db.execute("SELECT mail FROM part WHERE id=?", (id,)).fetchone()[0]

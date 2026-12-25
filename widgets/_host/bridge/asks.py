@@ -14,6 +14,7 @@ from widgets._host.folder import part
 
 SHOWN = "_shown"                        # in the call his yes runs: `[id, digest]` of each part. No model is ever given a digest
 ORDERS = "outbox"                       # the collection the core reads the end of an order from, by its `ref`
+TEXT = 1000                             # characters of each in it
 KEPT = 10                               # orders in the copy the core reads
 AGAIN = "send_again"
 SAYS = "sends again, once, something nobody knows whether it left: it may arrive twice; one at a time"
@@ -26,10 +27,12 @@ def leaves(live, action: str) -> bool:
     return live.sending and (action == AGAIN or act.get("effect") == "send" and doubts.road(act) in sends.ROADS)
 
 
-def spec(inner: str, kind: str) -> dict:
-    """What the present core reads of an act that leaves: a worker's task, with one question, that ends when its order was taken."""
+def spec(inner: str, kind: str, takes=()) -> dict:
+    """What the present core reads of an act that leaves: a worker's task, with one question, that ends when its order was taken. What it
+    `takes` that an order is known by is in that end: without it, his «no» was not known to be about this task, and he was asked again."""
     return {"direct": False, "effects": ["external.send"], "consent_class": kind.partition("@")[0], "confirm_q": "{ask}",
-            "done_when": {"widget": inner, "collection": ORDERS, "where": {"state": "sent"}, "expect": "added"}}
+            "done_when": {"widget": inner, "collection": ORDERS, "expect": "added",
+                          "where": {"state": "sent", **{w: v for w, v in (("to~", "{to?}"), ("subject", "{subject?}")) if v[1:-2] in takes}}}}
 
 
 def again(inner: str, kind: str, offered: bool) -> dict:
@@ -38,31 +41,45 @@ def again(inner: str, kind: str, offered: bool) -> dict:
             **({} if offered else {"row_verb": True})}
 
 
-COLLECTION = {"id": "ref", "label": "what", "ops": ["list"], "fields": {"what": "its subject", "who": "who it is for", "state": "queued | sent | failed | unconfirmed",
-                                                                         "reason": "why it did not leave", "at": "seconds since 1970"}}
+COLLECTION = {"id": "ref", "label": "subject", "ops": ["list"],
+              "fields": {"subject": "its subject, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
+                         "state": "queued | sent | failed | unknown", "reason": "why it did not leave", "at": "seconds since 1970"}}
 
 
 def orders(live) -> list[dict]:
-    """The last orders he said yes to, each with how it stands. One that ended by his word is still not known to have arrived."""
-    by: dict[str, list[dict]] = {}
+    """The last orders he said yes to, each with how it stands. One that ended by his word is still not known to have arrived. What was sent
+    again is the same order, and stands as its second try: with a name of its own, the first was owed for ever."""
+    by: dict[str, dict[str, dict]] = {}
     for it in live.rows.outbox.of(live.inner):
         if it["state"] != O.PREPARED and (it["state"] != O.CANCELLED or it["error"]):
-            by.setdefault(it["ord"], []).append(it)
-    return [_order(live, ref, its) for ref, its in list(by.items())[-KEPT:]]
+            ref = _ref(live, it)
+            by[ref] = {**by.pop(ref, {}), it["again"] or it["id"]: it}
+    return [_order(live, ref, list(its.values())) for ref, its in list(by.items())[-KEPT:]]
+
+
+def _ref(live, it: dict) -> str:
+    """The name of its order: of one sent again, the first one's."""
+    return live.rows.outbox.read(it["again"])["ord"] if it["again"] else it["ord"]
 
 
 def _order(live, ref: str, its: list[dict]) -> dict:
     states = {_stands(it) for it in its}
     why = next((it["error"] for it in its if _stands(it) == "failed"), "")
-    return {"ref": ref, "what": sends._short(its[0]["part"]["subject"]), "who": sends._few([a for it in its for a in sends._who(it)]), "at": its[0]["at"],
-            "state": next(s for s in ("queued", "failed", "unconfirmed", "sent") if s in states), "reason": live.in_words(f"why_{why}") if why in sends.WHY else ""}
+    state = next(s for s in ("queued", "failed", "unknown", "sent") if s in states)
+    # an end that says no state is looked for by these: with them on one that did not leave, he heard «done, I checked it»; without the
+    # text on one that did, «I could not check it»
+    known = {"subject": its[0]["part"]["subject"], "to": ", ".join(a for it in its for a in sends._who(it)), "body": its[0]["part"]["body"][:TEXT]}
+    known = known if state == "sent" else dict.fromkeys(known, "")
+    return {"ref": ref, **known, "at": its[0]["at"], "state": state,
+            "reason": live.in_words(f"why_{why}") if why in sends.WHY else live.in_words("may_have_left") if "unknown" in states else ""}
 
 
 def _stands(it: dict) -> str:
+    """`unknown` ends the task that sent it: left open, it took for itself what he then said about that mail."""
     if it["state"] in (O.RESERVED, O.RECORDED):
         return "queued"
     if it["state"] in (O.UNCERTAIN, O.ENDED):
-        return "unconfirmed"
+        return "unknown"
     return "failed" if it["state"] in (O.REJECTED, O.CANCELLED) and it["error"] != O.NOT_NEEDED else "sent"
 
 
@@ -131,6 +148,14 @@ def _kind(op: str) -> str:
     return next(catalog.CONNECTORS[f]["sends"][o]["kind"] for f, o in sends.ROADS if o == op)
 
 
+def _twin(live, those: list[dict]) -> bool:
+    """Is one of these to the same people and about the same as one nobody knows about. «Send it again» was also ordered as a new mail,
+    and he was not told that it may arrive twice."""
+    def name(it): return {a.casefold() for a in sends._who(it)}, " ".join(it["part"]["subject"].split()).casefold()
+    doubted = [name(it) for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)]
+    return any(name(it) in doubted for it in those)
+
+
 def _told(live, it: dict) -> bool:
     """He was asked about it, and that question says it may arrive twice."""
     return it["looks"] > len(sends.LOOKS)
@@ -140,7 +165,8 @@ def kind(live, action: str, payload: dict) -> str:
     """The name his standing rules hang on: the connector's own."""
     those, _ = would(live, action, payload)
     own = _kind(those[0]["op"]) if those else catalog.CONNECTORS["email"]["sends"]["send"]["kind"]
-    return own if action != AGAIN or those and _told(live, those[0]) else UNTOLD + own.partition("@")[2]
+    clear = not _twin(live, those) if action != AGAIN else those and _told(live, those[0])
+    return own if clear else UNTOLD + own.partition("@")[2]
 
 
 def values(live, action: str, payload: dict) -> dict:
@@ -156,7 +182,8 @@ def values(live, action: str, payload: dict) -> dict:
         ask = live.in_words("ask_again", mails=sends._mails(live, those))
     else:
         ask = live.in_words("ask_send" if len(those) == 1 else "ask_send_each", mails="; ".join(_says(live, it) for it in those))
-    return {"ask": ask, "who": ", ".join(who), "text": "\n".join(it["part"]["body"] for it in those)}
+        ask = f"{live.in_words('like_one_in_doubt')} {ask}" if _twin(live, those) else ask
+    return {"ask": ask, "item": sends._mails(live, those), "who": ", ".join(who), "text": "\n".join(it["part"]["body"] for it in those)}
 
 
 def _call(live, action: str, payload: dict) -> str:
@@ -209,6 +236,8 @@ def go(live, action: str, payload: dict) -> dict:
         ids = [box.again(those[0]["id"], order, now)]
     elif SHOWN in payload:
         ids = [it["id"] for it in those]
+    elif _twin(live, those):
+        return {"ok": False, "error": "not_told", "message": live.in_words("like_one_in_doubt")}
     else:
         ids, got = sends.prepare(live, action, live.calls(action, payload)[0][0], order)
         if not ids:
@@ -217,4 +246,4 @@ def go(live, action: str, payload: dict) -> dict:
     if all(whys):
         return {"ok": False, "error": whys[0], "message": live.in_words(f"why_{whys[0]}" if whys[0] in sends.WHY else "not_as_shown")}
     live.settle()
-    return {"ok": True, "ref": box.read(ids[0])["ord"], "n": whys.count(""), "did": "handed to his mail server; whether it left is known when it answers"}
+    return {"ok": True, "ref": _ref(live, box.read(ids[0])), "n": whys.count(""), "did": "handed to his mail server; whether it left is known when it answers"}

@@ -101,7 +101,7 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
             raise Unfit(f"names of the host: {', '.join(taken)}")
         out.update(doubts.acts(in_doubt))
         kinds = {n: tables.CONNECTORS[r[0]]["sends"][r[1]]["kind"] for n, a in acts.items() if a["effect"] == "send" and (r := doubts.road(a)) in sends.ROADS}
-        out.update({n: {**out[n], **asks.spec(inner, kind)} for n, kind in kinds.items()})
+        out.update({n: {**out[n], **asks.spec(inner, kind, acts[n].get("in", {}))} for n, kind in kinds.items()})
         out[asks.AGAIN] = asks.again(inner, next(iter(kinds.values())), in_doubt)
     if stop_act(man):
         out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
