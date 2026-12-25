@@ -10,7 +10,7 @@ from pathlib import Path
 from conversation.ports import ADD, EDIT, REMOVE
 from widgets import paths
 from widgets._host import schema as S
-from widgets._host.bridge import before
+from widgets._host.bridge import before, doubts
 from widgets._host.folder import MANIFEST, part
 from widgets.brief import TAKES_MAX
 
@@ -93,6 +93,11 @@ def manifest(folder: str | Path) -> dict:
         out[UNDO] = {"direct": True, "hint": "takes back the last change made here, whatever it was", "payload": {},
                      "desc": "Takes back the last change made in this widget.",
                      "done_when": {"door": "answer", "reads": "the host puts the rows back together, or says it could not"}}
+    sending = doubts.sends_by_a_road(man)
+    if sending:
+        if doubts.ENDS.keys() & acts.keys():
+            raise Unfit(f"names of the host: {', '.join(sorted(doubts.ENDS.keys() & acts.keys()))}")
+        out.update(doubts.acts(inner))
     if stop_act(man):
         out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
                      "done_when": {"door": "answer", "reads": "the host says how many it stopped"}}
@@ -109,17 +114,20 @@ def manifest(folder: str | Path) -> dict:
         "title": en["name"], "aliases": list(dict.fromkeys(names)), "description": en["about"], "whenToUse": en["about"],
         "size": {"w": max(_WIDTH, small[0]), "h": max(_HEIGHT, small[1])}, "min": {"w": small[0], "h": small[1]},
         "state": _state(man, said), "actions": out, "protocol": _protocol(
-            acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None),
+            acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None, sending),
         "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
-        "collections": {**colls, "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
+        "collections": {**colls, **({doubts.OUTBOX: {**doubts.COLLECTION, "prefix": inner[:3]}} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
     }
 
 
 def _act(inner: str, name: str, act: dict, words: dict, colls: dict, named: str) -> dict:
     fields = {n: S.type_of(t) for n, t in act.get("in", {}).items()}
-    out = {"direct": act["effect"] != "send", "hint": words["hint"], "desc": words["hint"].capitalize() + ".",
+    hint = words.get("hint") or name.replace("_", " ")      # only an act of the screen has none: nobody else chooses it
+    out = {"direct": act["effect"] != "send", "hint": hint, "desc": hint.capitalize() + ".",
            "payload": {named if n == id_field(act)[0] else n: _says(t, colls) for n, t in fields.items()}}
+    if act.get("hand") == "screen":
+        out["internal"] = True
     if types := {n: k for n, t in fields.items() if (k := _kind(t))}:
         out["types"] = types
     key, _ = id_field(act)
@@ -187,13 +195,16 @@ def _state(man: dict, said: dict) -> dict:
     return {"order": {n: f"_state.{n}" for n in report}, "report": report}
 
 
-def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None = None) -> dict:
+def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None = None, sending: bool = False) -> dict:
     """What each act does, by class: the present core reads his words against it. A widget that takes the
     place of an old card has its classes from there (`was`, of `before.CLASSES`), and what is new in it is what it does. In any
     other, a verb of the host handles work in course, but for one that removes what is `his`."""
     out = {}
+    screen = [n for n, a in acts.items() if a.get("hand") == "screen"]
     for name, act in acts.items():
         coll, change = changed_in(act)
+        if name in screen:
+            continue
         if act["effect"] == "read":
             out[name] = {"class": "read", "to": name}
         elif coll and (name not in was if was is not None else
@@ -207,4 +218,6 @@ def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None
             out[name].update(by=id_field(act)[0], to={name: name, said[name]: said[name]})
     if any(a["effect"] == "write" for a in acts.values()):
         out[UNDO] = {"class": "control", "to": UNDO}
-    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in colls}, "targets": {}, "acts": out, "internal": [STOP] if stops else []}
+    if sending:
+        out.update(doubts.classes(EDIT))
+    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in [*colls, *[doubts.OUTBOX] * sending]}, "targets": {}, "acts": out, "internal": [*screen, *[STOP] * stops]}

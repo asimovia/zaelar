@@ -11,7 +11,7 @@ import unicodedata
 from loguru import logger
 
 from widgets._host import schema as S
-from widgets._host.bridge import alarms, before, catalog, told
+from widgets._host.bridge import alarms, before, catalog, doubts, told
 from widgets._host.folder import MANIFEST, part
 from widgets._host.host import Widget
 from widgets._host.runner import Broken
@@ -50,6 +50,7 @@ class Live:
         self.widget = Widget(folder, self.rows, inner, author=S.AUTHOR_OURS, granted=uses)
         self.man = self.widget.manifest
         self.colls = list(part(self.man, "data", "collections"))
+        self.sending = doubts.sends_by_a_road(self.man)
         self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
         with self.lock:
             if self.new:
@@ -102,7 +103,7 @@ class Live:
         pending = self.rows.rows(self.inner, "_alarms").values()
         return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.colls},
                 "_alarms": [{"id": a["id"], "at": a["at"], "label": a["label"] or self.name(a), "job": jobs.get(a["id"])} for a in pending],
-                "_state": self.state(now)}
+                **({doubts.OUTBOX: doubts.rows(self)} if self.sending else {}), "_state": self.state(now)}
 
     def state(self, now: int) -> dict:
         """What it says of itself; nothing while it cannot say it."""
@@ -159,6 +160,10 @@ class Live:
     def of(self, action: str) -> str:
         """The widget's own act behind a name the generated manifest gives."""
         return catalog.stop_act(self.man) if action == catalog.STOP else self.said_as.get(action, action)
+
+    def ends(self, action: str) -> bool:
+        """An act of the host on what nobody knows about."""
+        return self.sending and action in doubts.ENDS
 
     def calls(self, action: str, payload: dict) -> tuple[list[dict], dict | None]:
         """The fields of each call this order is, or the refusal. Without a row, it is the only one there can be, or it asks which and
@@ -251,6 +256,8 @@ class Live:
         asked, action = action, self.of(action)
         with self.lock:
             now = self.now()
+            if self.ends(action):
+                return doubts.end(self, action, payload)
             if action == catalog.UNDO:
                 got = self.undo(now)
             else:
@@ -297,6 +304,8 @@ class Live:
     @answers
     def would_refuse(self, action: str, payload: dict) -> dict | None:
         asked, action = action, self.of(action)
+        if self.ends(action):
+            return doubts.meant(self, payload)[1]
         act = self.man["acts"].get(action)
         if not act or act["effect"] == "read":
             return None
@@ -313,6 +322,8 @@ class Live:
         if action == catalog.STOP:                      # about no row in particular: its answer says it
             return action, payload
         action = self.of(action)
+        if self.ends(action):
+            return action, {**(payload or {}), **({doubts.KEY: id} if (id := doubts.meant(self, payload)[0]) else {})}
         act = self.man["acts"].get(action)
         key, coll = catalog.id_field(act) if act else ("", "")
         if not key:
@@ -327,10 +338,13 @@ class Live:
 
     @answers
     def ref_index(self) -> list[dict]:
-        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))]
+        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))] + (
+            doubts.index(self, doubts.rows(self)) if self.sending else [])
 
     def index(self, coll: str, rows: list[dict]) -> list[dict]:
         """The rows as he may name them, the oldest first, with what tells two alike apart."""
+        if coll == doubts.OUTBOX:
+            return doubts.index(self, rows)
         spec = part(self.man, "data", "collections", coll)["fields"]
         kinds = {n: S.type_of(f).name for n, f in spec.items()}
         key, _ = catalog.ref_key(self.man, coll)
