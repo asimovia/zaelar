@@ -6,7 +6,7 @@ Every module-level name of `data` is read through it (`_d.<name>`), so a patch o
 from __future__ import annotations
 
 from .. import data as _d
-from .replies import fingerprint, mismatch
+from .replies import file_proof, fingerprint, mismatch
 from ..words import say as _say
 
 
@@ -105,8 +105,8 @@ def _a_create_group(action, payload) -> dict:
         return order
     if no := mismatch(payload, fingerprint, order, order["attachments"]):
         return no
-    if files := (payload.get("_delivery") or {}).get("files"):
-        order["_file_ref"] = files
+    if proof := file_proof(payload, order["attachments"]):
+        order["_file_ref"] = proof["file_ref"]
     platform, name, resolved = order["platform"], order["name"], order["members"]
     db = _d.load_db()
     order["ref"] = _d._outbound.ref_for(payload) or _d._outbound.new_ref()
