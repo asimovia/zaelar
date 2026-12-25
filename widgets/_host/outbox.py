@@ -133,6 +133,10 @@ class Outbox:
         if state in (ACCEPTED, ENDED) or not db.execute(f"SELECT 1 FROM part WHERE {same} AND state IN ({OPEN})", (id,)).fetchone():
             db.execute(f"UPDATE part SET mail=NULL WHERE mail IS NOT NULL AND {same}", (id,))
 
+    def of_order(self, inst: str, order: str) -> list[dict]:
+        with self.store.lock:
+            return [self.read(id) for id, in self.store.db.execute("SELECT id FROM part WHERE inst=? AND ord=? ORDER BY n", (inst, order)).fetchall()]
+
     def untold(self, inst: str) -> list[dict]:
         """Those that ended, or became uncertain, and whoever has to know has not been told."""
         return [p for p in self.of(inst) if p["state"] not in (PREPARED, RESERVED, RECORDED, p["told"])]

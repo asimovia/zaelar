@@ -44,6 +44,14 @@ def archive_messages(ctx, ids):
     return {"send": [{"ref": ctx.rows("messages").get(id)["ref"]} for id in ids]}
 
 
+def bin_messages(ctx, ids):
+    return archive_messages(ctx, ids)
+
+
+def mark_messages(ctx, ids, read):
+    return {"send": [{"ref": ctx.rows("messages").get(id)["ref"], "read": read} for id in ids]}
+
+
 def save_draft(ctx, to, cc, subject, body, files):
     ctx.rows("drafts").put({"to": to, "subject": subject, "body": body, "files": files})
     return {"ok": True}

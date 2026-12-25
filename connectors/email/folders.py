@@ -83,6 +83,11 @@ def _addr_list(raw: str) -> list[str]:
     return [a for _n, a in getaddresses([raw or ""]) if a]
 
 
+def _askable(mid: str) -> bool:
+    """Is it an id a server can be asked for as it is? A stranger wrote it."""
+    return len(mid) > 2 and mid[0] == "<" and mid[-1] == ">" and mid.isprintable() and not set(mid[1:-1]) & set('<>"\\ ')
+
+
 def _header_row(uid: int, flags: str, head: bytes) -> dict:
     msg = email_lib.message_from_bytes(head or b"")
     from_raw = msg.get("From", "")
@@ -92,6 +97,8 @@ def _header_row(uid: int, flags: str, head: bytes) -> dict:
            "to": ", ".join(_addr_list(to_raw))[:200],
            "subject": decode_header_value(msg.get("Subject", "")) or "",
            "seen": "\\seen" in flags, "answered": "\\answered" in flags, "flagged": "\\flagged" in flags}
+    ids = [str(i).strip() for i in msg.get_all("Message-ID", [])]
+    row["mid"] = ids[0] if len(ids) == 1 and _askable(ids[0]) else ""
     try:
         from email.utils import parsedate_to_datetime
         dt = parsedate_to_datetime(msg.get("Date", ""))
@@ -116,7 +123,7 @@ def _fetch_meta(meta: bytes) -> tuple[int | None, str]:
     return uid, flags
 
 
-_HEADERS = "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])"
+_HEADERS = "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID)])"
 
 
 def epoch(im) -> int | None:

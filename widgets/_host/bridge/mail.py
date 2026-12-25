@@ -1,6 +1,6 @@
 """His mailbox, for a widget that names `connector:email`: what it may read of it, and what it hears when it changes.
 
-Only reads. Everything goes out by the parts of the outbox (`sends`). A read opens nothing as read, asks the server for at most
+Only reads. What goes out is a part of the outbox (`sends`), and so is what changes it (`moves`). A read opens nothing as read, asks the server for at most
 `WAIT_S`, and what a server wrote as an error stays in the log. The rows and the events are kept by `_host/letters`.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from loguru import logger
 from widgets._host import catalog
 from widgets._host.ctx import Failed, Refused
 from widgets._host.doors import Nowhere, fitted
-from widgets._host.letters import FIELDS, PAGE_S, one_line
+from widgets._host.letters import FIELDS, MID, PAGE_S, one_line
 
 FAMILY, SET = "email", "messages"
 WAIT_S = 6                              # an act has 8 s, and what the widget does with the answer is in them
@@ -175,7 +175,7 @@ def whose(live, status: str) -> bool:
 
 def catch_up(live) -> None:
     """One login: what came into the INBOX since it was left, and what became of the mails he has just been looking at."""
-    from connectors.email import config, folders, membership
+    from connectors.email import config, folders, membership, moves
     from connectors.messaging import ingest
     mb, box, now = config.mailbox(), live.rows.letters, int(time.time())
     if mb is None:
@@ -188,7 +188,10 @@ def catch_up(live) -> None:
         asked = []
         for folder, those in box.seen_since(live.inner, mine, now - LOOKED_S).items():
             those = dict(list(those.items())[:membership.MAX_UIDS])
-            asked += _became(those, membership.check(mb, folder, those))
+            asked += _became(folder, those, membership.check(mb, folder, those))
+        left = [n for n, (_, flags, _, _) in enumerate(asked) if flags is None and asked[n][3]][:moves.FOLLOW_MOST]
+        went = dict(zip(left, moves.follow(mb, [asked[n][3] for n in left]))) if left else {}
+        asked = [(id, flags, was, went.get(n)) for n, (id, flags, was, _) in enumerate(asked)]
     finally:
         mb.close_poll(mb.end_poll(token, holder))
     if mine != account():
@@ -198,17 +201,18 @@ def catch_up(live) -> None:
     box.changed(live.inner, asked, now)
 
 
-def _became(those: dict, answer: dict | None) -> list[tuple[str, dict | None]]:
-    """What the folder says of those rows; nothing when it did not answer."""
+def _became(folder: str, those: dict, answer: dict | None) -> list[tuple[str, dict | None, tuple, dict | None]]:
+    """What the folder says of those rows, each with the place it was asked of and what it can be looked for by; nothing when it did not answer."""
     if answer is None or not answer.get("validity"):
         return []
     out = []
-    for uid, (id, validity, _) in those.items():
+    for uid, (id, validity, body) in those.items():
+        was = (folder, validity, uid)
         if validity != answer["validity"] or str(uid) not in answer["present"]:
-            out.append((id, None))
+            out.append((id, None, was, validity == answer["validity"] and body.get(MID) and {"mid": body[MID], "is": [body["from"], body["subject"], body["at"]]}))
         elif str(uid) in answer["flags"]:
             flags = {f.lower() for f in answer["flags"][str(uid)]}
-            out.append((id, {"unread": "\\seen" not in flags, "answered": "\\answered" in flags}))
+            out.append((id, {"unread": "\\seen" not in flags, "answered": "\\answered" in flags}, was, None))
     return out
 
 

@@ -59,8 +59,10 @@ def start() -> None:
     sends.listen()
     mail.listen()
     sends.woke(_all())
+    moves.woke(_all())
     syncs.register("widgets:sends", LOOK_S, lambda: asyncio.to_thread(lambda back: sends.look(_all(), back), sends.answers()),
                    why="what widgets sent", empty=lambda did: not did)
+    syncs.register("widgets:moves", LOOK_S, lambda: asyncio.to_thread(lambda: moves.look(_all())), why="what widgets changed in his mailbox", empty=lambda did: not did)
     syncs.register("widgets:mail", LOOK_S, lambda: mail.beat(_all), why="what his mailbox said", empty=lambda did: not did)
     syncs.register("widgets:clocks", LOOK_S, lambda: asyncio.to_thread(look), why="widget clocks", empty=lambda did: not did)
 

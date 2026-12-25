@@ -68,7 +68,7 @@ def test_an_act_closed_to_a_worker_says_why_it_may_be():
     man = catalog.manifest(PILOT)
     assert not [p for p in ids.problems(man, True, hosts=True) if p["rule"] == "worker"]
     assert all(man["actions"][n]["worker"] is False for n in doubts.ENDS)
-    assert {p["act"] for p in ids.problems(man, True) if p["rule"] == "worker"} == set(doubts.ENDS), "in a file of somebody else it is no reason"
+    assert {p["act"] for p in ids.problems(man, True) if p["rule"] == "worker"} == {*doubts.ENDS, "archive_messages", "bin_messages", "mark_messages"}, "in a file of somebody else it is no reason"
     del man["actions"]["count_as_sent"]["his_word"]
     assert [p["act"] for p in ids.problems(man, True, hosts=True) if p["rule"] == "worker"] == ["count_as_sent"]
 

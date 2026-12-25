@@ -38,6 +38,16 @@ def listen() -> None:
             _heard[topic] = bus.subscribe(topic)
 
 
+def leaves(family: str, op: str) -> bool:
+    """Does it go to somebody else, by one of the roads? What only changes his own account has no kind in the catalogue, and is `moves`."""
+    return (family, op) in ROADS
+
+
+def those(live, state: str = "") -> list[dict]:
+    """Its parts that leave."""
+    return [it for it in live.rows.outbox.of(live.inner, state) if leaves(it["via"], it["op"])]
+
+
 def goes_by(live, act: str) -> tuple[str, str]:
     """The `(family, op)` an act sends by."""
     to = part(live.man, "acts", act)["to"]
@@ -164,10 +174,10 @@ def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
             logger.warning(f"widgets: an answer to a part could not be taken ({type(e).__name__}: {e})")
     for live in lives:
         try:
-            for it in live.rows.outbox.of(live.inner, O.RECORDED):
+            for it in those(live, O.RECORDED):
                 if live.now() - it["at"] > LATE_S:
                     came(live, it["id"], O.UNCERTAIN)
-            for it in live.rows.outbox.of(live.inner, O.UNCERTAIN):
+            for it in those(live, O.UNCERTAIN):
                 _sought(live, it)
             did += _tell(live) + _ask(live)
         except Exception as e:  # noqa: BLE001 — a widget that fails never keeps the others waiting
@@ -209,7 +219,7 @@ def _sought(live, it: dict) -> bool:
 
 def _repeated(live, it: dict, *states: str) -> list[dict]:
     """The second tries of a part that are in one of those states."""
-    return [p for p in live.rows.outbox.of(live.inner) if p["again"] == it["id"] and p["state"] in states]
+    return [p for p in those(live) if p["again"] == it["id"] and p["state"] in states]
 
 
 def end(live, id: str, counted: bool) -> bool:
@@ -234,37 +244,37 @@ def _tell(live) -> int:
     """Whatever ended or became uncertain and was not told, he and the widget are told, once: what is told is written down with it, so an
     engine that ends half way goes on from there. Those that became uncertain together are one sentence. How many there were."""
     box = live.rows.outbox
-    those = box.untold(live.inner)
-    for it in those:
+    ended = [it for it in box.untold(live.inner) if leaves(it["via"], it["op"])]
+    for it in ended:
         live.widget.deliver({"type": "part", "id": it["id"], "state": it["state"], "error": it["error"]}, live.now(), f"part:{it['id']}:{it['state']}")
-    unknown = [it for it in those if it["state"] == O.UNCERTAIN]
-    for it in those:
+    unknown = [it for it in ended if it["state"] == O.UNCERTAIN]
+    for it in ended:
         if it not in unknown:
             _say(live, [it], it["state"], [_words(live, it, say) for say in _to_say(live, it)], lambda it=it: box.tell(it["id"], it["state"]))
     if unknown:
         _say(live, unknown, O.UNCERTAIN, [live.in_words("sent_unknown", mails=_mails(live, unknown))],
              lambda: [box.tell(it["id"], O.UNCERTAIN) for it in unknown])
-    if those:
+    if ended:
         live.settle()
-    return len(those)
+    return len(ended)
 
 
 def _ask(live) -> int:
     """Those that were looked for the last time and not found, or could not be looked for in all that time: he is asked once, for all of
     them, what to do. Of a mail that was sent again he is asked once, by the first."""
     box = live.rows.outbox
-    unknown = {it["id"]: it for it in box.of(live.inner, O.UNCERTAIN)}
-    those = [it for it in unknown.values() if it["again"] not in unknown
+    unknown = {it["id"]: it for it in those(live, O.UNCERTAIN)}
+    asked = [it for it in unknown.values() if it["again"] not in unknown
              and (it["looks"] == len(LOOKS) or it["looks"] < len(LOOKS) and live.now() - it["at"] > LOOK_FOR_S)
              and not _repeated(live, it, O.RECORDED, O.ACCEPTED)]
-    if not those:
+    if not asked:
         return 0
-    once_more = not any(_repeated(live, it, O.PREPARED, O.RESERVED, O.UNCERTAIN, O.ENDED) for it in those)
-    text = live.in_words("sent_not_found" if all(it["looked"] for it in those) else "sent_still_unknown", mails=_mails(live, those))
-    ask = live.in_words(("ask_each" if len(those) > 1 else "ask_one") + ("" if once_more else "_ended"))
-    _say(live, those, "asked", [f"{text} {ask}"], lambda: [box.look(it["id"], len(LOOKS) + 1) for it in those])
+    once_more = not any(_repeated(live, it, O.PREPARED, O.RESERVED, O.UNCERTAIN, O.ENDED) for it in asked)
+    text = live.in_words("sent_not_found" if all(it["looked"] for it in asked) else "sent_still_unknown", mails=_mails(live, asked))
+    ask = live.in_words(("ask_each" if len(asked) > 1 else "ask_one") + ("" if once_more else "_ended"))
+    _say(live, asked, "asked", [f"{text} {ask}"], lambda: [box.look(it["id"], len(LOOKS) + 1) for it in asked])
     live.settle()
-    return len(those)
+    return len(asked)
 
 
 def _say(live, those: list[dict], what: str, texts: list[str], also) -> None:
@@ -310,8 +320,8 @@ def _few(who: list[str]) -> str:
 def woke(lives: list) -> None:
     """At the engine's start: what was on its way when the one before ended may have left."""
     for live in lives:
-        for it in live.rows.outbox.of(live.inner, O.RECORDED):
+        for it in those(live, O.RECORDED):
             came(live, it["id"], O.UNCERTAIN)
-        for it in live.rows.outbox.of(live.inner, O.RESERVED):      # his yes was taken and it had not left
+        for it in those(live, O.RESERVED):      # his yes was taken and it had not left
             live.rows.outbox.cancel(it["id"], live.now(), "unknown")
         _tell(live)

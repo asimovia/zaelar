@@ -17,6 +17,7 @@ import json
 MOST = 1000                             # rows of one installation; past it, the longest unseen go
 PAGE_S, FORGET_S = 7 * 86400, 30 * 86400    # a cursor is good for a week, and is known to be one of ours for a month
 FIELDS = {"from": 320, "name": 120, "to": 200, "subject": 300}      # the words of others, and how many characters of each
+MID = "_mid"                            # its Message-ID: to look for one that left where it was, never to say which row it is. No widget is given it
 TABLE = """
 CREATE TABLE IF NOT EXISTS mail (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, inst TEXT NOT NULL, account TEXT NOT NULL,
   folder TEXT NOT NULL, validity INTEGER NOT NULL, uid INTEGER NOT NULL, rev INTEGER NOT NULL, body TEXT NOT NULL, looked INTEGER NOT NULL,
@@ -35,7 +36,7 @@ def one_line(text: object, most: int) -> str:
 
 def _body(row: dict) -> str:
     return json.dumps({**{k: one_line(row.get("fromName" if k == "name" else k), most) for k, most in FIELDS.items()}, "at": int(row.get("ts") or 0),
-                       "unread": not row.get("seen"), "answered": bool(row.get("answered"))}, ensure_ascii=False)
+                       "unread": not row.get("seen"), "answered": bool(row.get("answered")), MID: str(row.get("mid") or "")}, ensure_ascii=False)
 
 
 def _whole(does):
@@ -66,7 +67,7 @@ class Letters:
         with self.store.lock:
             got = self.db.execute(f"SELECT id, rev, folder, checked, body FROM mail WHERE inst=? AND account=? ORDER BY {order} LIMIT ?",
                                   (inst, account, latest or -1)).fetchall()
-        rows = {id: {**json.loads(body), "id": id, "rev": rev, "ref": id, "folder": folder, "checked": checked} for id, rev, folder, checked, body in got}
+        rows = {id: {**{k: v for k, v in json.loads(body).items() if k != MID}, "id": id, "rev": rev, "ref": id, "folder": folder, "checked": checked} for id, rev, folder, checked, body in got}
         return rows if ids is None else {i: rows[i] for i in ids if i in rows}
 
     def place(self, inst: str, account: str, id: str) -> tuple[str, int, int] | None:
@@ -129,12 +130,17 @@ class Letters:
                         (inst, account, got["validity"], got["uid"]))
 
     @_whole
-    def changed(self, inst: str, asked: list[tuple[str, dict | None]], now: int) -> None:
-        """`(id, its flags)` of each row asked about, None for one its folder no longer holds: that one goes."""
+    def changed(self, inst: str, asked: list[tuple[str, dict | None, tuple, list | None]], now: int) -> None:
+        """`(id, its flags, the place asked about, where it is)` of each row asked about. Its flags are None when that folder no longer holds
+        it: it goes, or follows its mail to where it is. One that was moved while it was asked is in another place, and nothing is said of it."""
         ids, gone = [], []
-        for id, flags in asked:
-            had = self.db.execute("SELECT body FROM mail WHERE id=? AND inst=?", (id, inst)).fetchone()
+        for id, flags, was, there in asked:
+            had = self.db.execute("SELECT body FROM mail WHERE id=? AND inst=? AND (folder, validity, uid)=(?, ?, ?)", (id, inst, *was)).fetchone()
             if not had:
+                continue
+            if flags is None and there:
+                self._put(id, inst, there, now)
+                ids.append(id)
                 continue
             if flags is None:
                 self.db.execute("DELETE FROM mail WHERE id=?", (id,))
@@ -143,6 +149,31 @@ class Letters:
             other = (body := json.loads(had[0])) != (new := {**body, **flags})
             self.db.execute("UPDATE mail SET body=?, rev=rev+?, checked=? WHERE id=?", (json.dumps(new, ensure_ascii=False), other, now, id))
             ids += [id] * other
+        if ids or gone:
+            self._tell(inst, "changed", {"ids": ids, "gone": gone})
+
+    def _put(self, id: str, inst: str, at: list, now: int) -> None:
+        """The row is now of that place. One the mailbox had shown there meanwhile is the same mail: his keeps its id."""
+        self.db.execute("DELETE FROM mail WHERE inst=? AND account=(SELECT account FROM mail WHERE id=?) AND (folder, validity, uid)=(?, ?, ?) AND id!=?",
+                        (inst, id, *at, id))
+        self.db.execute("UPDATE mail SET folder=?, validity=?, uid=?, rev=rev+1, checked=? WHERE id=? AND inst=?", (*at, now, id, inst))
+
+    @_whole
+    def moved(self, inst: str, those: list[tuple[str, list | None, bool | None]], now: int) -> None:
+        """What an order of his did: `(id, where it is now, unread)` of each. With no place it left and nobody knows to where: its row goes."""
+        ids, gone = [], []
+        for id, at, unread in those:
+            got = self.db.execute("SELECT body FROM mail WHERE id=? AND inst=?", (id, inst)).fetchone()
+            if not got:
+                continue
+            if at is None:
+                self.db.execute("DELETE FROM mail WHERE id=?", (id,))
+                gone.append(id)
+                continue
+            self._put(id, inst, at, now)
+            if unread is not None:
+                self.db.execute("UPDATE mail SET body=? WHERE id=?", (json.dumps({**json.loads(got[0]), "unread": unread}, ensure_ascii=False), id))
+            ids.append(id)
         if ids or gone:
             self._tell(inst, "changed", {"ids": ids, "gone": gone})
 

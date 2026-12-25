@@ -45,6 +45,19 @@
         "ids": "Letters"
       }
     },
+    "bin_messages": {
+      "hint": "puts letters in the bin",
+      "fields": {
+        "ids": "Letters"
+      }
+    },
+    "mark_messages": {
+      "hint": "marks letters as read or not read",
+      "fields": {
+        "ids": "Letters",
+        "read": "Read"
+      }
+    },
     "discard_draft": {
       "hint": "throws a draft away"
     }

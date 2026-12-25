@@ -11,7 +11,7 @@ import unicodedata
 from loguru import logger
 
 from widgets._host import schema as S
-from widgets._host.bridge import alarms, asks, before, catalog, doubts, mail, sends, told
+from widgets._host.bridge import alarms, asks, before, catalog, doubts, mail, moves, sends, told
 from widgets._host.folder import MANIFEST, part
 from widgets._host.host import Widget
 from widgets._host.runner import Broken
@@ -56,6 +56,7 @@ class Live:
         self.colls = list(part(self.man, "data", "collections"))
         self.own = [c for c in self.colls if part(self.man, "data", "collections", c).get("source", "own") == "own"]
         self.sending = doubts.sends_by_a_road(self.man)
+        self.back: dict[str, float] = {}                # row → when the bin was found to hold it, and give it back
         self.asked: dict[str, list[str]] = {}           # call → the digests of what its question said
         self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
         with self.lock:
@@ -306,7 +307,9 @@ class Live:
                 return doubts.end(self, action, payload)
             if asks.leaves(self, action):
                 return asks.go(self, action, dict(payload or {}))
-            if action == catalog.UNDO:
+            if moves.changes(self.man, action):
+                got = moves.go(self, action, payload)
+            elif action == catalog.UNDO:
                 got = self.undo(now)
             else:
                 calls, refused = self.calls(asked, payload)
@@ -325,6 +328,10 @@ class Live:
     def undo(self, now: int) -> dict:
         """The last order that changed something here, all of it."""
         act, calls = self.rows.last(self.inner)
+        if calls and (got := moves.undo(self, calls[0])):
+            if got["ok"]:
+                self.widget.undo(calls[0], now)         # it is taken off the list; his mailbox not answering leaves it there
+            return got
         before = self.marked()
         back = [self.widget.undo(c, now) for c in calls]
         if not any(back):
@@ -360,6 +367,9 @@ class Live:
         act = self.man["acts"].get(action)
         if not act or act["effect"] == "read":
             return None
+        if moves.changes(self.man, action):
+            with self.lock:
+                return moves.refused(self, action, payload)
         with self.lock:
             calls, refused = self.calls(asked, payload)
             if refused:
@@ -377,6 +387,9 @@ class Live:
             return action, {**(payload or {}), **({doubts.KEY: ids} if (ids := doubts.meant(self, payload)[0]) else {})}
         if asks.leaves(self, action):
             return action, payload
+        if moves.changes(self.man, action):
+            with self.lock:
+                return action, moves.bound(self, action, payload)
         act = self.man["acts"].get(action)
         key, coll = catalog.id_field(act) if act else ("", "")
         if not key:
@@ -394,11 +407,21 @@ class Live:
     @answers
     def confirm_values(self, action: str, payload: dict) -> dict:
         with self.lock:
+            if moves.changes(self.man, action):
+                return moves.question(self, action, payload)
             return asks.values(self, action, dict(payload or {})) if asks.leaves(self, action) else {}
+
+    @answers
+    def radius(self, action: str, payload: dict) -> int | None:
+        """How much of what it would do could not be undone, for the acts that change his account. Of any other it says nothing."""
+        with self.lock:
+            return moves.radius(self, action, payload) if moves.changes(self.man, action) else None
 
     @answers
     def bound(self, action: str, payload: dict, review: bool = False) -> dict:
         with self.lock:
+            if moves.changes(self.man, action):
+                return moves.bound(self, action, payload)
             return asks.bound(self, action, dict(payload or {}), review) if asks.leaves(self, action) else dict(payload or {})
 
     @answers

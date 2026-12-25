@@ -3296,3 +3296,5 @@ _raise("widgets", 449)  # V2-981-T4: a widget of the contract reads his mailbox 
 _raise("connectors", 61)  # V2-981-T4: a mail goes from the inbox alone: only its number is expunged, its mark is taken back when it could not go, and he hears why
 _raise("connectors", 90)  # V2-981-T4: a connector answers what a part of its own is (`email/road`): who it is for, how it is called, written and looked for
 _raise("widgets", 5)  # V2-981-T4: whoever keeps the parts asks it by its road (`_host/bridge/sends.ROADS`), which each part says
+_raise("connectors", 236)  # V2-981-T4: his mailbox changed by its places (`email/moves`): archived, binned, taken back or marked, each on its own, its end read from the mailbox when the line dies, and one that moved elsewhere found again
+_raise("widgets", 413)  # V2-981-T4: archive, bin and mark by a widget of the contract (`_host/bridge/moves`): parts that reach nobody, asked only when the bin could not give one back, and taken back by the one `undo`

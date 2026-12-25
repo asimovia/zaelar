@@ -138,7 +138,9 @@ class _Imap(socketserver.StreamRequestHandler):
                 if word[4:] == "MOVE" and "MOVE" not in box.can or to.strip('"') not in box.folders:
                     end = "NO cannot"
                 else:
-                    box.put(to.strip('"'), mails[int(uid)][0])
+                    new = box.put(to.strip('"'), mails[int(uid)][0])
+                    if box.says_where and "UIDPLUS" in box.can:
+                        end = f"OK [COPYUID {box.epoch} {uid} {new}] done"
                     if word == "UID MOVE":
                         del mails[int(uid)]
             elif word == "UID STORE":
@@ -164,6 +166,7 @@ class ABox:
         self.folders = {name: {} for name in folders}
         self.unknown = ()                           # who the server takes no mail for
         self.refuses, self.drops = set(), []        # the words of IMAP it says no to, and those at which the line dies, once each
+        self.says_where = True                      # the number a mail has where it was moved to
         self.left, self._uid, self._servers = [], 0, []
         self.epoch, self.asked, self.logins = 7, [], 0          # `epoch`: another one, and every number is of another mail
         self.ports = [self._serve(kind) for kind in (_Imap, _Smtp)]
