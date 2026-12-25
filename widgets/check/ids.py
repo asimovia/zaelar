@@ -32,8 +32,9 @@ from loguru import logger
 #: The payload keys that are a place on a screen, never a row's name.
 PLACES = frozenset({"n", "index"})
 #: What makes an act HIS surface — the only acts `"worker": false` may close (CRIT-K26): a view, the card's own
-#: bookkeeping, or a control of his player (`player`: what sounds on his speaker now — V2-965 P2).
-HIS_SURFACE = ("view", "on", "internal", "player")
+#: bookkeeping, a control of his player (`player`: what sounds on his speaker now — V2-965 P2), or an act worth only by
+#: his word of this moment (`his_word`: a worker has none of it — V2-981).
+HIS_SURFACE = ("view", "on", "internal", "player", "his_word")
 
 
 def _manifest(folder: str) -> dict:

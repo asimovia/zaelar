@@ -16,7 +16,7 @@ from nucleo.workers import exit_gate, exit_risk
 from tests.connectors.unit.email.test_a_mail_of_a_widget_leaves_once_and_he_hears_how_it_went import ANA, BO, MAIL, PILOT, world  # noqa: F401
 from widgets import actions, confirm_gate, validator_protocol
 from widgets._host import outbox as O
-from widgets._host.bridge import asks, catalog, sends
+from widgets._host.bridge import asks, catalog, doubts, sends
 
 
 
@@ -61,6 +61,15 @@ def test_an_act_that_sends_is_a_task_with_one_question_and_an_end_the_core_can_r
         assert actions.classify(spec, act) == actions.ESCALATE and not actions.direct(spec, act, man["actions"])
         assert spec["consent_class"] == "messaging.send_new" and spec["done_when"]["collection"] in man["collections"]
     assert "confirm_q" not in man["actions"]["archive_messages"], "it reaches nobody"
+
+
+def test_an_act_closed_to_a_worker_says_why_it_may_be():
+    from widgets.check import ids
+    man = catalog.manifest(PILOT)
+    assert not [p for p in ids.problems(man, True) if p["rule"] == "worker"]
+    assert all(man["actions"][n]["worker"] is False for n in doubts.ENDS)
+    del man["actions"]["count_as_sent"]["his_word"]
+    assert [p["act"] for p in ids.problems(man, True) if p["rule"] == "worker"] == ["count_as_sent"]
 
 
 def test_his_yes_sends_what_the_question_said_and_nothing_left_before_it(core):

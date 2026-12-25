@@ -39,7 +39,7 @@ def there(inner: str) -> bool:
 def acts(offered: bool) -> dict:
     """As the present core reads an act. With none in doubt they are not offered, and cost nothing in what each turn carries.
     A worker has none of his words of this moment, and nobody reads them for it: one that was told to delete a mail ended one in doubt."""
-    return {n: {"direct": True, "confirm": False, "worker": False, "hint": says, "desc": says.capitalize() + ".", "types": {KEY: "list"},
+    return {n: {"direct": True, "confirm": False, "worker": False, "his_word": True, "hint": says, "desc": says.capitalize() + ".", "types": {KEY: "list"},
                 "payload": {KEY: "optional: the name or the id of each one he named; if he named none, leave it out and the host asks"},
                 "done_when": {"door": "answer", "reads": "the host says which it ended, or which there are"}, **({} if offered else {"row_verb": True})}
             for n, (_, says) in ENDS.items()}
