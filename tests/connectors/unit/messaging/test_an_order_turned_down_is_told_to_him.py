@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from connectors import exit as door
 from connectors.email.service import orders as email
 from connectors.messaging import ingest
 from connectors.telegram.service import outbound as telegram
@@ -66,8 +67,58 @@ def test_whoever_kept_the_mail_says_it_and_nobody_else(said, monkeypatch):
     assert said.failed == [("email", "r1", "account_changed")] and said.told == [] and said.codes == [ingest.OTHER_ACCOUNT]
 
 
+def _with_a_file(tmp_path, monkeypatch, **over):
+    from connectors.messaging.store import media
+    from widgets import store
+    monkeypatch.setattr(store, "data_dir", lambda *a: str(tmp_path))
+    path = tmp_path / "up_a"
+    path.write_bytes(b"approved")
+    return path, {**ORDER, "attachments": [str(path)], "_file_ref": media.attachment_ref([str(path)]), "lane": door.HAND, **over}
+
+
+def _is_told_once(said, platform, label):
+    assert said.failed == [(platform, "r1", "held:attachment_changed")] and said.codes == [ingest.FILE_CHANGED]
+    [line] = said.told
+    assert "Ana Prueba" in line and label in line and "attachment_changed" not in line
+
+
+@pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize("slot", ["_send_inbox", "_reply_inbox"])
+@pytest.mark.parametrize("mod, platform, label", [(whatsapp, "whatsapp", "WhatsApp"), (telegram, "telegram", "Telegram"), (email, "email", "Email")])
+def test_a_file_that_changed_on_the_way_to_the_connector(said, monkeypatch, tmp_path, mod, platform, label, slot, gone):
+    path, order = _with_a_file(tmp_path, monkeypatch, platform=platform)
+    left = []
+    monkeypatch.setattr(door, "_publish", lambda kind, order: left.append(order))
+    monkeypatch.setattr(whatsapp._svc, "_account_id", "mine")
+    assert door.leave(door.SEND if slot == "_send_inbox" else door.REPLY, order)
+    path.unlink() if gone else path.write_bytes(b"another")
+    _drain(monkeypatch, mod, slot, left[0])
+    _is_told_once(said, platform, label)
+
+
+@pytest.mark.parametrize("kind, told", [(door.SEND, 1), (door.REPLY, 1), (door.GROUP, 0)])
+def test_a_file_that_changed_before_the_door(said, monkeypatch, tmp_path, kind, told):
+    from nucleo.events import task_event
+    monkeypatch.setattr(task_event, "told", lambda text, **kw: said.told.append(text) or kinds.append(kw))
+    kinds = []
+    path, order = _with_a_file(tmp_path, monkeypatch, platform="telegram")
+    path.write_bytes(b"another")
+    assert not door.leave(kind, order)
+    assert len(said.failed) == 1 and len(said.told) == told
+    if told:
+        _is_told_once(said, "telegram", "Telegram")
+        assert kinds == [{"kind": "telegram", "ok": False}]
+
+
+def test_the_name_of_a_platform_is_the_one_its_connector_declares(said, monkeypatch):
+    from connectors import catalog
+    monkeypatch.setattr(catalog, "abilities", lambda platform: {"label": "Pigeon Post"} if platform == "telegram" else {})
+    _drain(monkeypatch, telegram, "_send_inbox", {**ORDER, "accountId": "made-up"})
+    assert "Pigeon Post" in said.told[0]
+
+
 def test_the_lines_are_in_both_languages():
     from i18n import langs
     for code in ("es", "en"):
         spec = langs.spec(code)
-        assert all("{name}" in getattr(spec, k) and "{platform}" in getattr(spec, k) for k in ("send_no_account", "send_no_quote"))
+        assert all("{name}" in getattr(spec, k) and "{platform}" in getattr(spec, k) for k in ("send_no_account", "send_no_quote", "send_file_changed"))

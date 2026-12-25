@@ -25,6 +25,8 @@ import ast
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 ENGINE = Path(__file__).resolve().parents[3]
 _SKIP = {".venv", "tests", "node_modules", "__pycache__", ".git", ".meshkore", ".claude", "TMP", "mobile-app"}
 
@@ -38,6 +40,7 @@ QUEUE_CALLS = ("enqueue", "enqueue_reply")
 THE_OUTBOUND_QUEUE = {"_outbound", "outbound", "queue"}
 CLIENT_CALLS = ("send_message", "send_media", "create_group", "leave_group")
 EMITS = ("emit_sync", "publish", "emit")
+HANDOFF = "handoff"                 # `connectors/messaging/calls`: records the call and emits
 EXIT = "connectors/exit.py"
 
 # ── the inventories ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -146,8 +149,9 @@ class _Scan(ast.NodeVisitor):
 
     def visit_Call(self, node: ast.Call) -> None:
         name = _name(node.func)
-        if name in EMITS and node.args:
-            a = node.args[0]
+        at = 0 if name in EMITS else 1 if name == HANDOFF else None       # `calls.handoff(bus, topic, …)` emits it too
+        if at is not None and len(node.args) > at:
+            a = node.args[at]
             if _name(a) in TOPICS or (isinstance(a, ast.Constant) and a.value in TOPICS.values()):
                 self.found["TOPIC"][self._where()] += 1
         if name in QUEUE_CALLS and (_receiver(node.func) in THE_OUTBOUND_QUEUE if isinstance(node.func, ast.Attribute)
@@ -260,9 +264,11 @@ def covers(''')
     assert _diff(got["QUEUE"], QUEUE) == ["NEW  nucleo/errands/mandate.py::_around ×1 (the table says 0)"]
 
 
-def test_a_topic_emitted_by_hand_is_seen():
+@pytest.mark.parametrize("by_hand", ['bus.emit_sync("msg.reply", {})', 'calls.handoff(bus, "msg.reply", {}, "queued")',
+                                     'handoff(bus, ingest.TOPIC_REPLY, {}, "queued")'])
+def test_a_topic_emitted_by_hand_is_seen(by_hand):
     got = _mutated("widgets/mensajeria/owner/handle.py", "from connectors import exit as door\n",
-                   'from connectors import exit as door\nbus.emit_sync("msg.reply", {})\n')
+                   f"from connectors import exit as door\n{by_hand}\n")
     assert _diff(got["TOPIC"], TOPIC) == ["NEW  widgets/mensajeria/owner/handle.py::<module> ×1 (the table says 0)"]
 
 

@@ -52,18 +52,19 @@ def test_the_connector_addresses_the_chat_id_and_never_rebuilds_one_from_the_pho
     from connectors.whatsapp import service as wa
     sent = []
 
-    async def _send(chat_id, text, reply_to=None):
-        sent.append(chat_id)
-        return {"messageId": "wa-1"}
+    async def _send(chat_id, text, reply_to=None, account=""):
+        sent.append((chat_id, account))
+        return {"messageId": "wa-1", "accountId": account}
 
     t = _target("Nerea")
+    monkeypatch.setattr(wa, "_account_id", "an-account")
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest.bus, "emit_sync", lambda topic, payload=None: None)
     monkeypatch.setattr(wa, "_send_inbox", _Inbox({"ref": "s-lid", "platform": "whatsapp", "to": t["to"],
                                                    "chatId": t["chatId"], "name": t["name"], "text": "hola"}))
     monkeypatch.setattr(wa.client, "send_message", _send)
     asyncio.run(wa._drain_sends())
-    assert sent == [LID], sent
+    assert sent == [(LID, "an-account")], sent
 
 
 def test_a_contact_with_only_a_phone_goes_by_that_phone(directory):
