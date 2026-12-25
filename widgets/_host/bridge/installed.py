@@ -96,7 +96,10 @@ class Live:
                 self.widget.deliver(event, now, f"cancelled:{a['id']}:{a['at']}:{a['rev']}", ("_alarms", a["id"]))
             if not cancelled:
                 break
+        was = self.sending and doubts.there(self.inner)
         store.save(self.inner, self.copy(now, jobs))
+        if self.sending and doubts.there(self.inner) != was:
+            __import__("widgets.runtime", fromlist=["x"]).invalidate()      # the acts about them are offered, or no longer
         self.tell(now)
 
     def copy(self, now: int, jobs: dict[str, int]) -> dict:
@@ -323,7 +326,7 @@ class Live:
             return action, payload
         action = self.of(action)
         if self.ends(action):
-            return action, {**(payload or {}), **({doubts.KEY: id} if (id := doubts.meant(self, payload)[0]) else {})}
+            return action, {**(payload or {}), **({doubts.KEY: ids} if (ids := doubts.meant(self, payload)[0]) else {})}
         act = self.man["acts"].get(action)
         key, coll = catalog.id_field(act) if act else ("", "")
         if not key:

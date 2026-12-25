@@ -68,8 +68,8 @@ def manifest(folder: str) -> dict:
     import json
     path = declares(folder)
     if path.endswith(CONTRACT):
-        from widgets._host.bridge import catalog
-        return catalog.manifest(folder)
+        from widgets._host.bridge import catalog, doubts
+        return catalog.manifest(folder, doubts.there(os.path.basename(folder)))
     with open(path or os.path.join(folder, "manifest.json"), encoding="utf-8") as fh:
         return json.load(fh)
 

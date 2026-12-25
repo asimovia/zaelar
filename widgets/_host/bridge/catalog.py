@@ -78,7 +78,8 @@ def stop_act(man: dict) -> str:
     return next((a for a in ("pause", "stop") if a in man["acts"]), "") if S.ACTIVE in part(man, "state") else ""
 
 
-def manifest(folder: str | Path) -> dict:
+def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
+    """As the present core reads one. With nothing `in_doubt`, the acts about it are there and not offered."""
     inner, root = Path(folder).name, Path(folder)
     man = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
     words = packs(root)
@@ -97,7 +98,7 @@ def manifest(folder: str | Path) -> dict:
     if sending:
         if doubts.ENDS.keys() & acts.keys():
             raise Unfit(f"names of the host: {', '.join(sorted(doubts.ENDS.keys() & acts.keys()))}")
-        out.update(doubts.acts(inner))
+        out.update(doubts.acts(in_doubt))
     if stop_act(man):
         out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
                      "done_when": {"door": "answer", "reads": "the host says how many it stopped"}}

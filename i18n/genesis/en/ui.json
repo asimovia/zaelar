@@ -1731,6 +1731,8 @@
  "widgets.host.none_in_doubt": "There is no mail right now that I don't know about.",
  "widgets.host.on_its_way": "I'm sending it again right now: as soon as I know how it ends, I'll tell you.",
  "widgets.host.no_subject": "(no subject)",
+ "widgets.host.count_as_sent": "I count it as sent: {mails}. I don't know whether it arrived, and I'm not sending anything.",
+ "widgets.host.give_up_on_send": "Dropped: {mails}. I won't send it again; if it did leave, that can't be undone.",
  "widgets.host.suspended": "I stopped “{name}”: it failed several times in a row. It does nothing until I start again; what it had to warn you about I will tell you by its name.",
  "widgets.timer.name": "Timer",
  "widgets.youtube.add": "＋ Add",
