@@ -5,6 +5,7 @@ import asyncio
 from loguru import logger
 
 from connectors.email import config
+from connectors.email.mailbox.dispose import CANNOT_MOVE, LEFT_MARKED, NO_BIN
 from connectors.email.mailbox.smtp import Uncertain
 from connectors.messaging import ingest, store
 from connectors.messaging.store.media import sending
@@ -19,6 +20,12 @@ def _tell_the_voice(text: str) -> None:
 def _known_id(r: dict) -> dict:
     """The Message-ID whoever ordered it wrote down before asking for the network, so that it can be looked for later."""
     return {"mid": r["mid"]} if r.get("mid") else {}
+
+
+def _in_words(why: str) -> str:
+    """Why a mail was not taken out of the inbox, as he hears it; '' for a reason that has no line."""
+    from i18n import langs
+    return str(getattr(langs.current_language(), why)) if why in (CANNOT_MOVE, LEFT_MARKED, NO_BIN) else ""
 
 
 def _taken(info) -> dict:
@@ -224,14 +231,14 @@ async def _drain_disposals(mb) -> None:
         else:
             why = "; ".join(dict.fromkeys(lost.values()))
             logger.warning(f"Email: fallo al {label}: {why}")
-            _tell_the_voice(f"[SISTEMA] No se pudo {label} el correo en el buzón real ({why}). "
-                            "Avísale al operador.")
+            for said in dict.fromkeys(lost.values()):
+                _tell_the_voice(_in_words(said) or f"[SISTEMA] No se pudo {label} el correo en el buzón real ({said}). Avísale al operador.")
         from connectors.messaging import group_leave
         for i, key in enumerate(keys):
             if not (ref := key.get("ref")):
                 continue
             if i in lost:
-                ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "disposed": verb}, lost[i])
+                ingest.publish_send_failed({**key, "platform": _svc.PLATFORM, "disposed": verb}, _in_words(lost[i]) or lost[i])
             else:
                 group_leave.publish_chats_gone(_svc.PLATFORM, [key.get("chatId")], ref, disposed=verb,
                                                message_id=key.get("messageId"), account_id=key.get("accountId"))

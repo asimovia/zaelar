@@ -3293,3 +3293,4 @@ _raise("widgets", 337)  # V2-981-T4: what leaves a contract widget is what he wa
 _raise("widgets", 53)  # V2-981-T16: the files of a message are tied when he is asked (`mensajeria/actions/send._with_its_files`), so that one that changes before it leaves is held; and a reply that is held names the person
 _raise("connectors", 133)  # V2-981-T4: a mailbox is read by headers with the epoch its numbers are of (`folders.epoch`, `since`, `names`, `carries`), searched between days and in any script (`search.find_rows`), and says when it may hold something else
 _raise("widgets", 449)  # V2-981-T4: a widget of the contract reads his mailbox and hears what changes in it (`_host/letters`, its rows and what is still to be told; `_host/bridge/mail`, its four reads and its three events)
+_raise("connectors", 61)  # V2-981-T4: a mail goes from the inbox alone: only its number is expunged, its mark is taken back when it could not go, and he hears why

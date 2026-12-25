@@ -16,6 +16,26 @@ class Unlocated(str):
     """A mail whose place in INBOX could not be read (the search failed, or nothing names it): the reason."""
 
 
+#: why a mail was not taken out of INBOX, each with a line he hears (`service/orders`): nothing was touched in the first two
+CANNOT_MOVE, NO_BIN, LEFT_MARKED = "mail_cannot_move", "mail_no_bin", "mail_left_marked"
+
+
+def _can(im) -> set[str]:
+    """What the server says it knows, asked now: many say less before the login, which is what `im.capabilities` holds."""
+    try:
+        st, data = im.capability()
+        if st == "OK" and data and data[0]:
+            return set(data[0].decode("ascii", "replace").upper().split())
+    except Exception:  # noqa: BLE001 — what it said before the login stands
+        pass
+    return {(c.decode() if isinstance(c, bytes) else str(c)).upper() for c in getattr(im, "capabilities", ())}
+
+
+def _msgid(key: dict) -> str:
+    mid = str(key.get("messageId") or "")
+    return str(key.get("msgid") or (mid[4:] if mid.startswith("mid:") else "")).strip()
+
+
 def _header_id(im, uid):
     st, data = im.uid("FETCH", str(uid), "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
     ids = [m for part in data or () if isinstance(part, tuple) for m in
@@ -58,22 +78,55 @@ class _DisposeMixin:
             pass
         return out
 
-    def _dispose_uids(self, im, uids: list[str], folder: str | None) -> set[str]:
-        """Return only confirmed UIDs in this selected INBOX. COPY alone leaves the original in place."""
-        move = folder and any(c in ("MOVE", b"MOVE") for c in getattr(im, "capabilities", ()))
-        quoted = f'"{folder}"' if folder else None
-        confirmed = set()
-        for uid in dict.fromkeys(uids):
+    def _dispose_uids(self, im, uids: dict[str, str], folder: str | None) -> dict[str, str]:
+        """Takes those mails (UID → Message-ID) out of this selected INBOX, one by one, and answers why not for each that stayed ('' when
+        nobody knows). Without MOVE it is marked and only IT is expunged: a plain EXPUNGE would delete for good whatever another client had
+        marked there. So with neither MOVE nor UIDPLUS nothing is copied nor marked."""
+        can = _can(im)
+        move = bool(folder) and "MOVE" in can
+        if not move and "UIDPLUS" not in can:
+            return dict.fromkeys(uids, CANNOT_MOVE)
+        stayed = {}
+        for uid, msgid in uids.items():
+            marked = False
             try:
-                if folder and im.uid("MOVE" if move else "COPY", uid, quoted)[0] != "OK":
+                if folder and im.uid("MOVE" if move else "COPY", uid, f'"{folder}"')[0] != "OK":
+                    stayed[uid] = ""
                     continue
-                if move or im.uid("store", uid, "+FLAGS", "(\\Deleted)")[0] == "OK":
-                    confirmed.add(uid)
+                if move:
+                    continue
+                marked = True                           # it may be, also when the answer does not come
+                if im.uid("STORE", uid, "+FLAGS", "(\\Deleted)")[0] == "OK" and im.uid("EXPUNGE", uid)[0] == "OK":
+                    continue
             except Exception as exc:
                 logger.warning(f"Email: disposal failed ({type(exc).__name__})")
-        if confirmed and not move and im.expunge()[0] != "OK":
-            return set()
-        return confirmed
+            became = self._unmark(im, uid, msgid) if marked else ""
+            if became is not None:                      # else it had gone, and only the answer was lost
+                stayed[uid] = became
+        return stayed
+
+    def _unmark(self, im, uid: str, msgid: str) -> str | None:
+        """Takes back the mark of a mail that was not expunged: left on, the next EXPUNGE of any other client deletes it. By a new login
+        when that connection is dead. '' done, LEFT_MARKED it could not be, None the mail is not there any more."""
+        try:
+            if im.uid("STORE", uid, "-FLAGS", "(\\Deleted)")[0] == "OK":
+                return ""
+        except Exception:  # noqa: BLE001 — by another one
+            pass
+        other = None
+        try:
+            other = self._login()
+            if other.select("INBOX")[0] != "OK":
+                return LEFT_MARKED
+            there = _found(other, msgid)
+            if uid not in there:
+                return LEFT_MARKED if there else None   # another number: nothing here says which one bears the mark
+            return "" if other.uid("STORE", uid, "-FLAGS", "(\\Deleted)")[0] == "OK" else LEFT_MARKED
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"Email: a mail that stayed could not be unmarked ({type(exc).__name__})")
+            return LEFT_MARKED
+        finally:
+            _logout(other)
 
     def _destination(self, im, kind):
         """Gmail archives by removing the INBOX label. Other archives require a destination."""
@@ -97,15 +150,17 @@ class _DisposeMixin:
             dest = self._destination(im, kind)
             if dest == "":
                 return [(False, "el buzón no tiene carpeta de archivo")] * len(keys)
+            if kind == "trash" and not dest:            # he was asked about a bin: with none, it would be gone for good
+                return [(False, NO_BIN)] * len(keys)
             if im.select("INBOX")[0] != "OK":
                 raise OSError("INBOX unavailable")
             account = account_ref("email", self.address)
             uids = [self._uid_in_inbox(im, k) if isinstance(k, dict) and account and k.get("accountId") == account
                     else Unlocated("account changed") for k in keys]
             found = [u for u in uids if u and not isinstance(u, Unlocated)]
-            moved = self._dispose_uids(im, found, dest) if found else set()
+            stayed = self._dispose_uids(im, {u: _msgid(k) for u, k in zip(uids, keys) if u in found}, dest)
             why = "no pude archivar" if kind == "archive" else "no pude borrar"
-            return [(True, dest or kind) if u in moved else (False, why) for u in uids]
+            return [(True, dest or kind) if u in found and u not in stayed else (False, stayed.get(u) or why) for u in uids]
         except Exception as exc:
             return [(False, str(exc))] * len(keys)
         finally:
@@ -114,8 +169,7 @@ class _DisposeMixin:
     @staticmethod
     def _uid_in_inbox(im, key: dict) -> str | None:
         """Resolve an exact RFC Message-ID in selected INBOX. None means absent, Unlocated means unsafe."""
-        mid = str(key.get("messageId") or "")
-        msgid = str(key.get("msgid") or (mid[4:] if mid.startswith("mid:") else "")).strip()
+        mid, msgid = str(key.get("messageId") or ""), _msgid(key)
         # Without a stored UIDVALIDITY the same UID can name a different mail after a mailbox rebuild.
         if not re.fullmatch(r'<[^<>"\\\s]+>', msgid):
             return Unlocated("invalid Message-ID")
@@ -223,7 +277,7 @@ class _DisposeMixin:
             uids = _found(im, msgid)
             if len(uids) != 1:
                 return False, "several in the bin" if uids else "not in the bin"
-            can = {c.decode() if isinstance(c, bytes) else c for c in getattr(im, "capabilities", ())}
+            can = _can(im)
             if im.uid("MOVE" if "MOVE" in can else "COPY", uids[0], '"INBOX"')[0] != "OK":
                 return False, "the mailbox refused it"
             if "MOVE" not in can and "UIDPLUS" in can and im.uid("STORE", uids[0], "+FLAGS", "(\\Deleted)")[0] == "OK":

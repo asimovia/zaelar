@@ -74,7 +74,7 @@ class _Imap(socketserver.StreamRequestHandler):
         self.wfile.write(line.encode() + b"\r\n")
 
     def handle(self):
-        box, at = self.server.box, "INBOX"
+        box, at, known = self.server.box, "INBOX", False
         self.say("* OK here")
         while line := self.rfile.readline().decode().strip():
             tag, word, *rest = line.split(None, 2)
@@ -83,8 +83,15 @@ class _Imap(socketserver.StreamRequestHandler):
                 word, _, rest = rest.partition(" ")
                 word = "UID " + word.upper()
             mails = box.folders.get(at, {})
-            if word == "CAPABILITY":
-                self.say("* CAPABILITY IMAP4REV1 " + " ".join(box.can))
+            if word in box.drops:                       # the line dies as it is asked for this
+                box.drops.remove(word)
+                return
+            if word in box.refuses or word == "UID EXPUNGE" and "UIDPLUS" not in box.can or word == "UID MOVE" and "MOVE" not in box.can:
+                end = "NO not that"
+            elif word == "CAPABILITY":                  # a real one says less to who is not in yet
+                self.say("* CAPABILITY IMAP4REV1 " + " ".join(box.can * known))
+            elif word == "LOGIN":
+                known = True
             elif word == "LIST":
                 for name, flag in box.special.items():
                     self.say(f'* LIST ({flag}) "/" "{name}"')
@@ -135,10 +142,15 @@ class _Imap(socketserver.StreamRequestHandler):
                     if word == "UID MOVE":
                         del mails[int(uid)]
             elif word == "UID STORE":
-                mails[int(rest.split()[0])][1].add("\\Deleted")
+                uid, how, what = rest.split(None, 2)
+                if int(uid) in mails:
+                    flags = mails[int(uid)][1]
+                    (flags.update if how[0] == "+" else flags.difference_update)(what.strip("()").split())
             elif word in ("EXPUNGE", "UID EXPUNGE"):
                 for uid in [u for u, (_, flags) in mails.items() if "\\Deleted" in flags and (word == "EXPUNGE" or str(u) == rest)]:
                     del mails[uid]
+                if "after " + word in box.drops:        # or once it was done
+                    return box.drops.remove("after " + word)
             self.say(f"{tag} {end}")
             if word == "LOGOUT":
                 return
@@ -151,6 +163,7 @@ class ABox:
         self.special, self.can, self.cut, self.says, self.keeps_sent = dict(folders), can, "", "", True
         self.folders = {name: {} for name in folders}
         self.unknown = ()                           # who the server takes no mail for
+        self.refuses, self.drops = set(), []        # the words of IMAP it says no to, and those at which the line dies, once each
         self.left, self._uid, self._servers = [], 0, []
         self.epoch, self.asked, self.logins = 7, [], 0          # `epoch`: another one, and every number is of another mail
         self.ports = [self._serve(kind) for kind in (_Imap, _Smtp)]

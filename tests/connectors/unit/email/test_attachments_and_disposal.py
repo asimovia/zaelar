@@ -94,7 +94,7 @@ def _key():
 
 def _mb(fake):
     mb = mailbox.Mailbox("a@b.com", "pw", "imap.x", 993, "smtp.x", 587)
-    mb._imap = lambda: fake     # no network in a unit test, ever
+    mb._imap = mb._login = lambda: fake     # no network in a unit test, ever
     return mb
 
 
@@ -108,12 +108,12 @@ def test_archive_moves_to_the_special_use_archive_folder():
 
 def test_gmail_archives_by_expunging_from_inbox_label_removal():
     fake = _FakeImap(['(\\HasNoChildren \\All) "/" "[Gmail]/Todos"',
-                      '(\\HasNoChildren \\Trash) "/" "[Gmail]/Papelera"'])
+                      '(\\HasNoChildren \\Trash) "/" "[Gmail]/Papelera"'], caps=("MOVE", "UIDPLUS"))
     ok, why = _mb(fake).archive([_key()])
     assert ok
     assert not any(c[1] == "MOVE" for c in fake.calls if c[0] == "uid"), "Gmail: no MOVE — expunge IS archive"
-    assert ("uid", "store", "10", "+FLAGS", "(\\Deleted)") in fake.calls
-    assert ("expunge",) in fake.calls
+    assert ("uid", "STORE", "10", "+FLAGS", "(\\Deleted)") in fake.calls
+    assert ("uid", "EXPUNGE", "10") in fake.calls and ("expunge",) not in fake.calls, "that one and no other"
 
 
 def test_trash_moves_to_the_special_use_trash_folder():
@@ -124,11 +124,11 @@ def test_trash_moves_to_the_special_use_trash_folder():
 
 
 def test_without_move_capability_trash_falls_back_to_copy_plus_deleted():
-    fake = _FakeImap(['(\\HasNoChildren \\Trash) "/" "Trash"'], caps=("IMAP4REV1",))
+    fake = _FakeImap(['(\\HasNoChildren \\Trash) "/" "Trash"'], caps=("IMAP4REV1", "UIDPLUS"))
     ok, _ = _mb(fake).trash([_key()])
     assert ok
     assert ("uid", "COPY", "10", '"Trash"') in fake.calls
-    assert ("uid", "store", "10", "+FLAGS", "(\\Deleted)") in fake.calls
+    assert ("uid", "STORE", "10", "+FLAGS", "(\\Deleted)") in fake.calls
 
 
 def test_a_mailbox_with_no_archive_anywhere_says_so_instead_of_deleting():
@@ -141,12 +141,10 @@ def test_a_mailbox_with_no_archive_anywhere_says_so_instead_of_deleting():
 
 
 def test_copy_needs_both_store_and_expunge_to_confirm_disposal():
-    for refused in ("COPY", "store", "expunge"):
-        fake = _FakeImap(['(\\Trash) "/" "Trash"'], caps=())
+    for refused in ("COPY", "STORE", "EXPUNGE"):
+        fake = _FakeImap(['(\\Trash) "/" "Trash"'], caps=("UIDPLUS",))
         uid = fake.uid
         fake.uid = lambda *args: ("NO", []) if args[0] == refused else uid(*args)
-        if refused == "expunge":
-            fake.expunge = lambda: ("NO", [])
         assert not _mb(fake).trash([_key()])[0]
         assert ("expunge",) not in fake.calls
 
