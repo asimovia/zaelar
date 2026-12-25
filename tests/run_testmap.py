@@ -3974,6 +3974,9 @@ DOMAINS: list[dict] = [
         {"id": "2.149", "title": "A free-text mail question is ranked by the sender it names",
             "ch": UNIT,
             "paths": ["tests/connectors/unit/messaging/test_a_question_is_ranked_by_the_name_it_carries.py"]},
+        # V2-981-T16 — disarmed 2026-12-25 (each line named in the PR) → red
+        {"id": "2.2011", "title": "The file that leaves is the one he said yes to (V2-981-T16): the files of a send, a batch, a forward, a draft, the app's own Send for later and a new group are tied when he is asked, and one that changed, went, came later or could not be read then does not leave and he is told once by the name of the person; a message that comes in meanwhile stops nothing",
+            "ch": UNIT, "paths": ["tests/connectors/unit/messaging/test_the_file_that_leaves_is_the_one_he_said_yes_to.py"]},
         {"id": "2.148", "title": "A calendar question about a period is answered day by day",
             "ch": UNIT,
             "paths": ["tests/browser/unit/agenda/test_a_period_is_read_day_by_day.py"]},

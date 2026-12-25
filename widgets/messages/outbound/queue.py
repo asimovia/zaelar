@@ -29,6 +29,7 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
     db.setdefault("pending_reply", []).append({
         "platform": target.get("platform"), "chatId": target.get("chatId"),
         "to": target.get("senderId") or target.get("chatId"),
+        "name": _name_of(db, target),         # who it is for, as he hears it if it does not leave
         "messageId": target.get("messageId"), "subject": target.get("subject", ""),
         **{k: target[k] for k in ("accountId", "references") if target.get(k)},
         "msgid": target.get("msgid", ""), "text": text,
@@ -46,6 +47,13 @@ def enqueue_reply(db: dict, target: dict, text: str, cc: list | None = None,
     if target.get("messageId") is not None:
         db.setdefault("pending_read", []).append(_d._key(target))
         db["items"] = [it for it in db.get("items", []) if it is not target]
+
+
+def _name_of(db: dict, target: dict) -> str:
+    from widgets.chat_names import name_of
+    plat, cid = str(target.get("platform") or ""), str(target.get("chatId") or "")
+    row = (((db.get("chat_index") or {}).get(plat) or {}).get("rows") or {}).get(cid) or {}
+    return name_of(plat, cid, str(row.get("name") or target.get("from") or ""))
 
 
 def ref_for(payload: dict | None) -> str:

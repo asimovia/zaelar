@@ -4,10 +4,12 @@ Every module-level name of `data` is read through it (`_d.<name>`), so a patch o
 """
 from __future__ import annotations
 
+from loguru import logger
+
 from .. import data as _d
 from widgets.contract import ORDER_REF
 from ..words import say as _say
-from .replies import (attachments, changed, delivery, draft_part, file_proof, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
+from .replies import (FILES, UNREAD, attachments, changed, delivery, draft_part, file_proof, files_asked, _NO_TARGET_FOR_THE_MODEL, _no_reply_say, _no_reply_target,  # noqa: F401 — read here
                       reply_parts, replies_shown, send_parts, sends_shown, who_of)
 
 
@@ -206,12 +208,13 @@ def _draft_part(db, draft, text):
 
 
 def bound(action: str, payload: dict, *, review=False) -> dict:
-    """Bind the call to its current mail or, for a reviewed exit, to the complete delivery."""
+    """Bind the call to its current mail, to the files it carries or, for a reviewed exit, to the complete delivery."""
     if action == "trash":
         from .fetch import bound_mail
         return bound_mail(dict(payload or {}))
     if not review:
-        return dict(payload or {})
+        return _with_its_files(action, dict(payload or {}))
+    payload = {k: v for k, v in payload.items() if k != FILES}      # the whole delivery says them, as they are now
     if action in ("send_to", "forward", "reply", "send_draft"):
         return {**payload, "_delivery": _send_delivery(action, payload)}
     from .. import group_edit
@@ -238,6 +241,30 @@ def bound(action: str, payload: dict, *, review=False) -> dict:
     if members is not None and (not members or any(not (m.get("to") or m.get("chatId")) for m in members)):
         raise ValueError("unresolved member")
     return {**payload, "_delivery": replies.fingerprint(targets, paths)}
+
+
+def _with_its_files(action: str, payload: dict) -> dict:
+    """The call his yes runs, with the files as they are when he is asked. Only the files: a message that comes in while he answers
+    changes nothing of what he said yes to."""
+    if FILES in payload or "_delivery" in payload:
+        return payload
+    names = list(dict.fromkeys(payload.get("files") or []))
+    try:
+        if action in ("send_to", "forward"):
+            call = {**(_forward_call(payload) if action == "forward" else payload), "files": names}
+            if not names and "attach_from" not in call:
+                return {**payload, FILES: files_asked([], 0)}
+            paths, refused = attachments(_d.load_db(), call, review=True)
+            return {**payload, FILES: UNREAD if refused else files_asked(paths, 1)}
+        if action == "send_draft" and not _card_send_of(payload):
+            _, draft, _, paths, _ = draft_named(_d.load_db(), payload)
+            return {**payload, FILES: files_asked(paths, len(set(draft.get("files") or [])))}
+        if action in ("send_draft", "create_group"):
+            return {**payload, FILES: files_asked(_d._media.local_paths(_d.store.data_dir(_d.WIDGET_ID), names), len(names))}
+    except Exception as e:  # noqa: BLE001 — who asks goes on with the call as it was: it says itself that it is not tied
+        logger.warning(f"messaging: the files of {action} could not be read ({type(e).__name__})")
+        return {**payload, FILES: UNREAD}
+    return payload
 
 
 def _send_delivery(action, payload):
@@ -302,13 +329,13 @@ def _a_send_draft(action, payload, typed: bool = False) -> dict:
     try:
         if stored.get("new"):
             order = _d._outbound.enqueue(db, stored, text, subject=str(stored.get("subject") or ""), ref=ref,
-                                         attachments=files, typed=typed, **file_proof(payload))      # the draft screen's own button: his to repeat
+                                         attachments=files, typed=typed, **file_proof(payload, files))      # the draft screen's own button: his to repeat
             _d._drafts.forget(db, draft.get("key") or key)
             _d.store.save(_d.WIDGET_ID, db)
             return {"ok": True, "to": stored.get("name") or stored.get("to"), "text": text, "ref": order.get("ref"),
                     "attachments": len(files), **({"already_sent": True} if order.get("already_sent") else {})}
         cc = part["cc"]
-        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed, **file_proof(payload))
+        _d._outbound.enqueue_reply(db, target, text, cc=cc, attachments=files, ref=ref, typed=typed, **file_proof(payload, files))
     except _d._outbound.Held as held:          # held at the exit: nothing left, the draft stays with his text
         return _held(db, ref, stored, text, held.why, held.fact)
     _d._drafts.forget(db, draft.get("key") or key)
@@ -374,7 +401,7 @@ def _queue(db: dict, t: dict, part: dict, payload: dict, atts: list, ref: str, *
     return _d._outbound.enqueue(db, t, part.get("text"), subject=str(part.get("subject") or ""), attachments=atts,
                                 objective=str(payload.get("objective") or ""), playbook=str(payload.get("playbook") or ""),
                                 not_before=not_before, ref=ref,
-                                **file_proof(payload))
+                                **file_proof(payload, atts))
 
 
 def _send_many(db: dict, payload: dict, parts: list, atts: list) -> dict:
@@ -405,7 +432,7 @@ def _forward_call(payload) -> dict:
     return {"contact": payload.get("contact") or payload.get("to"),
             **({"channel": channel} if channel else {}),
             "text": text, "subject": subj, "attach_from": src,
-            **{k: v for k, v in payload.items() if k in (ORDER_REF, "_delivery")}}
+            **{k: v for k, v in payload.items() if k in (ORDER_REF, "_delivery", FILES)}}
 
 
 def _a_forward(action, payload) -> dict:
