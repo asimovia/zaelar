@@ -190,7 +190,7 @@ def test_a_mailbox_that_is_away_a_whole_day_does_not_leave_him_without_the_quest
     for _ in range(20):
         sends.look([world.live])
         world.clock += sends.LOOKS[-1]
-    assert len(world.heard) == 2 and "Sent" not in world.heard[1] and "Shall I count it as sent" in world.heard[1]
+    assert len(world.heard) == 2 and "Sent" not in world.heard[1] and "that I count it as sent" in world.heard[1]
 
 
 @pytest.mark.parametrize("late, state, says", [("taken", O.ACCEPTED, "did leave"), ("some", O.ACCEPTED, "The server refused bo@"), ("refused", O.REJECTED, "did not leave")])
@@ -278,7 +278,7 @@ def test_one_that_is_not_in_sent_stays_unknown_and_is_looked_for_so_many_times(w
     for _ in range(12):
         world.beat(sends.LOOKS[-1])
     assert len(looks) == len(sends.LOOKS) and world.state(id) == O.UNCERTAIN
-    assert world.heard[1:] == [f"I still don't find in Sent the mail “hello” to {ANA}: I don't know what became of it. Shall I count it as sent, drop it, or send it again? It could arrive twice."]
+    assert world.heard[1:] == [f"I still don't find in Sent the mail “hello” to {ANA}: I don't know what became of it. Which do you want: that I count it as sent, drop it, or send it again? It could arrive twice."]
 
 
 def test_a_look_with_no_mailbox_is_not_one_and_it_is_looked_for_when_it_is_back(world, monkeypatch):
@@ -419,7 +419,7 @@ def test_several_that_nobody_knows_about_are_one_sentence_at_first_and_at_the_en
     assert "“mail 0”" in world.heard[0] and "“mail 2”" in world.heard[0] and "(+2)" in world.heard[0]
     for _ in range(9):
         world.beat(sends.LOOKS[-1])
-    assert len(world.heard) == 2 and "don't find in Sent" in world.heard[1] and "Tell me of each" in world.heard[1] and "(+2)" in world.heard[1]
+    assert len(world.heard) == 2 and "don't find in Sent" in world.heard[1] and "Tell me for each" in world.heard[1] and "(+2)" in world.heard[1]
 
 
 def test_he_is_asked_once_whoever_goes_on_and_nothing_if_it_was_settled_before(world, monkeypatch):
@@ -447,7 +447,7 @@ def test_he_is_not_offered_to_send_again_what_was_sent_again(world):
     assert world.state(new) == O.UNCERTAIN
     for _ in range(15):
         world.beat(sends.LOOKS[-1])
-    assert world.heard[-1].endswith("Shall I count it as sent, or drop it?") and sum("Shall I" in h for h in world.heard) == 1
+    assert world.heard[-1].endswith("Which do you want: that I count it as sent, or drop it?") and sum("Which do you want" in h for h in world.heard) == 1
 
 
 def test_what_somebody_wrote_is_one_short_line_in_what_he_hears(world):

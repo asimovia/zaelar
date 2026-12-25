@@ -257,10 +257,10 @@ def _words(live, it: dict, say: str) -> str:
     return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=_short(it["part"]["subject"]), why=why)
 
 
-def _mails(live, those: list[dict]) -> str:
+def _mails(live, those: list[dict], most: int = 3) -> str:
     """Each by its subject and who it is for, the first few."""
-    some = [live.in_words("a_mail", what=_short(it["part"]["subject"]), who=_few(_who(it))) for it in those[:3]]
-    return "; ".join(some) + (f" (+{len(those) - 3})" if len(those) > 3 else "")
+    some = [live.in_words("a_mail", what=_short(it["part"]["subject"]), who=_few(_who(it))) for it in those[:most]]
+    return "; ".join(some) + (f" (+{len(those) - most})" if len(those) > most else "")
 
 
 def _who(it: dict) -> list[str]:
