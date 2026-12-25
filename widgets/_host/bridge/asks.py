@@ -1,0 +1,220 @@
+"""His yes for what leaves: the one question about it, in the words of the host, and what that yes sends, which is what he was shown.
+
+The core asks and holds the call. When it asks, each part is written down and the call held names it by its id and its digest (`bound`);
+his yes runs that call, and nothing else leaves by it. The end is read from the row of the order in `outbox`.
+"""
+from __future__ import annotations
+
+import json
+
+from connectors import exit as door
+from widgets._host import catalog, outbox as O
+from widgets._host.bridge import doubts, sends
+from widgets._host.folder import part
+
+SHOWN = "_shown"                        # in the call his yes runs: `[id, digest]` of each part. No model is ever given a digest
+ORDERS = "outbox"                       # the collection the core reads the end of an order from, by its `ref`
+KEPT = 10                               # orders in the copy the core reads
+AGAIN = "send_again"
+SAYS = "sends again, once, something nobody knows whether it left: it may arrive twice; one at a time"
+#: its kind before he was told that it may arrive twice: no rule of his was made for that, so none lets it go unasked
+UNTOLD = "messaging.send_again@"
+
+
+def leaves(live, action: str) -> bool:
+    act = live.man["acts"].get(action) or {}
+    return live.sending and (action == AGAIN or act.get("effect") == "send" and doubts.road(act) in sends.ROADS)
+
+
+def spec(inner: str, kind: str) -> dict:
+    """What the present core reads of an act that leaves: a worker's task, with one question, that ends when its order was taken."""
+    return {"direct": False, "effects": ["external.send"], "consent_class": kind.partition("@")[0], "confirm_q": "{ask}",
+            "done_when": {"widget": inner, "collection": ORDERS, "where": {"state": "sent"}, "expect": "added"}}
+
+
+def again(inner: str, kind: str, offered: bool) -> dict:
+    return {**spec(inner, kind), "hint": SAYS, "desc": SAYS.capitalize() + ".",
+            "payload": {doubts.KEY: "optional: the name or the id of the one he named; if he named none, leave it out and the host asks"},
+            **({} if offered else {"row_verb": True})}
+
+
+COLLECTION = {"id": "ref", "label": "what", "ops": ["list"], "fields": {"what": "its subject", "who": "who it is for", "state": "queued | sent | failed | unconfirmed",
+                                                                         "reason": "why it did not leave", "at": "seconds since 1970"}}
+
+
+def orders(live) -> list[dict]:
+    """The last orders he said yes to, each with how it stands. One that ended by his word is still not known to have arrived."""
+    by: dict[str, list[dict]] = {}
+    for it in live.rows.outbox.of(live.inner):
+        if it["state"] != O.PREPARED and (it["state"] != O.CANCELLED or it["error"]):
+            by.setdefault(it["ord"], []).append(it)
+    return [_order(live, ref, its) for ref, its in list(by.items())[-KEPT:]]
+
+
+def _order(live, ref: str, its: list[dict]) -> dict:
+    states = {_stands(it) for it in its}
+    why = next((it["error"] for it in its if _stands(it) == "failed"), "")
+    return {"ref": ref, "what": sends._short(its[0]["part"]["subject"]), "who": sends._few([a for it in its for a in sends._who(it)]), "at": its[0]["at"],
+            "state": next(s for s in ("queued", "failed", "unconfirmed", "sent") if s in states), "reason": live.in_words(f"why_{why}") if why in sends.WHY else ""}
+
+
+def _stands(it: dict) -> str:
+    if it["state"] in (O.RESERVED, O.RECORDED):
+        return "queued"
+    if it["state"] in (O.UNCERTAIN, O.ENDED):
+        return "unconfirmed"
+    return "failed" if it["state"] in (O.REJECTED, O.CANCELLED) and it["error"] != O.NOT_NEEDED else "sent"
+
+
+# ── before he is asked ───────────────────────────────────────────────────────────────────────────────────────────────
+
+def would(live, action: str, payload: dict) -> tuple[list[dict], dict | None]:
+    """What would leave by this call, each `{id, op, part, digest}`, or why nothing would: then he is not asked for nothing."""
+    those, refused = _shown(live, action, payload) if SHOWN in payload else _one(live, payload) if action == AGAIN else _new(live, action, payload)
+    if refused:
+        return [], refused
+    if why := next((w for it in those if (w := sends.cannot(live, it["part"]))), ""):
+        return [], {"ok": False, "error": why, "message": live.in_words(f"why_{why}")}
+    return those, None
+
+
+def _new(live, action: str, payload: dict) -> tuple[list[dict], dict | None]:
+    calls, refused = live.calls(action, payload)
+    if refused:
+        return [], refused
+    got = live.widget.trial(action, calls[0], live.now())[0]
+    if "send" not in got:
+        return [], live.said(got)
+    parts, refused = sends.shaped(live, action, got["send"])
+    return [{"id": "", "op": op, "part": body, "digest": O.digest(op, body)} for op, body in parts], refused and live.said(refused)
+
+
+def _one(live, payload: dict) -> tuple[list[dict], dict | None]:
+    """The one in doubt he wants again."""
+    ids, refused = doubts.meant(live, payload)
+    if refused:
+        return [], refused
+    if len(ids) > 1:
+        return [], live.which(doubts.OUTBOX, [r for r in doubts.rows(live) if r["id"] in ids], True)
+    return _may_again(live, live.rows.outbox.read(ids[0]))
+
+
+def _may_again(live, it: dict) -> tuple[list[dict], dict | None]:
+    if it["state"] != O.UNCERTAIN:                      # it was found in Sent, or ended, between his order and his yes
+        no = "sent_not_again" if it["state"] == O.ACCEPTED else "none_in_doubt"
+        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends._short(it["part"]["subject"]), who=sends._few(sends._who(it)))}
+    if not doubts.once_more(live, it):
+        no = "on_its_way" if sends._repeated(live, it, O.RECORDED) else "only_once"
+        return [], {"ok": False, "error": no, "message": live.in_words(no)}
+    from nucleo import consent
+    if consent.class_policy(_kind(it["op"])) == "never":    # his rule against sending is one against sending it twice
+        return [], {"ok": False, "error": "held", "message": live.in_words("why_held")}
+    return [it], None
+
+
+def _shown(live, action: str, payload: dict) -> tuple[list[dict], dict | None]:
+    """What he was shown, as long as it is still that. One in doubt was shown to be sent again."""
+    those = [(live.rows.outbox.read(str(id)), digest) for id, digest in payload[SHOWN]]
+    if not those or any(not it or it["inst"] != live.inner or it["digest"] != digest for it, digest in those):
+        return [], _changed(live)
+    its = [it for it, _ in those]
+    if action == AGAIN:
+        return _may_again(live, its[0])
+    return (its, None) if all(it["state"] == O.PREPARED for it in its) else ([], _changed(live))
+
+
+def _changed(live) -> dict:
+    return {"ok": False, "error": "not_as_shown", "message": live.in_words("not_as_shown")}
+
+
+def _kind(op: str) -> str:
+    return next(catalog.CONNECTORS[f]["sends"][o]["kind"] for f, o in sends.ROADS if o == op)
+
+
+def _told(live, it: dict) -> bool:
+    """He was asked about it, and that question says it may arrive twice."""
+    return it["looks"] > len(sends.LOOKS)
+
+
+def kind(live, action: str, payload: dict) -> str:
+    """The name his standing rules hang on: the connector's own."""
+    those, _ = would(live, action, payload)
+    own = _kind(those[0]["op"]) if those else catalog.CONNECTORS["email"]["sends"]["send"]["kind"]
+    return own if action != AGAIN or those and _told(live, those[0]) else UNTOLD + own.partition("@")[2]
+
+
+def values(live, action: str, payload: dict) -> dict:
+    """The one question, whole, and who it reaches; nothing when nothing would leave. What it says is what `bound` ties his yes to."""
+    those, refused = would(live, action, payload)
+    live.asked[_call(live, action, payload)] = [it["digest"] for it in those]
+    while len(live.asked) > KEPT:
+        live.asked.pop(next(iter(live.asked)))
+    if refused:
+        return {}
+    who = [a for it in those for a in sends._who(it)]
+    if action == AGAIN:
+        ask = live.in_words("ask_again", mails=sends._mails(live, those))
+    else:
+        ask = live.in_words("ask_send" if len(those) == 1 else "ask_send_each", mails="; ".join(_says(live, it) for it in those))
+    return {"ask": ask, "who": ", ".join(who), "text": "\n".join(it["part"]["body"] for it in those)}
+
+
+def _call(live, action: str, payload: dict) -> str:
+    """One call by its own fields, without what the core adds to it on its way."""
+    names = [doubts.KEY] if action == AGAIN else live.man["acts"][action].get("in", {})
+    return json.dumps([action, {n: payload.get(n) for n in names}], sort_keys=True, default=str)
+
+
+def _says(live, it: dict) -> str:
+    """One mail as he is asked about it: everybody it reaches, its files by name, and how it begins."""
+    from widgets.confirm_gate import SPOKEN_TEXT
+    body, text = it["part"], " ".join(it["part"]["body"].split())
+    names = [live.rows.blobs.handle(live.inner, b)["name"] for b in body["files"] or []]
+    said = live.in_words("a_mail_says", what=sends._short(body["subject"]) or live.in_words("no_subject"), who=", ".join(map(sends._short, body["to"])),
+                         text=text[:SPOKEN_TEXT] + "…" * (len(text) > SPOKEN_TEXT))
+    copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, body["cc"]))) if body["cc"] else ""
+    return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "")
+
+
+def bound(live, action: str, payload: dict, review: bool = False) -> dict:
+    """The call his yes will run. A `review` keeps nothing: it only wants to know what would leave."""
+    if SHOWN in payload:
+        return payload
+    those, refused = would(live, action, payload)
+    if refused:
+        if review:
+            raise ValueError(refused["error"])
+        return payload
+    if review:
+        return {**payload, "_delivery": [it["digest"] for it in those]}
+    asked = live.asked.get(_call(live, action, payload), [])                                  # had it changed since the question, his yes would be for something else
+    ids = [it["id"] for it in those] if action == AGAIN else sends.prepare(live, action, live.calls(action, payload)[0][0], live.rows.mint())[0]
+    return {**payload, SHOWN: [list(p) for p in zip(ids, asked)] if len(ids) == len(asked) else []}
+
+
+# ── his yes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def go(live, action: str, payload: dict) -> dict:
+    """What he was shown leaves, once. With no question before it, because his own rule lets it go, it is prepared here."""
+    lane = door.stamped(payload.get("_lane"))
+    if why := door.check(f"{live.inner}:{action}", lane):
+        return {"ok": False, "error": "held", "held": why, "message": live.in_words("why_held")}
+    those, refused = would(live, action, payload)
+    if refused:
+        return refused
+    box, now, order = live.rows.outbox, live.now(), live.rows.mint()
+    if action == AGAIN:
+        if SHOWN not in payload and not _told(live, those[0]):
+            return {"ok": False, "error": "not_told", "message": live.in_words("ask_again", mails=sends._mails(live, those))}
+        ids = [box.again(those[0]["id"], order, now)]
+    elif SHOWN in payload:
+        ids = [it["id"] for it in those]
+    else:
+        ids, got = sends.prepare(live, action, live.calls(action, payload)[0][0], order)
+        if not ids:
+            return live.said(got)
+    whys = [sends.leave(live, id, lane, in_task=True) if box.reserve(id, it["digest"], now) else "not_waiting" for id, it in zip(ids, those)]
+    if all(whys):
+        return {"ok": False, "error": whys[0], "message": live.in_words(f"why_{whys[0]}" if whys[0] in sends.WHY else "not_as_shown")}
+    live.settle()
+    return {"ok": True, "ref": box.read(ids[0])["ord"], "n": whys.count(""), "did": "handed to his mail server; whether it left is known when it answers"}

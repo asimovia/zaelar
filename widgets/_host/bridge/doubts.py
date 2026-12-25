@@ -16,9 +16,18 @@ ENDS = {"count_as_sent": (True, "he counts as sent something nobody knows whethe
         "discard_unconfirmed": (False, "he gives up on something nobody knows whether it left: it is not sent again, nor taken back; it deletes nothing")}
 
 
+def road(act: dict) -> tuple[str, str]:
+    to = act.get("to")
+    return (to.get("connector", ""), to.get("op", "")) if isinstance(to, dict) else ("", "")
+
+
 def sends_by_a_road(man: dict) -> bool:
-    return any(a.get("effect") == "send" and (a["to"].get("connector"), a["to"].get("op")) in sends.ROADS
-               for a in man["acts"].values() if isinstance(a.get("to"), dict))
+    return any(a.get("effect") == "send" and road(a) in sends.ROADS for a in man["acts"].values())
+
+
+def once_more(live, it: dict) -> bool:
+    """It may still be sent again: that is done once."""
+    return not it["again"] and not sends._repeated(live, it, O.PREPARED, O.RESERVED, O.RECORDED, O.UNCERTAIN, O.ENDED, O.ACCEPTED)
 
 
 def there(inner: str) -> bool:
@@ -38,7 +47,7 @@ def acts(offered: bool) -> dict:
 
 def classes(change: str) -> dict:
     """A change of what is his: the present core reads his words before it runs one."""
-    return {n: {"class": change, "collection": OUTBOX, "to": n} for n in ENDS}
+    return {n: {"class": change, "collection": OUTBOX, "to": n} for n in (*ENDS, "send_again")}
 
 
 COLLECTION = {"id": "id", "label": "what", "ops": ["list"], "fields": {"what": "its subject", "who": "who it was for", "at": "seconds since 1970"}}
@@ -56,7 +65,9 @@ def index(live, some: list[dict]) -> list[dict]:
 
 def waiting(live) -> list[dict]:
     """For the line of what is open for him, which is short: which one, that nobody knows about it, and the acts that end it."""
-    return [{"id": r["id"], "title": f"«{(r['what'] or r['who'])[:20]}» unknown if sent: {' | '.join(ENDS)}", "at": r["at"]} for r in rows(live)]
+    those = rows(live)
+    again = {r["id"]: ["send_again"] * once_more(live, live.rows.outbox.read(r["id"])) for r in those}
+    return [{"id": r["id"], "title": f"«{(r['what'] or r['who'])[:20]}» unknown if sent: {' | '.join([*ENDS, *again[r['id']]])}", "at": r["at"]} for r in those]
 
 
 def meant(live, payload: dict) -> tuple[list[str], dict | None]:

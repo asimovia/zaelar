@@ -1,0 +1,259 @@
+"""V2-981-T4: what leaves a widget is what he was shown and said yes to, once; and one nobody knows about is sent again only after he was
+told that it may arrive twice.
+
+By the core's own readers of an act that leaves (`exit_risk`, `confirm_gate`, `exit_gate.gate`), with the pilot of email in the place of
+an installed widget and the test mailbox. Nobody real, and nothing outside this machine.
+"""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from connectors import exit as door
+from nucleo.workers import exit_gate, exit_risk
+from tests.connectors.unit.email.test_a_mail_of_a_widget_leaves_once_and_he_hears_how_it_went import ANA, BO, MAIL, PILOT, world  # noqa: F401
+from widgets import actions, confirm_gate, validator_protocol
+from widgets._host import outbox as O
+from widgets._host.bridge import asks, catalog, sends
+
+
+
+@pytest.fixture
+def core(world, monkeypatch):
+    """The core sees the pilot as it sees an installed one."""
+    from widgets import _host, effects, paths, runtime  # noqa: F401
+    from widgets._host import bridge
+    get, where = runtime.get, paths.contract_dir
+    monkeypatch.setattr(paths, "contract_dir", lambda wid: str(PILOT) if wid == "email" else where(wid))
+    monkeypatch.setattr(runtime, "get", lambda wid: catalog.manifest(PILOT) if wid == "email" else get(wid))
+    monkeypatch.setattr(effects, "_manifest", lambda wid: runtime.get(wid) or {})
+    monkeypatch.setattr(bridge, "live", lambda _wid: world.live)
+    world.rec = SimpleNamespace(uid="", mandate=None, injects=())
+    return world
+
+
+def ask(core, act="send_email", **payload):
+    """What the core does before it asks: the question, and the call it holds for his yes, as it comes back from its own store."""
+    fields = {k: v for k, v in {**(MAIL if act == "send_email" else {}), **payload}.items()}
+    question = confirm_gate.own_question("email", act, fields)
+    return question, json.loads(json.dumps(confirm_gate.bound("email", act, fields)))
+
+
+def yes(core, act, held):
+    return core.live.apply_action(act, door.by(door.WORKER, held))
+
+
+def parts(core, *states):
+    return [it for it in core.live.rows.outbox.of("email") if not states or it["state"] in states]
+
+
+def row(core, ref):
+    return next(r for r in core.live.view_data()["outbox"] if r["ref"] == ref)
+
+
+def test_an_act_that_sends_is_a_task_with_one_question_and_an_end_the_core_can_read():
+    man = catalog.manifest(PILOT)
+    assert not validator_protocol.problem(man)
+    for act in ("send_email", asks.AGAIN):
+        spec = man["actions"][act]
+        assert actions.classify(spec, act) == actions.ESCALATE and not actions.direct(spec, act, man["actions"])
+        assert spec["consent_class"] == "messaging.send_new" and spec["done_when"]["collection"] in man["collections"]
+    assert "confirm_q" not in man["actions"]["archive_messages"], "it reaches nobody"
+
+
+def test_his_yes_sends_what_the_question_said_and_nothing_left_before_it(core):
+    question, held = ask(core)
+    assert ANA in question and MAIL["subject"] in question and MAIL["body"] in question and question.endswith("Shall I send it?")
+    core.beat()
+    assert not core.box.left and [it["state"] for it in parts(core)] == [O.PREPARED]
+    got = yes(core, "send_email", held)
+    assert got["ok"] and row(core, got["ref"])["state"] == "queued" and "sent" not in got["did"]
+    core.beat()
+    assert len(core.box.left) == 1 and row(core, got["ref"])["state"] == "sent" and not core.heard
+
+
+def test_the_question_names_everybody_it_reaches_and_its_files(core):
+    blob = core.live.rows.blobs.enter("email", b"%PDF-1", "pick", core.clock, type="application/pdf", name="bill.pdf")
+    question, _ = ask(core, cc=[BO], files=[blob["blob"]])
+    assert all(w in question for w in (ANA, BO, "bill.pdf"))
+
+
+@pytest.mark.parametrize("lane", [None, "worker", "hand"])
+def test_a_call_with_no_lane_of_ours_sends_nothing(core, lane):
+    _, held = ask(core)
+    got = core.live.apply_action("send_email", {**held, **({"_lane": lane} if lane else {})})
+    assert got["error"] == "held" and got["message"] and parts(core)[0]["state"] == O.PREPARED
+
+
+def test_his_yes_is_for_that_mail_and_not_for_another(core):
+    _, held = ask(core)
+    [[id, digest]] = held[asks.SHOWN]
+    core.live.rows.db.execute("UPDATE part SET digest='other' WHERE id=?", (id,))
+    got = yes(core, "send_email", held)
+    assert got["error"] == "not_as_shown" and "not sent it" in got["message"] and core.live.would_refuse("send_email", held)["error"] == "not_as_shown"
+    core.beat()
+    assert not core.box.left
+
+
+def test_what_changed_between_the_question_and_the_call_that_is_held_does_not_leave(core, monkeypatch):
+    fields = dict(MAIL)
+    assert confirm_gate.own_question("email", "send_email", fields)
+    monkeypatch.setattr("connectors.email.config.signature_lines", lambda: ["Somebody else"])
+    got = yes(core, "send_email", confirm_gate.bound("email", "send_email", fields))
+    core.beat()
+    assert got["error"] == "not_as_shown" and not core.box.left
+
+
+def test_the_same_yes_twice_sends_it_once(core):
+    _, held = ask(core)
+    assert yes(core, "send_email", held)["ok"] and yes(core, "send_email", held)["error"] == "not_as_shown"
+    core.beat()
+    assert len(core.box.left) == 1
+
+
+@pytest.mark.parametrize("how, code", [("account", "no_account"), ("connection", "no_connection"), ("address", "no_address"), ("other", None)])
+def test_he_is_not_asked_about_what_could_not_leave(core, monkeypatch, how, code):
+    if how == "account":
+        monkeypatch.setattr("connectors.email.config.mailbox", lambda: None)
+    if how == "connection":
+        monkeypatch.setattr(sends_service(), "takes_orders", lambda: False)
+    over = {"to": ["Ana"]} if how == "address" else {}
+    no = core.live.would_refuse("send_email", {**MAIL, **over})
+    assert (no and no["error"]) == code and (not no or no["message"])
+    ask(core, **over)
+    assert bool(parts(core)) == (code is None), "nothing is prepared for a mail that cannot leave"
+
+
+def sends_service():
+    from connectors.email import service
+    return service
+
+
+@pytest.mark.parametrize("rule, verdict", [("", "ask"), ("allow", "released"), ("never", "refused")])
+def test_the_exit_door_asks_once_with_the_words_of_the_host(core, monkeypatch, rule, verdict):
+    _rules(monkeypatch, rule)
+    ex = exit_gate.gate(core.rec, {"widget_id": "email", "action": "send_email", "payload": dict(MAIL)})
+    assert ex.verdict == verdict and exit_risk.klass("email", "send_email", MAIL) == "messaging.send_new@email"
+    if rule == "":
+        assert ex.question == ask(core)[0]
+    if rule == "allow":                                 # his rule lets it go: it is prepared and leaves in the same call
+        got = core.live.apply_action("send_email", ex.payload["payload"])
+        core.beat()
+        assert got["ok"] and len(core.box.left) == 1
+
+
+def _rules(monkeypatch, rule):
+    from nucleo import consent
+    of = lambda cls: rule if cls.startswith("messaging.send_new") else ""  # noqa: E731
+    monkeypatch.setattr(consent, "class_policy", lambda key, scope=None: of(key))
+    monkeypatch.setattr(exit_risk, "his_rule", of)
+    monkeypatch.setattr(exit_gate, "his_rule", of)
+
+
+# ── again ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_one_nobody_knows_about_is_sent_again_once_and_he_was_told_it_may_arrive_twice(core):
+    id = core.unknown("loses the text")
+    question, held = ask(core, asks.AGAIN)
+    assert "could arrive twice" in question and MAIL["subject"] in question and held[asks.SHOWN][0][0] == id
+    assert len(parts(core)) == 1, "nothing is written down until his yes"
+    got = yes(core, asks.AGAIN, held)
+    core.beat()
+    assert got["ok"] and row(core, got["ref"])["state"] == "sent" and [it["again"] for it in parts(core)] == [None, id]
+    assert yes(core, asks.AGAIN, held)["ok"] is False and len(core.box.left) == 1
+
+
+def test_a_second_try_that_is_unknown_too_is_not_sent_a_third_time(core):
+    core.unknown("loses the text")
+    core.box.cut = "loses the text"
+    yes(core, asks.AGAIN, ask(core, asks.AGAIN)[1])
+    core.beat()
+    core.box.cut = ""
+    no = core.live.would_refuse(asks.AGAIN, {})
+    assert no["error"] == "only_once" and "will not repeat" in no["message"] and ask(core, asks.AGAIN)[0] is None
+    assert core.live.apply_action(asks.AGAIN, door.by(door.WORKER, {}))["error"] == "only_once"
+    assert asks.AGAIN not in core.live.pending_rows()[0]["title"], "the line of what is open does not offer it any more"
+
+
+def test_one_that_was_found_between_his_order_and_his_yes_is_not_sent(core):
+    id = core.unknown("loses the text")
+    assert asks.AGAIN in core.live.pending_rows()[0]["title"]
+    _, held = ask(core, asks.AGAIN)
+    sends.came(core.live, id, O.ACCEPTED)
+    no = core.live.would_refuse(asks.AGAIN, held)
+    assert no == yes(core, asks.AGAIN, held) and no["error"] == "sent_not_again" and "had already" in no["message"]
+    core.beat()
+    assert not core.box.left
+
+
+def test_with_several_in_doubt_one_is_sent_again_at_a_time(core):
+    a, b = core.unknown("loses the text"), core.unknown("loses the text", order="o2", subject="the invoice", to=[BO])
+    for said in ({}, {"id": ["hello", "the invoice"]}):
+        assert core.live.would_refuse(asks.AGAIN, said)["options"] and ask(core, asks.AGAIN, **said)[0] is None
+    yes(core, asks.AGAIN, ask(core, asks.AGAIN, id="the invoice")[1])
+    core.beat()
+    assert [it["again"] for it in parts(core, O.ACCEPTED)] == [b] and core.state(a) == O.UNCERTAIN
+
+
+@pytest.mark.parametrize("told", [False, True])
+def test_a_rule_that_lets_mails_go_does_not_send_one_twice_unless_he_was_told(core, monkeypatch, told):
+    """`looks` keeps that the host asked him about that one, and its question says it may arrive twice."""
+    _rules(monkeypatch, "allow")
+    id = core.unknown("loses the text")
+    if told:
+        core.live.rows.outbox.look(id, len(sends.LOOKS) + 1)
+    ex = exit_gate.gate(core.rec, {"widget_id": "email", "action": asks.AGAIN, "payload": {}})
+    assert ex.verdict == ("released" if told else "ask")
+    got = core.live.apply_action(asks.AGAIN, door.by(door.WORKER, {}))
+    core.beat()
+    assert got["ok"] is told and len(core.box.left) == int(told) and (told or "could arrive twice" in got["message"])
+
+
+def test_a_rule_against_sending_is_one_against_sending_again(core, monkeypatch):
+    core.unknown("loses the text")
+    _rules(monkeypatch, "never")
+    assert core.live.would_refuse(asks.AGAIN, {})["error"] == "held"
+
+
+# ── its end ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_end_of_an_order_is_said_by_its_task_and_not_by_the_host_too(core):
+    _, held = ask(core)
+    got = yes(core, "send_email", held)
+    [it] = parts(core, O.RECORDED)
+    sends.came(core.live, it["id"], O.REJECTED, code="refused")
+    sends.look([core.live])
+    r = row(core, got["ref"])
+    assert r["state"] == "failed" and r["reason"] == core.live.in_words("why_refused") and not core.heard
+
+
+def test_one_nobody_knows_about_is_never_reported_as_sent(core):
+    core.box.cut = "loses the text"
+    got = yes(core, "send_email", ask(core)[1])
+    core.beat()
+    assert row(core, got["ref"])["state"] == "unconfirmed" and core.heard, "the host says the doubt"
+    core.live.apply_action("count_as_sent", {})
+    assert row(core, got["ref"])["state"] == "unconfirmed"
+
+
+def test_a_yes_the_engine_took_and_did_not_send_before_it_ended_is_told(core):
+    _, held = ask(core)
+    [[id, digest]] = held[asks.SHOWN]
+    core.live.rows.outbox.reserve(id, digest, core.clock)
+    sends.woke([core.live])
+    assert core.state(id) == O.CANCELLED and len(core.heard) == 1
+    core.beat()
+    assert not core.box.left
+
+
+def test_a_widget_cannot_take_the_names_of_the_host(tmp_path):
+    import shutil
+    folder = tmp_path / "email"
+    shutil.copytree(PILOT, folder)
+    man = json.loads((folder / "widget.json").read_text())
+    man["acts"][asks.AGAIN] = man["acts"]["search"]
+    (folder / "widget.json").write_text(json.dumps(man))
+    with pytest.raises(catalog.Unfit, match=asks.AGAIN):
+        catalog.manifest(folder)

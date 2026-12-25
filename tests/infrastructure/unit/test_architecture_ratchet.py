@@ -3289,3 +3289,4 @@ _raise("connectors", 14)  # V2-981-T16: an order turned down before it is tried 
 _raise("connectors", 20)  # V2-981-T16: a file that is not the one he said yes to is told to him too, by the same road, at the door and at the connector (`ingest.file_changed`)
 _raise("widgets", 30)  # V2-981-T4: the gate of contract widgets follows a door: one kept in a name or handed on is refused before the widget runs (`subset.kept_doors`)
 _raise("widgets", 126)  # V2-981-T4: his word ends a mail nobody knows about — two acts of the host over the ones in doubt, in every widget that sends by a road (`widgets/_host/bridge/doubts.py`)
+_raise("widgets", 303)  # V2-981-T4: what leaves a contract widget is what he was shown and said yes to, once, and one nobody knows about is sent again only when he was told it may arrive twice (`widgets/_host/bridge/asks.py`)
