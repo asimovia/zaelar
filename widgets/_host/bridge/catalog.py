@@ -122,7 +122,7 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
             acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None, sending),
         "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
-        "collections": {**colls, **({doubts.OUTBOX: {**doubts.COLLECTION, "prefix": inner[:3]}, asks.ORDERS: {**asks.COLLECTION, "prefix": inner[:3]}} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
+        "collections": {**colls, **({doubts.OUTBOX: {**doubts.COLLECTION, "prefix": inner[:3]}, asks.ORDERS: asks.collection(inner)} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
     }
 
 

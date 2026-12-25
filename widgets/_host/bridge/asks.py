@@ -41,9 +41,10 @@ def again(inner: str, kind: str, offered: bool) -> dict:
             **({} if offered else {"row_verb": True})}
 
 
-COLLECTION = {"id": "ref", "label": "subject", "ops": ["list"],
-              "fields": {"subject": "its subject, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
-                         "state": "queued | sent | failed | unknown", "reason": "why it did not leave", "at": "seconds since 1970"}}
+def collection(inner: str) -> dict:
+    return {"id": "ref", "label": "subject", "ops": ["list"], "prefix": inner[:3],
+            "fields": {"subject": "its subject, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
+                       "state": "queued | sent | failed | unknown", "reason": "why it did not leave", "at": "seconds since 1970"}}
 
 
 def orders(live) -> list[dict]:
