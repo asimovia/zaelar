@@ -212,6 +212,16 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
         pass
 
 
+def not_sent(order: dict, platform: str, reason: str, line: str, say, code: str = "") -> None:
+    """An order that was turned down before it was tried: answered as failed, and he hears it by `say`, the connector's own voice, in the
+    language's `line`. It is not kept to leave later."""
+    publish_send_failed({**order, "platform": platform}, reason, code)
+    from i18n import langs
+    say(str(getattr(langs.current_language(), line)).format(
+        platform={"whatsapp": "WhatsApp", "telegram": "Telegram", "email": "Email"}.get(platform, platform),
+        name=order.get("name") or order.get("to") or order.get("chatId") or "?"))
+
+
 class _PlatformInbox:
     """Base: per-platform subscription to a topic; drain() returns (and consumes) ONLY events for ITS platform. Each
     connector creates its own IN ITS LOOP (inside `_loop()`) and drains it on each tick — state does not live in the

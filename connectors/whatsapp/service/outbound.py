@@ -178,7 +178,7 @@ def _scoped(order):
     account = order.get("accountId") or ("" if order.get("messageId") else _svc._account_id)
     if account:
         return {**order, "accountId": account}
-    ingest.publish_send_failed({**order, "platform": PLATFORM}, "account_unavailable")
+    ingest.not_sent(order, PLATFORM, "account_unavailable", "send_no_account", _svc._note)
     return None
 
 
