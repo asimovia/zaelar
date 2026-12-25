@@ -11,7 +11,7 @@ import unicodedata
 from loguru import logger
 
 from widgets._host import schema as S
-from widgets._host.bridge import alarms, before, catalog, doubts, told
+from widgets._host.bridge import alarms, asks, before, catalog, doubts, sends, told
 from widgets._host.folder import MANIFEST, part
 from widgets._host.host import Widget
 from widgets._host.runner import Broken
@@ -51,6 +51,7 @@ class Live:
         self.man = self.widget.manifest
         self.colls = list(part(self.man, "data", "collections"))
         self.sending = doubts.sends_by_a_road(self.man)
+        self.asked: dict[str, list[str]] = {}           # call → the digests of what its question said
         self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
         with self.lock:
             if self.new:
@@ -109,7 +110,7 @@ class Live:
         pending = self.rows.rows(self.inner, "_alarms").values()
         return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.colls},
                 "_alarms": [{"id": a["id"], "at": a["at"], "label": a["label"] or self.name(a), "job": jobs.get(a["id"])} for a in pending],
-                **({doubts.OUTBOX: doubts.rows(self)} if self.sending else {}), "_state": self.state(now)}
+                **({doubts.OUTBOX: doubts.rows(self), asks.ORDERS: asks.orders(self)} if self.sending else {}), "_state": self.state(now)}
 
     def state(self, now: int) -> dict:
         """What it says of itself; nothing while it cannot say it."""
@@ -196,7 +197,7 @@ class Live:
         if fields[key] is None and S.type_of(act["in"][key]).optional:
             return [fields], None
         tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in meant}
-        can = [i for i, got in tried.items() if got.get("ok") or got.get("error") == "bad_fields"]
+        can = [i for i, got in tried.items() if got.get("ok") or "send" in got or got.get("error") == "bad_fields"]
         if len(can) == 1 or can and every:
             return [{**fields, key: i} for i in can], None
         if can:
@@ -255,7 +256,14 @@ class Live:
 
     @answers
     def view_data(self, q: str = "") -> dict:
-        return self.widget.view(self.now(), {})
+        try:
+            view = self.widget.view(self.now(), {})
+        except Broken as e:
+            if not self.sending:
+                raise
+            logger.warning(f"widgets: {self.inner} shows nothing ({e})")    # how an order of his ended is known all the same
+            view = {}
+        return {**view, **({asks.ORDERS: asks.orders(self)} if self.sending else {})}
 
     @answers
     def apply_action(self, action: str, payload: dict) -> dict:
@@ -264,6 +272,8 @@ class Live:
             now = self.now()
             if self.ends(action):
                 return doubts.end(self, action, payload)
+            if asks.leaves(self, action):
+                return asks.go(self, action, dict(payload or {}))
             if action == catalog.UNDO:
                 got = self.undo(now)
             else:
@@ -312,6 +322,9 @@ class Live:
         asked, action = action, self.of(action)
         if self.ends(action):
             return doubts.meant(self, payload)[1]
+        if asks.leaves(self, action):
+            with self.lock:
+                return asks.would(self, action, dict(payload or {}))[1]
         act = self.man["acts"].get(action)
         if not act or act["effect"] == "read":
             return None
@@ -330,6 +343,8 @@ class Live:
         action = self.of(action)
         if self.ends(action):
             return action, {**(payload or {}), **({doubts.KEY: ids} if (ids := doubts.meant(self, payload)[0]) else {})}
+        if asks.leaves(self, action):
+            return action, payload
         act = self.man["acts"].get(action)
         key, coll = catalog.id_field(act) if act else ("", "")
         if not key:
@@ -341,6 +356,28 @@ class Live:
                 row = changes.get((coll, fields[key]))
                 out.append({**payload, **{k: v for k, v in fields.items() if v is not None}, **({"rev": row["rev"]} if row else {})})
         return action, out[0] if len(out) == 1 else out or payload
+
+    # ── what the core asks before something leaves ───────────────────────────────────────────────────────────────
+
+    @answers
+    def confirm_values(self, action: str, payload: dict) -> dict:
+        with self.lock:
+            return asks.values(self, action, dict(payload or {})) if asks.leaves(self, action) else {}
+
+    @answers
+    def bound(self, action: str, payload: dict, review: bool = False) -> dict:
+        with self.lock:
+            return asks.bound(self, action, dict(payload or {}), review) if asks.leaves(self, action) else dict(payload or {})
+
+    @answers
+    def consent_scope(self, action: str, payload: dict) -> dict:
+        with self.lock:
+            return {"class": asks.kind(self, action, dict(payload or {}))} if asks.leaves(self, action) else {}
+
+    @answers
+    def recipients_of(self, action: str, payload: dict) -> list[str]:
+        with self.lock:
+            return [a for it in asks.would(self, action, dict(payload or {}))[0] for a in sends._who(it)] if asks.leaves(self, action) else []
 
     @answers
     def pending_rows(self) -> list[dict]:

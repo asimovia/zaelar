@@ -32,8 +32,9 @@ from loguru import logger
 #: The payload keys that are a place on a screen, never a row's name.
 PLACES = frozenset({"n", "index"})
 #: What makes an act HIS surface — the only acts `"worker": false` may close (CRIT-K26): a view, the card's own
-#: bookkeeping, or a control of his player (`player`: what sounds on his speaker now — V2-965 P2).
-HIS_SURFACE = ("view", "on", "internal", "player")
+#: bookkeeping, a control of his player (`player`: what sounds on his speaker now — V2-965 P2), or an act worth only by
+#: his word of this moment (`his_word`: a worker has none of it — V2-981).
+HIS_SURFACE = ("view", "on", "internal", "player", "his_word")
 
 
 def _manifest(folder: str) -> dict:
@@ -68,7 +69,7 @@ def _ref(spec: dict) -> tuple[str, bool]:
     return declared["key"], declared["open"]
 
 
-def problems(man: dict, publishes: bool) -> list[dict]:
+def problems(man: dict, publishes: bool, hosts: bool = False) -> list[dict]:
     """Every breach of the row contract in one manifest: `{rule, act, say}`; `act` is "" for a widget-level one."""
     cols = {c: s for c, s in (man.get("collections") or {}).items() if isinstance(s, dict)}
     ids = {str(s.get("id") or "") for s in cols.values()} - {""}
@@ -99,7 +100,7 @@ def problems(man: dict, publishes: bool) -> list[dict]:
             out.append({"rule": "ref", "act": name, "say": f"act `{name}` names a row by `{key}`, which no collection "
                         f"declares as its `id`: key it by a collection's id, or declare the ref `open` when it takes "
                         f"words the widget resolves itself"})
-        if spec.get("worker") is False and not any(spec.get(k) for k in HIS_SURFACE):
+        if spec.get("worker") is False and not any(spec.get(k) for k in HIS_SURFACE if hosts or k != "his_word"):
             out.append({"rule": "worker", "act": name, "say": f"act `{name}` is closed to the worker but is not a view "
                         f"(`view`/`on`) nor `internal`: a data op is never `\"worker\": false` — the worker reaches "
                         f"what the hand reaches"})
@@ -110,7 +111,7 @@ def problems(man: dict, publishes: bool) -> list[dict]:
 
 
 def of_folder(folder: str) -> list[dict]:
-    return problems(_manifest(folder), publishes_index(folder))
+    return problems(_manifest(folder), publishes_index(folder))      # a file: `his_word` is the host's to say, and it writes no file
 
 
 def key(p: dict) -> str:

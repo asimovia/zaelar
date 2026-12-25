@@ -16,9 +16,18 @@ ENDS = {"count_as_sent": (True, "he counts as sent something nobody knows whethe
         "discard_unconfirmed": (False, "he gives up on something nobody knows whether it left: it is not sent again, nor taken back; it deletes nothing")}
 
 
+def road(act: dict) -> tuple[str, str]:
+    to = act.get("to")
+    return (to.get("connector", ""), to.get("op", "")) if isinstance(to, dict) else ("", "")
+
+
 def sends_by_a_road(man: dict) -> bool:
-    return any(a.get("effect") == "send" and (a["to"].get("connector"), a["to"].get("op")) in sends.ROADS
-               for a in man["acts"].values() if isinstance(a.get("to"), dict))
+    return any(a.get("effect") == "send" and road(a) in sends.ROADS for a in man["acts"].values())
+
+
+def once_more(live, it: dict) -> bool:
+    """It may still be sent again: that is done once."""
+    return not it["again"] and not sends._repeated(live, it, O.PREPARED, O.RESERVED, O.RECORDED, O.UNCERTAIN, O.ENDED, O.ACCEPTED)
 
 
 def there(inner: str) -> bool:
@@ -30,7 +39,7 @@ def there(inner: str) -> bool:
 def acts(offered: bool) -> dict:
     """As the present core reads an act. With none in doubt they are not offered, and cost nothing in what each turn carries.
     A worker has none of his words of this moment, and nobody reads them for it: one that was told to delete a mail ended one in doubt."""
-    return {n: {"direct": True, "confirm": False, "worker": False, "hint": says, "desc": says.capitalize() + ".", "types": {KEY: "list"},
+    return {n: {"direct": True, "confirm": False, "worker": False, "his_word": True, "hint": says, "desc": says.capitalize() + ".", "types": {KEY: "list"},
                 "payload": {KEY: "optional: the name or the id of each one he named; if he named none, leave it out and the host asks"},
                 "done_when": {"door": "answer", "reads": "the host says which it ended, or which there are"}, **({} if offered else {"row_verb": True})}
             for n, (_, says) in ENDS.items()}
@@ -38,25 +47,29 @@ def acts(offered: bool) -> dict:
 
 def classes(change: str) -> dict:
     """A change of what is his: the present core reads his words before it runs one."""
-    return {n: {"class": change, "collection": OUTBOX, "to": n} for n in ENDS}
+    return {n: {"class": change, "collection": OUTBOX, "to": n} for n in (*ENDS, "send_again")}
 
 
 COLLECTION = {"id": "id", "label": "what", "ops": ["list"], "fields": {"what": "its subject", "who": "who it was for", "at": "seconds since 1970"}}
 
 
 def rows(live) -> list[dict]:
-    """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it."""
+    """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it; once it left, there is no doubt left."""
     those = {it["id"]: it for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)}
-    return [{"id": i, "what": sends._short(it["part"]["subject"]), "who": sends._few(sends._who(it)), "at": it["at"]} for i, it in those.items() if it["again"] not in those]
+    return [{"id": i, "what": sends._short(it["part"]["subject"]), "who": sends._few(sends._who(it)), "at": it["at"]} for i, it in those.items()
+            if it["again"] not in those and not sends._repeated(live, it, O.ACCEPTED)]
 
 
 def index(live, some: list[dict]) -> list[dict]:
-    return [{"id": r["id"], "field": KEY, "label": r["what"] or live.in_words("no_subject"), "no": n, "hint": r["who"]} for n, r in enumerate(some, 1)]
+    """Each by its subject, and `also` by its order: who sent it knows it by that."""
+    return [{"also": live.rows.outbox.read(r["id"])["ord"], "id": r["id"], "field": KEY, "label": r["what"] or live.in_words("no_subject"), "no": n, "hint": r["who"]} for n, r in enumerate(some, 1)]
 
 
 def waiting(live) -> list[dict]:
     """For the line of what is open for him, which is short: which one, that nobody knows about it, and the acts that end it."""
-    return [{"id": r["id"], "title": f"«{(r['what'] or r['who'])[:20]}» unknown if sent: {' | '.join(ENDS)}", "at": r["at"]} for r in rows(live)]
+    those = rows(live)
+    again = {r["id"]: ["send_again"] * once_more(live, live.rows.outbox.read(r["id"])) for r in those}
+    return [{"id": r["id"], "title": f"«{(r['what'] or r['who'])[:20]}» unknown if sent: {' | '.join([*ENDS, *again[r['id']]])}", "at": r["at"]} for r in those]
 
 
 def meant(live, payload: dict) -> tuple[list[str], dict | None]:
@@ -66,7 +79,8 @@ def meant(live, payload: dict) -> tuple[list[str], dict | None]:
         return [], {"ok": False, "error": "none_in_doubt", "message": live.in_words("none_in_doubt")}
     said = (payload or {}).get(KEY) or []
     said = [str(s).strip().removeprefix(f"{live.inner}:") for s in (said if isinstance(said, list) else [said]) if str(s).strip()]
-    those = [live.called(OUTBOX, s, some) for s in said] or [list(some)]
+    of = {s: [i for i in some if live.rows.outbox.read(i)["ord"] == s] for s in said}
+    those = [of[s] or live.called(OUTBOX, s, some) for s in said] or [list(some)]
     if all(len(t) == 1 for t in those):
         return list(dict.fromkeys(t[0] for t in those)), None
     unclear = next(t for t in those if len(t) != 1)

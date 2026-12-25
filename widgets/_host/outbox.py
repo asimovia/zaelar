@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TE
   error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, told TEXT NOT NULL DEFAULT '',
   looks INTEGER NOT NULL DEFAULT 0, UNIQUE (inst, ord, n));
 """
-_READ = ("id", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at", "told", "looks")
+_READ = ("id", "ord", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at", "told", "looks")
 NOT_NEEDED = "not_needed"               # why a second try that waited was cancelled: the first had left
 _NOTHING_LEFT = f"('{CANCELLED}', '{REJECTED}')"
 

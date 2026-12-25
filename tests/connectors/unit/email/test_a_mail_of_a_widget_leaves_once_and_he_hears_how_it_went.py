@@ -334,7 +334,7 @@ def _leaves_by_here(manifest: Path) -> list[str]:
 
 
 def test_no_widget_of_ours_leaves_by_here_yet():
-    """Taken out when something takes what he answers about one nobody found, and `end` and `again` ask for his order."""
+    """Taken out when «send it again» is not answered as already sent. Measured by text: the task had only been opened, nothing had left."""
     assert _leaves_by_here(PILOT / "widget.json"), "the pilot does, so it would be seen"
     ours = sorted(Path(store.__file__).parent.glob("*/widget.json"))
     assert ours and not {m.parent.name: a for m in ours if (a := _leaves_by_here(m))}

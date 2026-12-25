@@ -26,8 +26,9 @@ LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in S
 LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until he is asked, this long after
 _missed: dict[str, tuple[int, int]] = {}    # part → when it may be tried again, and how many could not be made
 #: why one did not leave, as the widget reads it and as he hears it (`widgets.host.why_…`)
-WHY = ("no_connection", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "held", "unknown")
+WHY = ("no_connection", "no_address", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "held", "unknown")
 _heard: dict[str, object] = {}
+_in_task: set[str] = set()              # parts of a task that waits for their end: if one does not leave, the task says so, not the host
 
 
 def listen() -> None:
@@ -43,35 +44,64 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
     """The ids of the parts of a `send` act, and its answer when it gives none: nothing has left, and each waits for his yes. A mail has
     his signature from here on, put by the host: what he is shown is what leaves."""
     spec, now = part(live.man, "acts", act), live.now()
-    from connectors.email import config
     to = (spec["to"]["connector"], spec["to"]["op"])
     if to not in ROADS:
         return [], {"ok": False, "error": "no_road"}
     got = live.widget.act(act, fields, now, order)
     if "send" not in got:
         return [], got
-    shape = catalog.CONNECTORS[to[0]]["sends"][to[1]]["part"]
-    try:
-        parts = [(to[1], fitted(shape, p, True, f"a part of `{act}`")) for p in got["send"]]
-        parts = [(op, {**p, "body": config.signed(p["body"])}) for op, p in parts]
-    except ValueError as e:
-        return [], {"ok": False, "error": "broken", "facts": {"why": str(e)}}
+    parts, refused = shaped(live, act, got["send"])
+    if refused:
+        return [], refused
     key, coll = id_field(spec)
     own = key and part(live.man, "data", "collections", coll).get("source", "own") == "own"
     ids = live.rows.outbox.prepare(live.inner, order, act, parts, now, str(fields[key] or "") if own else "")
     return ids, {"ok": bool(ids), **({} if ids else {"error": "already_sent"})}
 
 
-def leave(live, id: str, lane: str) -> str:
-    """A part he said yes to leaves, once. '' when it was handed to the connector; else why it did not, and it is cancelled."""
-    from connectors import exit as door
+def shaped(live, act: str, those: list[dict]) -> tuple[list[tuple[str, dict]], dict | None]:
+    """The parts a widget gave, `(op, part)`, as the connector takes them and with his signature; or why they are not."""
+    from connectors.email import config
+    to = part(live.man, "acts", act)["to"]
+    shape = catalog.CONNECTORS[to["connector"]]["sends"][to["op"]]["part"]
+    try:
+        parts = [fitted(shape, p, True, f"a part of `{act}`") for p in those]
+    except ValueError as e:
+        return [], {"ok": False, "error": "broken", "facts": {"why": str(e)}}
+    return [(to["op"], {**p, "body": config.signed(p["body"])}) for p in parts], None
+
+
+def cannot(live, body: dict) -> str:
+    """Why this part could not leave now, as far as it is known here; '' when it could. Asked before he is, and again when it leaves."""
     from connectors.email import config, service
+    mb = config.mailbox()
+    if mb is None:
+        return "no_account"
+    if body["account"] and body["account"].casefold() != mb.address.casefold():
+        return "other_account"
+    if not all("@" in parseaddr(a)[1] for a in [*body["to"], *(body["cc"] or [])]):
+        return "no_address"
+    try:
+        for blob in body["files"] or []:
+            live.rows.blobs.read(live.inner, blob)
+    except Refused:
+        return "no_file"
+    return "" if service.takes_orders() else "no_connection"
+
+
+def leave(live, id: str, lane: str, in_task: bool = False) -> str:
+    """A part he said yes to leaves, once. '' when it was handed to the connector; else why it did not, and it is cancelled.
+    `in_task`: a task waits for its end, and says it if it does not leave."""
+    from connectors import exit as door
+    from connectors.email import config
     from connectors.messaging import ingest
     box, now = live.rows.outbox, live.now()
     it, mb = box.read(id), config.mailbox()
     if not it or it["state"] != O.RESERVED:
         return "not_waiting"
-    why = "no_account" if mb is None else "" if service.takes_orders() else "no_connection"
+    if in_task:
+        _in_task.add(id)
+    why = cannot(live, it["part"])
     mark, mail = box.leaving(id) or ("", None)
     if not why and mail is None:
         mail, mark = _written(live, mb, it["part"])
@@ -95,8 +125,6 @@ def it_is(it: dict) -> str:
 
 def _written(live, mb, body: dict) -> tuple[bytes | None, str]:
     """The mail, whole, as he was shown it."""
-    if body["account"] and body["account"].casefold() != mb.address.casefold():
-        return None, "other_account"
     with TemporaryDirectory() as folder:
         paths = []
         for n, blob in enumerate(body["files"] or []):
@@ -197,8 +225,8 @@ def end(live, id: str, counted: bool) -> bool:
 
 def _to_say(live, it: dict) -> list[str]:
     """What he has to hear of a part whose end is known. What he already heard of it is in `told`."""
-    if it["state"] in (O.REJECTED, O.CANCELLED):
-        return ["not_sent"] if it["error"] in WHY else []
+    if it["state"] in (O.REJECTED, O.CANCELLED):        # one he heard a doubt about is said here all the same
+        return ["not_sent"] if it["error"] in WHY and (it["id"] not in _in_task or it["told"]) else []
     if it["state"] != O.ACCEPTED:
         return []
     doubted = it["told"] in (O.UNCERTAIN, O.ENDED) and not (it["again"] and live.rows.outbox.read(it["again"])["state"] == O.ACCEPTED)
@@ -282,4 +310,6 @@ def woke(lives: list) -> None:
     for live in lives:
         for it in live.rows.outbox.of(live.inner, O.RECORDED):
             came(live, it["id"], O.UNCERTAIN)
+        for it in live.rows.outbox.of(live.inner, O.RESERVED):      # his yes was taken and it had not left
+            live.rows.outbox.cancel(it["id"], live.now(), "unknown")
         _tell(live)

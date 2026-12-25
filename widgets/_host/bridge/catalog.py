@@ -10,7 +10,8 @@ from pathlib import Path
 from conversation.ports import ADD, EDIT, REMOVE
 from widgets import paths
 from widgets._host import schema as S
-from widgets._host.bridge import before, doubts
+from widgets._host import catalog as tables
+from widgets._host.bridge import asks, before, doubts, sends
 from widgets._host.folder import MANIFEST, part
 from widgets.brief import TAKES_MAX
 
@@ -96,9 +97,12 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
                      "done_when": {"door": "answer", "reads": "the host puts the rows back together, or says it could not"}}
     sending = doubts.sends_by_a_road(man)
     if sending:
-        if doubts.ENDS.keys() & acts.keys():
-            raise Unfit(f"names of the host: {', '.join(sorted(doubts.ENDS.keys() & acts.keys()))}")
+        if taken := sorted({*doubts.ENDS, asks.AGAIN} & acts.keys() | {asks.ORDERS} & part(man, "data", "collections").keys()):
+            raise Unfit(f"names of the host: {', '.join(taken)}")
         out.update(doubts.acts(in_doubt))
+        kinds = {n: tables.CONNECTORS[r[0]]["sends"][r[1]]["kind"] for n, a in acts.items() if a["effect"] == "send" and (r := doubts.road(a)) in sends.ROADS}
+        out.update({n: {**out[n], **asks.spec(inner, kind, acts[n].get("in", {}))} for n, kind in kinds.items()})
+        out[asks.AGAIN] = asks.again(inner, next(iter(kinds.values())), in_doubt)
     if stop_act(man):
         out[STOP] = {"direct": True, "internal": True, "hint": "stops all that runs here", "payload": {}, "desc": "Stops all that runs in this widget.",
                      "done_when": {"door": "answer", "reads": "the host says how many it stopped"}}
@@ -118,7 +122,7 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
             acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None, sending),
         "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
-        "collections": {**colls, **({doubts.OUTBOX: {**doubts.COLLECTION, "prefix": inner[:3]}} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
+        "collections": {**colls, **({doubts.OUTBOX: {**doubts.COLLECTION, "prefix": inner[:3]}, asks.ORDERS: asks.collection(inner)} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
     }
 
 
@@ -221,4 +225,4 @@ def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None
         out[UNDO] = {"class": "control", "to": UNDO}
     if sending:
         out.update(doubts.classes(EDIT))
-    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in [*colls, *[doubts.OUTBOX] * sending]}, "targets": {}, "acts": out, "internal": [*screen, *[STOP] * stops]}
+    return {"collections": {n: {"home": "zaelar", "named_by": ["id", "name"]} for n in [*colls, *[doubts.OUTBOX, asks.ORDERS] * sending]}, "targets": {}, "acts": out, "internal": [*screen, *[STOP] * stops]}
