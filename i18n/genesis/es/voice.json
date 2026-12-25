@@ -83,7 +83,6 @@
  "send_refused": "{platform} no ha enviado el mensaje a {name}: {cause}.",
  "send_no_account": "No he enviado el mensaje a {name}: la cuenta de {platform} desde la que tenía que salir no está conectada ahora. No saldrá más tarde por su cuenta; dime que lo envíe cuando lo esté.",
  "send_no_quote": "No he enviado la respuesta a {name}: {platform} no encuentra el mensaje al que contesta. Dime si lo mando como mensaje nuevo.",
- "send_file_changed": "No he enviado el mensaje a {name} por {platform}: el archivo adjunto ya no es el que aprobaste, o no se puede leer. Adjúntalo otra vez y dime que lo envíe.",
  "send_retried_ok": "{platform} ha vuelto y el mensaje a {name} ya ha salido.",
  "send_not_retried": "{platform} no ha vuelto, así que no le he mandado el mensaje a {name} tarde. Dime si aún quieres que se lo envíe.",
  "cluster_send_confirm": "¿Mando al cluster «{name}»{to}: «{text}»?",

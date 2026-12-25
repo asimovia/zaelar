@@ -48,9 +48,8 @@ class _Snapshot(list):
 
 
 @contextmanager
-def sending(order, say=None):
-    """Copy before checking. Only the private copies are opened by the provider, including on retries. `say`: the
-    connector's own voice, for an order nobody else tells him about."""
+def sending(order):
+    """Copy before checking. Only the private copies are opened by the provider, including on retries."""
     paths = order.get("attachments", [])
     if not isinstance(paths, Reviewed) and not order.get("_reviewed_files"):
         yield paths or []
@@ -63,7 +62,7 @@ def sending(order, say=None):
             if not isinstance(paths, Reviewed) or attachment_ref(paths, folder, copies) != paths.expected:
                 raise ValueError("attachment_changed")
         except (OSError, ValueError, TypeError):
-            ingest.file_changed(order, say)
+            ingest.publish_send_failed(order, "held:attachment_changed")
             yield None
             return
         yield copies

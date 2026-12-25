@@ -193,7 +193,7 @@ async def _reply_one(r: dict) -> bool:
     if not r:
         return False
     try:
-        with sending(r, _svc._note) as checked:
+        with sending(r) as checked:
             if checked is None:
                 return False
             res = await _svc._send(chat_id, text, checked, reply_to=r.get("messageId") or None, account=r["accountId"])
@@ -268,7 +268,7 @@ async def _send_one(r: dict) -> bool:
     if not r:
         return False
     try:
-        with sending(r, _svc._note) as checked:
+        with sending(r) as checked:
             if checked is None:
                 return False
             res = await _svc._send(chat_id, text, checked, account=r["accountId"])

@@ -107,7 +107,7 @@ async def _drain_replies(mb) -> None:
         # V2-680 — reply-ALL travels as a list of addresses, decided in the widget and resolved from the
         # ORIGINAL message's own recipients. An empty list is a plain reply, which is every other caller.
         cc = [str(a) for a in (r.get("cc") or []) if str(a).strip()]
-        with sending(r, _tell_the_voice) as paths:
+        with sending(r) as paths:
             if paths is None:
                 continue
             files = store.sendable(paths)
@@ -171,7 +171,7 @@ async def _drain_sends(mb) -> None:
         else:
             # a FIRST message is a new mail, never a «Re:» (it went out as «Re: Hola» — 2026-09-28); files, if the
             # order carries them, ride with it
-            with sending(r, _tell_the_voice) as paths:
+            with sending(r) as paths:
                 if paths is None:
                     continue
                 ok, info = await asyncio.to_thread(mb.send_message, to, subject, text, store.sendable(paths), **_known_id(r))

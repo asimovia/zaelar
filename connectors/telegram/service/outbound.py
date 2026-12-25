@@ -50,7 +50,7 @@ async def _drain_replies() -> None:
             # Telegram does NOT run its URL auto-detection over. The operator measured it on the Meet
             # link: «sale el embedding conforme ha reconocido el link pero no es clicable». Our text is
             # prose a model wrote for a human, never markup; an underscore in it is an underscore.
-            with sending(r, _svc._note) as checked:
+            with sending(r) as checked:
                 if checked is None:
                     continue
                 sent = await _svc._send(chat_id, text, checked, reply_to=reply_to)
@@ -106,7 +106,7 @@ async def _drain_sends() -> None:
             # Telethon to resolve. Sending to the wrong peer because «600111222» was read as a user id is
             # exactly the mistake this door cannot make.
             peer = int(r["chatId"]) if str(r.get("chatId") or "").strip().lstrip("-").isdigit() else to
-            with sending(r, _svc._note) as checked:
+            with sending(r) as checked:
                 if checked is None:
                     continue
                 sent = await _svc._send(peer, text, checked)   # parse_mode=None: see the reply drain

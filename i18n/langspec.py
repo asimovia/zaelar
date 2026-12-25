@@ -202,7 +202,6 @@ class LangSpec:
     send_refused: str = ""
     send_no_account: str = ""
     send_no_quote: str = ""
-    send_file_changed: str = ""
     send_retried_ok: str = ""
     send_not_retried: str = ""
     #: V2-851 §3a — his words were bound to the question a task waits on (the task resumes with them), and a doubt

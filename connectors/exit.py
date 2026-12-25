@@ -162,22 +162,13 @@ def leave(kind: str, order: dict) -> bool:
         if order.get("ref"):                 # something waits on it: its outbox row, an errand, a receipt
             try:
                 from connectors.messaging import ingest
-                if held(lane):
-                    ingest.publish_send_failed(order, reason(why, lane), ingest.HELD)
-                else:                        # a group's receipt is the one line he hears; a message has nobody else here
-                    ingest.file_changed(order, _tell(order) if kind in (SEND, REPLY) else None)
+                ingest.publish_send_failed(order, reason(why, lane), ingest.HELD if held(lane) else ingest.FILE_CHANGED)
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"exit: a held {kind} could not be answered — {e!r}")
         return False
     _publish(kind, order)
     _record(kind, lane, OUT, "", order)
     return True
-
-
-def _tell(order: dict):
-    """The voice of the connector the order was for: it is turned down before it gets there."""
-    from nucleo.events import task_event
-    return lambda text: task_event.told(text, kind=str(order.get("platform") or "messaging"), ok=False)
 
 
 def _reset_counters() -> None:
