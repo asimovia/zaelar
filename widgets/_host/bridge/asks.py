@@ -52,7 +52,7 @@ def orders(live) -> list[dict]:
     """The last orders he said yes to, each with how it stands. One that ended by his word is still not known to have arrived. What was sent
     again is the same order, and stands as its second try: with a name of its own, the first was owed for ever."""
     by: dict[str, dict[str, dict]] = {}
-    for it in live.rows.outbox.of(live.inner):
+    for it in sends.those(live):
         if it["state"] != O.PREPARED and (it["state"] != O.CANCELLED or it["error"]):
             ref = _ref(live, it)
             by[ref] = {**by.pop(ref, {}), it["again"] or it["id"]: it}
@@ -158,7 +158,7 @@ def _twin(live, those: list[dict]) -> bool:
     def name(it):
         by = sends.road(it)
         return {a.casefold() for a in by.who(it["part"])}, " ".join(by.what(it["part"]).split()).casefold()
-    doubted = [name(it) for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)]
+    doubted = [name(it) for it in sends.those(live, O.UNCERTAIN)]
     return any(name(it) in doubted for it in those)
 
 

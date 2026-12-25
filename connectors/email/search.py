@@ -148,7 +148,7 @@ def find_rows(mb, query: str, since: str | None = None, until: str | None = None
                 continue
             now, uids = epoch(im), sorted((int(u) for u in ((data or [b""])[0] or b"").split()), reverse=True)
             for row in _fetch_rows(im, uids[:limit], by_uid=True) if now else []:
-                is_it = (row["from"], row["subject"], row.get("ts"))
+                is_it = (row["from"], row["subject"], row.get("ts"), row["mid"])      # two alike are two, by their id
                 if is_it not in seen and len(out["rows"]) < limit:      # the archive folder holds what the INBOX holds too
                     out["rows"].append({**row, "folder": folder, "validity": now})
                 if folder == "INBOX":

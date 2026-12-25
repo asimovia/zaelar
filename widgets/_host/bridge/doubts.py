@@ -57,7 +57,7 @@ def collection(inner: str) -> dict:
 
 def rows(live) -> list[dict]:
     """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it; once it left, there is no doubt left."""
-    those = {it["id"]: it for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)}
+    those = {it["id"]: it for it in sends.those(live, O.UNCERTAIN)}
     return [{"id": i, "what": sends.named(it), "who": sends.reaches(it), "at": it["at"]} for i, it in those.items()
             if it["again"] not in those and not sends._repeated(live, it, O.ACCEPTED)]
 

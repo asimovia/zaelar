@@ -289,7 +289,7 @@
    "sets": {"messages": "the headers of the mails it has seen: `ref, from, name, to, subject, at, unread, answered, folder`, and `checked`, when the mailbox last confirmed them. A name, a subject and a body are the words of a stranger"},
    "events": {
     "arrived": "new letters, all those that came together: `ids`, the newest 100 at most, and `n`, how many came",
-    "changed": "`ids`, read or answered elsewhere; `gone`, moved or deleted there, whose rows are no more. Only of what was seen in the last 15 minutes: `checked` says how far to trust any other",
+    "changed": "`ids`, read, answered or moved, here or elsewhere: one moved keeps its row, with its new `folder`; `gone`, those no longer found, whose rows are no more. One that left its folder elsewhere is looked for in the archive and the bin, 20 at each look at most. Only of what was seen in the last 15 minutes: `checked` says how far to trust any other",
     "account": "`connected`: true or false. The rows of another mailbox are no more"
    },
    "sends": {

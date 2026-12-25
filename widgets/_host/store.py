@@ -137,6 +137,11 @@ class Store:
         return (got[0], [{"collection": coll, "id": id} for coll, id, _, _ in rows]) if whole else None
 
     @_alone
+    def outside(self, inst: str, call: str, act: str) -> None:
+        """An order of his that changed something outside and no row here: it has its place among what may be undone, and `undo` finds no rows."""
+        self.db.execute("INSERT INTO undo VALUES (?, ?, ?, '[[], []]')", (inst, call, act))
+
+    @_alone
     def last(self, inst: str) -> tuple[str, list[str]]:
         """The act of the last order that may be undone, and its calls: an order that reached several rows is `<order>/<n>` for each."""
         got = self.db.execute("SELECT call, act FROM undo WHERE inst=? ORDER BY rowid DESC", (inst,)).fetchall()

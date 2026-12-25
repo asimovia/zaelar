@@ -61,7 +61,7 @@ class World:
         deliver = live.widget.deliver
 
         def heard(event, now, call):
-            if live.rows.answered(live.inner, call) is None:
+            if event["type"] == "connector" and live.rows.answered(live.inner, call) is None:
                 self.events.append((event["event"], event["facts"]))
             return deliver(event, now, call)
         live.widget.deliver = heard

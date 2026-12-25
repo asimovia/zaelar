@@ -105,7 +105,7 @@ class _DisposeMixin:
                 stayed[uid] = became
         return stayed
 
-    def _unmark(self, im, uid: str, msgid: str) -> str | None:
+    def _unmark(self, im, uid: str, msgid: str, folder: str = "INBOX") -> str | None:
         """Takes back the mark of a mail that was not expunged: left on, the next EXPUNGE of any other client deletes it. By a new login
         when that connection is dead. '' done, LEFT_MARKED it could not be, None the mail is not there any more."""
         try:
@@ -116,7 +116,7 @@ class _DisposeMixin:
         other = None
         try:
             other = self._login()
-            if other.select("INBOX")[0] != "OK":
+            if other.select(f'"{folder}"')[0] != "OK":
                 return LEFT_MARKED
             there = _found(other, msgid)
             if uid not in there:

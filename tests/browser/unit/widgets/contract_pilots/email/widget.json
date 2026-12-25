@@ -86,6 +86,33 @@
         "parts": "accepted"
       }
     },
+    "bin_messages": {
+      "in": {
+        "ids": "list:id:messages:50"
+      },
+      "to": {
+        "connector": "email",
+        "op": "trash"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      }
+    },
+    "mark_messages": {
+      "in": {
+        "ids": "list:id:messages:50",
+        "read": "bool"
+      },
+      "to": {
+        "connector": "email",
+        "op": "mark_read"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      }
+    },
     "save_draft": {
       "in": {
         "to": "list:text:320:50?",

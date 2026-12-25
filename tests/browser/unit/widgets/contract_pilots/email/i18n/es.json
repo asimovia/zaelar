@@ -45,6 +45,19 @@
         "ids": "Cartas"
       }
     },
+    "bin_messages": {
+      "hint": "tira cartas a la papelera",
+      "fields": {
+        "ids": "Cartas"
+      }
+    },
+    "mark_messages": {
+      "hint": "marca cartas como leídas o sin leer",
+      "fields": {
+        "ids": "Cartas",
+        "read": "Leídas"
+      }
+    },
     "discard_draft": {
       "hint": "tira un borrador"
     }

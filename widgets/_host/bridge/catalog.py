@@ -11,7 +11,7 @@ from conversation.ports import ADD, EDIT, REMOVE
 from widgets import paths
 from widgets._host import schema as S
 from widgets._host import catalog as tables
-from widgets._host.bridge import asks, before, doubts, sends
+from widgets._host.bridge import asks, before, doubts, moves, sends
 from widgets._host.folder import MANIFEST, part
 from widgets.brief import TAKES_MAX
 
@@ -48,6 +48,16 @@ def id_field(act: dict) -> tuple[str, str]:
         if t.name == "id" and not t.widget:
             return name, t.collection
     return "", ""
+
+
+def row_field(act: dict) -> tuple[str, str, bool]:
+    """`(field, collection, whether it may be several)` of the rows an act is about."""
+    for name, text in act.get("in", {}).items():
+        t = S.type_of(text)
+        one = t.item if t.name == "list" else t
+        if one and one.name == "id" and not one.widget:
+            return name, one.collection, one is not t
+    return "", "", False
 
 
 def label_field(spec: dict) -> str:
@@ -91,7 +101,9 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
     said = {n: name for n, a in acts.items() if (name := said_name(inner, n, a, en))}
     out.update({name: out[n] for n, name in said.items()})
     out.update({n: {**out[n], "internal": True} for n in said})     # its own frame still asks by the contract's name
-    if any(a["effect"] == "write" for a in acts.values()):
+    changing = [n for n in acts if moves.changes(man, n)]
+    out.update({n: {**out[n], **moves.spec(acts[n])} for n in changing})
+    if changing or any(a["effect"] == "write" for a in acts.values()):
         out[UNDO] = {"direct": True, "hint": "takes back the last change made here, whatever it was", "payload": {},
                      "desc": "Takes back the last change made in this widget.",
                      "done_when": {"door": "answer", "reads": "the host puts the rows back together, or says it could not"}}
@@ -119,7 +131,7 @@ def manifest(folder: str | Path, in_doubt: bool = True) -> dict:
         "title": en["name"], "aliases": list(dict.fromkeys(names)), "description": en["about"], "whenToUse": en["about"],
         "size": {"w": max(_WIDTH, small[0]), "h": max(_HEIGHT, small[1])}, "min": {"w": small[0], "h": small[1]},
         "state": _state(man, said), "actions": out, "protocol": _protocol(
-            acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None, sending),
+            acts, part(man, "data", "collections"), said, bool(stop_act(man)), before.CLASSES.get(inner) if paths.is_repo_source(str(root)) else None, sending, changing),
         "positional": False,                    # its rows wear no number: a place in the list was made up, and was another row
         # with a clock of its own, the start leaves its alarms alone (`later_migrate`)
         "collections": {**colls, **({doubts.OUTBOX: doubts.collection(inner), asks.ORDERS: asks.collection(inner)} if sending else {}), "_alarms": {"id": "id", "label": "label", "clock": "job", "fields": {"label": "what rings"}, "ops": []}},
@@ -200,7 +212,7 @@ def _state(man: dict, said: dict) -> dict:
     return {"order": {n: f"_state.{n}" for n in report}, "report": report}
 
 
-def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None = None, sending: bool = False) -> dict:
+def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None = None, sending: bool = False, changing: list = ()) -> dict:
     """What each act does, by class: the present core reads his words against it. A widget that takes the
     place of an old card has its classes from there (`was`, of `before.CLASSES`), and what is new in it is what it does. In any
     other, a verb of the host handles work in course, but for one that removes what is `his`."""
@@ -221,7 +233,9 @@ def _protocol(acts: dict, colls: dict, said: dict, stops: bool, was: dict | None
             out[name] = {"class": "control", "to": name}
         if name in said:
             out[name].update(by=id_field(act)[0], to={name: name, said[name]: said[name]})
-    if any(a["effect"] == "write" for a in acts.values()):
+    for name in changing:                   # a change of what is his: his words are read before it runs
+        out[name] = {"class": REMOVE if moves.way(acts[name])[1] == "trash" else EDIT, "collection": row_field(acts[name])[1], "to": name}
+    if changing or any(a["effect"] == "write" for a in acts.values()):
         out[UNDO] = {"class": "control", "to": UNDO}
     if sending:
         out.update(doubts.classes(EDIT))
