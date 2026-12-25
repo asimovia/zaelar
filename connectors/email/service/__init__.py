@@ -309,6 +309,11 @@ def _on_demand() -> tuple:
 _demand_task: "asyncio.Task | None" = None
 
 
+def takes_orders() -> bool:
+    """Is somebody there to take an order now? One given to nobody would be neither done nor answered."""
+    return _demand_task is not None and not _demand_task.done()
+
+
 async def _serve_demands(mb) -> None:
     """The operator's orders, served the moment they arrive (a LISTENER: it awaits his queues, no interval). Each drain
     opens its own IMAP/SMTP connection, so it runs beside the IDLE line; a queue is taken once, so nothing is done

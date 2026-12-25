@@ -35,14 +35,14 @@ class _Smtp(socketserver.StreamRequestHandler):
             if word == "EHLO":
                 self.say("250-here"), self.say("250 AUTH PLAIN")
             elif word == "AUTH":
-                self.say("235 in")
+                self.say("535 no" if box.cut == "refuses him" else "235 in")
             elif word == "MAIL":
                 if box.cut == "before the text":
                     return
                 self.say("250 ok")
             elif word == "RCPT":
                 to.append(re.search("<(.*)>", line, re.I)[1])
-                self.say("550 nobody" if box.cut == "refuses who" or to[-1] in box.unknown else "250 ok")
+                self.say(box.says or "550 nobody" if box.cut == "refuses who" or to[-1] in box.unknown else "250 ok")
             elif word == "DATA":
                 self.say("354 go on")
                 text = b""
@@ -51,7 +51,7 @@ class _Smtp(socketserver.StreamRequestHandler):
                         return
                     text += got
                 if box.cut == "refuses the text":
-                    self.say("554 no")
+                    self.say(box.says or "554 no")
                     continue
                 if box.cut != "loses the text":
                     box.left.append((to, text))
@@ -116,10 +116,10 @@ class _Imap(socketserver.StreamRequestHandler):
 
 
 class ABox:
-    """`cut`: where the sending ends badly. `can`: what the mailbox server says it knows. `left`: what went out, `(to, text)`."""
+    """`cut`: where the sending ends badly, and `says` with what words. `can`: what the mailbox server says it knows. `left`: what went out, `(to, text)`."""
 
     def __init__(self, folders=FOLDERS, can=("MOVE", "UIDPLUS")):
-        self.special, self.can, self.cut, self.keeps_sent = dict(folders), can, "", True
+        self.special, self.can, self.cut, self.says, self.keeps_sent = dict(folders), can, "", "", True
         self.folders = {name: {} for name in folders}
         self.unknown = ()                           # who the server takes no mail for
         self.left, self._uid, self._servers = [], 0, []

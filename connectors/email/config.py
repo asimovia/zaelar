@@ -128,6 +128,11 @@ def signature_lines() -> list[str]:
     return [str(x) for x in v if str(x).strip()] if isinstance(v, list) else []
 
 
+def signed(text: str) -> str:
+    """A mail with his signature under it, as it leaves, after the delimiter of RFC 3676: who answers it may trim it by that."""
+    return text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines) if (lines := signature_lines()) else text
+
+
 def mailbox():
     """Mailbox instance with effective config (or None if credentials are missing). Chooses auth mode: OAuth
     (XOAUTH2 with live access token) or app-password, according to `auth_method()`."""

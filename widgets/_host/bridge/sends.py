@@ -21,13 +21,12 @@ from widgets._host.folder import part
 
 ROADS = {("email", "send")}             # `(family, op)` that leave by here
 LATE_S = 180                            # recorded this long ago and not a word: nobody knows
+SHORT = 60                              # of a subject, or of a name, in what he hears
 LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in Sent, counted from when it was unknown
-LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until this long after
+LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until he is asked, this long after
 _missed: dict[str, tuple[int, int]] = {}    # part → when it may be tried again, and how many could not be made
 #: why one did not leave, as the widget reads it and as he hears it (`widgets.host.why_…`)
-WHY = ("refused", "no_account", "other_account", "no_file", "not_written")
-#: what the connector and the door answer with a code of theirs; anything else is the server's own words
-_CODES = {"account_changed": "other_account", "not_as_shown": "not_written", "held": "not_written"}
+WHY = ("no_connection", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "held", "unknown")
 _heard: dict[str, object] = {}
 
 
@@ -41,8 +40,10 @@ def listen() -> None:
 
 
 def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
-    """The ids of the parts of a `send` act, and its answer when it gives none: nothing has left, and each waits for his yes."""
+    """The ids of the parts of a `send` act, and its answer when it gives none: nothing has left, and each waits for his yes. A mail has
+    his signature from here on, put by the host: what he is shown is what leaves."""
     spec, now = part(live.man, "acts", act), live.now()
+    from connectors.email import config
     to = (spec["to"]["connector"], spec["to"]["op"])
     if to not in ROADS:
         return [], {"ok": False, "error": "no_road"}
@@ -52,6 +53,7 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
     shape = catalog.CONNECTORS[to[0]]["sends"][to[1]]["part"]
     try:
         parts = [(to[1], fitted(shape, p, True, f"a part of `{act}`")) for p in got["send"]]
+        parts = [(op, {**p, "body": config.signed(p["body"])}) for op, p in parts]
     except ValueError as e:
         return [], {"ok": False, "error": "broken", "facts": {"why": str(e)}}
     key, coll = id_field(spec)
@@ -63,13 +65,13 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
 def leave(live, id: str, lane: str) -> str:
     """A part he said yes to leaves, once. '' when it was handed to the connector; else why it did not, and it is cancelled."""
     from connectors import exit as door
-    from connectors.email import config
+    from connectors.email import config, service
     from connectors.messaging import ingest
     box, now = live.rows.outbox, live.now()
     it, mb = box.read(id), config.mailbox()
     if not it or it["state"] != O.RESERVED:
         return "not_waiting"
-    why = "" if mb is not None else "no_account"
+    why = "no_account" if mb is None else "" if service.takes_orders() else "no_connection"
     mark, mail = box.leaving(id) or ("", None)
     if not why and mail is None:
         mail, mark = _written(live, mb, it["part"])
@@ -92,7 +94,7 @@ def it_is(it: dict) -> str:
 
 
 def _written(live, mb, body: dict) -> tuple[bytes | None, str]:
-    """The mail, whole, as he was shown it: the connector's signature is not added, since he did not see it."""
+    """The mail, whole, as he was shown it."""
     if body["account"] and body["account"].casefold() != mb.address.casefold():
         return None, "other_account"
     with TemporaryDirectory() as folder:
@@ -124,7 +126,7 @@ def answers() -> list[tuple[str, dict]]:
 
 
 def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
-    """Now and then: the answers that came, a part that got none, and those nobody knows about, looked for in Sent. How many moved."""
+    """Now and then: the answers that came, a part that got none, and those nobody knows about, looked for in Sent. How many were told."""
     from connectors.messaging import ingest
     did = 0
     for topic, got in came_back:
@@ -133,39 +135,37 @@ def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
             if live is None:
                 continue                                # an order of somebody else
             if topic == ingest.TOPIC_MSG_OUT:
-                did += came(live, got["ref"], O.ACCEPTED, refused=got.get("refused") or ())
+                came(live, got["ref"], O.ACCEPTED, refused=got.get("refused") or ())
             else:
                 unknown = got.get("code") == ingest.UNCERTAIN
-                did += came(live, got["ref"], O.UNCERTAIN if unknown else O.REJECTED, reason=str(got.get("reason") or ""))
+                came(live, got["ref"], O.UNCERTAIN if unknown else O.REJECTED, reason=str(got.get("reason") or ""),
+                     code=str(got.get("code") or ""))
         except Exception as e:  # noqa: BLE001 — they are out of the queue: one that fails never takes the others with it
             logger.warning(f"widgets: an answer to a part could not be taken ({type(e).__name__}: {e})")
     for live in lives:
         try:
             for it in live.rows.outbox.of(live.inner, O.RECORDED):
                 if live.now() - it["at"] > LATE_S:
-                    did += came(live, it["id"], O.UNCERTAIN)
+                    came(live, it["id"], O.UNCERTAIN)
             for it in live.rows.outbox.of(live.inner, O.UNCERTAIN):
-                did += _sought(live, it)
-            did += _tell(live)
+                _sought(live, it)
+            did += _tell(live) + _ask(live)
         except Exception as e:  # noqa: BLE001 — a widget that fails never keeps the others waiting
             logger.warning(f"widgets: what {live.inner} sent could not be looked at ({type(e).__name__}: {e})")
     return did
 
 
-def came(live, id: str, state: str, reason: str = "", refused=()) -> bool:
-    """One answer, taken once: a late or a repeated one that changes nothing says nothing."""
+def came(live, id: str, state: str, reason: str = "", refused=(), code: str = "") -> bool:
+    """`code`: why it did not leave, by whoever tried. One answer, taken once: a late or a repeated one that changes nothing says nothing."""
     if reason:
         logger.warning(f"widgets: a part of {live.inner} ({state}): {reason[:300]}")
-    why = _CODES.get(reason.partition(":")[0], "refused") if state == O.REJECTED else ""
-    if not live.rows.outbox.settle(id, state, live.now(), error=why, refused=refused):
-        return False
-    _tell(live)
-    return True
+    why = "" if state != O.REJECTED else code if code in WHY else "unknown"
+    return live.rows.outbox.settle(id, state, live.now(), error=why, refused=refused)
 
 
 def _sought(live, it: dict) -> bool:
     """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for. With no mailbox
-    there is no look; one where Sent could not be read is made again after the next wait, and counts only when it has gone on too long."""
+    there is no look; one where Sent could not be read is made again after the next wait."""
     from connectors.email import config
     box, n, now = live.rows.outbox, it["looks"], live.now()
     when, missed = _missed.get(it["id"], (0, 0))
@@ -174,17 +174,13 @@ def _sought(live, it: dict) -> bool:
     mb = config.mailbox()
     if mb is None or it["part"]["account"] and it["part"]["account"].casefold() != mb.address.casefold():
         return False
-    _missed[it["id"]] = (now + LOOKS[min(n + missed + 1, len(LOOKS) - 1)], missed + 1)
     found = mb.was_sent(it["mark"])
-    if found is None and now - it["at"] < LOOK_FOR_S:
+    if found is None:
+        _missed[it["id"]] = (now + LOOKS[min(n + missed + 1, len(LOOKS) - 1)], missed + 1)
         return False
-    if found is not None:
-        _missed.pop(it["id"])
-    box.look(it["id"])
-    if not box.looked(it["id"], found, now):
-        return False
-    _tell(live)
-    return True
+    _missed.pop(it["id"], None)
+    box.look(it["id"], n + 1)
+    return box.looked(it["id"], found, now)
 
 
 def _repeated(live, it: dict, *states: str) -> list[dict]:
@@ -200,9 +196,7 @@ def end(live, id: str, counted: bool) -> bool:
 
 
 def _to_say(live, it: dict) -> list[str]:
-    """What he has to hear of a part as it is now. What he already heard of it is in `told`."""
-    if it["state"] == O.UNCERTAIN:
-        return ["sent_unknown"]
+    """What he has to hear of a part whose end is known. What he already heard of it is in `told`."""
     if it["state"] in (O.REJECTED, O.CANCELLED):
         return ["not_sent"] if it["error"] in WHY else []
     if it["state"] != O.ACCEPTED:
@@ -213,31 +207,74 @@ def _to_say(live, it: dict) -> list[str]:
 
 
 def _tell(live) -> int:
-    """Whatever ended and was not told, he and the widget are told, once: what is told is written down after, and each has a call of its
-    own, so that an engine that ends half way goes on from there. How many there were."""
-    box, now = live.rows.outbox, live.now()
+    """Whatever ended or became uncertain and was not told, he and the widget are told, once: what is told is written down with it, so an
+    engine that ends half way goes on from there. Those that became uncertain together are one sentence. How many there were."""
+    box = live.rows.outbox
     those = box.untold(live.inner)
     for it in those:
-        for say in _to_say(live, it):
-            if live.rows.answered(live.inner, call := f"told:{it['id']}:{say}") is None:
-                live.rows.commit(live.inner, call, {}, [("host", {"key": say, "text": _words(live, it, say), "urgency": "next", "at": now,
-                                                                  "until": now + 86400, "ring": False})], {"ok": True})
-        live.widget.deliver({"type": "part", "id": it["id"], "state": it["state"], "error": it["error"]}, now, f"part:{it['id']}:{it['state']}")
-        box.tell(it["id"], it["state"])
+        live.widget.deliver({"type": "part", "id": it["id"], "state": it["state"], "error": it["error"]}, live.now(), f"part:{it['id']}:{it['state']}")
+    unknown = [it for it in those if it["state"] == O.UNCERTAIN]
+    for it in those:
+        if it not in unknown:
+            _say(live, [it], it["state"], [_words(live, it, say) for say in _to_say(live, it)], lambda it=it: box.tell(it["id"], it["state"]))
+    if unknown:
+        _say(live, unknown, O.UNCERTAIN, [live.in_words("sent_unknown", mails=_mails(live, unknown))],
+             lambda: [box.tell(it["id"], O.UNCERTAIN) for it in unknown])
     if those:
         live.settle()
     return len(those)
 
 
+def _ask(live) -> int:
+    """Those that were looked for the last time and not found, or could not be looked for in all that time: he is asked once, for all of
+    them, what to do. Of a mail that was sent again he is asked once, by the first."""
+    box = live.rows.outbox
+    unknown = {it["id"]: it for it in box.of(live.inner, O.UNCERTAIN)}
+    those = [it for it in unknown.values() if it["again"] not in unknown
+             and (it["looks"] == len(LOOKS) or it["looks"] < len(LOOKS) and live.now() - it["at"] > LOOK_FOR_S)
+             and not _repeated(live, it, O.RECORDED, O.ACCEPTED)]
+    if not those:
+        return 0
+    once_more = not any(_repeated(live, it, O.PREPARED, O.RESERVED, O.UNCERTAIN, O.ENDED) for it in those)
+    text = live.in_words("sent_not_found" if all(it["looked"] for it in those) else "sent_still_unknown", mails=_mails(live, those))
+    ask = live.in_words(("ask_each" if len(those) > 1 else "ask_one") + ("" if once_more else "_ended"))
+    _say(live, those, "asked", [f"{text} {ask}"], lambda: [box.look(it["id"], len(LOOKS) + 1) for it in those])
+    live.settle()
+    return len(those)
+
+
+def _say(live, those: list[dict], what: str, texts: list[str], also) -> None:
+    now = live.now()
+    live.rows.commit(live.inner, f"told:{','.join(it['id'] for it in those)}:{what}", {},
+                     [("host", {"key": what, "text": text, "urgency": "next", "at": now, "until": now + 86400, "ring": False}) for text in texts],
+                     {"ok": True}, also=also)
+
+
 def _words(live, it: dict, say: str) -> str:
     no = {parseaddr(a)[1].casefold() for a in it["refused"]}
-    who = [a for a in (*it["part"]["to"], *(it["part"]["cc"] or [])) if parseaddr(a)[1].casefold() not in no]
+    who = [a for a in _who(it) if parseaddr(a)[1].casefold() not in no]
     why = live.in_words(f"why_{it['error']}") if say == "not_sent" else ""
-    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=it["part"]["subject"], why=why)
+    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=_short(it["part"]["subject"]), why=why)
+
+
+def _mails(live, those: list[dict]) -> str:
+    """Each by its subject and who it is for, the first few."""
+    some = [live.in_words("a_mail", what=_short(it["part"]["subject"]), who=_few(_who(it))) for it in those[:3]]
+    return "; ".join(some) + (f" (+{len(those) - 3})" if len(those) > 3 else "")
+
+
+def _who(it: dict) -> list[str]:
+    return [*it["part"]["to"], *(it["part"]["cc"] or [])]
+
+
+def _short(text: str) -> str:
+    """One line, and not a long one, of what somebody wrote."""
+    text = " ".join(text.split())
+    return text if len(text) <= SHORT else text[:SHORT - 1].rstrip() + "…"
 
 
 def _few(who: list[str]) -> str:
-    return ", ".join(who[:3]) + (f" (+{len(who) - 3})" if len(who) > 3 else "")
+    return ", ".join(map(_short, who[:3])) + (f" (+{len(who) - 3})" if len(who) > 3 else "")
 
 
 def woke(lives: list) -> None:

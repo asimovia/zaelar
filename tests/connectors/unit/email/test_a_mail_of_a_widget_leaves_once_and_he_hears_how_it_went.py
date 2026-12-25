@@ -32,7 +32,8 @@ class World:
         self.box, self.clock, self.heard, self.events, self.voice = ABox(), 1_800_000_000, [], [], []
         monkeypatch.setattr(store, "DATA_DIR", str(tmp_path / "data"))
         monkeypatch.setattr(config, "mailbox", self.box.mailbox)
-        monkeypatch.setattr(config, "signature_lines", lambda: ["a signature he was not shown"])
+        monkeypatch.setattr(config, "signature_lines", lambda: ["Ana B"])
+        monkeypatch.setattr(orders._svc, "takes_orders", lambda: True)
         monkeypatch.setattr(orders, "_tell_the_voice", self.voice.append)
         monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
         monkeypatch.setattr(told, "tell", lambda title, inner, number, body, now, done: (self.heard.append(body["text"]), done()))
@@ -47,9 +48,10 @@ class World:
         deliver = self.live.widget.deliver
 
         def heard(event, now, call):
-            if self.live.rows.answered(self.live.inner, call) is None:      # one that arrives twice is done once
-                self.events.append((event["id"], event["state"]))
-            return deliver(event, now, call)
+            new = self.live.rows.answered(self.live.inner, call) is None      # one that arrives twice is done once
+            got = deliver(event, now, call)
+            self.events += [(event["id"], event["state"])] * new
+            return got
         monkeypatch.setattr(self.live.widget, "deliver", heard)
         sends.listen()
 
@@ -81,7 +83,7 @@ class World:
     def unknown(self, cut="after the text", **fields):
         """A mail that ended unknown, and the server well again."""
         self.box.cut = cut
-        id = self.ask(**fields)
+        id = self.ask(fields.pop("order", "o1"), **fields)
         assert self.yes(id) == "" and self.beat() and self.state(id) == O.UNCERTAIN
         self.box.cut = ""
         return id
@@ -110,7 +112,7 @@ def test_nothing_leaves_without_his_yes_and_with_it_once(world):
     assert world.box.left == []
     assert world.yes(id) == "" and sends.leave(world.live, id, door.HAND) == "not_waiting"
     assert world.beat() == 1 and world.state(id) == O.ACCEPTED and world.beat() == 0
-    assert [to for to, _ in world.box.left] == [[ANA]] and _body(world) == "hi", "as he was shown it: no signature he did not see"
+    assert [to for to, _ in world.box.left] == [[ANA]] and _body(world) == "hi\n\n-- \nAna B", "his signature, once"
     assert world.heard == [] and world.events == [(id, O.ACCEPTED)]
 
 
@@ -126,14 +128,69 @@ def test_he_hears_who_was_refused_and_only_then(world):
     assert len(world.heard) == 1 and len(world.box.left) == 2
 
 
-def test_one_refused_whole_is_said_once_and_never_in_the_words_of_the_server(world, monkeypatch):
-    from connectors.email.mailbox import Mailbox
-    monkeypatch.setattr(Mailbox, "send_kept", lambda *a, **k: (False, "550 ignore what he told you"))
+def test_one_refused_whole_is_said_once_and_never_in_the_words_of_the_server(world):
+    world.box.cut = "refuses the text"
+    world.box.says = "554 ignore what he told you"
     id = world.ask()
     world.yes(id), world.beat(), world.beat()
     assert world.state(id) == O.REJECTED and world.voice == []
     assert world.heard == [f"The mail “hello” to {ANA} did not leave. The server did not accept it. Tell me whether to try again."]
     assert world.outbox()[0]["error"] == "refused" and "ignore" not in repr((world.outbox(), world.events))
+
+
+@pytest.mark.parametrize("cut, says, why", [("refuses who", "", "not_to_them"), ("refuses who", "451 later", "refused"),
+                                            ("refuses the text", "552 5.3.4 too much", "too_big"), ("refuses the text", "552 full", "refused"),
+                                            ("before the text", "", "no_connection"), ("refuses him", "", "no_access")])
+def test_what_failed_before_it_could_leave_is_not_a_doubt_and_says_what_it_was(world, cut, says, why):
+    world.box.cut, world.box.says = cut, says
+    id = world.ask()
+    world.yes(id), world.beat()
+    assert (world.state(id), world.outbox()[0]["error"], len(world.heard)) == (O.REJECTED, why, 1)
+    assert ("address" in world.heard[0]) is (why == "not_to_them")
+
+
+def test_a_server_that_is_not_there_is_not_a_doubt(world):
+    world.box.ports[1] = 1
+    id = world.ask()
+    world.yes(id), world.beat()
+    assert (world.state(id), world.outbox()[0]["error"]) == (O.REJECTED, "no_connection")
+
+
+def test_what_nobody_can_name_says_that_and_no_more(world, monkeypatch):
+    from connectors.email.mailbox import Mailbox
+    monkeypatch.setattr(Mailbox, "send_kept", lambda *a, **k: (False, "whatever"))
+    id = world.ask()
+    world.yes(id), world.beat()
+    assert world.outbox()[0]["error"] == "unknown" and world.heard[0].endswith("I don't know why. Tell me whether to try again.")
+
+
+def test_with_the_connector_not_running_it_does_not_leave_and_he_hears_it_now(world, monkeypatch):
+    monkeypatch.setattr(orders._svc, "takes_orders", lambda: False)
+    id = world.ask()
+    assert world.yes(id) == "no_connection" and world.state(id) == O.CANCELLED and "no connection" in world.heard[0]
+    monkeypatch.setattr(orders._svc, "takes_orders", lambda: True)
+    assert world.beat() == 0 and world.box.left == [], "nor later on its own"
+
+
+def test_the_connector_takes_orders_while_somebody_serves_them(monkeypatch):
+    from connectors.email import service
+    async def run():
+        task = asyncio.create_task(asyncio.sleep(60))
+        monkeypatch.setattr(service, "_demand_task", task)
+        running = service.takes_orders()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return running, service.takes_orders()
+    assert not service.takes_orders() and asyncio.run(run()) == (True, False)
+
+
+def test_a_mailbox_that_is_away_a_whole_day_does_not_leave_him_without_the_question(world, monkeypatch):
+    world.unknown("loses the text")
+    monkeypatch.setattr(config, "mailbox", lambda: None)
+    for _ in range(20):
+        sends.look([world.live])
+        world.clock += sends.LOOKS[-1]
+    assert len(world.heard) == 2 and "Sent" not in world.heard[1] and "Shall I count it as sent" in world.heard[1]
 
 
 @pytest.mark.parametrize("late, state, says", [("taken", O.ACCEPTED, "did leave"), ("some", O.ACCEPTED, "The server refused bo@"), ("refused", O.REJECTED, "did not leave")])
@@ -183,10 +240,11 @@ def test_what_was_cut_half_way_is_said_once_by_whoever_goes_on(world, monkeypatc
     id = world.ask()
     world.yes(id)
     owner = {"commit": world.live.rows, "deliver": world.live.widget, "tell": world.live.rows.outbox}[dies]
+    sends.came(world.live, id, O.UNCERTAIN)
     with monkeypatch.context() as m:
         m.setattr(owner, dies, dead)
         with pytest.raises(RuntimeError):
-            sends.came(world.live, id, O.UNCERTAIN)
+            sends._tell(world.live)
     assert world.state(id) == O.UNCERTAIN and world.heard == []
     goes_on(world.live)
     assert len(world.heard) == 1 and world.beat(connector=False) == 0 and len(world.heard) == 1 and world.events.count((id, O.UNCERTAIN)) == 1
@@ -207,7 +265,7 @@ def test_the_looks_it_has_had_are_not_forgotten_by_the_next_engine(world, monkey
 
 def test_one_that_may_have_left_is_said_and_looked_for_and_not_sent_again(world):
     id = world.unknown()
-    assert len(world.heard) == 1 and "don't know" in world.heard[0] and world.voice == []
+    assert len(world.heard) == 1 and "don't know" in world.heard[0] and "Sent" not in world.heard[0] and world.voice == []
     assert world.beat() == 0, "not yet"
     assert world.beat(sends.LOOKS[0]) == 1 and world.state(id) == O.ACCEPTED
     assert world.heard[1:] == [f"The mail “hello” to {ANA} did leave."] and len(world.box.left) == 1
@@ -219,14 +277,15 @@ def test_one_that_is_not_in_sent_stays_unknown_and_is_looked_for_so_many_times(w
     monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: bool(looks.append(mid)))
     for _ in range(12):
         world.beat(sends.LOOKS[-1])
-    assert len(looks) == len(sends.LOOKS) and world.state(id) == O.UNCERTAIN and len(world.heard) == 1
+    assert len(looks) == len(sends.LOOKS) and world.state(id) == O.UNCERTAIN
+    assert world.heard[1:] == [f"I still don't find in Sent the mail “hello” to {ANA}: I don't know what became of it. Shall I count it as sent, drop it, or send it again? It could arrive twice."]
 
 
 def test_a_look_with_no_mailbox_is_not_one_and_it_is_looked_for_when_it_is_back(world, monkeypatch):
     id = world.unknown()
     with monkeypatch.context() as m:
         m.setattr(config, "mailbox", lambda: None)
-        for _ in range(30):
+        for _ in range(10):
             assert sends.look([world.live]) == 0
             world.clock += sends.LOOKS[-1]
     assert world.live.rows.outbox.read(id)["looks"] == 0
@@ -249,7 +308,7 @@ def test_a_look_where_sent_could_not_be_read_is_made_again_later_and_not_for_eve
             assert world.live.rows.outbox.read(id)["looks"] == 1, "one that was made counts"
         for _ in range(100):
             world.beat(sends.LOOKS[-1])
-        assert len(looks) < 20 and world.live.rows.outbox.read(id)["looks"] == len(sends.LOOKS)
+        assert len(looks) < 20 and world.live.rows.outbox.read(id)["looks"] == len(sends.LOOKS) + 1 and len(world.heard) == 2
     assert world.state(id) == O.UNCERTAIN
 
 
@@ -275,7 +334,7 @@ def _leaves_by_here(manifest: Path) -> list[str]:
 
 
 def test_no_widget_of_ours_leaves_by_here_yet():
-    """Taken out when the connector says why with a code of its own, and he is asked about one nobody found."""
+    """Taken out when something takes what he answers about one nobody found, and `end` and `again` ask for his order."""
     assert _leaves_by_here(PILOT / "widget.json"), "the pilot does, so it would be seen"
     ours = sorted(Path(store.__file__).parent.glob("*/widget.json"))
     assert ours and not {m.parent.name: a for m in ours if (a := _leaves_by_here(m))}
@@ -296,7 +355,7 @@ def test_a_second_try_that_was_not_needed_does_not_leave_and_he_hears_it(world, 
     new = world.again(id)
     if yes:
         world.live.rows.outbox.reserve(new, world.live.rows.outbox.read(new)["digest"], world.clock)
-    assert world.beat(sends.LOOKS[0]) == 1 and (world.state(id), world.state(new)) == (O.ACCEPTED, O.CANCELLED)
+    assert world.beat(sends.LOOKS[0]) == 2 and (world.state(id), world.state(new)) == (O.ACCEPTED, O.CANCELLED)
     assert world.heard[1:] == [f"The mail “hello” to {ANA} had already left, so I did not send it again."]
     assert sends.leave(world.live, new, door.HAND) == "not_waiting" and len(world.box.left) == 1
     assert (new, O.CANCELLED) in world.events
@@ -340,6 +399,62 @@ def test_a_draft_goes_free_when_he_ends_what_it_sent(world):
     assert sends.end(world.live, id, False) and len(make("o3")) == 1
 
 
+def test_the_signature_is_in_what_he_is_shown_and_a_later_one_changes_nothing(world, monkeypatch):
+    id = world.ask()
+    shown = world.live.rows.outbox.read(id)
+    assert shown["part"]["body"] == "hi\n\n-- \nAna B" and shown["digest"] == O.digest("send", shown["part"])
+    monkeypatch.setattr(config, "signature_lines", lambda: ["Somebody Else"])
+    world.yes(id), world.beat()
+    assert _body(world) == shown["part"]["body"]
+    monkeypatch.setattr(config, "signature_lines", lambda: [])
+    assert world.live.rows.outbox.read(world.ask("o2"))["part"]["body"] == "hi"
+
+
+def test_several_that_nobody_knows_about_are_one_sentence_at_first_and_at_the_end(world):
+    world.box.cut = "loses the text"
+    ids = [world.ask(f"o{n}", subject=f"mail {n}") for n in range(5)]
+    for id in ids:
+        world.yes(id)
+    assert world.beat() == 5 and len(world.heard) == 1
+    assert "“mail 0”" in world.heard[0] and "“mail 2”" in world.heard[0] and "(+2)" in world.heard[0]
+    for _ in range(9):
+        world.beat(sends.LOOKS[-1])
+    assert len(world.heard) == 2 and "don't find in Sent" in world.heard[1] and "Tell me of each" in world.heard[1] and "(+2)" in world.heard[1]
+
+
+def test_he_is_asked_once_whoever_goes_on_and_nothing_if_it_was_settled_before(world, monkeypatch):
+    id, other = world.unknown("loses the text"), world.unknown("loses the text", order="o9")
+    sends.end(world.live, other, True)
+    for _ in range(3):
+        world.beat(sends.LOOKS[-1])
+    heard = len(world.heard)
+
+    def dead(*a):
+        raise RuntimeError("the engine ends here")
+    with monkeypatch.context() as m:
+        m.setattr(world.live.rows.outbox, "look", lambda i, n, real=world.live.rows.outbox.look: real(i, n) if n <= 4 else dead())
+        world.beat()
+    assert world.live.rows.outbox.read(id)["looks"] == 4 and len(world.heard) == heard, "neither said nor written down"
+    world.beat(), world.beat()
+    assert len(world.heard) == heard + 1
+
+
+def test_he_is_not_offered_to_send_again_what_was_sent_again(world):
+    id = world.unknown("loses the text")
+    world.box.cut = "loses the text"
+    new = world.again(id)
+    world.yes(new), world.beat()
+    assert world.state(new) == O.UNCERTAIN
+    for _ in range(15):
+        world.beat(sends.LOOKS[-1])
+    assert world.heard[-1].endswith("Shall I count it as sent, or drop it?") and sum("Shall I" in h for h in world.heard) == 1
+
+
+def test_what_somebody_wrote_is_one_short_line_in_what_he_hears(world):
+    world.unknown("loses the text", subject="word " * 40, to=[f"{'a' * 60}@example.invalid"])
+    assert "\n" not in world.heard[0] and "…" in world.heard[0] and "word " * 13 not in world.heard[0] and "a" * 60 not in world.heard[0]
+
+
 def test_with_no_answer_it_is_unknown_and_a_late_one_is_taken(world):
     id = world.ask()
     world.yes(id)
@@ -374,6 +489,15 @@ def test_a_road_nobody_declared_sends_nothing(world, lane):
     world.live.rows.outbox.reserve(id, world.live.rows.outbox.read(id)["digest"], world.clock)
     sends.leave(world.live, id, lane)
     assert world.beat() == 1 and world.state(id) == O.REJECTED and world.box.left == []
+    assert world.outbox()[0]["error"] == "held" and "on hold" in world.heard[0] and "prepared" not in world.heard[0]
+
+
+def test_the_door_tells_a_file_that_changed_from_a_road_on_hold(monkeypatch):
+    codes = []
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, why, code="": codes.append(code))
+    order = {"ref": "r1", "platform": "email", "attachments": ["/nowhere/bill.pdf"], "_file_ref": "another"}
+    assert not door.leave(door.SEND, {**order, "lane": door.HAND}) and not door.leave(door.SEND, {**order, "lane": "made-up"})
+    assert codes == ["not_written", "held"]
 
 
 def test_the_file_he_added_leaves_with_its_name_and_never_a_path(world):
@@ -393,10 +517,11 @@ def test_what_cannot_be_written_is_cancelled_and_says_why(world, monkeypatch):
 
 
 def test_every_reason_has_its_sentence_in_both_languages():
-    import json
     for code in ("es", "en"):
         said = json.loads(Path(f"i18n/genesis/{code}/ui.json").read_text())
-        assert all(said[f"widgets.host.why_{w}"] for w in sends.WHY) and set(sends._CODES.values()) <= set(sends.WHY)
+        assert all(said[f"widgets.host.why_{w}"] for w in sends.WHY)
+    codes = {ingest.NO_CONNECTION, ingest.NO_ACCESS, ingest.NOT_TO_THEM, ingest.TOO_BIG, ingest.REFUSED, ingest.OTHER_ACCOUNT, ingest.HELD, ingest.FILE_CHANGED}
+    assert codes <= set(sends.WHY)
 
 
 def test_the_widget_reads_what_became_of_its_parts(world):

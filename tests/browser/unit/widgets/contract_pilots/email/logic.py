@@ -30,7 +30,7 @@ def read_message(ctx, id):
 
 
 def send_email(ctx, to, cc, subject, body, files):
-    return {"send": [{"to": to, "cc": cc, "subject": subject, "body": body + ctx.settings["signature"], "files": files}]}
+    return {"send": [{"to": to, "cc": cc, "subject": subject, "body": body, "files": files}]}
 
 
 def reply_message(ctx, id, all, body):
