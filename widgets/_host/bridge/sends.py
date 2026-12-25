@@ -38,15 +38,16 @@ def listen() -> None:
             _heard[topic] = bus.subscribe(topic)
 
 
-def goes_by(live, act: str, op: str = "") -> tuple[str, str]:
-    """The `(family, op)` an act sends by. Of a part whose act a later version of its widget no longer has, by its `op`."""
-    to = part(live.man, "acts", act).get("to")
-    return (to["connector"], to["op"]) if isinstance(to, dict) else next(way for way in ROADS if way[1] == op)
+def goes_by(live, act: str) -> tuple[str, str]:
+    """The `(family, op)` an act sends by."""
+    to = part(live.man, "acts", act)["to"]
+    return to["connector"], to["op"]
 
 
-def road(live, it: dict):
-    """What answers about a part: who it is for, what it is called, how it is written."""
-    return import_module(ROADS[goes_by(live, it["act"], it["op"])])
+def road(it: dict):
+    """What answers about a part: who it is for, what it is called, how it is written. By what the part says, not its act: a later
+    version of its widget may no longer have it."""
+    return import_module(ROADS[it["via"], it["op"]])
 
 
 def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
@@ -63,7 +64,7 @@ def prepare(live, act: str, fields: dict, order: str) -> tuple[list[str], dict]:
         return [], refused
     key, coll = id_field(spec)
     own = key and part(live.man, "data", "collections", coll).get("source", "own") == "own"
-    ids = live.rows.outbox.prepare(live.inner, order, act, parts, now, str(fields[key] or "") if own else "")
+    ids = live.rows.outbox.prepare(live.inner, order, act, parts, now, str(fields[key] or "") if own else "", goes_by(live, act)[0])
     return ids, {"ok": bool(ids), **({} if ids else {"error": "already_sent"})}
 
 
@@ -80,7 +81,7 @@ def shaped(live, act: str, those: list[dict]) -> tuple[list[tuple[str, dict]], d
 
 def cannot(live, it: dict) -> str:
     """Why this part could not leave now, as far as it is known here; '' when it could. Asked before he is, and again when it leaves."""
-    by, body = road(live, it), it["part"]
+    by, body = road(it), it["part"]
     if why := by.cannot(body):
         return why
     try:
@@ -113,13 +114,13 @@ def leave(live, id: str, lane: str, in_task: bool = False) -> str:
     if not box.record(id, mark, now, mail):
         return "not_waiting"
     live.settle()
-    door.leave(door.SEND, {**road(live, it).order(it["part"], mail, mark), "platform": goes_by(live, it["act"], it["op"])[0], "lane": lane, "ref": id})
+    door.leave(door.SEND, {**road(it).order(it["part"], mail, mark), "platform": it["via"], "lane": lane, "ref": id})
     return ""
 
 
 def _written(live, it: dict) -> tuple[bytes | None, str]:
     """It whole, as he was shown it."""
-    by, body = road(live, it), it["part"]
+    by, body = road(it), it["part"]
     with TemporaryDirectory() as folder:
         paths = []
         for n, blob in enumerate(by.files(body)):
@@ -191,7 +192,7 @@ def came(live, id: str, state: str, reason: str = "", refused=(), code: str = ""
 def _sought(live, it: dict) -> bool:
     """One of the looks for an unknown part. A second try carries the mark of the first: the first is the one looked for. With no place
     to look there is no look; one that could not be made is made again after the next wait."""
-    box, by, n, now = live.rows.outbox, road(live, it), it["looks"], live.now()
+    box, by, n, now = live.rows.outbox, road(it), it["looks"], live.now()
     when, missed = _missed.get(it["id"], (0, 0))
     if it["again"] or n >= len(LOOKS) or now < max(when, it["at"] + LOOKS[n]) or _repeated(live, it, O.RECORDED, O.ACCEPTED):
         return False
@@ -274,26 +275,26 @@ def _say(live, those: list[dict], what: str, texts: list[str], also) -> None:
 
 
 def _words(live, it: dict, say: str) -> str:
-    by = road(live, it)
+    by = road(it)
     no = {by.same(a) for a in it["refused"]}
     who = [a for a in by.who(it["part"]) if by.same(a) not in no]
     why = live.in_words(f"why_{it['error']}") if say == "not_sent" else ""
-    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=named(live, it), why=why)
+    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=named(it), why=why)
 
 
 def _mails(live, those: list[dict], most: int = 3) -> str:
     """Each by what it is called and who it is for, the first few."""
-    some = [live.in_words("a_mail", what=named(live, it), who=reaches(live, it)) for it in those[:most]]
+    some = [live.in_words("a_mail", what=named(it), who=reaches(it)) for it in those[:most]]
     return "; ".join(some) + (f" (+{len(those) - most})" if len(those) > most else "")
 
 
-def named(live, it: dict) -> str:
-    return _short(road(live, it).what(it["part"]))
+def named(it: dict) -> str:
+    return _short(road(it).what(it["part"]))
 
 
-def reaches(live, it: dict) -> str:
+def reaches(it: dict) -> str:
     """Who it is for, the first few."""
-    return _few(road(live, it).who(it["part"]))
+    return _few(road(it).who(it["part"]))
 
 
 def _short(text: str) -> str:

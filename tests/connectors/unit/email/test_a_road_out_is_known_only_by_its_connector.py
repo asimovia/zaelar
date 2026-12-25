@@ -98,6 +98,22 @@ def test_one_in_doubt_is_looked_for_where_it_was_left(board, monkeypatch, found,
     assert live.rows.outbox.read(id)["state"] == state
 
 
+def test_one_of_another_road_whose_act_is_gone_is_looked_for_by_its_own(board, monkeypatch):
+    """Two connectors whose op has one name: which of them it left by is written in the part, not looked for in the table."""
+    monkeypatch.setattr(door, "leave", lambda kind, order: None)
+    monkeypatch.setattr(Board, "found", True)
+    live = board.live
+    asks.values(live, "send_email", board.order)
+    held = asks.bound(live, "send_email", board.order)
+    asks.go(live, "send_email", {**held, "_lane": door.stamp(door.WORKER)})
+    [[id, _]] = held[asks.SHOWN]
+    del live.man["acts"]["send_email"]
+    sends.woke([live])
+    board.world.clock += sends.LOOKS[0]
+    sends.look([live])
+    assert live.rows.outbox.read(id)["state"] == O.ACCEPTED
+
+
 def test_what_leaves_by_the_bridge_names_no_connector_but_in_its_table():
     """Whoever keeps the parts knew the mailbox, his signature and how an address is written: a second road was a second copy of each."""
     for name in ("sends", "asks", "doubts"):
@@ -108,7 +124,7 @@ def test_what_leaves_by_the_bridge_names_no_connector_but_in_its_table():
 def test_one_whose_act_is_gone_from_its_widget_is_still_looked_for(world):
     id = world.unknown()
     del world.live.man["acts"]["send_email"]
-    assert sends.road(world.live, world.live.rows.outbox.read(id)) is by_mail
+    assert sends.road(world.live.rows.outbox.read(id)) is by_mail
     world.clock += sends.LOOKS[0]
     world.beat()
     assert world.state(id) == O.ACCEPTED and ANA in world.heard[-1] and MAIL["subject"] in world.heard[-1]

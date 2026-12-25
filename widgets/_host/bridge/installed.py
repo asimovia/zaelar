@@ -409,7 +409,7 @@ class Live:
     @answers
     def recipients_of(self, action: str, payload: dict) -> list[str]:
         with self.lock:
-            return [a for it in asks.would(self, action, dict(payload or {}))[0] for a in sends.road(self, it).who(it["part"])] if asks.leaves(self, action) else []
+            return [a for it in asks.would(self, action, dict(payload or {}))[0] for a in sends.road(it).who(it["part"])] if asks.leaves(self, action) else []
 
     @answers
     def pending_rows(self) -> list[dict]:

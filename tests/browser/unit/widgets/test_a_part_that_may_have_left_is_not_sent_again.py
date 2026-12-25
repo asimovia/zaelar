@@ -290,7 +290,7 @@ def test_a_store_made_before_the_table_changed_is_brought_up_to_date(tmp_path):
     assert len(made) == 1, "the second time what waits in it is still there"
 
 
-@pytest.mark.parametrize("had, lacks", [(1, ("mail", "told", "looks")), (2, ("told", "looks"))])
+@pytest.mark.parametrize("had, lacks", [(1, ("mail", "told", "looks", "via")), (2, ("told", "looks", "via")), (3, ("via",))])
 def test_a_store_with_parts_in_it_keeps_them_when_the_table_grows(tmp_path, had, lacks):
     """From each shape it had before, with one part whose end is not known: it is still there, and can be sent again."""
     ids = itertools.count(1)
@@ -302,5 +302,6 @@ def test_a_store_with_parts_in_it_keeps_them_when_the_table_grows(tmp_path, had,
     s.db.executescript("".join(f"ALTER TABLE part DROP COLUMN {c};" for c in lacks) + f" PRAGMA user_version={had};")
     s.close()
     s = Store(path, lambda: f"p{next(ids)}")
-    assert s.outbox.read(id) == before and s.outbox.again(id, "o2", 5)
+    assert s.outbox.read(id) == {**before, "via": "email"}, "all left by the mail then"
+    assert s.outbox.read(s.outbox.again(id, "o2", 5))["via"] == "email"
     s.close()

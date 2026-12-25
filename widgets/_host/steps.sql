@@ -11,3 +11,7 @@ ALTER TABLE part ADD COLUMN mail BLOB;
 -- what he was told of it, and how many times it was looked for
 ALTER TABLE part ADD COLUMN told TEXT NOT NULL DEFAULT '';
 ALTER TABLE part ADD COLUMN looks INTEGER NOT NULL DEFAULT 0;
+-- step
+-- the connector it leaves by. Those of before all left by one
+ALTER TABLE part ADD COLUMN via TEXT NOT NULL DEFAULT '';
+UPDATE part SET via='email';
