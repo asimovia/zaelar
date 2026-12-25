@@ -69,7 +69,7 @@ def _ref(spec: dict) -> tuple[str, bool]:
     return declared["key"], declared["open"]
 
 
-def problems(man: dict, publishes: bool) -> list[dict]:
+def problems(man: dict, publishes: bool, hosts: bool = False) -> list[dict]:
     """Every breach of the row contract in one manifest: `{rule, act, say}`; `act` is "" for a widget-level one."""
     cols = {c: s for c, s in (man.get("collections") or {}).items() if isinstance(s, dict)}
     ids = {str(s.get("id") or "") for s in cols.values()} - {""}
@@ -100,7 +100,7 @@ def problems(man: dict, publishes: bool) -> list[dict]:
             out.append({"rule": "ref", "act": name, "say": f"act `{name}` names a row by `{key}`, which no collection "
                         f"declares as its `id`: key it by a collection's id, or declare the ref `open` when it takes "
                         f"words the widget resolves itself"})
-        if spec.get("worker") is False and not any(spec.get(k) for k in HIS_SURFACE):
+        if spec.get("worker") is False and not any(spec.get(k) for k in HIS_SURFACE if hosts or k != "his_word"):
             out.append({"rule": "worker", "act": name, "say": f"act `{name}` is closed to the worker but is not a view "
                         f"(`view`/`on`) nor `internal`: a data op is never `\"worker\": false` — the worker reaches "
                         f"what the hand reaches"})
@@ -111,7 +111,7 @@ def problems(man: dict, publishes: bool) -> list[dict]:
 
 
 def of_folder(folder: str) -> list[dict]:
-    return problems(_manifest(folder), publishes_index(folder))
+    return problems(_manifest(folder), publishes_index(folder))      # a file: `his_word` is the host's to say, and it writes no file
 
 
 def key(p: dict) -> str:

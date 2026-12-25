@@ -66,10 +66,11 @@ def test_an_act_that_sends_is_a_task_with_one_question_and_an_end_the_core_can_r
 def test_an_act_closed_to_a_worker_says_why_it_may_be():
     from widgets.check import ids
     man = catalog.manifest(PILOT)
-    assert not [p for p in ids.problems(man, True) if p["rule"] == "worker"]
+    assert not [p for p in ids.problems(man, True, hosts=True) if p["rule"] == "worker"]
     assert all(man["actions"][n]["worker"] is False for n in doubts.ENDS)
+    assert {p["act"] for p in ids.problems(man, True) if p["rule"] == "worker"} == set(doubts.ENDS), "in a file of somebody else it is no reason"
     del man["actions"]["count_as_sent"]["his_word"]
-    assert [p["act"] for p in ids.problems(man, True) if p["rule"] == "worker"] == ["count_as_sent"]
+    assert [p["act"] for p in ids.problems(man, True, hosts=True) if p["rule"] == "worker"] == ["count_as_sent"]
 
 
 def test_his_yes_sends_what_the_question_said_and_nothing_left_before_it(core):
@@ -249,17 +250,20 @@ def test_with_several_in_doubt_one_is_sent_again_at_a_time(core):
 
 
 @pytest.mark.parametrize("told", [False, True])
-def test_a_rule_that_lets_mails_go_does_not_send_one_twice_unless_he_was_told(core, monkeypatch, told):
-    """`looks` keeps that the host asked him about that one, and its question says it may arrive twice."""
+def test_a_rule_that_lets_mails_go_does_not_send_one_twice_even_when_he_was_told(core, monkeypatch, told):
+    """The host asked him what to do with it: his «ok» to that says nothing of which, and it was sent again by it."""
     _rules(monkeypatch, "allow")
-    id = core.unknown("loses the text")
-    if told:
-        core.live.rows.outbox.look(id, len(sends.LOOKS) + 1)
-    ex = exit_gate.gate(core.rec, {"widget_id": "email", "action": asks.AGAIN, "payload": {}})
-    assert ex.verdict == ("released" if told else "ask")
+    monkeypatch.setattr("connectors.email.mailbox.Mailbox.was_sent", lambda self, mid: False)
+    assert asks.kind(core.live, asks.AGAIN, {}).startswith(asks.TWICE), "whichever it is, and before it is known"
+    core.unknown("loses the text")
+    for _ in range((len(sends.LOOKS) + 1) * told):
+        core.beat(sends.LOOKS[-1])
+    assert ("could arrive twice" in core.heard[-1]) is told
+    assert exit_gate.gate(core.rec, {"widget_id": "email", "action": asks.AGAIN, "payload": {}}).verdict == "ask"
     got = core.live.apply_action(asks.AGAIN, door.by(door.WORKER, {}))
     core.beat()
-    assert got["ok"] is told and len(core.box.left) == int(told) and (told or "could arrive twice" in got["message"])
+    assert got["error"] == "not_told" and core.box.left == [] and "could arrive twice" in got["message"]
+    assert yes(core, asks.AGAIN, ask(core, asks.AGAIN)[1])["ok"], "his yes to that question sends it"
 
 
 @pytest.mark.parametrize("over, twin", [({"body": "hi again"}, True), ({"subject": "another thing"}, False), ({"to": [BO]}, False)])
@@ -300,6 +304,12 @@ def test_one_nobody_knows_about_is_never_reported_as_sent(core):
     assert r["state"] == "unknown" and "may have arrived" in r["reason"] and core.heard, "the host says the doubt"
     core.live.apply_action("count_as_sent", {})
     assert row(core, got["ref"])["state"] == "unknown"
+
+
+def test_only_what_is_known_to_have_left_stands_as_sent():
+    stands = {(s, e): asks._stands({"state": s, "error": e}) for s in (*O.FROM, O.PREPARED, "one of tomorrow") for e in ("", O.NOT_NEEDED)}
+    assert {k for k, v in stands.items() if v == "sent"} == {(s, e) for s in (O.ACCEPTED, O.VERIFIED) for e in ("", O.NOT_NEEDED)} | {(O.CANCELLED, O.NOT_NEEDED)}
+    assert stands["one of tomorrow", ""] == stands[O.UNCERTAIN, ""] == stands[O.ENDED, ""] == "unknown"
 
 
 def test_the_task_that_sent_it_ends_when_nobody_knows(core, monkeypatch):
