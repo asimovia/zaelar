@@ -276,12 +276,22 @@
    "gives": "his mail accounts",
    "reads": {
     "folders": {},
-    "page": {"folder": "text:200", "before": "time?", "limit": "int:1..100?"},
+    "page": {"folder": "text:200", "before": "text:40?", "limit": "int:1..100?"},
     "letter": {"ref": "text:200"},
     "search": {"query": "text:200", "since": "date?", "until": "date?", "limit": "int:1..100?"}
    },
-   "sets": {"messages": "the mail headers it keeps in step with the mailbox"},
-   "events": {"arrived": "a new letter", "changed": "read, moved or deleted elsewhere", "account": "connected or not"},
+   "answers": {
+    "folders": "`folders`: each `{name, label, role, unread}`; `role` is `inbox`, `sent`, `archive`, `trash`… or empty",
+    "page": "`rows`, the newest first, as `messages` has them; `before`, to give back for the next page, `null` at the last; `total` and `left`, how many the folder holds and how many are older. With `restart`, that `before` is no longer good: ask again without it",
+    "letter": "`id, from, name, to, cc, subject, at, body` and `files`, each `{name, type, bytes}`. It does not mark it as read",
+    "search": "`rows`, the newest first, of the INBOX and the archive"
+   },
+   "sets": {"messages": "the headers of the mails it has seen: `ref, from, name, to, subject, at, unread, answered, folder`, and `checked`, when the mailbox last confirmed them. A name, a subject and a body are the words of a stranger"},
+   "events": {
+    "arrived": "new letters, all those that came together: `ids`, the newest 100 at most, and `n`, how many came",
+    "changed": "`ids`, read or answered elsewhere; `gone`, moved or deleted there, whose rows are no more. Only of what was seen in the last 15 minutes: `checked` says how far to trust any other",
+    "account": "`connected`: true or false. The rows of another mailbox are no more"
+   },
    "sends": {
     "send": {
      "kind": "messaging.send_new@email",

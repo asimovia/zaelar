@@ -37,11 +37,11 @@ def _connectors() -> str:
     rows = []
     for family, c in catalog.CONNECTORS.items():
         typed = lambda t: ", ".join(f"{k}: {v}" for k, v in t.items()) or "nothing"          # noqa: E731
-        rows += [(f"`{family}`", "read", f"`{op}`", f"`{typed(fields)}`") for op, fields in c["reads"].items()]
+        rows += [(f"`{family}`", "read", f"`{op}`", f"`{typed(fields)}` → {c['answers'][op]}") for op, fields in c["reads"].items()]
         rows += [(f"`{family}`", "send", f"`{op}`", f"`{typed(spec['part'])}`") for op, spec in c["sends"].items()]
         rows += [(f"`{family}`", "event", f"`{e}`", says) for e, says in c["events"].items()]
         rows += [(f"`{family}`", "rows", f"`connector:{family}.{n}`", says) for n, says in c["sets"].items()]
-    return table(("Connector", "", "Name", "Takes, or what it is"), rows)
+    return table(("Connector", "", "Name", "Takes → what it answers, or what it is"), rows)
 
 
 def text() -> str:

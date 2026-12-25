@@ -10,7 +10,7 @@ import threading
 from loguru import logger
 
 from widgets import paths
-from widgets._host.bridge import alarms, sends
+from widgets._host.bridge import alarms, mail, sends
 
 _lives: dict[str, object] = {}
 _guard = threading.Lock()
@@ -57,9 +57,11 @@ def start() -> None:
     route.claimant(events.CRON_DUE, "widgets", alarms.claim)
     pump.obeys("widgets", alarms.on_claimed)
     sends.listen()
+    mail.listen()
     sends.woke(_all())
     syncs.register("widgets:sends", LOOK_S, lambda: asyncio.to_thread(lambda back: sends.look(_all(), back), sends.answers()),
                    why="what widgets sent", empty=lambda did: not did)
+    syncs.register("widgets:mail", LOOK_S, lambda: mail.beat(_all), why="what his mailbox said", empty=lambda did: not did)
     syncs.register("widgets:clocks", LOOK_S, lambda: asyncio.to_thread(look), why="widget clocks", empty=lambda did: not did)
 
 

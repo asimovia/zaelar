@@ -64,14 +64,17 @@ def step(ctx, job):
         page = ctx.connector("email", "page", {"folder": "inbox", "before": job["cursor"]["before"], "limit": 50})
     except Failed:
         return {"wait": "connector", "cursor": job["cursor"]}
-    if not page["rows"]:
+    if page["restart"]:
+        return {"cursor": {"before": None}}
+    if page["before"] is None:
         return {"ok": True}
-    return {"cursor": {"before": page["rows"][-1]["at"]}, "progress": page["part"]}
+    return {"cursor": {"before": page["before"]}, "progress": 1 - page["left"] / page["total"]}
 
 
 def on(ctx, event):
     if event["type"] == "connector" and event["event"] == "arrived":
-        ctx.emit("arrived", {"message": event["facts"]["id"]})
+        for id in event["facts"]["ids"]:
+            ctx.emit("arrived", {"message": id})
 
 
 def state(ctx):

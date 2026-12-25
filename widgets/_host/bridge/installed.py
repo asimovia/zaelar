@@ -11,7 +11,7 @@ import unicodedata
 from loguru import logger
 
 from widgets._host import schema as S
-from widgets._host.bridge import alarms, asks, before, catalog, doubts, sends, told
+from widgets._host.bridge import alarms, asks, before, catalog, doubts, mail, sends, told
 from widgets._host.folder import MANIFEST, part
 from widgets._host.host import Widget
 from widgets._host.runner import Broken
@@ -19,6 +19,7 @@ from widgets._host.store import Store
 
 NO_ROW = "none"                         # an id nobody has: the widget says in its own words that there is none
 _COPIED = ("id", "rev")
+NAMED = 60                              # rows of a connector he may name: the last he saw
 
 
 def _stamp(folder: str) -> tuple:
@@ -47,9 +48,13 @@ class Live:
         with open(os.path.join(folder, MANIFEST), encoding="utf-8") as fh:
             uses = set(part(json.load(fh), "uses"))
         # `paths.contract_dir` gives only a folder that ships with the engine: it is ours, and granted what it asks for
-        self.widget = Widget(folder, self.rows, inner, author=S.AUTHOR_OURS, granted=uses)
+        self.widget = Widget(folder, self.rows, inner, author=S.AUTHOR_OURS, granted=uses,
+                             world=mail.World(self.rows, inner))
+        self.mail = f"connector:{mail.FAMILY}" in uses
+        self.outside = any(u.startswith(("connector:", "net:")) for u in uses)
         self.man = self.widget.manifest
         self.colls = list(part(self.man, "data", "collections"))
+        self.own = [c for c in self.colls if part(self.man, "data", "collections", c).get("source", "own") == "own"]
         self.sending = doubts.sends_by_a_road(self.man)
         self.asked: dict[str, list[str]] = {}           # call → the digests of what its question said
         self.said_as = {catalog.said_name(inner, n, a, self.widget.packs["en"]): n for n, a in self.man["acts"].items() if S.GONE not in a}
@@ -108,9 +113,26 @@ class Live:
 
     def copy(self, now: int, jobs: dict[str, int]) -> dict:
         pending = self.rows.rows(self.inner, "_alarms").values()
-        return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.colls},
+        return {**{c: list(self.rows.rows(self.inner, c).values()) for c in self.own},
                 "_alarms": [{"id": a["id"], "at": a["at"], "label": a["label"] or self.name(a), "job": jobs.get(a["id"])} for a in pending],
                 **({doubts.OUTBOX: doubts.rows(self), asks.ORDERS: asks.orders(self)} if self.sending else {}), "_state": self.state(now)}
+
+    def rows_of(self, coll: str) -> dict[str, dict]:
+        """The rows he may name: its own, or the last he saw of a connector's."""
+        return self.rows.rows(self.inner, coll) if coll in self.own else self.rows.letters.rows(self.inner, mail.account(), latest=NAMED)
+
+    def hear(self) -> int:
+        """Tells the widget what its connector said, each once, and leaves what that changed. One it breaks on is not told again."""
+        those = self.rows.letters.heard(self.inner)
+        if not those:
+            return 0
+        with self.lock:
+            now = self.now()
+            for number, event, facts in those:
+                self.widget.deliver({"type": "connector", "family": mail.FAMILY, "event": event, "facts": facts}, now, f"heard:{number}")
+                self.rows.letters.told(number)
+            self.settle()
+        return len(those)
 
     def state(self, now: int) -> dict:
         """What it says of itself; nothing while it cannot say it."""
@@ -186,7 +208,9 @@ class Live:
         fields = {n: _read(S.type_of(t), payload.get(n)) for n, t in act.get("in", {}).items()}
         if not key:
             return [fields], None
-        rows = self.rows.rows(self.inner, coll)
+        rows = self.rows_of(coll)
+        if fields[key] is not None and coll not in self.own:
+            rows = {**self.rows.letters.rows(self.inner, mail.account(), [str(fields[key])]), **rows}
         meant = list(rows)
         if fields[key] is not None:
             meant = self.called(coll, str(fields[key]), rows)
@@ -196,6 +220,8 @@ class Live:
                 fields[key], meant = None, list(rows)
         if fields[key] is None and S.type_of(act["in"][key]).optional:
             return [fields], None
+        if act["effect"] == "read" and coll not in self.own and rows:     # to try each would be to ask the connector for each
+            return [], self.which(coll, [rows[i] for i in meant], fields[key] is not None)
         tried = {i: self.widget.trial(action, {**fields, key: i}, self.now())[0] for i in meant}
         can = [i for i, got in tried.items() if got.get("ok") or "send" in got or got.get("error") == "bad_fields"]
         if len(can) == 1 or can and every:
@@ -223,6 +249,9 @@ class Live:
 
     def which(self, coll: str, rows: list[dict], waits: bool) -> dict:
         from widgets import contract
+        if coll not in self.own:
+            from nucleo import untrusted
+            untrusted.seen()                            # their names are in what is answered
         rows = self.index(coll, rows)
         said = [r["label"] for r in rows]
         if len(set(said)) < len(said):                  # two alike are told apart by what they hold
@@ -242,6 +271,9 @@ class Live:
     def said(self, got: dict) -> dict:
         """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""
         facts = got.get("facts") or {}
+        if self.outside and _has_words(facts):          # it may hold what a stranger wrote: it is told as that, whatever it says
+            from nucleo import untrusted
+            facts = untrusted.fence_tree(facts)
         if got.get("ok"):
             return {"ok": True, **facts}
         if got["error"] == "suspended":
@@ -303,7 +335,7 @@ class Live:
 
     def marked(self) -> dict[str, int]:
         """Every row by id, with its revision."""
-        return {i: r["rev"] for c in self.colls for i, r in self.rows.rows(self.inner, c).items()}
+        return {i: r["rev"] for c in self.own for i, r in self.rows.rows(self.inner, c).items()}
 
     def did(self, before: dict[str, int]) -> dict:
         """What an order changed, counted from the rows. Never what its act is said to do, nor a row's name: a name may come from
@@ -352,7 +384,7 @@ class Live:
         with self.lock:
             out = []
             for fields in self.calls(action, payload)[0]:
-                _, changes = self.widget.trial(action, fields, self.now())
+                changes = {} if act["effect"] == "read" else self.widget.trial(action, fields, self.now())[1]
                 row = changes.get((coll, fields[key]))
                 out.append({**payload, **{k: v for k, v in fields.items() if v is not None}, **({"rev": row["rev"]} if row else {})})
         return action, out[0] if len(out) == 1 else out or payload
@@ -386,7 +418,7 @@ class Live:
 
     @answers
     def ref_index(self) -> list[dict]:
-        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))]
+        return [r for c in self.colls for r in self.index(c, list(self.rows_of(c).values()))]
 
     def index(self, coll: str, rows: list[dict]) -> list[dict]:
         """The rows as he may name them, the oldest first, with what tells two alike apart."""
@@ -397,6 +429,9 @@ class Live:
         key, _ = catalog.ref_key(self.man, coll)
         one = part(self.widget.packs.get(self.widget.lang) or self.widget.packs["en"], "collections", coll).get("one", coll)
         says = self.label(coll)
+        if coll not in self.own:                        # the words of a stranger, by which he names a row: none of them closes a fence
+            from nucleo import untrusted
+            rows = [untrusted.neutralize_tree(r) for r in rows]
         return [{"id": r["id"], "field": key, "label": str(r.get(says) or one), "no": n,
                  "hint": ", ".join(f"{f} {_short(kinds[f], r[f])}" for f in spec if f != says and r.get(f) is not None)}
                 for n, r in enumerate(rows, 1)]
@@ -414,7 +449,7 @@ class Live:
         """His reset: every row goes, but those of a collection that is his."""
         with self.lock:
             colls = part(self.man, "data", "collections")
-            gone = {(c, i): None for c in colls if not colls[c].get("his") for i in self.rows.rows(self.inner, c)}
+            gone = {(c, i): None for c in self.own if not colls[c].get("his") for i in self.rows.rows(self.inner, c)}
             gone.update({("_alarms", i): None for i in self.rows.rows(self.inner, "_alarms")})
             if gone:
                 self.rows.commit(self.inner, self.rows.mint(), gone, [], {"ok": True})
@@ -439,9 +474,15 @@ def _read(t: S.Type, value):
     return value
 
 
+def _has_words(value) -> bool:
+    """Is there text in it, at any depth?"""
+    return isinstance(value, str) or isinstance(value, (list, dict)) and any(map(_has_words, value.values() if isinstance(value, dict) else value))
+
+
 def _short(kind: str, value) -> str:
     if kind == "time":
-        return time.strftime("%H:%M:%S", time.localtime(value))
+        when = time.localtime(value)
+        return time.strftime("%H:%M:%S" if when[:3] == time.localtime()[:3] else "%Y-%m-%d %H:%M", when)
     if kind == "duration":
         return f"{value // 60}:{value % 60:02d}"
     return str(value)[:40]

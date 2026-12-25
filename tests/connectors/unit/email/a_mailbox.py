@@ -5,13 +5,16 @@ refuse. `only_here` makes a test fail when anything asks for another host.
 """
 from __future__ import annotations
 
+import datetime
 import email
+import email.utils
 import imaplib
 import re
 import smtplib
 import socket
 import socketserver
 import threading
+from email.header import decode_header, make_header
 
 from connectors.email import mailbox
 
@@ -89,9 +92,35 @@ class _Imap(socketserver.StreamRequestHandler):
                 at = rest.strip('"')
                 end = "OK open" if at in box.folders else "NO such folder"
                 self.say(f"* {len(box.folders.get(at, ()))} EXISTS")
+                self.say(f"* OK [UIDVALIDITY {box.epoch}] numbered")
+            elif word == "STATUS":
+                name = rest.rsplit(" (", 1)[0].strip('"')
+                unseen = sum("\\Seen" not in flags for _, flags in box.folders.get(name, {}).values())
+                self.say(f'* STATUS "{name}" (UNSEEN {unseen} UIDVALIDITY {box.epoch})')
+            elif word == "UID SEARCH" and not re.search("<.*>", rest):
+                if size := re.search(r"\{(\d+)\}$", rest):
+                    self.say("+ go on")
+                    rest = rest[:size.start()] + '"' + self.rfile.read(int(size[1])).decode() + '"'
+                    self.rfile.readline()
+                box.asked.append(rest)
+                self.say("* SEARCH " + " ".join(str(u) for u, (t, _) in mails.items() if box.matches(rest, u, t, mails)))
             elif word == "UID SEARCH":
                 wanted = re.search("<.*>", rest)
-                self.say("* SEARCH " + " ".join(str(u) for u, (t, _) in mails.items() if wanted and box.id_of(t) == wanted[0]))
+                self.say("* SEARCH " + " ".join(str(u) for u, (t, _) in mails.items() if box.id_of(t) == wanted[0]))
+            elif word == "FETCH" or word == "UID FETCH" and "FLAGS" in rest:
+                which, what = rest.split(" ", 1)
+                numbers = list(mails) if word == "UID FETCH" else range(1, len(mails) + 1)
+                for n, (uid, (text, flags)) in zip(numbers, list(mails.items())):
+                    if n not in box.numbers(which, list(numbers)):
+                        continue
+                    said = f"UID {uid} FLAGS ({' '.join(sorted(flags))})"
+                    if "BODY" not in what:
+                        self.say(f"* {n} FETCH ({said})")
+                        continue
+                    part = text.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                    if "HEADER.FIELDS" in what:
+                        part = part.split(b"\r\n\r\n")[0] + b"\r\n\r\n"
+                    self.wfile.write(f"* {n} FETCH ({said} BODY[] {{{len(part)}}}\r\n".encode() + part + b")\r\n")
             elif word == "UID FETCH":
                 uid = int(rest.split()[0])
                 if uid in mails:
@@ -123,6 +152,7 @@ class ABox:
         self.folders = {name: {} for name in folders}
         self.unknown = ()                           # who the server takes no mail for
         self.left, self._uid, self._servers = [], 0, []
+        self.epoch, self.asked, self.logins = 7, [], 0          # `epoch`: another one, and every number is of another mail
         self.ports = [self._serve(kind) for kind in (_Imap, _Smtp)]
 
     def _serve(self, kind) -> int:
@@ -136,6 +166,27 @@ class ABox:
     def id_of(text: bytes) -> str:
         return email.message_from_bytes(text)["Message-ID"] or ""
 
+    @staticmethod
+    def numbers(which: str, there: list[int]) -> set[int]:
+        """The numbers a set names, as a server reads it: `n:*` holds the last one always."""
+        out, last = set(), max(there, default=0)
+        for one in which.split(","):
+            low, _, high = one.partition(":")
+            a, b = (last if x == "*" else int(x) for x in (low, high or low))
+            out |= set(range(min(a, b), max(a, b) + 1))
+        return out & set(there)
+
+    def matches(self, asked: str, uid: int, text: bytes, mails: dict) -> bool:
+        msg = email.message_from_bytes(text)
+        at = email.utils.parsedate_to_datetime(msg["Date"]).date() if msg["Date"] else None
+        day = lambda d: datetime.datetime.strptime(d, "%d-%b-%Y").date()          # noqa: E731
+        if m := re.search(r"\bUID (\S+)", asked):
+            return uid in self.numbers(m[1], list(mails))
+        words = re.search('TEXT "(.*)"', asked)
+        plain = " ".join(str(make_header(decode_header(v))) for v in msg.values()) + (msg.get_payload(decode=True) or b"").decode()
+        return (not words or words[1].casefold() in plain.casefold()) and (not (m := re.search(r"SINCE (\S+)", asked)) or at >= day(m[1])) \
+            and (not (m := re.search(r"BEFORE (\S+)", asked)) or at < day(m[1]))
+
     def put(self, folder: str, text: bytes) -> int:
         self._uid += 1
         self.folders[folder][self._uid] = (text, set())
@@ -147,9 +198,11 @@ class ABox:
     def mailbox(self) -> mailbox.Mailbox:
         """The connector's own `Mailbox`, but for TLS: its two connections are the plain ones of this server."""
         imap, smtp = self.ports
+        box = self
 
         class Here(mailbox.Mailbox):
             def _login(self):
+                box.logins += 1
                 im = imaplib.IMAP4("127.0.0.1", imap)
                 im.login(self.address, self.password)
                 return im

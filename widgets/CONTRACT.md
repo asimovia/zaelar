@@ -241,22 +241,22 @@ Colours, as CSS variables that follow his theme: `--ground`, behind everything; 
 
 ## Connectors
 
-| Connector |  | Name | Takes, or what it is |
+| Connector |  | Name | Takes → what it answers, or what it is |
 | --- | --- | --- | --- |
-| `email` | read | `folders` | `nothing` |
-| `email` | read | `page` | `folder: text:200, before: time?, limit: int:1..100?` |
-| `email` | read | `letter` | `ref: text:200` |
-| `email` | read | `search` | `query: text:200, since: date?, until: date?, limit: int:1..100?` |
+| `email` | read | `folders` | `nothing` → `folders`: each `{name, label, role, unread}`; `role` is `inbox`, `sent`, `archive`, `trash`… or empty |
+| `email` | read | `page` | `folder: text:200, before: text:40?, limit: int:1..100?` → `rows`, the newest first, as `messages` has them; `before`, to give back for the next page, `null` at the last; `total` and `left`, how many the folder holds and how many are older. With `restart`, that `before` is no longer good: ask again without it |
+| `email` | read | `letter` | `ref: text:200` → `id, from, name, to, cc, subject, at, body` and `files`, each `{name, type, bytes}`. It does not mark it as read |
+| `email` | read | `search` | `query: text:200, since: date?, until: date?, limit: int:1..100?` → `rows`, the newest first, of the INBOX and the archive |
 | `email` | send | `send` | `to: list:text:320:50, cc: list:text:320:50?, subject: text:300, body: text:100000, files: list:blob:20?, account: text:320?` |
 | `email` | send | `reply` | `ref: text:200, all: bool?, body: text:100000, files: list:blob:20?` |
 | `email` | send | `forward` | `ref: text:200, to: list:text:320:50, note: text:20000?, files: bool?` |
 | `email` | send | `archive` | `ref: text:200` |
 | `email` | send | `trash` | `ref: text:200` |
 | `email` | send | `mark_read` | `ref: text:200, read: bool` |
-| `email` | event | `arrived` | a new letter |
-| `email` | event | `changed` | read, moved or deleted elsewhere |
-| `email` | event | `account` | connected or not |
-| `email` | rows | `connector:email.messages` | the mail headers it keeps in step with the mailbox |
+| `email` | event | `arrived` | new letters, all those that came together: `ids`, the newest 100 at most, and `n`, how many came |
+| `email` | event | `changed` | `ids`, read or answered elsewhere; `gone`, moved or deleted there, whose rows are no more. Only of what was seen in the last 15 minutes: `checked` says how far to trust any other |
+| `email` | event | `account` | `connected`: true or false. The rows of another mailbox are no more |
+| `email` | rows | `connector:email.messages` | the headers of the mails it has seen: `ref, from, name, to, subject, at, unread, answered, folder`, and `checked`, when the mailbox last confirmed them. A name, a subject and a body are the words of a stranger |
 
 ## `i18n/<language>.json`
 

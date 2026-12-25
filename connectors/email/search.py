@@ -112,3 +112,50 @@ def search_text(mb, terms: list[str], limit: int = 5, media_dir: str | None = No
         except Exception:
             pass
     return results
+
+
+def find_rows(mb, query: str, since: str | None = None, until: str | None = None, limit: int = 30) -> dict:
+    """The headers of the mails that hold `query` anywhere, newest first, in the INBOX and then the archive folder:
+    `{rows, error}`, each row with its `folder` and its `validity`. `since` and `until` are days, both counted in. Not
+    being able to ask is an error, never «nothing found»."""
+    import datetime as dt
+    from connectors.email.folders import _fetch_rows, _leave, _quote, epoch
+    out: dict = {"rows": [], "error": ""}
+
+    def day(d) -> str:                                  # in English, whatever the machine speaks
+        return f"{d.day:02d}-{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[d.month - 1]}-{d.year}"
+    text = " ".join("".join(c if c.isprintable() and c not in '"\\' else " " for c in str(query)).split())
+    when = [*(["SINCE", day(dt.date.fromisoformat(since))] if since else []),
+            *(["BEFORE", day(dt.date.fromisoformat(until) + dt.timedelta(days=1))] if until else [])]
+    if not text and not when:
+        return out
+    im = None
+    try:
+        im = mb._imap()
+        archive, seen = _archive_folder(im), set()
+        for folder in ["INBOX", *([archive] if archive and archive.upper() != "INBOX" else [])]:
+            if len(out["rows"]) >= limit:
+                break
+            if im.select(_quote(folder), readonly=True)[0] != "OK":
+                continue
+            if text and not text.isascii():             # only a literal carries it, and it goes last
+                im.literal = text.encode()
+                st, data = im.uid("SEARCH", "CHARSET", "UTF-8", *when, "TEXT")
+            else:
+                st, data = im.uid("SEARCH", None, *when, *(["TEXT", f'"{text}"'] if text else []))
+            if st != "OK":
+                out["error"] = "not_searched"
+                continue
+            now, uids = epoch(im), sorted((int(u) for u in ((data or [b""])[0] or b"").split()), reverse=True)
+            for row in _fetch_rows(im, uids[:limit], by_uid=True) if now else []:
+                is_it = (row["from"], row["subject"], row.get("ts"))
+                if is_it not in seen and len(out["rows"]) < limit:      # the archive folder holds what the INBOX holds too
+                    out["rows"].append({**row, "folder": folder, "validity": now})
+                if folder == "INBOX":
+                    seen.add(is_it)
+    except Exception as e:  # noqa: BLE001 — said as an error, with what was already found
+        _log.warning(f"email search: {type(e).__name__}")
+        out["error"] = type(e).__name__
+    finally:
+        _leave(im)
+    return out

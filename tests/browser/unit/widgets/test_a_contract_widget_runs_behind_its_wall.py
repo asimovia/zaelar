@@ -387,7 +387,7 @@ class Pages(Mailbox):
             raise Failed("no mailbox")
         self.asked.append(args["before"])
         left = 3 - len(self.asked)
-        return {"rows": [{"at": left}] if left >= 0 else [], "part": len(self.asked) / 3}
+        return {"rows": [{}], "before": f"c{left}" if left else None, "total": 3, "left": left, "restart": False}
 
 
 def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
@@ -398,9 +398,9 @@ def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     def job():
         return next(iter(store.rows("email", "_jobs").values()))
     w.beat(NOW)
-    assert job()["cursor"] == {"before": 2} and job()["state"] == "running"
+    assert job()["cursor"] == {"before": "c2"} and job()["state"] == "running"
     w.beat(NOW)
-    assert (job()["state"], job()["waits"], job()["cursor"]) == ("waiting", "connector", {"before": 2})
+    assert (job()["state"], job()["waits"], job()["cursor"]) == ("waiting", "connector", {"before": "c2"})
     w.beat(NOW)
     assert len(pages.asked) == 1
     w.close()
@@ -409,7 +409,7 @@ def test_long_work_goes_on_from_its_cursor_and_waits_for_what_it_named(store):
     for _ in range(4):
         w.beat(NOW)
     w.close()
-    assert pages.asked == [None, 2, 1, 0] and job()["state"] == "done"
+    assert pages.asked == [None, "c2", "c1"] and job()["state"] == "done"
     assert [(kind, body["ok"]) for _, _, kind, body in store.waiting()] == [("job", True)]
 
 
