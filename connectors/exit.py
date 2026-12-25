@@ -162,7 +162,7 @@ def leave(kind: str, order: dict) -> bool:
         if order.get("ref"):                 # something waits on it: its outbox row, an errand, a receipt
             try:
                 from connectors.messaging import ingest
-                ingest.publish_send_failed(order, reason(why, lane))
+                ingest.publish_send_failed(order, reason(why, lane), ingest.HELD if held(lane) else ingest.FILE_CHANGED)
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"exit: a held {kind} could not be answered — {e!r}")
         return False

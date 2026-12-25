@@ -186,6 +186,14 @@ NO_RIGHTS = "cannot_write"          # the platform refused the send because he m
 NOT_ADMIN = "not_admin"
 IS_OWNER = "is_owner"              # the change was asked on the group's owner, whose role nobody changes             # the platform refused a change to a group because he is not one of its admins
 UNCERTAIN = "uncertain"             # it may have left: neither sent nor refused, and whoever ordered it looks for it and says it
+NO_CONNECTION = "no_connection"     # the server could not be reached, or went before the text of the message
+NO_ACCESS = "no_access"             # it does not let him in
+NOT_TO_THEM = "not_to_them"         # it takes nothing for those he wrote to
+TOO_BIG = "too_big"
+REFUSED = "refused"                 # it said no, and not why
+HELD = "held"                       # the one door does not let it out by the road it was given (`connectors/exit`)
+FILE_CHANGED = "not_written"        # a file is not the one he said yes to: it has to be prepared again
+OTHER_ACCOUNT = "other_account"     # the order was for one that is not the connected one
 NO_LINK = "no_link"                 # the group has no invite link to revoke
 
 
@@ -202,6 +210,16 @@ def publish_send_failed(order: dict, reason: str, code: str = "") -> None:
                                           **({"code": str(code)} if code else {})}, "failed")
     except Exception:
         pass
+
+
+def not_sent(order: dict, platform: str, reason: str, line: str, say, code: str = "") -> None:
+    """An order that was turned down before it was tried: answered as failed, and he hears it by `say`, the connector's own voice, in the
+    language's `line`. It is not kept to leave later."""
+    publish_send_failed({**order, "platform": platform}, reason, code)
+    from i18n import langs
+    say(str(getattr(langs.current_language(), line)).format(
+        platform={"whatsapp": "WhatsApp", "telegram": "Telegram", "email": "Email"}.get(platform, platform),
+        name=order.get("name") or order.get("to") or order.get("chatId") or "?"))
 
 
 class _PlatformInbox:

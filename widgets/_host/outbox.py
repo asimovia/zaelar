@@ -141,10 +141,10 @@ class Outbox:
         with self.store.lock:
             self.store.db.execute("UPDATE part SET told=? WHERE id=?", (state, id))
 
-    def look(self, id: str) -> None:
-        """One more time it was looked for."""
+    def look(self, id: str, times: int) -> None:
+        """How many times it was looked for; one more than there are looks, when he was asked about it too."""
         with self.store.lock:
-            self.store.db.execute("UPDATE part SET looks=looks+1 WHERE id=?", (id,))
+            self.store.db.execute("UPDATE part SET looks=? WHERE id=?", (times, id))
 
     def woke(self, now: int) -> int:
         """At the start: what was recorded by a process that is no longer there may have left."""

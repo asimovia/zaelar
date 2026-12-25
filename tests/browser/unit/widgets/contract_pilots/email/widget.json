@@ -157,12 +157,6 @@
         },
         "his": true
       }
-    },
-    "settings": {
-      "signature": {
-        "type": "text:1000",
-        "default": ""
-      }
     }
   },
   "state": {

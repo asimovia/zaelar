@@ -79,8 +79,10 @@ class Store:
         return json.loads(got[0]) if got else None
 
     @_alone
-    def commit(self, inst: str, call: str, changes: dict, outgoing: list[tuple[str, dict]], answer: dict, act: str = "") -> None:
-        """`changes`: `(collection, id)` → the whole row, or None when it goes. `act`: an act of his, which he may undo."""
+    def commit(self, inst: str, call: str, changes: dict, outgoing: list[tuple[str, dict]], answer: dict, act: str = "",
+               also: Callable[[], None] = lambda: None) -> None:
+        """`changes`: `(collection, id)` → the whole row, or None when it goes. `act`: an act of his, which he may undo. `also`: what else is
+        written with it, or not at all."""
         self.db.execute("BEGIN IMMEDIATE")
         try:
             told = []
@@ -96,6 +98,7 @@ class Store:
             for (coll, id), row in changes.items():
                 self._write(inst, coll, id, row)
             self.db.execute("INSERT INTO done VALUES (?, ?, ?, ?)", (inst, call, json.dumps(answer, ensure_ascii=False), int(time.time())))
+            also()
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")

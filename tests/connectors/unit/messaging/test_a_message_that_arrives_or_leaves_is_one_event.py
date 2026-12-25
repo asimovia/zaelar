@@ -171,7 +171,7 @@ def test_reply_link_account_before_mail_send_and_telegram_reply(rows, monkeypatc
     emitted, failed = [], []
     monkeypatch.setattr(ingest, "v2_enabled", lambda: True)
     monkeypatch.setattr(ingest, "publish_msg_out", lambda p, m: emitted.append(m))
-    monkeypatch.setattr(ingest, "publish_send_failed", lambda r, reason: failed.append(reason))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda r, reason, code="": failed.append(reason))
     monkeypatch.setattr(orders.config, "signature_lines", lambda: [])
     mb = SimpleNamespace(address="own", send_message=Mock(return_value=(True, "<real>")))
     tg = SimpleNamespace(_self_id=9)

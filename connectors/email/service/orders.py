@@ -36,6 +36,12 @@ def _not_known(r: dict, info) -> bool:
     return True
 
 
+def _wrong_account(r: dict) -> None:
+    """It was to leave from a mailbox that is not the connected one. Whoever kept its mail says it itself."""
+    ingest.not_sent(r, _svc.PLATFORM, "account_changed", "send_no_account", (lambda _: None) if r.get("mail") else _tell_the_voice,
+                    code=ingest.OTHER_ACCOUNT)
+
+
 def _current(mb, keys):
     account = ingest.account_ref("email", getattr(mb, "address", ""))
     return [k for k in keys if (k.get("accountId") or "") == account]
@@ -79,7 +85,7 @@ async def _drain_replies(mb) -> None:
     for r in _svc._reply_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed")
+            _wrong_account(r)
             continue
         to = (r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
@@ -89,10 +95,7 @@ async def _drain_replies(mb) -> None:
         # to talk to the SERVER, not to Gmail's own interface. The widget that queued `r` never saw the
         # signature and never will (V2-557: widget.js touches no network, and a data-op is not where account
         # content belongs) — it is connector state, read fresh so an edit applies to the very next send.
-        lines = config.signature_lines()
-        if lines:
-            text = text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines)   # RFC 3676 delimiter: clients that
-                                                                          # trim signatures on reply look for it
+        text = config.signed(text)
         subject = r.get("subject") or ""
         in_reply_to = r.get("msgid") or ""
         unthreaded = ""
@@ -131,7 +134,7 @@ async def _drain_replies(mb) -> None:
                 await asyncio.to_thread(mb.mark_seen, [uid])
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al enviar a {to}: {info}")
-            ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info))   # V2-819: and the card hears why
+            ingest.publish_send_failed({**r, "platform": _svc.PLATFORM}, str(info), getattr(info, "code", ""))   # V2-819: and the card hears why
             _tell_the_voice(f"[SISTEMA] No se pudo enviar el email a {to} ({info}). Avísale al operador.")
 
 
@@ -147,15 +150,14 @@ async def _drain_sends(mb) -> None:
     for r in _svc._send_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed")
+            _wrong_account(r)
             continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
         if not to or not (text.strip() or r.get("mail")):
             continue
-        lines = config.signature_lines()
-        if lines and not r.get("mail"):
-            text = text.rstrip("\n") + "\n\n-- \n" + "\n".join(lines)
+        if not r.get("mail"):
+            text = config.signed(text)
         subject = str(r.get("subject") or "").strip() or "Hola"
         # V2-718 — the same queue carries an INVITATION when the order brings one: the difference is not the
         # recipient or the words, it is that the message has a calendar object inside it that the other
@@ -185,7 +187,7 @@ async def _drain_sends(mb) -> None:
                 "chatName": r.get("name") or to})
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")
-            ingest.publish_send_failed(r, str(info))
+            ingest.publish_send_failed(r, str(info), getattr(info, "code", ""))
             if not r.get("mail"):                        # whoever kept it says how it ended, this too
                 _tell_the_voice(f"[SISTEMA] No se pudo escribir a {r.get('name') or to} por correo ({info}). "
                                 f"Avísale al operador; no lo he reintentado.")
