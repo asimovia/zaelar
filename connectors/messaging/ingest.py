@@ -216,10 +216,20 @@ def not_sent(order: dict, platform: str, reason: str, line: str, say, code: str 
     """An order that was turned down before it was tried: answered as failed, and he hears it by `say`, the connector's own voice, in the
     language's `line`. It is not kept to leave later."""
     publish_send_failed({**order, "platform": platform}, reason, code)
+    from connectors import catalog
     from i18n import langs
     say(str(getattr(langs.current_language(), line)).format(
-        platform={"whatsapp": "WhatsApp", "telegram": "Telegram", "email": "Email"}.get(platform, platform),
+        platform=catalog.abilities(platform).get("label") or platform,
         name=order.get("name") or order.get("to") or order.get("chatId") or "?"))
+
+
+def file_changed(order: dict, say=None) -> None:
+    """A file of the order is not the one he said yes to. With no `say`, whoever follows the order tells him (a group: its receipt)."""
+    why = "held:attachment_changed"
+    if say:
+        not_sent(order, str(order.get("platform") or ""), why, "send_file_changed", say, FILE_CHANGED)
+    else:
+        publish_send_failed(order, why, FILE_CHANGED)
 
 
 class _PlatformInbox:

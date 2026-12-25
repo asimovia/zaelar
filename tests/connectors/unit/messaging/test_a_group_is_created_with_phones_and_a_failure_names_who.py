@@ -40,7 +40,7 @@ class _Inbox:
 @pytest.fixture
 def heard(monkeypatch):
     out = {"failed": [], "notes": [], "chats": []}
-    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, reason: out["failed"].append(reason))
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, reason, code="": out["failed"].append(reason))
     monkeypatch.setattr(ingest, "publish_chats", lambda p, rows, **k: out["chats"].append(rows))
     return out
 
