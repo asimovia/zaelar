@@ -3294,3 +3294,5 @@ _raise("widgets", 53)  # V2-981-T16: the files of a message are tied when he is 
 _raise("connectors", 133)  # V2-981-T4: a mailbox is read by headers with the epoch its numbers are of (`folders.epoch`, `since`, `names`, `carries`), searched between days and in any script (`search.find_rows`), and says when it may hold something else
 _raise("widgets", 449)  # V2-981-T4: a widget of the contract reads his mailbox and hears what changes in it (`_host/letters`, its rows and what is still to be told; `_host/bridge/mail`, its four reads and its three events)
 _raise("connectors", 61)  # V2-981-T4: a mail goes from the inbox alone: only its number is expunged, its mark is taken back when it could not go, and he hears why
+_raise("connectors", 90)  # V2-981-T4: a connector answers what a part of its own is (`email/road`): who it is for, how it is called, written and looked for
+_raise("widgets", 5)  # V2-981-T4: whoever keeps the parts asks it by its road (`_host/bridge/sends.ROADS`), which each part says

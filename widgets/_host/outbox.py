@@ -24,7 +24,7 @@ TABLE = """
 CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TEXT NOT NULL, n INTEGER NOT NULL, act TEXT NOT NULL,
   op TEXT NOT NULL, of TEXT NOT NULL, body TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, mark TEXT NOT NULL,
   error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, told TEXT NOT NULL DEFAULT '',
-  looks INTEGER NOT NULL DEFAULT 0, UNIQUE (inst, ord, n));
+  looks INTEGER NOT NULL DEFAULT 0, via TEXT NOT NULL DEFAULT '', UNIQUE (inst, ord, n));
 """
 NOT_NEEDED = "not_needed"               # why a second try that waited was cancelled: the first had left
 _NOTHING_LEFT = f"('{CANCELLED}', '{REJECTED}')"
@@ -39,10 +39,11 @@ class Outbox:
     def __init__(self, store):
         self.store = store
 
-    def prepare(self, inst: str, order: str, act: str, parts: list[tuple[str, dict]], now: int, of: str = "") -> list[str]:
+    def prepare(self, inst: str, order: str, act: str, parts: list[tuple[str, dict]], now: int, of: str = "",
+                via: str = "") -> list[str]:
         """The ids of the parts of that order, new or the ones it already has: an order that arrives twice prepares once.
         `of`: the row they come from, a draft. None are made while that row has a part he said yes to, that left or may have left;
-        one he had not answered yet gives way to the new order, which says the draft as it is now."""
+        one he had not answered yet gives way to the new order, which says the draft as it is now. `via`: the connector they leave by."""
         with self.store.lock:
             db = self.store.db
             db.execute("BEGIN IMMEDIATE")
@@ -52,17 +53,17 @@ class Outbox:
                     db.execute("UPDATE part SET state=?, at=? WHERE inst=? AND of=? AND state=?", (CANCELLED, now, inst, of, PREPARED))
                 busy = of and db.execute(f"SELECT 1 FROM part WHERE inst=? AND of=? AND state NOT IN {_NOTHING_LEFT} AND state!='{ENDED}'", (inst, of)).fetchone()
                 if not ids and not busy:
-                    ids = [self._new(inst, order, n, act, op, of, body, now) for n, (op, body) in enumerate(parts)]
+                    ids = [self._new(inst, order, n, act, op, of, body, now, via) for n, (op, body) in enumerate(parts)]
                 db.execute("COMMIT")
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
         return ids
 
-    def _new(self, inst, order, n, act, op, of, body, now, again=None) -> str:
+    def _new(self, inst, order, n, act, op, of, body, now, via, again=None) -> str:
         id = self.store.mint()
-        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?, NULL, '', 0)",
-                              (id, inst, order, n, act, op, of, json.dumps(body, ensure_ascii=False), digest(op, body), PREPARED, again, now))
+        self.store.db.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '[]', NULL, ?, ?, NULL, '', 0, ?)",
+                              (id, inst, order, n, act, op, of, json.dumps(body, ensure_ascii=False), digest(op, body), PREPARED, again, now, via))
         return id
 
     def _move(self, id: str, to: str, now: int, also: str = "", **set) -> bool:
@@ -188,17 +189,17 @@ class Outbox:
         that was itself a second try. '' when it cannot be. One that ended with nothing sent does not count: he may order it again."""
         with self.store.lock:
             made = self.store.db.execute(f"SELECT id, ord FROM part WHERE again=? AND (state NOT IN {_NOTHING_LEFT} OR ord=?)", (id, order)).fetchone()
-            got = self.store.db.execute("SELECT inst, act, op, of, body FROM part WHERE id=? AND state=? AND again IS NULL", (id, UNCERTAIN)).fetchone()
+            got = self.store.db.execute("SELECT inst, act, op, of, body, via FROM part WHERE id=? AND state=? AND again IS NULL", (id, UNCERTAIN)).fetchone()
             if made or got is None:
                 return made[0] if made and made[1] == order else ""
-            inst, act, op, of, body = got
+            inst, act, op, of, body, via = got
             [n] = self.store.db.execute("SELECT COALESCE(MAX(n) + 1, 0) FROM part WHERE inst=? AND ord=?", (inst, order)).fetchone()
-            return self._new(inst, order, n, act, op, of, json.loads(body), now, again=id)
+            return self._new(inst, order, n, act, op, of, json.loads(body), now, via, again=id)
 
     def read(self, id: str) -> dict | None:
         """The part, whole."""
         with self.store.lock:
-            at = self.store.db.execute("SELECT id, ord, act, op, of, digest, state, mark, error, looked, again, at, told, looks, inst, refused, body AS part"
+            at = self.store.db.execute("SELECT id, ord, act, op, of, digest, state, mark, error, looked, again, at, told, looks, via, inst, refused, body AS part"
                                        " FROM part WHERE id=?", (id,))
             got = at.fetchone()
         it = got and dict(zip((column[0] for column in at.description), got))

@@ -70,7 +70,8 @@ def _order(live, ref: str, its: list[dict]) -> dict:
     state = next(s for s in ("queued", "failed", "unknown", "sent") if s in states)
     # an end that says no state is looked for by these: with them on one that did not leave, he heard «done, I checked it»; without the
     # text on one that did, «I could not check it»
-    known = {"subject": its[0]["part"]["subject"], "to": ", ".join(a for it in its for a in sends._who(it)), "body": its[0]["part"]["body"][:TEXT]}
+    by, first = sends.road(its[0]), its[0]["part"]
+    known = {"subject": by.what(first), "to": ", ".join(a for it in its for a in by.who(it["part"])), "body": by.text(first)[:TEXT]}
     known = known if state == "sent" else dict.fromkeys(known, "")
     return {"ref": ref, **known, "at": its[0]["at"], "state": state,
             "reason": live.in_words(f"why_{why}") if sends.has_words(why) else live.in_words("may_have_left") if "unknown" in states else ""}
@@ -92,7 +93,7 @@ def would(live, action: str, payload: dict) -> tuple[list[dict], dict | None]:
     those, refused = _shown(live, action, payload) if SHOWN in payload else _one(live, payload) if action == AGAIN else _new(live, action, payload)
     if refused:
         return [], refused
-    if why := next((w for it in those if (w := sends.cannot(live, it["part"]))), ""):
+    if why := next((w for it in those if (w := sends.cannot(live, it))), ""):
         return [], {"ok": False, "error": why, "message": live.in_words(f"why_{why}")}
     return those, None
 
@@ -105,7 +106,8 @@ def _new(live, action: str, payload: dict) -> tuple[list[dict], dict | None]:
     if "send" not in got:
         return [], live.said(got)
     parts, refused = sends.shaped(live, action, got["send"])
-    return [{"id": "", "op": op, "part": body, "digest": O.digest(op, body)} for op, body in parts], refused and live.said(refused)
+    via = sends.goes_by(live, action)[0]
+    return [{"id": "", "via": via, "op": op, "part": body, "digest": O.digest(op, body)} for op, body in parts], refused and live.said(refused)
 
 
 def _one(live, payload: dict) -> tuple[list[dict], dict | None]:
@@ -121,12 +123,12 @@ def _one(live, payload: dict) -> tuple[list[dict], dict | None]:
 def _may_again(live, it: dict) -> tuple[list[dict], dict | None]:
     if it["state"] != O.UNCERTAIN:                      # it was found in Sent, or ended, between his order and his yes
         no = "sent_not_again" if it["state"] == O.ACCEPTED else "none_in_doubt"
-        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends._short(it["part"]["subject"]), who=sends._few(sends._who(it)))}
+        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends.named(it), who=sends.reaches(it))}
     if not doubts.once_more(live, it):
         no = "on_its_way" if sends._repeated(live, it, O.RECORDED) else "only_once"
         return [], {"ok": False, "error": no, "message": live.in_words(no)}
     from nucleo import consent
-    if consent.class_policy(_kind(it["op"])) == "never":    # his rule against sending is one against sending it twice
+    if consent.class_policy(_kind(it["via"], it["op"])) == "never":    # his rule against sending is one against sending it twice
         return [], {"ok": False, "error": "held", "message": live.in_words("why_held")}
     return [it], None
 
@@ -146,14 +148,16 @@ def _changed(live) -> dict:
     return {"ok": False, "error": "not_as_shown", "message": live.in_words("not_as_shown")}
 
 
-def _kind(op: str) -> str:
-    return next(catalog.CONNECTORS[f]["sends"][o]["kind"] for f, o in sends.ROADS if o == op)
+def _kind(family: str, op: str) -> str:
+    return catalog.CONNECTORS[family]["sends"][op]["kind"]
 
 
 def _twin(live, those: list[dict]) -> bool:
     """Is one of these to the same people and about the same as one nobody knows about. «Send it again» was also ordered as a new mail,
     and he was not told that it may arrive twice."""
-    def name(it): return {a.casefold() for a in sends._who(it)}, " ".join(it["part"]["subject"].split()).casefold()
+    def name(it):
+        by = sends.road(it)
+        return {a.casefold() for a in by.who(it["part"])}, " ".join(by.what(it["part"]).split()).casefold()
     doubted = [name(it) for it in live.rows.outbox.of(live.inner, O.UNCERTAIN)]
     return any(name(it) in doubted for it in those)
 
@@ -161,7 +165,8 @@ def _twin(live, those: list[dict]) -> bool:
 def kind(live, action: str, payload: dict) -> str:
     """The name his standing rules hang on: the connector's own."""
     those, _ = would(live, action, payload)
-    own = _kind(those[0]["op"]) if those else catalog.CONNECTORS["email"]["sends"]["send"]["kind"]
+    by = (those[0]["via"], those[0]["op"]) if those else sends.goes_by(live, action if action != AGAIN else next(a for a in live.man["acts"] if leaves(live, a)))
+    own = _kind(*by)
     return own if action != AGAIN and not _twin(live, those) else TWICE + own.partition("@")[2]
 
 
@@ -173,13 +178,13 @@ def values(live, action: str, payload: dict) -> dict:
         live.asked.pop(next(iter(live.asked)))
     if refused:
         return {}
-    who = [a for it in those for a in sends._who(it)]
+    who = [a for it in those for a in sends.road(it).who(it["part"])]
     if action == AGAIN:
         ask = live.in_words("ask_again", mails=sends._mails(live, those))
     else:
         ask = live.in_words("ask_send" if len(those) == 1 else "ask_send_each", mails="; ".join(_says(live, it) for it in those))
         ask = f"{live.in_words('like_one_in_doubt')} {ask}" if _twin(live, those) else ask
-    return {"ask": ask, "item": sends._mails(live, those), "who": ", ".join(who), "text": "\n".join(it["part"]["body"] for it in those)}
+    return {"ask": ask, "item": sends._mails(live, those), "who": ", ".join(who), "text": "\n".join(sends.road(it).text(it["part"]) for it in those)}
 
 
 def _call(live, action: str, payload: dict) -> str:
@@ -191,11 +196,12 @@ def _call(live, action: str, payload: dict) -> str:
 def _says(live, it: dict) -> str:
     """One mail as he is asked about it: everybody it reaches, its files by name, and how it begins."""
     from widgets.confirm_gate import SPOKEN_TEXT
-    body, text = it["part"], " ".join(it["part"]["body"].split())
-    names = [live.rows.blobs.handle(live.inner, b)["name"] for b in body["files"] or []]
-    said = live.in_words("a_mail_says", what=sends._short(body["subject"]) or live.in_words("no_subject"), who=", ".join(map(sends._short, body["to"])),
+    by, body = sends.road(it), it["part"]
+    text, cc = " ".join(by.text(body).split()), by.copies(body)
+    names = [live.rows.blobs.handle(live.inner, b)["name"] for b in by.files(body)]
+    said = live.in_words("a_mail_says", what=sends.named(it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
                          text=text[:SPOKEN_TEXT] + "…" * (len(text) > SPOKEN_TEXT))
-    copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, body["cc"]))) if body["cc"] else ""
+    copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, cc))) if cc else ""
     return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "")
 
 

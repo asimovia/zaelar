@@ -392,7 +392,7 @@ def test_one_is_not_ended_while_its_second_try_is_on_its_way(world):
 
 def test_a_draft_goes_free_when_he_ends_what_it_sent(world):
     box = world.live.rows.outbox
-    make = lambda order: box.prepare("email", order, "send_email", [("send", {**MAIL, "account": None})], world.clock, of="draft-1")
+    make = lambda order: box.prepare("email", order, "send_email", [("send", {**MAIL, "account": None})], world.clock, of="draft-1", via="email")
     [id] = make("o1")
     world.box.cut = "loses the text"
     assert world.yes(id) == "" and world.beat() and make("o2") == [], "it may have left"
