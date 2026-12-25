@@ -168,17 +168,19 @@ def test_the_same_failure_is_not_announced_twice_in_a_row(rails):
 # no longer reachable through a widget data-op — the seam it drove no longer exists.
 
 
-def test_no_mute_line_asks_the_operator_to_repeat_himself_as_if_he_were_unclear():
-    """The wording fault, separate from the repetition one: a turn that did nothing is OURS — and since INI-103-T2 it is
-    pending and tried again, so its line says exactly that and never asks him to say it again."""
+def test_no_line_of_a_turn_that_did_nothing_asks_him_to_say_it_again():
+    """A turn that did nothing is OURS: what he hears says it could not be done, and never asks him for his words again. Only
+    a turn whose words did not reach us may ask for them, for there is no order to take up."""
+    from conversation.manager.failed import failed_line
     from voice.engine.core import langs
 
+    asks = ("otra vez", "repit", "repet", "say it again", "say that again", "repeat")
     for code in ("es", "en"):
         lang = langs.LANGUAGES[code]
-        assert lang.retry_lines and not hasattr(lang, "mute_lines"), code
-        said = " ".join(lang.retry_lines).lower()
-        assert any(m in said for m in ("vuelvo a intentar", "trying again")), code
-        assert not any(m in said for m in ("otra vez?", "dices otra vez", "repites", "say it again", "say that again")), code
+        for reason in ("no_order", "timeout", "model_error", ""):
+            said = getattr(lang, failed_line(reason)).lower()
+            assert said and not any(a in said for a in asks), (code, reason, said)
+        assert any(a in getattr(lang, failed_line("no_words")).lower() for a in asks), code       # the list does see one that asks
 
 
 # ── the connector is HIDDEN until its door can actually open (V2-603 F2) ──────────────────────────────────
