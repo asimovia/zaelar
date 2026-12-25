@@ -26,7 +26,7 @@ LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in S
 LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until he is asked, this long after
 _missed: dict[str, tuple[int, int]] = {}    # part → when it may be tried again, and how many could not be made
 #: why one did not leave, as the widget reads it and as he hears it (`widgets.host.why_…`)
-WHY = ("no_connection", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "unknown")
+WHY = ("no_connection", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "held", "unknown")
 _heard: dict[str, object] = {}
 
 

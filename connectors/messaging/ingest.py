@@ -191,6 +191,8 @@ NO_ACCESS = "no_access"             # it does not let him in
 NOT_TO_THEM = "not_to_them"         # it takes nothing for those he wrote to
 TOO_BIG = "too_big"
 REFUSED = "refused"                 # it said no, and not why
+HELD = "held"                       # the one door does not let it out by the road it was given (`connectors/exit`)
+FILE_CHANGED = "not_written"        # a file is not the one he said yes to: it has to be prepared again
 OTHER_ACCOUNT = "other_account"     # the order was for one that is not the connected one
 NO_LINK = "no_link"                 # the group has no invite link to revoke
 

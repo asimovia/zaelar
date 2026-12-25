@@ -6,6 +6,7 @@ queue. Time is given by hand.
 from __future__ import annotations
 
 import asyncio
+import json
 from email import message_from_bytes
 from pathlib import Path
 
@@ -326,6 +327,19 @@ def test_one_answer_that_cannot_be_taken_does_not_lose_the_others(world, monkeyp
     assert (world.state(first), world.state(second)) == (O.RECORDED, O.ACCEPTED)
 
 
+def _leaves_by_here(manifest: Path) -> list[str]:
+    acts = json.loads(manifest.read_text()).get("acts") or {}
+    return [a for a, spec in acts.items() if isinstance(spec, dict) and isinstance(to := spec.get("to"), dict)
+            and (to.get("connector"), to.get("op")) in sends.ROADS]
+
+
+def test_no_widget_of_ours_leaves_by_here_yet():
+    """Taken out when something takes what he answers about one nobody found, and `end` and `again` ask for his order."""
+    assert _leaves_by_here(PILOT / "widget.json"), "the pilot does, so it would be seen"
+    ours = sorted(Path(store.__file__).parent.glob("*/widget.json"))
+    assert ours and not {m.parent.name: a for m in ours if (a := _leaves_by_here(m))}
+
+
 def test_his_second_try_is_the_same_mail_byte_by_byte(world, monkeypatch):
     id = world.unknown("loses the text")
     kept = world.live.rows.db.execute("SELECT mail FROM part WHERE id=?", (id,)).fetchone()[0]
@@ -475,6 +489,15 @@ def test_a_road_nobody_declared_sends_nothing(world, lane):
     world.live.rows.outbox.reserve(id, world.live.rows.outbox.read(id)["digest"], world.clock)
     sends.leave(world.live, id, lane)
     assert world.beat() == 1 and world.state(id) == O.REJECTED and world.box.left == []
+    assert world.outbox()[0]["error"] == "held" and "on hold" in world.heard[0] and "prepared" not in world.heard[0]
+
+
+def test_the_door_tells_a_file_that_changed_from_a_road_on_hold(monkeypatch):
+    codes = []
+    monkeypatch.setattr(ingest, "publish_send_failed", lambda order, why, code="": codes.append(code))
+    order = {"ref": "r1", "platform": "email", "attachments": ["/nowhere/bill.pdf"], "_file_ref": "another"}
+    assert not door.leave(door.SEND, {**order, "lane": door.HAND}) and not door.leave(door.SEND, {**order, "lane": "made-up"})
+    assert codes == ["not_written", "held"]
 
 
 def test_the_file_he_added_leaves_with_its_name_and_never_a_path(world):
@@ -494,11 +517,10 @@ def test_what_cannot_be_written_is_cancelled_and_says_why(world, monkeypatch):
 
 
 def test_every_reason_has_its_sentence_in_both_languages():
-    import json
     for code in ("es", "en"):
         said = json.loads(Path(f"i18n/genesis/{code}/ui.json").read_text())
         assert all(said[f"widgets.host.why_{w}"] for w in sends.WHY)
-    codes = {ingest.NO_CONNECTION, ingest.NO_ACCESS, ingest.NOT_TO_THEM, ingest.TOO_BIG, ingest.REFUSED, ingest.OTHER_ACCOUNT}
+    codes = {ingest.NO_CONNECTION, ingest.NO_ACCESS, ingest.NOT_TO_THEM, ingest.TOO_BIG, ingest.REFUSED, ingest.OTHER_ACCOUNT, ingest.HELD, ingest.FILE_CHANGED}
     assert codes <= set(sends.WHY)
 
 

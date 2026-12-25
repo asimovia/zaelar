@@ -1720,6 +1720,7 @@
  "widgets.host.why_other_account": "Iba a salir desde un buzón que no es el que está conectado ahora: conéctalo, o pídeme que lo prepare desde este.",
  "widgets.host.why_no_file": "Falta uno de sus ficheros: añádelo otra vez y te lo preparo.",
  "widgets.host.why_not_written": "No se ha podido preparar: pídemelo otra vez.",
+ "widgets.host.why_held": "Los envíos por esa vía están retenidos. No saldrá más tarde por su cuenta.",
  "widgets.host.a_mail": "el correo «{what}» a {who}",
  "widgets.host.sent_not_found": "Sigo sin encontrar en Enviados {mails}: no sé qué ha sido de ello.",
  "widgets.host.sent_still_unknown": "Sigo sin saber qué ha sido de {mails}.",

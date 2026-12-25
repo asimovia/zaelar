@@ -3284,5 +3284,5 @@ _raise("widgets", 76)  # V2-981-T4: the files a contract widget holds (`widgets/
 _raise("connectors", 65)  # V2-981-T4: a mail is written once and leaves as it was kept (`Mailbox.compose`, `Mailbox.send_kept`)
 _raise("widgets", 928)  # V2-981-T3: the bridge (`widgets/_host/bridge`), a contract widget answering the doors of the present engine — its generated manifest, its clocks on the one scheduler, what it says by the one door of notices, its card, a row named with its accents; a declared new mechanism that goes away when the core reads `widget.json`; the old timer left with it (−146)
 _raise("connectors", 30)  # V2-981-T4: whether a mail could come back from the bin is known before it goes (`Mailbox.can_come_back`), and the number it has when it does
-_raise("connectors", 35)  # V2-981-T4: the connector says with a code why a mail did not leave (`smtp._not_sent`), and whether it is there to take an order (`takes_orders`)
+_raise("connectors", 37)  # V2-981-T4: the connector says with a code why a mail did not leave (`smtp._not_sent`), and whether it is there to take an order (`takes_orders`)
 _raise("widgets", 30)  # V2-981-T4: the gate of contract widgets follows a door: one kept in a name or handed on is refused before the widget runs (`subset.kept_doors`)
