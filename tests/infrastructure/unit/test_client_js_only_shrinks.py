@@ -217,3 +217,4 @@ JS_TOTAL_MAX += 1  # 2026-12-18: the stories screen opens what its hand saved (c
 JS_TOTAL_MAX += 5  # 2026-12-18: the account ticket lives until the expiry its door gave, however far (`account-door.expireWhenDue`: a wait past the platform's longest timer is cut to it and re-read).
 JS_TOTAL_MAX += 18  # 2026-12-24 V2-981-T2: the view of the widget template (`widgets/_host/template`), copied by creators, never served.
 JS_TOTAL_MAX += 244  # 2026-12-24 V2-981-T3: the frame of contract widgets (`widgets/_host/frame`): its kit, both sides of its channel and the lock. It replaces each widget's own drawing as they are rewritten.
+JS_TOTAL_MAX -= 144  # 2026-12-25 V2-981-T17: the timer's old view went with T3 and was not taken off; what is still over came before the contract widgets.

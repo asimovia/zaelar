@@ -504,11 +504,12 @@ def test_what_cannot_be_written_is_cancelled_and_says_why(world, monkeypatch):
 
 
 def test_every_reason_has_its_sentence_in_both_languages():
-    for code in ("es", "en"):
-        said = json.loads(Path(f"i18n/genesis/{code}/ui.json").read_text())
-        assert all(said[f"widgets.host.why_{w}"] for w in sends.WHY)
+    said = [json.loads(Path(f"i18n/genesis/{code}/ui.json").read_text()) for code in ("es", "en")]
+    es, en = ({k for k, v in pack.items() if k.startswith("widgets.host.why_") and v} for pack in said)
+    assert es == en and all(sends.has_words(why) for why in ("unknown", "not_written", "no_address", "no_account", "no_file"))
+    assert not sends.has_words("") and not sends.has_words(O.NOT_NEEDED)
     codes = {ingest.NO_CONNECTION, ingest.NO_ACCESS, ingest.NOT_TO_THEM, ingest.TOO_BIG, ingest.REFUSED, ingest.OTHER_ACCOUNT, ingest.HELD, ingest.FILE_CHANGED}
-    assert codes <= set(sends.WHY)
+    assert {f"widgets.host.why_{code}" for code in codes} <= es
 
 
 def test_the_widget_reads_what_became_of_its_parts(world):

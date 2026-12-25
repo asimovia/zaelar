@@ -120,6 +120,7 @@ def test_the_core_reads_his_words_before_it_ends_one():
         assert "ref" not in man["actions"][act] and man["actions"][act]["types"] == {doubts.KEY: "list"}
         assert man["protocol"]["acts"][act]["class"] in asked.CHANGES - TRANSIENT and man["actions"][act]["direct"]
         assert man["protocol"]["acts"][act]["collection"] == "_outbox" in man["collections"]
+        assert man["collections"]["_outbox"]["prefix"] == "ema", "its rows are named as every id of the widget"
 
 
 def test_only_a_widget_that_sends_by_a_road_has_them(monkeypatch):

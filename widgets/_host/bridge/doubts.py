@@ -50,7 +50,9 @@ def classes(change: str) -> dict:
     return {n: {"class": change, "collection": OUTBOX, "to": n} for n in (*ENDS, "send_again")}
 
 
-COLLECTION = {"id": "id", "label": "what", "ops": ["list"], "fields": {"what": "its subject", "who": "who it was for", "at": "seconds since 1970"}}
+def collection(inner: str) -> dict:
+    return {"id": "id", "label": "what", "ops": ["list"], "prefix": inner[:3],
+            "fields": {"what": "its subject", "who": "who it was for", "at": "seconds since 1970"}}
 
 
 def rows(live) -> list[dict]:

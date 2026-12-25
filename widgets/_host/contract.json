@@ -204,6 +204,7 @@
  "values": ["now", "zone", "lang", "settings"],
  "row_doors": {"read": ["get", "list"], "write": ["put", "patch", "delete"]},
  "urgencies": ["now", "next"],
+ "blob_from": ["pick", "fetch", "connector"],
  "errors": ["Refused", "Failed", "Conflict"],
  "answers": {
   "done": {
