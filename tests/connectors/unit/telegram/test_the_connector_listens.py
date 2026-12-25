@@ -75,7 +75,7 @@ def test_the_handlers_say_what_they_buffered():
     src = inspect.getsource(S._loop)
     for buf in ("_inbox.append", "_outbox.append", "_reads.append"):
         at = src.index(buf)
-        assert "_arrival()" in src[at:at + 200], f"{buf} without a wake"
+        assert "_arrival()" in src[at:src.index("except", at)], f"{buf} without a wake"      # in its own handler, however long
 
 
 def test_a_lost_connection_is_reconnected_with_backoff(monkeypatch):
