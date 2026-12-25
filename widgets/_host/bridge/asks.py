@@ -18,8 +18,9 @@ TEXT = 1000                             # characters of each in it
 KEPT = 10                               # orders in the copy the core reads
 AGAIN = "send_again"
 SAYS = "sends again, once, something nobody knows whether it left: it may arrive twice; one at a time"
-#: its kind before he was told that it may arrive twice: no rule of his was made for that, so none lets it go unasked
-UNTOLD = "messaging.send_again@"
+#: the kind of what may arrive twice: no rule of his was made for that, so none lets it go unasked. Nor does having told him: with a rule
+#: that lets mails go, his «ok» to that notice was read as an order, and sent it twice
+TWICE = "messaging.send_again@"
 
 
 def leaves(live, action: str) -> bool:
@@ -79,9 +80,9 @@ def _stands(it: dict) -> str:
     """`unknown` ends the task that sent it: left open, it took for itself what he then said about that mail."""
     if it["state"] in (O.RESERVED, O.RECORDED):
         return "queued"
-    if it["state"] in (O.UNCERTAIN, O.ENDED):
-        return "unknown"
-    return "failed" if it["state"] in (O.REJECTED, O.CANCELLED) and it["error"] != O.NOT_NEEDED else "sent"
+    if it["state"] in (O.ACCEPTED, O.VERIFIED) or it["state"] == O.CANCELLED and it["error"] == O.NOT_NEEDED:
+        return "sent"
+    return "failed" if it["state"] in (O.REJECTED, O.CANCELLED) else "unknown"      # a state that is not here is never one that left
 
 
 # ── before he is asked ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,17 +158,11 @@ def _twin(live, those: list[dict]) -> bool:
     return any(name(it) in doubted for it in those)
 
 
-def _told(live, it: dict) -> bool:
-    """He was asked about it, and that question says it may arrive twice."""
-    return it["looks"] > len(sends.LOOKS)
-
-
 def kind(live, action: str, payload: dict) -> str:
     """The name his standing rules hang on: the connector's own."""
     those, _ = would(live, action, payload)
     own = _kind(those[0]["op"]) if those else catalog.CONNECTORS["email"]["sends"]["send"]["kind"]
-    clear = not _twin(live, those) if action != AGAIN else those and _told(live, those[0])
-    return own if clear else UNTOLD + own.partition("@")[2]
+    return own if action != AGAIN and not _twin(live, those) else TWICE + own.partition("@")[2]
 
 
 def values(live, action: str, payload: dict) -> dict:
@@ -232,7 +227,7 @@ def go(live, action: str, payload: dict) -> dict:
         return refused
     box, now, order = live.rows.outbox, live.now(), live.rows.mint()
     if action == AGAIN:
-        if SHOWN not in payload and not _told(live, those[0]):
+        if SHOWN not in payload:
             return {"ok": False, "error": "not_told", "message": live.in_words("ask_again", mails=sends._mails(live, those))}
         ids = [box.again(those[0]["id"], order, now)]
     elif SHOWN in payload:
