@@ -6207,6 +6207,19 @@ DOMAINS: list[dict] = [
         # disarmed 2026-12-24 (`rev` out of `effects._fills_the_card`; the rest of the lines named in the PR) → red
         {"id": "4.475", "title": "The timer as he sees it (V2-981-T3), what the old card kept: its words in his language and his own as he said them, a count read from afar with every control at 44pt, three starts with none set, a hold by voice that stops the count, a paint that writes nothing, and a new countdown that comes on screen while a hold does not bring it",
             "ch": UNIT, "paths": ["tests/browser/unit/timer/test_the_timer_as_he_sees_it.py"]},
+        # V2-981 — each disarmed in the PR that brought it → red
+        {"id": "2.2007", "title": "A part of a contract widget goes from his yes to the mailbox and back (V2-981-T4): written down before the network and left once, what each door refuses is told with its reason and in his language, one nobody knows about is looked for and he is asked, and whoever heard a doubt hears its end, once, also after a restart",
+            "ch": UNIT, "paths": ["tests/connectors/unit/email/test_a_mail_of_a_widget_leaves_once_and_he_hears_how_it_went.py"]},
+        {"id": "2.2008", "title": "He ends by his word a mail nobody knows about (V2-981-T4): he counts it as sent or drops it, by its name or asked which when there are two, only by his words of now and never by a worker, and nothing is said to have arrived",
+            "ch": UNIT, "paths": ["tests/connectors/unit/email/test_he_ends_by_his_word_a_mail_nobody_knows_about.py"]},
+        {"id": "2.2009", "title": "What became of a mail is known or said unknown (V2-981-T4): one that may have left is neither a failure nor a success, it is looked for by its own id, and whether a mail put in the bin can come back is known before it goes",
+            "ch": UNIT, "paths": ["tests/connectors/unit/email/test_what_became_of_a_mail_is_known_or_said_unknown.py"]},
+        {"id": "2.2010", "title": "An order a connector turns down before it tries it is answered as failed and told to him, once, and is not kept (V2-981-T16)",
+            "ch": UNIT, "paths": ["tests/connectors/unit/messaging/test_an_order_turned_down_is_told_to_him.py"]},
+        {"id": "4.887", "title": "The outbox of the host (V2-981-T4): a part is written down before the network and leaves once, one that may have left is not sent again but by his express order and once, and a store that exists takes the steps it lacks",
+            "ch": UNIT, "paths": ["tests/browser/unit/widgets/test_a_part_that_may_have_left_is_not_sent_again.py"]},
+        {"id": "4.888", "title": "No line of the voice pack asks him to say again what he said, in either language: when we could not do it, the fault is ours and the line says so (V2-981-T4)",
+            "ch": UNIT, "paths": ["tests/browser/unit/i18n/test_no_line_asks_him_to_say_again_what_he_said.py"]},
         # V2-981 — disarmed 2026-12-25 (each line of `_host/bridge/asks` named in the PR) → red
         {"id": "2.2006", "title": "What leaves a contract widget is what he was shown and said yes to, once (V2-981-T4): one question in the words of the host with who, copies and files, kept when it is reworded; his yes runs those parts by their digest and one that changed does not leave; his no ends the task; one nobody knows about is sent again once, as the same order, by the name its task knows it by, and only told that it may arrive twice, the same mail ordered as a new one too; no rule of his lets that go unasked, and what did not leave is never said as done",
             "ch": UNIT, "paths": ["tests/connectors/unit/email/test_what_he_says_yes_to_is_what_leaves.py"]},

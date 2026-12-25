@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS part (id TEXT PRIMARY KEY, inst TEXT NOT NULL, ord TE
   error TEXT NOT NULL, refused TEXT NOT NULL, looked INTEGER, again TEXT, at INTEGER NOT NULL, mail BLOB, told TEXT NOT NULL DEFAULT '',
   looks INTEGER NOT NULL DEFAULT 0, UNIQUE (inst, ord, n));
 """
-_READ = ("id", "ord", "act", "op", "of", "digest", "state", "mark", "error", "looked", "again", "at", "told", "looks")
 NOT_NEEDED = "not_needed"               # why a second try that waited was cancelled: the first had left
 _NOTHING_LEFT = f"('{CANCELLED}', '{REJECTED}')"
 
@@ -199,8 +198,11 @@ class Outbox:
     def read(self, id: str) -> dict | None:
         """The part, whole."""
         with self.store.lock:
-            got = self.store.db.execute(f"SELECT {', '.join(_READ)}, refused, inst, body FROM part WHERE id=?", (id,)).fetchone()
-        return got and {**dict(zip(_READ, got)), "refused": json.loads(got[-3]), "inst": got[-2], "part": json.loads(got[-1])}
+            at = self.store.db.execute("SELECT id, ord, act, op, of, digest, state, mark, error, looked, again, at, told, looks, inst, refused, body AS part"
+                                       " FROM part WHERE id=?", (id,))
+            got = at.fetchone()
+        it = got and dict(zip((column[0] for column in at.description), got))
+        return it and {**it, "refused": json.loads(it["refused"]), "part": json.loads(it["part"])}
 
     def of(self, inst: str, state: str = "") -> list[dict]:
         """The parts of an installation, the oldest first; those in one state, if it is given."""

@@ -73,7 +73,7 @@ def _order(live, ref: str, its: list[dict]) -> dict:
     known = {"subject": its[0]["part"]["subject"], "to": ", ".join(a for it in its for a in sends._who(it)), "body": its[0]["part"]["body"][:TEXT]}
     known = known if state == "sent" else dict.fromkeys(known, "")
     return {"ref": ref, **known, "at": its[0]["at"], "state": state,
-            "reason": live.in_words(f"why_{why}") if why in sends.WHY else live.in_words("may_have_left") if "unknown" in states else ""}
+            "reason": live.in_words(f"why_{why}") if sends.has_words(why) else live.in_words("may_have_left") if "unknown" in states else ""}
 
 
 def _stands(it: dict) -> str:
@@ -240,6 +240,6 @@ def go(live, action: str, payload: dict) -> dict:
             return live.said(got)
     whys = [sends.leave(live, id, lane, in_task=True) if box.reserve(id, it["digest"], now) else "not_waiting" for id, it in zip(ids, those)]
     if all(whys):
-        return {"ok": False, "error": whys[0], "message": live.in_words(f"why_{whys[0]}" if whys[0] in sends.WHY else "not_as_shown")}
+        return {"ok": False, "error": whys[0], "message": live.in_words(f"why_{whys[0]}" if sends.has_words(whys[0]) else "not_as_shown")}
     live.settle()
     return {"ok": True, "ref": _ref(live, box.read(ids[0])), "n": whys.count(""), "did": "handed to his mail server; whether it left is known when it answers"}

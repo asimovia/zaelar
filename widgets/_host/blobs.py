@@ -12,13 +12,12 @@ from pathlib import Path
 from widgets._host import outbox, schema as S
 from widgets._host.ctx import Refused
 
-CAME = ("pick", "fetch", "connector")           # the only roads in
+CAME = S.DATA["blob_from"]                      # the only roads in
 MOST = S.LIMITS["fetch_blob"][0]
 TABLE = """
 CREATE TABLE IF NOT EXISTS blob (id TEXT PRIMARY KEY, inst TEXT NOT NULL, digest TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL,
   bytes INTEGER NOT NULL, width INTEGER, height INTEGER, came TEXT NOT NULL, named INTEGER NOT NULL);
 """
-_HANDLE = ("type", "name", "bytes", "width", "height")
 
 
 class Blobs:
@@ -41,19 +40,20 @@ class Blobs:
                                   (id, inst, hashlib.sha256(data).hexdigest(), type, name, len(data), *(size or (None, None)), came, now))
         return self.handle(inst, id)
 
-    def _of(self, inst: str, id: str, what: str) -> tuple:
+    def _of(self, inst: str, id: str, what: str) -> dict:
         with self.store.lock:
-            got = self.store.db.execute(f"SELECT {what} FROM blob WHERE id=? AND inst=?", (id, inst)).fetchone() if isinstance(id, str) else None
+            at = self.store.db.execute(f"SELECT {what} FROM blob WHERE id=? AND inst=?", (id if isinstance(id, str) else "", inst))
+            got = at.fetchone()
         if got is None:
             raise Refused("that blob is not one of its own")
-        return got
+        return dict(zip((column[0] for column in at.description), got))
 
     def handle(self, inst: str, id: str) -> dict:
-        return {"blob": id, **dict(zip(_HANDLE, self._of(inst, id, ", ".join(_HANDLE))))}
+        return {"blob": id, **self._of(inst, id, "type, name, bytes, width, height")}
 
     def read(self, inst: str, id: str) -> bytes:
         """The bytes, the same that came in. For whoever serves them or sends them out."""
-        [digest] = self._of(inst, id, "digest")
+        digest = self._of(inst, id, "digest")["digest"]
         try:
             data = (self.folder / id).read_bytes()
         except OSError:

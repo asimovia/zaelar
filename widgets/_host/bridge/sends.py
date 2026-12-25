@@ -1,7 +1,7 @@
 """The parts of a widget on their way out by the one door of the engine (`connectors/exit`), and what came back of each.
 
 Only new mails so far. He hears from here how each ended when it was not plainly well, and whoever heard a doubt hears its end. What a
-server wrote stays in the log: the widget and he get one of `WHY`.
+server wrote stays in the log: the widget and he get one of those he has words for (`has_words`).
 """
 from __future__ import annotations
 
@@ -25,8 +25,6 @@ SHORT = 60                              # of a subject, or of a name, in what he
 LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in Sent, counted from when it was unknown
 LOOK_FOR_S = 86400                      # a look that could not be made is not one of those, and is tried again until he is asked, this long after
 _missed: dict[str, tuple[int, int]] = {}    # part → when it may be tried again, and how many could not be made
-#: why one did not leave, as the widget reads it and as he hears it (`widgets.host.why_…`)
-WHY = ("no_connection", "no_address", "no_access", "not_to_them", "too_big", "refused", "no_account", "other_account", "no_file", "not_written", "held", "unknown")
 _heard: dict[str, object] = {}
 _in_task: set[str] = set()              # parts of a task that waits for their end: if one does not leave, the task says so, not the host
 
@@ -183,11 +181,17 @@ def look(lives: list, came_back: list[tuple[str, dict]] = ()) -> int:
     return did
 
 
+def has_words(why: str) -> bool:
+    """Is it one of the reasons he is told by (`widgets.host.why_…`)? The widget reads the same ones."""
+    from i18n import runtime
+    return bool(runtime.text(f"widgets.host.why_{why}"))
+
+
 def came(live, id: str, state: str, reason: str = "", refused=(), code: str = "") -> bool:
     """`code`: why it did not leave, by whoever tried. One answer, taken once: a late or a repeated one that changes nothing says nothing."""
     if reason:
         logger.warning(f"widgets: a part of {live.inner} ({state}): {reason[:300]}")
-    why = "" if state != O.REJECTED else code if code in WHY else "unknown"
+    why = "" if state != O.REJECTED else code if has_words(code) else "unknown"
     return live.rows.outbox.settle(id, state, live.now(), error=why, refused=refused)
 
 
@@ -226,7 +230,7 @@ def end(live, id: str, counted: bool) -> bool:
 def _to_say(live, it: dict) -> list[str]:
     """What he has to hear of a part whose end is known. What he already heard of it is in `told`."""
     if it["state"] in (O.REJECTED, O.CANCELLED):        # one he heard a doubt about is said here all the same
-        return ["not_sent"] if it["error"] in WHY and (it["id"] not in _in_task or it["told"]) else []
+        return ["not_sent"] if has_words(it["error"]) and (it["id"] not in _in_task or it["told"]) else []
     if it["state"] != O.ACCEPTED:
         return []
     doubted = it["told"] in (O.UNCERTAIN, O.ENDED) and not (it["again"] and live.rows.outbox.read(it["again"])["state"] == O.ACCEPTED)
