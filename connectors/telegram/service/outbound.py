@@ -28,7 +28,7 @@ async def _drain_replies() -> None:
     from .inbound import links
     for r in _svc._reply_inbox.drain():
         if r.get("accountId") and r["accountId"] != ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None)):
-            ingest.publish_send_failed(r, "account_changed")
+            ingest.not_sent(r, "telegram", "account_changed", "send_no_account", _svc._note)
             continue
         text = (r.get("text") or "").strip()
         try:
@@ -41,7 +41,7 @@ async def _drain_replies() -> None:
         reply_to = _svc._tg_msg_id(r.get("messageId"))   # composite-aware: replies land THREADED, not loose
         native = str(r.get("messageId") or "")
         if native and (not reply_to or (":" in native and native != f"{chat_id}:{reply_to}")):
-            ingest.publish_send_failed(r, "quoted_message_unavailable")
+            ingest.not_sent(r, "telegram", "quoted_message_unavailable", "send_no_quote", _svc._note)
             continue
         try:
             # ⚠️ PARSE_MODE=NONE, and it is not a detail (V2-693). Telethon's default is MARKDOWN, so it
@@ -94,7 +94,7 @@ async def _drain_sends() -> None:
     for r in _svc._send_inbox.drain():
         account = ingest.account_ref("telegram", getattr(_svc._client, "_self_id", None))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed")
+            ingest.not_sent(r, "telegram", "account_changed", "send_no_account", _svc._note)
             continue
         to = str(r.get("to") or "").strip()
         text = (r.get("text") or "").strip()

@@ -81,6 +81,8 @@
  "errand_not_started_stopped": "El agente está parado (⏻), así que no he empezado «{request}». Enciéndelo y vuelve a pedírmelo.",
  "send_link_down": "La conexión de {platform} se cortó mientras le escribía a {name} ({cause}), así que no ha salido. Lo vuelvo a intentar una vez en cuanto {platform} se reconecte.",
  "send_refused": "{platform} no ha enviado el mensaje a {name}: {cause}.",
+ "send_no_account": "No he enviado el mensaje a {name}: la cuenta de {platform} desde la que tenía que salir no está conectada ahora. No saldrá más tarde por su cuenta; dime que lo envíe cuando lo esté.",
+ "send_no_quote": "No he enviado la respuesta a {name}: {platform} no encuentra el mensaje al que contesta. Dime si lo mando como mensaje nuevo.",
  "send_retried_ok": "{platform} ha vuelto y el mensaje a {name} ya ha salido.",
  "send_not_retried": "{platform} no ha vuelto, así que no le he mandado el mensaje a {name} tarde. Dime si aún quieres que se lo envíe.",
  "cluster_send_confirm": "¿Mando al cluster «{name}»{to}: «{text}»?",

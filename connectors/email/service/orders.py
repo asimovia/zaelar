@@ -36,6 +36,12 @@ def _not_known(r: dict, info) -> bool:
     return True
 
 
+def _wrong_account(r: dict) -> None:
+    """It was to leave from a mailbox that is not the connected one. Whoever kept its mail says it itself."""
+    ingest.not_sent(r, _svc.PLATFORM, "account_changed", "send_no_account", (lambda _: None) if r.get("mail") else _tell_the_voice,
+                    code=ingest.OTHER_ACCOUNT)
+
+
 def _current(mb, keys):
     account = ingest.account_ref("email", getattr(mb, "address", ""))
     return [k for k in keys if (k.get("accountId") or "") == account]
@@ -79,7 +85,7 @@ async def _drain_replies(mb) -> None:
     for r in _svc._reply_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed", ingest.OTHER_ACCOUNT)
+            _wrong_account(r)
             continue
         to = (r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
@@ -144,7 +150,7 @@ async def _drain_sends(mb) -> None:
     for r in _svc._send_inbox.drain():
         account = ingest.account_ref("email", getattr(mb, "address", ""))
         if r.get("accountId") and r["accountId"] != account:
-            ingest.publish_send_failed(r, "account_changed", ingest.OTHER_ACCOUNT)
+            _wrong_account(r)
             continue
         to = str(r.get("to") or r.get("chatId") or "").strip()
         text = r.get("text") or ""
