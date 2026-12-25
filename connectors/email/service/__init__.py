@@ -257,6 +257,7 @@ async def _refresh(mb) -> None:
                 logger.debug(f"Email {what} (refresh): {e}")
     finally:
         await asyncio.to_thread(mb.close_poll, mb.end_poll(token, holder))
+        ingest.publish_mailbox_moved(PLATFORM)
 
 
 #: A broken IDLE line is reopened after this, doubling up to `_BACKOFF_MAX_S` while it keeps breaking.

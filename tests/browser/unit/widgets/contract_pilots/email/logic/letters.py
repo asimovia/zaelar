@@ -3,4 +3,4 @@ import html
 
 
 def body_of(ctx, row):
-    return html.unescape(ctx.connector("email", "letter", {"ref": row["ref"]})["text"])
+    return html.unescape(ctx.connector("email", "letter", {"ref": row["ref"]})["body"])

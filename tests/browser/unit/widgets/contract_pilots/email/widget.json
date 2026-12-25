@@ -126,13 +126,14 @@
       "messages": {
         "fields": {
           "ref": "text:200",
+          "name": "text:120",
           "from": "text:320",
           "subject": "text:300",
           "at": "time",
           "unread": "bool"
         },
         "says": [
-          "from",
+          "name",
           "subject"
         ],
         "his": true,

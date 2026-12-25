@@ -64,6 +64,7 @@ TOPIC_GROUP = "msg.group"
 # (`connector.chats`) nor scrollback (`connector.history`) — it is the server's folder, unfiltered.
 TOPIC_MAILBOX_ASK = "msg.mailbox"
 TOPIC_MAILBOX = "connector.mailbox"
+TOPIC_MAILBOX_MOVED = "connector.mailbox_moved"   # the mailbox may hold something else now: whoever keeps rows of it looks
 
 
 def account_ref(platform, own):
@@ -549,3 +550,11 @@ def publish_mailbox(platform: str, answer: dict) -> None:
         bus.emit_sync(TOPIC_MAILBOX, {"platform": platform, **dict(answer or {})})
     except Exception as e:  # noqa: BLE001
         _log.warning(f"mailbox answer not published: {type(e).__name__}")
+
+
+def publish_mailbox_moved(platform: str) -> None:
+    """The server said that something changed, or the line was opened again. It names nothing: who hears it asks."""
+    try:
+        bus.emit_sync(TOPIC_MAILBOX_MOVED, {"platform": platform})
+    except Exception as e:  # noqa: BLE001
+        _log.warning(f"mailbox change not published: {type(e).__name__}")

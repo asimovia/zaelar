@@ -119,6 +119,13 @@ def _fetch_meta(meta: bytes) -> tuple[int | None, str]:
 _HEADERS = "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])"
 
 
+def epoch(im) -> int | None:
+    """The `UIDVALIDITY` the SELECT just made said: a UID means a mail only together with it. None when it did not say."""
+    got = (getattr(im, "untagged_responses", None) or {}).get("UIDVALIDITY") or [b""]
+    raw = got[-1].decode("ascii", "ignore") if isinstance(got[-1], bytes) else str(got[-1])
+    return int(raw) if raw.strip().isdigit() else None
+
+
 def _fetch_rows(im, which, *, by_uid: bool = False) -> list[dict]:
     """Header rows for a sequence range (`"16:45"`) or a list of UIDs, newest first. Headers only, PEEK."""
     if by_uid:
@@ -138,11 +145,12 @@ def _fetch_rows(im, which, *, by_uid: bool = False) -> list[dict]:
 
 
 def list_page(mb, folder: str = "INBOX", before: str | None = None, limit: int = 30, *,
-              category: str | None = None, routes=None) -> dict:
+              category: str | None = None, routes=None, around: bool = True) -> dict:
     """One page of `folder`'s headers, newest first: `{folders, rows, nextBefore, complete, exists, error}` — and,
     with the first page, `counts` (each folder's unread, as the server counts it) and, for an Inbox the provider
     sorts, `categories` (`[{key, unread}]`, `categories.py`). With `category`, the page is that category's, paged by
-    UID with his `routes` applied; a server that sorts nothing ignores `category` and lists the folder.
+    UID with his `routes` applied; a server that sorts nothing ignores `category` and lists the folder. `validity` is
+    the epoch its UIDs are of. Without `around`, only the rows: the other folders are neither listed nor counted.
 
     Paged by SEQUENCE number, not by searching: SELECT already says how many messages the folder holds, and the
     newest are the last numbers — so a page is one FETCH of `limit` headers whatever the size of the folder (a
@@ -158,17 +166,19 @@ def list_page(mb, folder: str = "INBOX", before: str | None = None, limit: int =
     try:
         from connectors.email import categories as _cats
         from connectors.email.mailbox import Mailbox
-        out["folders"] = parse_list(Mailbox._folders(im, delimiter=True))
-        if before is None:
+        if around:
+            out["folders"] = parse_list(Mailbox._folders(im, delimiter=True))
+        if around and before is None:
             out["counts"] = _cats.unseen_counts(im, out["folders"])
         st, data = im.select(_quote(folder), readonly=True)
         if st != "OK":
             out["error"] = "folder_unavailable"
             return out
         exists = int((data or [b"0"])[0] or 0)
+        out["validity"] = epoch(im)
         out["exists"] = exists      # what the folder held when this page was read: a later tick that sees another
                                     # number re-reads the first page (mail arrived, or came back from elsewhere)
-        ext = _cats.supported(im) if folder.upper() == "INBOX" else None
+        ext = _cats.supported(im) if around and folder.upper() == "INBOX" else None
         if ext and before is None:
             out["categories"] = _cats.summary(im, ext, routes)
         if ext and category in ext["keys"]:
@@ -198,9 +208,70 @@ def list_page(mb, folder: str = "INBOX", before: str | None = None, limit: int =
     return out
 
 
-def read_one(mb, folder: str, uid: str, media_dir: str | None = None) -> dict:
+def names(mb) -> dict:
+    """His folders with what each has unread, as the server counts it: `{folders, error}`."""
+    from connectors.email import categories as _cats
+    from connectors.email.mailbox import Mailbox
+    im = None
+    try:
+        im = mb._imap()
+        those = parse_list(Mailbox._folders(im, delimiter=True))
+        counts = _cats.unseen_counts(im, those)
+        return {"folders": [{**f, "unread": counts.get(f["name"])} for f in those], "error": ""}
+    except Exception as e:  # noqa: BLE001 — he is told it did not answer; his folders never look empty
+        _log.warning(f"email folders: not listed: {type(e).__name__}")
+        return {"folders": [], "error": type(e).__name__}
+    finally:
+        _leave(im)
+
+
+def since(mb, validity: int | None, uid: int, most: int) -> dict | None:
+    """What came into the INBOX after `uid`: `{validity, uid, n, rows}`, the highest UID there is, how many came and the newest
+    `most` of them. With another epoch, or none, nothing is said to have come: only where it is now. None when it could not be asked."""
+    from connectors.email.mailbox.reads import _uid_list
+    im = None
+    try:
+        im = mb._imap()
+        if im.select("INBOX", readonly=True)[0] != "OK":
+            return None
+        now, known = epoch(im), uid
+        if not now:
+            return None
+        if now != validity:
+            top = [int(u) for u in _uid_list(im, "UID", "*")]
+            return {"validity": now, "uid": max(top, default=0), "n": 0, "rows": []}
+        new = sorted(int(u) for u in _uid_list(im, "UID", f"{known + 1}:*") if int(u) > known)     # `n:*` answers the last one, old too
+        return {"validity": now, "uid": max(new, default=known), "n": len(new), "rows": _fetch_rows(im, new[-most:], by_uid=True)}
+    except Exception as e:  # noqa: BLE001 — asked again at the next change
+        _log.warning(f"email folders: what came was not read: {type(e).__name__}")
+        return None
+    finally:
+        _leave(im)
+
+
+def _leave(im) -> None:
+    if im is None:
+        return
+    try:
+        im.logout()
+    except Exception as e:  # noqa: BLE001 — the answer is already in hand
+        _log.debug(f"email folders: logout failed ({type(e).__name__})")
+
+
+def carries(msg) -> list[dict]:
+    """The files a mail says it carries, `{name, type, bytes}`: read from its text, none of them written anywhere."""
+    out = []
+    for part in msg.walk() if msg.is_multipart() else ():
+        if part.get_content_maintype() != "multipart" and (part.get_filename() or "attachment" in str(part.get("Content-Disposition", ""))):
+            out.append({"name": decode_header_value(part.get_filename() or ""), "type": part.get_content_type(),
+                        "bytes": len(part.get_payload(decode=True) or b"")})
+    return out
+
+
+def read_one(mb, folder: str, uid: str, media_dir: str | None = None, *, validity: int | None = None) -> dict:
     """One message of `folder`, whole: headers, the text body and (for the Inbox) its attachments. Unlike triage's
-    parser this keeps automated senders and the operator's own mail — in a folder, everything is his mail."""
+    parser this keeps automated senders and the operator's own mail — in a folder, everything is his mail. With
+    `validity`, only if the folder is still of that epoch, and with the `files` it says it carries."""
     try:
         im = mb._imap()
     except Exception as e:  # noqa: BLE001
@@ -209,6 +280,8 @@ def read_one(mb, folder: str, uid: str, media_dir: str | None = None) -> dict:
         st, _ = im.select(_quote(folder), readonly=True)
         if st != "OK":
             return {"uid": str(uid), "folder": folder, "error": "folder_unavailable"}
+        if validity and epoch(im) != validity:
+            return {"uid": str(uid), "folder": folder, "error": "not_found"}
         st, data = im.uid("fetch", str(uid), "(FLAGS BODY.PEEK[])")
         part = next((p for p in (data or []) if isinstance(p, tuple) and len(p) > 1), None)
         if st != "OK" or part is None:
@@ -221,7 +294,8 @@ def read_one(mb, folder: str, uid: str, media_dir: str | None = None) -> dict:
                "cc": ", ".join(_addr_list(decode_header_value(msg.get("Cc", "")))),
                "subject": decode_header_value(msg.get("Subject", "")) or "",
                "msgid": msg.get("Message-ID", ""),
-               "body": (extract_text_body(msg) or "").strip()[:20000]}
+               "body": (extract_text_body(msg) or "").strip()[:20000],
+               **({"files": carries(msg)} if validity else {})}
         try:
             from email.utils import parsedate_to_datetime
             dt = parsedate_to_datetime(msg.get("Date", ""))

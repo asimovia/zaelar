@@ -28,7 +28,7 @@ def _quote(folder: str) -> str:
 
 
 def check(mb, folder: str, uids) -> dict | None:
-    """`{"present": {uid}, "flags": {uid: {"\\Seen", …}}, "exists": n}` for the UIDs asked, or None when the server
+    """`{"present": {uid}, "flags": {uid: {"\\Seen", …}}, "exists": n, "validity": n}` for the UIDs asked, or None when the server
     could not be asked. `exists` is how many messages the folder holds now. Read-only: the folder is selected with `readonly=True`, so asking never marks anything."""
     uids = [str(u) for u in (uids or []) if str(u).isdigit()][:MAX_UIDS]
     if not uids:
@@ -46,6 +46,8 @@ def check(mb, folder: str, uids) -> dict | None:
             exists = int((sel or [b"0"])[0] or 0)
         except (TypeError, ValueError):
             exists = None
+        from connectors.email.folders import epoch
+        validity = epoch(im)
         st, data = im.uid("SEARCH", "UID", ",".join(uids))
         if st != "OK":
             return None
@@ -64,7 +66,7 @@ def check(mb, folder: str, uids) -> dict | None:
                 m = Mailbox._FLAG_RE.search(raw) if isinstance(raw, (bytes, bytearray)) else None
                 if m:
                     flags[m.group(1).decode()] = {f.decode(errors="replace") for f in m.group(2).split()}
-        return {"present": present, "flags": flags, "exists": exists}
+        return {"present": present, "flags": flags, "exists": exists, "validity": validity}
     except Exception as e:  # noqa: BLE001 — a half answer is no answer
         _log.warning(f"email membership: check of {folder!r} failed: {type(e).__name__}")
         return None
