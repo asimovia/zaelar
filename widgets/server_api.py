@@ -517,8 +517,9 @@ def _later_by_hand(wid: str, action: str, data: dict) -> dict | None:
     from nucleo.circuit import later
     if later.RUN_AT not in data:
         return None
-    call = {"widget_id": wid, "action": str(action), "payload": {k: v for k, v in data.items() if k != later.RUN_AT},
-            later.RUN_AT: data[later.RUN_AT]}
+    from widgets import confirm_gate                    # as his yes to a question: what it acts on is the one of now
+    call = {"widget_id": wid, "action": str(action), later.RUN_AT: data[later.RUN_AT],
+            "payload": confirm_gate.bound(wid, str(action), {k: v for k, v in data.items() if k != later.RUN_AT})}
     got, _rest = later.parks(None, "widget_data", call, verdict="hand")
     if got is None:
         data.pop(later.RUN_AT, None)

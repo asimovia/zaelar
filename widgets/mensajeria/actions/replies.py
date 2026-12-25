@@ -148,9 +148,26 @@ def draft_part(target, text, cc, first, draft=None):
                     "draft": ((draft or {}).get("key"), (draft or {}).get("at"))}
 
 
-def file_proof(payload):
-    files = (payload.get("_delivery") or {}).get("files")
-    return {"file_ref": files} if files else {}
+FILES = "_files"                 # in the call his yes runs: the files as they were when he was asked, or one of the two below
+NO_FILES, UNREAD = "none", "unread"
+
+
+def files_asked(paths, named: int) -> str:
+    """The files he is asked about, as `connectors/exit` will compare them. One that cannot be read now is written as such: it matches
+    nothing later, so what he was not shown does not leave."""
+    from connectors.messaging.store.media import attachment_ref
+    if len(paths) < named:
+        return UNREAD
+    try:
+        return attachment_ref(paths) if paths else NO_FILES
+    except (OSError, ValueError):
+        return UNREAD
+
+
+def file_proof(payload, files) -> dict:
+    """What the exit door compares the files of the order with. Nothing when he was not asked: he pressed Send himself."""
+    asked = payload.get(FILES) or (payload.get("_delivery") or {}).get("files") or ""      # the first of them: when he was asked
+    return {"file_ref": asked} if asked and (files or asked != NO_FILES) else {}
 
 
 def delivery(parts, paths):

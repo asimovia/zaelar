@@ -98,9 +98,9 @@ def send(payload: dict) -> dict:
         return refusal
     try:
         if part["first"]:
-            _d._outbound.enqueue(db, dest, text, ref=ref, attachments=files, typed=True, **file_proof(payload))
+            _d._outbound.enqueue(db, dest, text, ref=ref, attachments=files, typed=True, **file_proof(payload, files))
         else:
-            _d._outbound.enqueue_reply(db, target, text, cc=part["cc"], attachments=files, ref=ref, typed=True, **file_proof(payload))
+            _d._outbound.enqueue_reply(db, target, text, cc=part["cc"], attachments=files, ref=ref, typed=True, **file_proof(payload, files))
     except _d._outbound.Held as held:       # held at the exit: the row is settled with the reason, his text stays
         refusal = _d._outbound.lane.refusal(held.why, held.fact)
         _sent.outbox_settle(db, ref, False, refusal["message"])
