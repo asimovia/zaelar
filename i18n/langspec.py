@@ -200,6 +200,8 @@ class LangSpec:
     #: V2-854 F4 — a message that did not leave says its REAL cause; a link failure is retried once on reconnect.
     send_link_down: str = ""
     send_refused: str = ""
+    send_no_account: str = ""
+    send_no_quote: str = ""
     send_retried_ok: str = ""
     send_not_retried: str = ""
     #: V2-851 §3a — his words were bound to the question a task waits on (the task resumes with them), and a doubt
