@@ -23,72 +23,74 @@ def _two(world) -> tuple[str, str]:
     return world.unknown("loses the text"), world.unknown("loses the text", order="o2", subject="the invoice", to=[BO])
 
 
-@pytest.mark.parametrize("act, word", [("count_as_sent", "counted"), ("give_up_on_send", "dropped")])
-@pytest.mark.parametrize("said", [{}, {"sends": "hello"}, {"sends": "HELLO"}])
+@pytest.mark.parametrize("act, word", [("count_as_sent", "counted"), ("discard_unconfirmed", "dropped")])
+@pytest.mark.parametrize("said", [{}, {"id": "hello"}, {"id": "HELLO"}])
 def test_the_only_one_there_is_ends_by_his_word(world, act, word, said):
     id = world.unknown("loses the text")
-    assert _shown(world) == [{"id": id, "what": "hello", "who": ANA}]
-    assert world.live.would_refuse(act, said) is None and world.live.spec_call(act, said) == (act, {"sends": [id]})
+    assert [(r["id"], r["what"], r["who"]) for r in _shown(world)] == [(id, "hello", ANA)]
+    assert world.live.would_refuse(act, said) is None and world.live.spec_call(act, said) == (act, {"id": [id]})
     got = world.live.apply_action(act, said)
-    assert got["ok"] and "hello" in got["did"] and got["n"] == 1 and (world.state(id), world.live.rows.outbox.read(id)["error"]) == (O.ENDED, word)
+    assert got["ok"] and got["n"] == 1 and (world.state(id), world.live.rows.outbox.read(id)["error"]) == (O.ENDED, word)
     assert _shown(world) == [] and world.box.left == [], "what the core reads afterwards to know it was done; and nothing left"
 
 
-@pytest.mark.parametrize("act, says", [("count_as_sent", "No sé si llegó"), ("give_up_on_send", "No lo reenvío; si llegó a salir")])
+@pytest.mark.parametrize("act, says", [("count_as_sent", "No sé si llegó"), ("discard_unconfirmed", "No lo reenvío; si llegó a salir")])
 def test_the_host_says_which_it_ended_and_never_that_it_arrived(world, act, says, monkeypatch):
     monkeypatch.setattr("i18n.runtime.active_code", lambda: "es")
     world.unknown("loses the text")
-    got = world.live.apply_action(act, {})
-    assert "«hello»" in got["did"] and ANA in got["did"] and says in got["did"]
+    before, got = len(world.heard), world.live.apply_action(act, {})
+    [told] = world.heard[before:]
+    assert "«hello»" in told and ANA in told and says in told and "hello" not in str(got), "the host tells him, not the model"
 
 
-@pytest.mark.parametrize("said", [{}, {"sends": "the holidays"}])
+@pytest.mark.parametrize("said", [{}, {"id": "the holidays"}])
 def test_with_several_or_one_he_did_not_name_it_asks_which_and_ends_none(world, said):
     those = _two(world)
     for ask in (world.live.would_refuse, world.live.apply_action):
-        got = ask("give_up_on_send", said)
+        got = ask("discard_unconfirmed", said)
         assert got["error"] == SELECTOR_MISSING and got["asks"] == "which" and "hello" in got["message"] and "the invoice" in got["message"]
     assert [world.state(i) for i in those] == [O.UNCERTAIN] * 2
 
 
 def test_the_only_one_is_not_ended_when_he_names_another(world):
     id = world.unknown("loses the text")
-    assert world.live.apply_action("give_up_on_send", {"sends": "the holidays"})["error"] == SELECTOR_MISSING and world.state(id) == O.UNCERTAIN
+    assert world.live.apply_action("discard_unconfirmed", {"id": "the holidays"})["error"] == SELECTOR_MISSING and world.state(id) == O.UNCERTAIN
 
 
 def test_of_several_only_the_one_he_names_ends(world):
     first, second = _two(world)
-    assert world.live.apply_action("count_as_sent", {"sends": "the invoice"})["ok"]
+    assert world.live.apply_action("count_as_sent", {"id": "the invoice"})["ok"]
     assert (world.state(first), world.state(second)) == (O.UNCERTAIN, O.ENDED) and [r["id"] for r in _shown(world)] == [first]
 
 
 @pytest.mark.parametrize("said", [["hello", "the invoice"], ["the invoice", "hello", "hello"]])
 def test_several_he_names_end_at_once_and_each_is_said(world, said):
     those = _two(world)
-    got = world.live.apply_action("give_up_on_send", {"sends": said})
-    assert got["ok"] and got["n"] == 2 and "hello" in got["did"] and "the invoice" in got["did"]
+    before, got = len(world.heard), world.live.apply_action("discard_unconfirmed", {"id": said})
+    [told] = world.heard[before:]
+    assert got["ok"] and got["n"] == 2 and "hello" in told and "the invoice" in told
     assert [world.state(i) for i in those] == [O.ENDED] * 2
 
 
 def test_one_wrong_name_among_several_ends_none(world):
     those = _two(world)
-    got = world.live.apply_action("give_up_on_send", {"sends": ["hello", "the holidays"]})
+    got = world.live.apply_action("discard_unconfirmed", {"id": ["hello", "the holidays"]})
     assert got["error"] == SELECTOR_MISSING and [world.state(i) for i in those] == [O.UNCERTAIN] * 2
 
 
 def test_two_called_the_same_are_told_apart_by_who_they_were_for(world):
     first, second = world.unknown("loses the text"), world.unknown("loses the text", order="o2", to=[BO])
-    got = world.live.apply_action("give_up_on_send", {"sends": "hello"})
+    got = world.live.apply_action("discard_unconfirmed", {"id": "hello"})
     assert got["error"] == SELECTOR_MISSING and [ANA in o or BO in o for o in got["options"]] == [True, True]
-    assert world.live.apply_action("give_up_on_send", {"sends": got["options"][1]})["ok"] and world.state(first) == O.UNCERTAIN
+    assert world.live.apply_action("discard_unconfirmed", {"id": got["options"][1]})["ok"] and world.state(first) == O.UNCERTAIN
 
 
 def test_with_none_in_doubt_nothing_is_ended_and_it_says_so(world):
     waits, left = world.ask(), world.ask("o2")
     world.yes(left), world.beat()
     for ask in (world.live.would_refuse, world.live.apply_action):
-        assert ask("give_up_on_send", {})["error"] == "none_in_doubt"
-        assert ask("give_up_on_send", {"sends": left})["error"] == "none_in_doubt"
+        assert ask("discard_unconfirmed", {})["error"] == "none_in_doubt"
+        assert ask("discard_unconfirmed", {"id": left})["error"] == "none_in_doubt"
     assert (world.state(waits), world.state(left)) == (O.PREPARED, O.ACCEPTED)
 
 
@@ -98,13 +100,13 @@ def test_a_mail_sent_again_is_one_and_both_tries_end(world):
     world.box.cut = "loses the text"
     world.yes(new), world.beat()
     assert world.state(new) == O.UNCERTAIN and [r["id"] for r in _shown(world)] == [id]
-    assert world.live.apply_action("give_up_on_send", {})["ok"] and (world.state(id), world.state(new)) == (O.ENDED, O.ENDED)
+    assert world.live.apply_action("discard_unconfirmed", {})["ok"] and (world.state(id), world.state(new)) == (O.ENDED, O.ENDED)
 
 
 def test_while_its_second_try_is_on_its_way_it_is_not_ended_and_says_so(world):
     id = world.unknown("loses the text")
     world.yes(world.again(id))
-    got = world.live.apply_action("give_up_on_send", {})
+    got = world.live.apply_action("discard_unconfirmed", {})
     assert got["error"] == "on_its_way" and got["message"] and world.state(id) == O.UNCERTAIN
 
 
@@ -128,6 +130,14 @@ def test_only_a_widget_that_sends_by_a_road_has_them(monkeypatch):
     assert not doubts.ENDS.keys() & catalog.manifest(PILOT)["actions"].keys()
 
 
+def test_a_worker_does_not_end_one(monkeypatch):
+    """Nobody reads his words at a worker's door: one told to delete a mail ended one in doubt."""
+    from nucleo.cli import worker_policy
+    monkeypatch.setattr("nucleo.acts.frontend.declared_actions", lambda wid: catalog.manifest(PILOT)["actions"])
+    shut = {a: worker_policy.operator_only({"widget_id": "email", "action": a}) for a in (*doubts.ENDS, "discard_draft")}
+    assert shut == {**dict.fromkeys(doubts.ENDS, True), "discard_draft": False}
+
+
 def test_they_are_offered_only_while_there_is_one(world, monkeypatch, tmp_path):
     """By the catalogue the core reads, which is kept in memory: it is read again when the first comes and when the last ends."""
     from widgets import brief, paths, runtime
@@ -140,10 +150,27 @@ def test_they_are_offered_only_while_there_is_one(world, monkeypatch, tmp_path):
     world.unknown("loses the text", order="o2")
     assert len(again) == 1
     for _ in range(2):
-        world.live.apply_action("give_up_on_send", {"sends": [_shown(world)[0]["id"]]})
+        world.live.apply_action("discard_unconfirmed", {"id": [_shown(world)[0]["id"]]})
     assert not doubts.ENDS.keys() & set(read()) and len(again) == 2
     man = catalog.manifest(PILOT, False)
     assert not validator_protocol.problem(man) and all(man["actions"][a]["done_when"] for a in doubts.ENDS)
+
+
+def test_every_turn_reads_that_one_waits_for_his_word(world, monkeypatch):
+    """The question may have been only on a screen: the core reads what waits from the widget, by the door it has for that."""
+    from nucleo import pending_work
+    from widgets import hooks, runtime
+    monkeypatch.setattr(runtime, "catalog", lambda: [{"id": "email"}])
+    monkeypatch.setattr(hooks, "may_have", lambda *_: True)
+    monkeypatch.setattr(hooks, "call", lambda wid, name, **_: getattr(world.live, name)())
+    read = lambda: (pending_work.forget_cache(), pending_work.rows())[1]  # noqa: E731
+    assert read() == []
+    id = world.unknown("loses the text")
+    [row] = read()
+    assert row["id"] == f"email:{id}" and all(w in row["title"] for w in ("hello", "unknown if sent", *doubts.ENDS))
+    assert world.live.would_refuse("count_as_sent", {"id": [row["id"]]}) is None, "it may be named as that line names it"
+    world.live.apply_action("discard_unconfirmed", {})
+    assert read() == []
 
 
 def test_what_only_the_screen_does_is_not_offered_to_the_voice():

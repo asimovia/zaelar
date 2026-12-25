@@ -99,7 +99,10 @@ class Live:
         was = self.sending and doubts.there(self.inner)
         store.save(self.inner, self.copy(now, jobs))
         if self.sending and doubts.there(self.inner) != was:
-            __import__("widgets.runtime", fromlist=["x"]).invalidate()      # the acts about them are offered, or no longer
+            from nucleo import pending_work
+            from widgets import runtime
+            runtime.invalidate()                        # the acts about them are offered, or no longer
+            pending_work.forget_cache()
         self.tell(now)
 
     def copy(self, now: int, jobs: dict[str, int]) -> dict:
@@ -340,9 +343,13 @@ class Live:
         return action, out[0] if len(out) == 1 else out or payload
 
     @answers
+    def pending_rows(self) -> list[dict]:
+        """What waits for his word, which every turn reads whether or not he heard the question."""
+        return doubts.waiting(self) if self.sending else []
+
+    @answers
     def ref_index(self) -> list[dict]:
-        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))] + (
-            doubts.index(self, doubts.rows(self)) if self.sending else [])
+        return [r for c in self.colls for r in self.index(c, list(self.rows.rows(self.inner, c).values()))]
 
     def index(self, coll: str, rows: list[dict]) -> list[dict]:
         """The rows as he may name them, the oldest first, with what tells two alike apart."""
