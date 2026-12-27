@@ -52,8 +52,8 @@ def decode_header_value(raw: str) -> str:
 
 def extract_email_address(raw: str) -> str:
     """'Name <addr@x>' → 'addr@x', lowercased; a bare value that does not parse is returned as given (lowercased)."""
-    _name, addr = parseaddr(raw or "")
-    return (addr or raw or "").strip().lower()
+    raw = str(raw or "")                                # one with raw bytes in it comes as a `Header`: it left a whole folder unread
+    return (parseaddr(raw)[1] or raw).strip().lower()
 
 
 def display_name(raw: str, fallback: str) -> str:
@@ -123,7 +123,10 @@ def _part_text(part) -> str:
     payload = part.get_payload(decode=True)
     if not payload:
         return ""
-    txt = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+    try:
+        txt = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+    except LookupError:                                 # one nobody knows, as in a header
+        txt = payload.decode("utf-8", errors="replace")
     if part.get_content_type() == "text/html" or _looks_like_markup(txt):
         return strip_html(txt)
     return txt

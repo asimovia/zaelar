@@ -39,6 +39,14 @@
         "body": "Text"
       }
     },
+    "forward_message": {
+      "hint": "passes a letter on to somebody else",
+      "fields": {
+        "id": "Letter",
+        "to": "To",
+        "note": "Note"
+      }
+    },
     "archive_messages": {
       "hint": "takes letters out of the inbox",
       "fields": {

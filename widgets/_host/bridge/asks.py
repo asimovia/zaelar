@@ -123,7 +123,7 @@ def _one(live, payload: dict) -> tuple[list[dict], dict | None]:
 def _may_again(live, it: dict) -> tuple[list[dict], dict | None]:
     if it["state"] != O.UNCERTAIN:                      # it was found in Sent, or ended, between his order and his yes
         no = "sent_not_again" if it["state"] == O.ACCEPTED else "none_in_doubt"
-        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends.named(it), who=sends.reaches(it))}
+        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends.named(live, it), who=sends.reaches(it))}
     if not doubts.once_more(live, it):
         no = "on_its_way" if sends._repeated(live, it, O.RECORDED) else "only_once"
         return [], {"ok": False, "error": no, "message": live.in_words(no)}
@@ -155,11 +155,8 @@ def _kind(family: str, op: str) -> str:
 def _twin(live, those: list[dict]) -> bool:
     """Is one of these to the same people and about the same as one nobody knows about. «Send it again» was also ordered as a new mail,
     and he was not told that it may arrive twice."""
-    def name(it):
-        by = sends.road(it)
-        return {a.casefold() for a in by.who(it["part"])}, " ".join(by.what(it["part"]).split()).casefold()
-    doubted = [name(it) for it in sends.those(live, O.UNCERTAIN)]
-    return any(name(it) in doubted for it in those)
+    doubted = [sends.road(it).alike(it["part"]) for it in sends.those(live, O.UNCERTAIN)]
+    return any(sends.road(it).alike(it["part"]) in doubted for it in those)
 
 
 def kind(live, action: str, payload: dict) -> str:
@@ -199,10 +196,10 @@ def _says(live, it: dict) -> str:
     by, body = sends.road(it), it["part"]
     text, cc = " ".join(by.text(body).split()), by.copies(body)
     names = [live.rows.blobs.handle(live.inner, b)["name"] for b in by.files(body)]
-    said = live.in_words("a_mail_says", what=sends.named(it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
+    said = live.in_words("a_mail_says", what=sends.named(live, it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
                          text=text[:SPOKEN_TEXT] + "…" * (len(text) > SPOKEN_TEXT))
     copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, cc))) if cc else ""
-    return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "")
+    return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "") + (live.in_words("a_mail_carried", n=str(n)) if (n := by.carried(body)) else "")
 
 
 def bound(live, action: str, payload: dict, review: bool = False) -> dict:

@@ -39,6 +39,14 @@
         "body": "Texto"
       }
     },
+    "forward_message": {
+      "hint": "reenvía una carta a otra persona",
+      "fields": {
+        "id": "Carta",
+        "to": "Para",
+        "note": "Nota"
+      }
+    },
     "archive_messages": {
       "hint": "saca cartas de la bandeja",
       "fields": {

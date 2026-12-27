@@ -73,6 +73,27 @@
         "no_message"
       ]
     },
+    "forward_message": {
+      "in": {
+        "id": "id:messages",
+        "to": "list:text:320:50",
+        "note": {
+          "type": "text:20000?",
+          "from": "composed"
+        }
+      },
+      "to": {
+        "connector": "email",
+        "op": "forward"
+      },
+      "effect": "send",
+      "done": {
+        "parts": "accepted"
+      },
+      "errors": [
+        "no_message"
+      ]
+    },
     "archive_messages": {
       "in": {
         "ids": "list:id:messages:50"

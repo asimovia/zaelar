@@ -3298,3 +3298,5 @@ _raise("connectors", 90)  # V2-981-T4: a connector answers what a part of its ow
 _raise("widgets", 5)  # V2-981-T4: whoever keeps the parts asks it by its road (`_host/bridge/sends.ROADS`), which each part says
 _raise("connectors", 236)  # V2-981-T4: his mailbox changed by its places (`email/moves`): archived, binned, taken back or marked, each on its own, its end read from the mailbox when the line dies, and one that moved elsewhere found again
 _raise("widgets", 413)  # V2-981-T4: archive, bin and mark by a widget of the contract (`_host/bridge/moves`): parts that reach nobody, asked only when the bin could not give one back, and taken back by the one `undo`
+_raise("connectors", 162)  # V2-981-T4: a reply and a forward take who they go to, their thread and their files from the letter they are about (`email/answering`)
+_raise("widgets", 31)  # V2-981-T4: they leave by the road of a new mail (`_host/bridge/sends`), which asks the mailbox before he is asked, and are named by whose letter it is and when it came
