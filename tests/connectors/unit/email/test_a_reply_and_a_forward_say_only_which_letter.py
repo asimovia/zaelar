@@ -102,6 +102,18 @@ def test_one_to_everybody_reaches_them_and_not_himself(core, heads, to, cc):
     assert left(core)[0] == to
 
 
+@pytest.mark.parametrize("asks_for,elsewhere", [(f"Ana <{CARL}>", True), (f"Ana <{ANA.upper()}>", False), (None, False)])
+def test_a_reply_that_does_not_go_to_who_wrote_says_so_and_where(core, asks_for, elsewhere):
+    question, _ = send(core, "reply_message", id=letter(core, Reply_To=asks_for), body="yes")
+    assert [a.lower() for a in left(core)[0]] == [CARL if elsewhere else ANA]
+    assert (f"Mail to «{CARL}»" in question, "does not go to who wrote it" in question) == (elsewhere, elsewhere)
+
+
+def test_one_to_the_people_of_his_own_letter_is_no_surprise(core):
+    id = letter(core, From=f"Me <{ME}>", To=BO)
+    assert "does not go to who wrote it" not in send(core, "reply_message", id=id, body="yes")[0] and left(core)[0] == [BO]
+
+
 def test_an_address_is_read_and_never_the_name_beside_it(core):
     id = letter(core, From=f'"{BO}" <{ANA}>')
     question, _ = send(core, "reply_message", id=id, body="yes")

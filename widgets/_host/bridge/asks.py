@@ -199,6 +199,7 @@ def _says(live, it: dict) -> str:
     said = live.in_words("a_mail_says", what=sends.named(live, it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
                          text=text[:SPOKEN_TEXT] + "…" * (len(text) > SPOKEN_TEXT))
     copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, cc))) if cc else ""
+    copies += live.in_words("a_mail_elsewhere") if by.about(body).get("elsewhere") else ""
     return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "") + (live.in_words("a_mail_carried", n=str(n)) if (n := by.carried(body)) else "")
 
 

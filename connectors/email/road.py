@@ -62,7 +62,7 @@ def what(body: dict) -> str:
 
 
 def about(body: dict) -> dict:
-    """The letter it answers or forwards: `op`, who it is `from` and when it came (`at`). Empty for a new one."""
+    """The letter it answers or forwards: `op`, who it is `from` when it came (`at`), and whether a reply goes `elsewhere`. Empty for a new one."""
     return body.get("of") or {}
 
 

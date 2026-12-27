@@ -43,6 +43,7 @@ def ready(op: str, body: dict, where) -> tuple[dict | None, str]:
         return None, "no_address"
     mid = _ids(msg, "Message-ID")[:1]
     before = _ids(msg, "References") or _ids(msg, "In-Reply-To")[:1]
+    about["elsewhere"] = about["from"] not in [mb.address.casefold(), *map(str.casefold, to)]     # the letter chose the address: he is told
     return {**part, "to": to, "cc": cc or None, "subject": _marked("Re: ", said, ("re:",)), "files": body["files"],
             "body": config.signed(body["body"]), "thread": [*before, *mid] if mid else []}, ""
 
