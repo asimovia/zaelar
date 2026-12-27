@@ -109,6 +109,16 @@ def test_a_reply_that_does_not_go_to_who_wrote_says_so_and_where(core, asks_for,
     assert (f"Mail to «{CARL}»" in question, "does not go to who wrote it" in question) == (elsewhere, elsewhere)
 
 
+def test_what_he_has_to_know_before_his_yes_is_not_worded_away(core):
+    """The core words the question again for his ear, and keeps only what is quoted in it."""
+    from nucleo import wording
+    elsewhere, _ = ask(core, "reply_message", id=letter(core, Reply_To=CARL), body="yes")
+    files, _ = ask(core, "forward_message", id=letter(core, ("bill.pdf", b"x"), n=2), to=[BO])
+    for question, told in ((elsewhere, "does not go to who wrote it"), (files, "with the files it came with (1)")):
+        assert wording.keeps_quoted(question, question) and told in question
+        assert not wording.keeps_quoted(question, question.replace(told, ""))
+
+
 def test_one_to_the_people_of_his_own_letter_is_no_surprise(core):
     id = letter(core, From=f"Me <{ME}>", To=BO)
     assert "does not go to who wrote it" not in send(core, "reply_message", id=id, body="yes")[0] and left(core)[0] == [BO]
