@@ -56,7 +56,7 @@ class PackWords:
                     key = {GO: "acted_navigation", "stopped": "stopped"}.get(kind, "acted_step")
                 piece = self.line(key, near).replace("{card}", card or self.line("acted_what", near))
                 if not bounded and piece not in said:
-                    fact = {"acted_removed": "removed", "acted_already": "it already was so"}.get(key, verdict)
+                    fact = {"acted_removed": "removed", "acted_already": "it already was so"}.get(key) or ": ".join(filter(None, (verdict, str(_data(act).get("did") or ""))))
                     facts.append(f"«{card or 'what he asked'}»: {fact}")
             said.append(piece)
         if not bounded and acts and all(_data(a).get("undo") for a in acts):
