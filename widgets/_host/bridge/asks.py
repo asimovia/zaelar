@@ -44,7 +44,7 @@ def again(inner: str, kind: str, offered: bool) -> dict:
 
 def collection(inner: str) -> dict:
     return {"id": "ref", "label": "subject", "ops": ["list"], "prefix": inner[:3],
-            "fields": {"subject": "its subject, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
+            "fields": {"subject": "its subject, or the letter it answers or forwards, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
                        "state": "queued | sent | failed | unknown", "reason": "why it did not leave", "at": "seconds since 1970"}}
 
 
@@ -71,7 +71,7 @@ def _order(live, ref: str, its: list[dict]) -> dict:
     # an end that says no state is looked for by these: with them on one that did not leave, he heard «done, I checked it»; without the
     # text on one that did, «I could not check it»
     by, first = sends.road(its[0]), its[0]["part"]
-    known = {"subject": by.what(first), "to": ", ".join(a for it in its for a in by.who(it["part"])), "body": by.text(first)[:TEXT]}
+    known = {"subject": by.what(first) or sends.named(live, its[0]), "to": ", ".join(a for it in its for a in by.who(it["part"])), "body": by.text(first)[:TEXT]}
     known = known if state == "sent" else dict.fromkeys(known, "")
     return {"ref": ref, **known, "at": its[0]["at"], "state": state,
             "reason": live.in_words(f"why_{why}") if sends.has_words(why) else live.in_words("may_have_left") if "unknown" in states else ""}
@@ -123,7 +123,7 @@ def _one(live, payload: dict) -> tuple[list[dict], dict | None]:
 def _may_again(live, it: dict) -> tuple[list[dict], dict | None]:
     if it["state"] != O.UNCERTAIN:                      # it was found in Sent, or ended, between his order and his yes
         no = "sent_not_again" if it["state"] == O.ACCEPTED else "none_in_doubt"
-        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends.named(it), who=sends.reaches(it))}
+        return [], {"ok": False, "error": no, "message": live.in_words(no, what=sends.named(live, it), who=sends.reaches(it))}
     if not doubts.once_more(live, it):
         no = "on_its_way" if sends._repeated(live, it, O.RECORDED) else "only_once"
         return [], {"ok": False, "error": no, "message": live.in_words(no)}
@@ -155,11 +155,8 @@ def _kind(family: str, op: str) -> str:
 def _twin(live, those: list[dict]) -> bool:
     """Is one of these to the same people and about the same as one nobody knows about. «Send it again» was also ordered as a new mail,
     and he was not told that it may arrive twice."""
-    def name(it):
-        by = sends.road(it)
-        return {a.casefold() for a in by.who(it["part"])}, " ".join(by.what(it["part"]).split()).casefold()
-    doubted = [name(it) for it in sends.those(live, O.UNCERTAIN)]
-    return any(name(it) in doubted for it in those)
+    doubted = [sends.road(it).alike(it["part"]) for it in sends.those(live, O.UNCERTAIN)]
+    return any(sends.road(it).alike(it["part"]) in doubted for it in those)
 
 
 def kind(live, action: str, payload: dict) -> str:
@@ -199,15 +196,17 @@ def _says(live, it: dict) -> str:
     by, body = sends.road(it), it["part"]
     text, cc = " ".join(by.text(body).split()), by.copies(body)
     names = [live.rows.blobs.handle(live.inner, b)["name"] for b in by.files(body)]
-    said = live.in_words("a_mail_says", what=sends.named(it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
+    said = live.in_words("a_mail_says", what=sends.named(live, it) or live.in_words("no_subject"), who=", ".join(map(sends._short, by.to(body))),
                          text=text[:SPOKEN_TEXT] + "…" * (len(text) > SPOKEN_TEXT))
     copies = live.in_words("a_mail_copies", who=", ".join(map(sends._short, cc))) if cc else ""
-    return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "")
+    copies += live.in_words("a_mail_elsewhere") if by.about(body).get("elsewhere") else ""
+    return said + copies + (live.in_words("a_mail_files", files=", ".join(names)) if names else "") + (live.in_words("a_mail_carried", n=str(n)) if (n := by.carried(body)) else "")
 
 
 def bound(live, action: str, payload: dict, review: bool = False) -> dict:
-    """The call his yes will run. A `review` keeps nothing: it only wants to know what would leave."""
-    if SHOWN in payload:
+    """The call his yes will run. A `review` keeps nothing: it only wants to know what would leave, and says it alike before his yes and
+    after it. Said in two ways, the core took the call he had said yes to for another, and it did not leave."""
+    if SHOWN in payload and not review:
         return payload
     those, refused = would(live, action, payload)
     if refused:
@@ -215,7 +214,7 @@ def bound(live, action: str, payload: dict, review: bool = False) -> dict:
             raise ValueError(refused["error"])
         return payload
     if review:
-        return {**payload, "_delivery": [it["digest"] for it in those]}
+        return {**{k: v for k, v in payload.items() if k != SHOWN}, "_delivery": [it["digest"] for it in those]}
     asked = live.asked.get(_call(live, action, payload), [])                                  # had it changed since the question, his yes would be for something else
     ids = [it["id"] for it in those] if action == AGAIN else sends.prepare(live, action, live.calls(action, payload)[0][0], live.rows.mint())[0]
     return {**payload, SHOWN: [list(p) for p in zip(ids, asked)] if len(ids) == len(asked) else []}

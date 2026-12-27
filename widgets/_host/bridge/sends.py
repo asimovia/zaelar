@@ -6,6 +6,7 @@ server wrote stays in the log: the widget and he get one of those he has words f
 from __future__ import annotations
 
 import os
+import time
 from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,13 +14,14 @@ from tempfile import TemporaryDirectory
 from loguru import logger
 
 from widgets._host import catalog, outbox as O
+from widgets._host.bridge import mail
 from widgets._host.bridge.catalog import id_field
 from widgets._host.ctx import Refused
 from widgets._host.doors import fitted
 from widgets._host.folder import part
 
 #: `(family, op)` that leave by here → the module of its connector that knows what such a part is. Nothing else here does
-ROADS = {("email", "send"): "connectors.email.road"}
+ROADS = {("email", op): "connectors.email.road" for op in ("send", "reply", "forward")}
 LATE_S = 180                            # recorded this long ago and not a word: nobody knows
 SHORT = 60                              # of a subject, or of a name, in what he hears
 LOOKS = (15, 120, 900, 7200)            # when an unknown one is looked for in Sent, counted from when it was unknown
@@ -86,7 +88,27 @@ def shaped(live, act: str, those: list[dict]) -> tuple[list[tuple[str, dict]], d
         parts = [fitted(shape, p, True, f"a part of `{act}`") for p in those]
     except ValueError as e:
         return [], {"ok": False, "error": "broken", "facts": {"why": str(e)}}
-    return [(op, import_module(ROADS[family, op]).ready(p)) for p in parts], None
+    out = []
+    for p in parts:
+        body, why = _soon(import_module(ROADS[family, op]).ready, op, p, _where(live))
+        if why:
+            return [], {"ok": False, "error": why, "message": live.in_words(f"why_{why}")}
+        out.append((op, body))
+    return out, None
+
+
+def _where(live):
+    """The place of a letter of his, by the `ref` its row has: a row that followed its letter says where it is now."""
+    return lambda ref: live.rows.letters.place(live.inner, mail.account(), ref)
+
+
+def _soon(what, *args) -> tuple:
+    """What a connector answers when it has to ask his mailbox, or that it did not."""
+    try:
+        return mail._asks.submit(what, *args).result(mail.WAIT_S)
+    except Exception as e:  # noqa: BLE001 — not in time, the line cut, or a letter nobody can read: nothing leaves
+        logger.warning(f"widgets: a letter was not read ({type(e).__name__})")
+        return None, "no_answer"
 
 
 def cannot(live, it: dict) -> str:
@@ -113,18 +135,18 @@ def leave(live, id: str, lane: str, in_task: bool = False) -> str:
     if in_task:
         _in_task.add(id)
     why = cannot(live, it)
-    mark, mail = box.leaving(id) or ("", None)
-    if not why and mail is None:
-        mail, mark = _written(live, it)
-        why = "" if mail else mark
+    mark, whole = box.leaving(id) or ("", None)
+    if not why and whole is None:
+        whole, mark = _written(live, it)
+        why = "" if whole else mark
     if why:
         box.cancel(id, now, why)
         _tell(live)
         return why
-    if not box.record(id, mark, now, mail):
+    if not box.record(id, mark, now, whole):
         return "not_waiting"
     live.settle()
-    door.leave(door.SEND, {**road(it).order(it["part"], mail, mark), "platform": it["via"], "lane": lane, "ref": id})
+    door.leave(door.SEND, {**road(it).order(it["part"], whole, mark), "platform": it["via"], "lane": lane, "ref": id})
     return ""
 
 
@@ -142,10 +164,10 @@ def _written(live, it: dict) -> tuple[bytes | None, str]:
             place.mkdir()
             paths.append(str(place / (os.path.basename(name.replace("\\", "/")).strip(". ") or "file")))
             Path(paths[-1]).write_bytes(data)
-        mail, mark = by.write(body, paths)
-    if mail is None:
+        whole, mark = _soon(by.write, body, paths, _where(live))
+    if whole is None:
         logger.warning(f"widgets: a part of {live.inner} could not be written: {mark}")
-    return mail, mark if mail else "not_written"
+    return whole, mark if whole or has_words(mark) else "not_written"
 
 
 # ── what came back ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -289,17 +311,21 @@ def _words(live, it: dict, say: str) -> str:
     no = {by.same(a) for a in it["refused"]}
     who = [a for a in by.who(it["part"]) if by.same(a) not in no]
     why = live.in_words(f"why_{it['error']}") if say == "not_sent" else ""
-    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=named(it), why=why)
+    return live.in_words(say, who=_few(who), no=_few(it["refused"]), what=named(live, it), why=why)
 
 
 def _mails(live, those: list[dict], most: int = 3) -> str:
     """Each by what it is called and who it is for, the first few."""
-    some = [live.in_words("a_mail", what=named(it), who=reaches(it)) for it in those[:most]]
+    some = [live.in_words("a_mail", what=named(live, it), who=reaches(it)) for it in those[:most]]
     return "; ".join(some) + (f" (+{len(those) - most})" if len(those) > most else "")
 
 
-def named(it: dict) -> str:
-    return _short(road(it).what(it["part"]))
+def named(live, it: dict) -> str:
+    """What it is called to him. One about a letter, by that letter: whose it is and when it came, never by what its subject says."""
+    by, body = road(it), it["part"]
+    if not (letter := by.about(body)):
+        return _short(by.what(body))
+    return live.in_words(f"a_{letter['op']}", who=_short(letter["from"]), when=time.strftime("%Y-%m-%d %H:%M", time.localtime(letter["at"])) if letter["at"] else "").strip()
 
 
 def reaches(it: dict) -> str:

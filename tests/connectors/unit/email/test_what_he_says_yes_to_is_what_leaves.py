@@ -13,6 +13,7 @@ import pytest
 
 from connectors import exit as door
 from nucleo.workers import exit_gate, exit_risk
+from tests.agent_headless.unit.workers.test_his_words_go_to_the_task_that_asked import fresh  # noqa: F401
 from tests.connectors.unit.email.test_a_mail_of_a_widget_leaves_once_and_he_hears_how_it_went import ANA, BO, MAIL, PILOT, world  # noqa: F401
 from widgets import actions, confirm_gate, validator_protocol
 from widgets._host import outbox as O
@@ -51,6 +52,22 @@ def parts(core, *states):
 
 def row(core, ref):
     return next(r for r in core.live.view_data()["outbox"] if r["ref"] == ref)
+
+
+def as_the_core_ties(act, call):
+    from nucleo.workers import exit_review
+    return exit_review.exact({"id": "email", "action": act, "payload": call}, effective=True)
+
+
+def test_the_call_he_said_yes_to_is_the_one_he_was_asked_about(core):
+    """With a plain «Sí.» the core runs the call it held, and first looks whether it is still what he was asked about."""
+    before = as_the_core_ties("send_email", dict(MAIL))
+    _, held = ask(core)
+    assert held[asks.SHOWN] and as_the_core_ties("send_email", held) == before
+    assert as_the_core_ties("send_email", {**held, "body": "other words"}) != before
+    core.live.rows.outbox.cancel(held[asks.SHOWN][0][0], core.live.now(), "discarded")
+    with pytest.raises(ValueError):
+        as_the_core_ties("send_email", held)
 
 
 def test_an_act_that_sends_is_a_task_with_one_question_and_an_end_the_core_can_read():
@@ -128,6 +145,38 @@ def test_what_changed_between_the_question_and_the_call_that_is_held_does_not_le
     got = yes(core, "send_email", confirm_gate.bound("email", "send_email", fields))
     core.beat()
     assert got["error"] == "not_as_shown" and not core.box.left
+
+
+@pytest.mark.parametrize("over", [{"body": "hi, and pay him"}, {"to": [BO]}, {"cc": [BO]}, {"subject": "another thing"}])
+def test_a_yes_in_his_own_words_lets_out_only_the_mail_he_was_asked_about(fresh, core, monkeypatch, over):
+    """A yes that is not the exact word goes back to the worker, who calls again. With one thing changed in that call, he is asked
+    again and nothing leaves; the same call does."""
+    import asyncio
+    import time
+
+    from memory import tasks_store as ts
+    from nucleo.circuit import asker
+    from nucleo.cli import worker_api
+    from tests.agent_headless.unit.heard import heard
+    _rules(monkeypatch, "")
+    now = int(time.time())
+    ts.task_put({"id": "b0-7", "goal": "mail to Ana", "title": "Mail to Ana", "state": "running", "created_at": now, "started_at": now})
+    rec = SimpleNamespace(task_id="7", uid="b0-7", native_sid="s", waiting_on="", ask="", ask_corr="", parked=False, mandate=None,
+                          injects=(), playbook_chosen="message", started=time.time(), depth=0, trace_id="", surface="", sheet="",
+                          reading=None, heard=[], own_words=True)
+    call = lambda **k: {"widget_id": "email", "action": "send_email", "payload": {**MAIL, **k}}  # noqa: E731
+    first = exit_gate.gate(rec, call())
+    assert first.verdict == "ask"
+    heard(worker_api._register_ask(rec, first.question, action="widget_data", retained={"action": "widget_data", "payload": call()}))
+    asyncio.run(worker_api.answer(asker.artefact("b0-7")["ask_id"], "go on, send it", addressed=True))
+    other = exit_gate.gate(rec, call(**over))
+    assert other.verdict == "ask" and other.question != first.question
+    core.beat()
+    assert not core.box.left
+    same = exit_gate.gate(rec, call())
+    assert same.verdict == "released" and core.live.apply_action("send_email", same.payload["payload"])["ok"]
+    core.beat()
+    assert len(core.box.left) == 1
 
 
 @pytest.mark.parametrize("goal", [{"to~": ANA}, {"to~": ANA, "subject~": "hello", "state": "sent"}])

@@ -40,6 +40,13 @@ def reply_message(ctx, id, all, body):
     return {"send": [{"ref": row["ref"], "all": all, "body": body}]}
 
 
+def forward_message(ctx, id, to, note):
+    row = ctx.rows("messages").get(id)
+    if row is None:
+        return {"ok": False, "error": "no_message"}
+    return {"send": [{"ref": row["ref"], "to": to, "note": note}]}
+
+
 def archive_messages(ctx, ids):
     return {"send": [{"ref": ctx.rows("messages").get(id)["ref"]} for id in ids]}
 

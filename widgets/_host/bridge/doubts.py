@@ -5,6 +5,8 @@ are offered while there is one, in the line of what is open for him. Nothing is 
 """
 from __future__ import annotations
 
+import time
+
 from widgets._host import outbox as O
 from widgets._host.bridge import sends
 
@@ -58,7 +60,7 @@ def collection(inner: str) -> dict:
 def rows(live) -> list[dict]:
     """Those in doubt, the oldest first. A second try is the same mail as its first, and ends with it; once it left, there is no doubt left."""
     those = {it["id"]: it for it in sends.those(live, O.UNCERTAIN)}
-    return [{"id": i, "what": sends.named(it), "who": sends.reaches(it), "at": it["at"]} for i, it in those.items()
+    return [{"id": i, "what": sends.named(live, it), "who": sends.reaches(it), "at": it["at"]} for i, it in those.items()
             if it["again"] not in those and not sends._repeated(live, it, O.ACCEPTED)]
 
 
@@ -71,7 +73,11 @@ def waiting(live) -> list[dict]:
     """For the line of what is open for him, which is short: which one, that nobody knows about it, and the acts that end it."""
     those = rows(live)
     again = {r["id"]: ["send_again"] * once_more(live, live.rows.outbox.read(r["id"])) for r in those}
-    return [{"id": r["id"], "title": f"«{(r['what'] or r['who'])[:20]}» unknown if sent: {' | '.join([*ENDS, *again[r['id']]])}", "at": r["at"]} for r in those]
+    def called(r):                                      # one about a letter would be all «reply to the one from…»: who it is for, and the day of that letter
+        it = live.rows.outbox.read(r["id"])
+        day = time.strftime(" %m-%d", time.localtime(at)) if (at := sends.road(it).about(it["part"]).get("at")) else ""
+        return f"{r['who'][:20]}{day}" if day or not r["what"] else r["what"][:20]
+    return [{"id": r["id"], "title": f"«{called(r)}» unknown if sent: {' | '.join([*ENDS, *again[r['id']]])}", "at": r["at"]} for r in those]
 
 
 def meant(live, payload: dict) -> tuple[list[str], dict | None]:

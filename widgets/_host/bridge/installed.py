@@ -271,6 +271,8 @@ class Live:
 
     def said(self, got: dict) -> dict:
         """An answer of the widget as the present doors read one: its facts beside `ok`, a refusal with its sentence."""
+        if "message" in got:                            # the host's own refusal has its words
+            return got
         facts = got.get("facts") or {}
         if self.outside and _has_words(facts):          # it may hold what a stranger wrote: it is told as that, whatever it says
             from nucleo import untrusted

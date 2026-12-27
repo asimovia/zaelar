@@ -26,7 +26,7 @@ POST = {"where": "the kitchen", "words": "there is bread"}
 class Board:
     """The questions of `connectors/email/road`, answered by a noticeboard."""
     found, wrote = None, []
-    ready = staticmethod(lambda body: {**body, "words": body["words"] + "."})
+    ready = staticmethod(lambda op, body, where: ({**body, "words": body["words"] + "."}, ""))
     no_place = staticmethod(lambda body: "")
     cannot = staticmethod(lambda body: "" if body["where"] else "no_address")
     takes_orders = staticmethod(lambda: True)
@@ -36,8 +36,12 @@ class Board:
     what = text = staticmethod(lambda body: body["words"])
     order = staticmethod(lambda body, mail, mark: {"pinned": mail, "mid": mark})
 
+    about = staticmethod(lambda body: {})
+    carried = staticmethod(lambda body: 0)
+    alike = staticmethod(lambda body: (body["where"], body["words"]))
+
     @classmethod
-    def write(cls, body, paths):
+    def write(cls, body, paths, where):
         return body["words"].encode(), "mark"
 
     @classmethod
@@ -135,10 +139,10 @@ def test_a_mail_reaches_its_copies_too_and_leaves_from_the_mailbox_it_was_writte
     assert by_mail.who(body) == [ANA, f"Bo B <{BO}>"] and by_mail.no_place(body) == ""
     assert by_mail.no_place({**body, "account": BO}) == by_mail.cannot({**body, "account": BO}) == "other_account"
     assert by_mail.cannot({**body, "cc": ["Bo"]}) == "no_address"
-    mail, mark = by_mail.write(body, [])
+    mail, mark = by_mail.write(body, [], None)
     order = by_mail.order(body, mail, mark)
     monkeypatch.setattr("connectors.email.config.mailbox", lambda: None)
-    assert by_mail.find(body, mark) is None and by_mail.write(body, []) == (None, "no_account"), "he took it away meanwhile"
+    assert by_mail.find(body, mark) is None and by_mail.write(body, [], None) == (None, "no_account"), "he took it away meanwhile"
     assert order["accountId"] == ingest.account_ref("email", ME) and order["mid"] == mark
 
 

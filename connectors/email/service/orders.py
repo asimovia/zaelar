@@ -191,6 +191,7 @@ async def _drain_sends(mb) -> None:
             ingest.publish_msg_out(_svc.PLATFORM, {
                 "chatId": to, **_taken(info), "accountId": account, "ref": r.get("ref"),
                 "from": "", "body": text, "timestamp": _t.time(),
+                **({"replyTo": r["msgid"], "references": r.get("references") or []} if r.get("mail") and r.get("msgid") else {}),
                 "chatName": r.get("name") or to})
         elif not _not_known(r, info):
             logger.warning(f"Email: fallo al escribir a {to}: {info}")

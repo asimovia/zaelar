@@ -235,11 +235,13 @@ class _SmtpMixin:
         return False, Uncertain(str(error) or type(error).__name__) if unknown else _not_sent(error, at)
 
     def compose(self, to_addr: str, subject: str, body: str, in_reply_to: str = "", cc: list | None = None,
-                attachments: list | None = None, *, references=()) -> tuple[bytes | None, str]:
+                attachments: list | None = None, *, references=(), parts=()) -> tuple[bytes | None, str]:
         """A mail written whole, to be kept and to leave as it is, once or twice: (its bytes, its Message-ID), or (None, why not).
-        A reply when it says to what."""
+        A reply when it says to what. `parts`: files of another mail, that go in a new one as they came."""
         msg, mid = self._reply(to_addr, subject, body, in_reply_to, cc, attachments, references=references) if in_reply_to else \
             self._message(to_addr, subject, body, attachments, cc)
+        for part in parts if msg is not None else ():
+            msg.attach(part)
         return (_written(msg), mid) if msg is not None else (None, mid)
 
     def send_kept(self, mail: bytes, to_addr: str, cc: list | None = None) -> tuple[bool, str]:
