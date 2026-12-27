@@ -2944,7 +2944,7 @@ _raise("conversation", 120)   # measured (the product grows 120)
 # id — `untyped`/`wrong_kind` at the one door (`widgets/refs.py`), `pos` for the printed number, the prefix registry
 # read on a refusal (`runtime_ids.registered`), one `sch` mint for timed rows read in either form, minted list, task,
 # playlist and segment ids.
-_raise("widgets", 32)   # measured (refs: the two refusals on every id key and `pos`; mints replace title slugs; segment mint)
+_raise("widgets", 31)   # measured (refs: the two refusals on every id key and `pos`; mints replace title slugs; segment mint)
 _raise("nucleo (top)", 27)   # measured (runtime_ids: the prefix registry read from its owners as loaded, the mint refusing a taken id)
 _raise("nucleo/circuit", 10)   # measured (later: one `sch` mint, `is_timed` for both forms)
 # 2026-12-13 V2-967: a day is ONE record — `widgets/agenda/day.py::record` gives a day's appointments AND timed tasks,
@@ -2997,7 +2997,7 @@ _raise("widgets", 3)  # 2026-12-17 V2-976-T10 Images: align append, replacement 
 _raise("widgets", 9)  # 2026-12-17 V2-976-T11 Browser: report one page identity to the host and voice
 _raise("widgets", 12)  # 2026-12-17 V2-976-T12 Markets: validate periods and quotes before replacing a chart
 _raise("widgets", 24)  # 2026-12-17 V2-976-T13 Music: resolve playlist actions to one named list
-_raise("widgets", 32)  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
+_raise("widgets", 31)  # 2026-12-17 V2-976-T14 Results: align spoken positions and selection with the visible row
 _raise("widgets", 17)  # 2026-12-17 V2-976-T15 Search: respect explicit places and reject undeclared actions
 _raise("widgets", 456)  # 2026-12-17 V2-976-T16 Map: native road navigation and saved places (+450), final URL after redirects (+6)
 _raise("widgets", 21)  # 2026-12-17 V2-976 Map: geocoders declare their least interval, the prominence-ranked one leads
@@ -3299,4 +3299,4 @@ _raise("widgets", 5)  # V2-981-T4: whoever keeps the parts asks it by its road (
 _raise("connectors", 236)  # V2-981-T4: his mailbox changed by its places (`email/moves`): archived, binned, taken back or marked, each on its own, its end read from the mailbox when the line dies, and one that moved elsewhere found again
 _raise("widgets", 413)  # V2-981-T4: archive, bin and mark by a widget of the contract (`_host/bridge/moves`): parts that reach nobody, asked only when the bin could not give one back, and taken back by the one `undo`
 _raise("connectors", 167)  # V2-981-T4: a reply and a forward take who they go to, their thread and their files from the letter they are about (`email/answering`)
-_raise("widgets", 32)  # V2-981-T4: they leave by the road of a new mail (`_host/bridge/sends`), which asks the mailbox before he is asked, and are named by whose letter it is and when it came
+_raise("widgets", 33)  # V2-981-T4: they leave by the road of a new mail (`_host/bridge/sends`), which asks the mailbox before he is asked, and are named by whose letter it is and when it came
