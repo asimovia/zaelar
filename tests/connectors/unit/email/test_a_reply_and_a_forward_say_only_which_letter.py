@@ -14,7 +14,7 @@ from connectors import exit as door
 from connectors.email import answering, config
 from tests.connectors.unit.email.a_mailbox import ME
 from tests.connectors.unit.email.test_a_mail_of_a_widget_leaves_once_and_he_hears_how_it_went import ANA, BO, _leaves_by_here, world  # noqa: F401
-from tests.connectors.unit.email.test_what_he_says_yes_to_is_what_leaves import ask, core, parts, yes  # noqa: F401
+from tests.connectors.unit.email.test_what_he_says_yes_to_is_what_leaves import as_the_core_ties, ask, core, parts, yes  # noqa: F401
 from widgets._host import outbox as O
 from widgets._host.bridge import asks, doubts, mail, sends
 
@@ -142,6 +142,13 @@ def test_one_archived_between_the_question_and_his_yes_still_goes(core):
     assert yes(core, "forward_message", held)["ok"]
     core.beat()
     assert left(core)[0] == [BO]
+
+
+@pytest.mark.parametrize("act,more", [("reply_message", {"body": "yes"}), ("forward_message", {"to": [BO]})])
+def test_a_plain_yes_is_for_the_call_he_was_asked_about(core, act, more):
+    call = {"id": letter(core), **more}
+    before = as_the_core_ties(act, call)
+    assert as_the_core_ties(act, ask(core, act, **call)[1]) == before
 
 
 def test_another_letter_in_its_place_is_not_forwarded(core):

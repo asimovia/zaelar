@@ -6,6 +6,7 @@ mail that leaves, never said to him: it is `answers` that names one of these. Th
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 from email import message_from_bytes
 from email.utils import getaddresses, parsedate_to_datetime
@@ -16,6 +17,8 @@ SUBJECT = 300
 KEPT_BYTES = 30_000_000                 # of the last letters read: one order asks for the same one several times
 _kept: dict[tuple, bytes] = {}
 _lock = threading.Lock()
+
+_log = logging.getLogger("zaelar.email.answering")
 
 
 def ready(op: str, body: dict, where) -> tuple[dict | None, str]:
@@ -124,5 +127,6 @@ def _line(text: str) -> str:
 def _at(msg) -> int:
     try:
         return int(parsedate_to_datetime(msg.get("Date", "")).timestamp())
-    except (TypeError, ValueError, OverflowError):
+    except (TypeError, ValueError, OverflowError) as e:
+        _log.debug(f"email: a letter with no date that can be read ({type(e).__name__})")
         return 0

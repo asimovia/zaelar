@@ -53,6 +53,22 @@ def row(core, ref):
     return next(r for r in core.live.view_data()["outbox"] if r["ref"] == ref)
 
 
+def as_the_core_ties(act, call):
+    from nucleo.workers import exit_review
+    return exit_review.exact({"id": "email", "action": act, "payload": call}, effective=True)
+
+
+def test_the_call_he_said_yes_to_is_the_one_he_was_asked_about(core):
+    """With a plain «Sí.» the core runs the call it held, and first looks whether it is still what he was asked about."""
+    before = as_the_core_ties("send_email", dict(MAIL))
+    _, held = ask(core)
+    assert held[asks.SHOWN] and as_the_core_ties("send_email", held) == before
+    assert as_the_core_ties("send_email", {**held, "body": "other words"}) != before
+    core.live.rows.outbox.cancel(held[asks.SHOWN][0][0], core.live.now(), "discarded")
+    with pytest.raises(ValueError):
+        as_the_core_ties("send_email", held)
+
+
 def test_an_act_that_sends_is_a_task_with_one_question_and_an_end_the_core_can_read():
     man = catalog.manifest(PILOT)
     assert not validator_protocol.problem(man)

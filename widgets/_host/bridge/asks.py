@@ -203,8 +203,9 @@ def _says(live, it: dict) -> str:
 
 
 def bound(live, action: str, payload: dict, review: bool = False) -> dict:
-    """The call his yes will run. A `review` keeps nothing: it only wants to know what would leave."""
-    if SHOWN in payload:
+    """The call his yes will run. A `review` keeps nothing: it only wants to know what would leave, and says it alike before his yes and
+    after it. Said in two ways, the core took the call he had said yes to for another, and it did not leave."""
+    if SHOWN in payload and not review:
         return payload
     those, refused = would(live, action, payload)
     if refused:
@@ -212,7 +213,7 @@ def bound(live, action: str, payload: dict, review: bool = False) -> dict:
             raise ValueError(refused["error"])
         return payload
     if review:
-        return {**payload, "_delivery": [it["digest"] for it in those]}
+        return {**{k: v for k, v in payload.items() if k != SHOWN}, "_delivery": [it["digest"] for it in those]}
     asked = live.asked.get(_call(live, action, payload), [])                                  # had it changed since the question, his yes would be for something else
     ids = [it["id"] for it in those] if action == AGAIN else sends.prepare(live, action, live.calls(action, payload)[0][0], live.rows.mint())[0]
     return {**payload, SHOWN: [list(p) for p in zip(ids, asked)] if len(ids) == len(asked) else []}
