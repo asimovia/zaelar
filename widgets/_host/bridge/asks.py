@@ -44,7 +44,7 @@ def again(inner: str, kind: str, offered: bool) -> dict:
 
 def collection(inner: str) -> dict:
     return {"id": "ref", "label": "subject", "ops": ["list"], "prefix": inner[:3],
-            "fields": {"subject": "its subject, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
+            "fields": {"subject": "its subject, or the letter it answers or forwards, once it left", "to": "who it is for, once it left", "body": "how it begins, once it left",
                        "state": "queued | sent | failed | unknown", "reason": "why it did not leave", "at": "seconds since 1970"}}
 
 
@@ -71,7 +71,7 @@ def _order(live, ref: str, its: list[dict]) -> dict:
     # an end that says no state is looked for by these: with them on one that did not leave, he heard «done, I checked it»; without the
     # text on one that did, «I could not check it»
     by, first = sends.road(its[0]), its[0]["part"]
-    known = {"subject": by.what(first), "to": ", ".join(a for it in its for a in by.who(it["part"])), "body": by.text(first)[:TEXT]}
+    known = {"subject": by.what(first) or sends.named(live, its[0]), "to": ", ".join(a for it in its for a in by.who(it["part"])), "body": by.text(first)[:TEXT]}
     known = known if state == "sent" else dict.fromkeys(known, "")
     return {"ref": ref, **known, "at": its[0]["at"], "state": state,
             "reason": live.in_words(f"why_{why}") if sends.has_words(why) else live.in_words("may_have_left") if "unknown" in states else ""}

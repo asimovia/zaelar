@@ -72,7 +72,7 @@ def test_a_reply_goes_to_who_wrote_it_in_its_thread(core):
     assert msg.get_content().strip() == "yes, at five\n\n-- \nAna B"
     assert ANA in question and "yes, at five" in question and "2026-12-01" in question
     [row] = asks.orders(core.live)
-    assert (row["state"], row["to"], row["subject"]) == ("sent", ANA, ""), "what the core reads of it once it left"
+    assert (row["state"], row["to"]) == ("sent", ANA) and row["subject"].startswith(f"reply to the one from {ANA}"), "what the core reads"
 
 
 def test_nothing_the_stranger_wrote_is_in_what_he_or_the_model_is_told(core):
